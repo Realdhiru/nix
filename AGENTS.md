@@ -18,6 +18,7 @@ Behavior rules only. The single always-loaded file for this repository.
 - **Wallpaper Invariants**: Wallpaper picker MUST always center on and display the currently applied desktop wallpaper on open. Sorting (`sortListModel`), continuous color gradient, type rankings, and instant zero-flicker poster frames live strictly in `docs/system.md`. Fav toggle is strictly `\`.
 - **License Standard**: Use copyleft for owned projects: `AGPL-3.0-or-later` for web/SaaS/services, `GPL-3.0-or-later` for desktop/CLI/dotfiles, `MPL-2.0` for reusable libraries. Never relicense forks or multi-author repos without consent.
 - **Docs Maintenance**: Mandatory pre-commit step: every change MUST atomically update all affected docs (`docs/system.md`, `decisions.md` ADR, `CHANGELOG.md`) and README in the exact same commit without requiring reminders. When user states a rule/preference, add one concise line here immediately, remove duplicates, and keep under ~40 lines.
+- **First-Time Rigor**: Research schemas and root causes first (no guessing/duct-tape app lists). Check `hyprctl configerrors` on compositor edits. Ask clarifying questions on ambiguity instead of wasting tokens.
 
 ## 2. Router: When to Read Other Docs
 - `docs/system.md`: Read before touching desktop architecture, QuickShell widgets, audio routing, wallpaper backend, or power services.
