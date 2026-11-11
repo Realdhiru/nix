@@ -1,0 +1,278 @@
+#!/usr/bin/env bash
+# pw-broadcast: High-performance, synchronized multi-output audio broadcast for PipeWire
+# Supports dynamic phase alignment / delay compensation for Bluetooth + wired endpoints.
+
+set -euo pipefail
+
+STATE_FILE="${XDG_RUNTIME_DIR:-/run/user/$UID}/pw_broadcast_active"
+DELAY_SERVICE="pw-wired-delay"
+DEFAULT_DELAY="0.340"
+
+usage() {
+    cat << 'HELP'
+pw-broadcast - Synchronized multi-output audio broadcast for PipeWire
+
+USAGE:
+    pw-broadcast [COMMAND]
+
+COMMANDS:
+    toggle       Toggle multi-output broadcast mode ON / OFF (default)
+    on           Enable multi-output broadcast across all external endpoints
+    off          Disable broadcast and revert to standard single routing
+    status       Display current routing graph and link state
+    help, -h     Show this help message
+
+ENVIRONMENT VARIABLES:
+    PW_BROADCAST_DELAY       Override compensation delay in seconds (default: 0.340)
+    PW_BROADCAST_SOURCE      Override primary output node to broadcast (auto-detected by default)
+    PW_BROADCAST_SPEAKER     Override internal speaker sink node to exclude
+HELP
+}
+
+cleanup_loopback() {
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user stop "$DELAY_SERVICE" 2>/dev/null || true
+    fi
+    pkill -f "pw-loopback.*wired_delay" 2>/dev/null || true
+}
+
+notify() {
+    local msg="$1"
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -a "Audio" -u low -t 1500 "Broadcast" "$msg" 2>/dev/null || true
+    else
+        printf 'Broadcast: %s\n' "$msg"
+    fi
+}
+
+# Resolve active source node (Equalizer filter-chain, or default output stream)
+find_source_node() {
+    if [ -n "${PW_BROADCAST_SOURCE:-}" ]; then
+        echo "$PW_BROADCAST_SOURCE"
+        return 0
+    fi
+
+    # Check for PipeWire equalizer / filter-chain output
+    if pw-link -o 2>/dev/null | grep -q '^effect_output\.eq10:output_FL'; then
+        echo "effect_output.eq10"
+        return 0
+    fi
+
+    # Fallback: find active default sink playback/output monitor
+    local def_sink
+    def_sink=$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | grep 'node.name' | head -n 1 | awk -F '"' '{print $2}')
+    if [ -n "$def_sink" ]; then
+        echo "$def_sink"
+        return 0
+    fi
+
+    echo ""
+}
+
+# Detect connected external physical sinks (Bluetooth + Wired/USB)
+get_external_sinks() {
+    (pw-link -i 2>/dev/null | grep ':playback_FL' | grep -E 'bluez_output|Headphones|headset|usb|alsa_output.*(analog|pci)' | grep -vE 'Speaker|speaker|dummy|effect_|echo_cancel|HDMI|hdmi' | sed 's/:playback_FL//' | sort -u) || true
+}
+
+# Detect internal speaker sink to prevent leakage
+get_speaker_sink() {
+    if [ -n "${PW_BROADCAST_SPEAKER:-}" ]; then
+        echo "$PW_BROADCAST_SPEAKER"
+        return 0
+    fi
+    (pw-link -i 2>/dev/null | grep ':playback_FL' | grep -iE 'speaker' | sed 's/:playback_FL//' | head -n 1) || true
+}
+
+broadcast_off() {
+    mapfile -t ext_sinks < <(get_external_sinks)
+    local source_node
+    source_node=$(find_source_node)
+    local prev_sink_file="${XDG_RUNTIME_DIR:-/run/user/$UID}/pw_broadcast_prev_sink"
+    local primary_sink=""
+
+    if [ -s "$prev_sink_file" ]; then
+        primary_sink=$(cat "$prev_sink_file" 2>/dev/null || true)
+        rm -f "$prev_sink_file"
+    fi
+
+    rm -f "$STATE_FILE"
+    cleanup_loopback
+
+    if [ -n "$source_node" ]; then
+        for sink in "${ext_sinks[@]}"; do
+            [ -z "$sink" ] && continue
+            pw-link -d "${source_node}:output_FL" "${sink}:playback_FL" 2>/dev/null || true
+            pw-link -d "${source_node}:output_FR" "${sink}:playback_FR" 2>/dev/null || true
+        done
+
+        # If previous sink is no longer connected or empty, prioritize Bluetooth then first ext sink
+        if [ -z "$primary_sink" ] || ! pw-link -i 2>/dev/null | grep -q "^${primary_sink}:playback_FL"; then
+            primary_sink=""
+            for s in "${ext_sinks[@]}"; do
+                if [[ "$s" =~ bluez_output ]]; then
+                    primary_sink="$s"
+                    break
+                fi
+            done
+            if [ -z "$primary_sink" ] && [ "${#ext_sinks[@]}" -gt 0 ]; then
+                primary_sink="${ext_sinks[0]}"
+            fi
+        fi
+
+        # Fallback to internal speaker if no external sink is primary
+        if [ -z "$primary_sink" ]; then
+            primary_sink=$(get_speaker_sink)
+        fi
+
+        # Reconnect primary target directly
+        if [ -n "$primary_sink" ]; then
+            pw-link "${source_node}:output_FL" "${primary_sink}:playback_FL" 2>/dev/null || true
+            pw-link "${source_node}:output_FR" "${primary_sink}:playback_FR" 2>/dev/null || true
+        fi
+    fi
+
+    notify "OFF"
+}
+
+broadcast_on() {
+    mapfile -t ext_sinks < <(get_external_sinks)
+
+    if [ "${#ext_sinks[@]}" -eq 0 ]; then
+        notify "No Sinks"
+        rm -f "$STATE_FILE"
+        cleanup_loopback
+        exit 0
+    fi
+
+    local source_node
+    source_node=$(find_source_node)
+    if [ -z "$source_node" ]; then
+        notify "No Source"
+        exit 1
+    fi
+
+    # Save exact pre-broadcast active link
+    local prev_sink_file="${XDG_RUNTIME_DIR:-/run/user/$UID}/pw_broadcast_prev_sink"
+    local cur_linked
+    cur_linked=$(pw-link -l 2>/dev/null | awk -v src="$source_node" '$0 ~ (src ":output_FL") {getline; sub(/^[ |>-]+/, ""); sub(/:playback_FL.*/, ""); print; exit}')
+    if [ -n "$cur_linked" ]; then
+        printf '%s' "$cur_linked" > "$prev_sink_file"
+    fi
+
+    touch "$STATE_FILE"
+    cleanup_loopback
+
+    # Unlink internal laptop speaker
+    local speaker_sink
+    speaker_sink=$(get_speaker_sink)
+    if [ -n "$speaker_sink" ]; then
+        pw-link -d "${source_node}:output_FL" "${speaker_sink}:playback_FL" 2>/dev/null || true
+        pw-link -d "${source_node}:output_FR" "${speaker_sink}:playback_FR" 2>/dev/null || true
+    fi
+
+    # Classify endpoints
+    local has_bt=false
+    local has_wired=false
+    local wired_sink=""
+    for sink in "${ext_sinks[@]}"; do
+        if [[ "$sink" =~ bluez_output ]]; then
+            has_bt=true
+        else
+            has_wired=true
+            wired_sink="$sink"
+        fi
+    done
+
+    local comp_delay="${PW_BROADCAST_DELAY:-$DEFAULT_DELAY}"
+
+    if [ "$has_bt" = true ] && [ "$has_wired" = true ]; then
+        # Launch transient delay service
+        if command -v systemd-run >/dev/null 2>&1; then
+            systemd-run --user --unit="$DELAY_SERVICE" pw-loopback -i '{ node.autoconnect = false }' -o '{ node.autoconnect = false }' --delay "$comp_delay" -n wired_delay >/dev/null 2>&1
+        else
+            pw-loopback -i '{ node.autoconnect = false }' -o '{ node.autoconnect = false }' --delay "$comp_delay" -n wired_delay >/dev/null 2>&1 &
+        fi
+
+        # Wait briefly for node creation (max 250ms)
+        for _ in {1..25}; do
+            if pw-link -i 2>/dev/null | grep -q 'input.wired_delay:input_FL'; then
+                break
+            fi
+            sleep 0.01
+        done
+
+        # Unlink direct connection to wired sink
+        pw-link -d "${source_node}:output_FL" "${wired_sink}:playback_FL" 2>/dev/null || true
+        pw-link -d "${source_node}:output_FR" "${wired_sink}:playback_FR" 2>/dev/null || true
+
+        # Route source -> wired_delay -> wired_sink
+        pw-link "${source_node}:output_FL" input.wired_delay:input_FL 2>/dev/null || true
+        pw-link "${source_node}:output_FR" input.wired_delay:input_FR 2>/dev/null || true
+        pw-link output.wired_delay:output_FL "${wired_sink}:playback_FL" 2>/dev/null || true
+        pw-link output.wired_delay:output_FR "${wired_sink}:playback_FR" 2>/dev/null || true
+
+        # Route source directly to Bluetooth sinks
+        for sink in "${ext_sinks[@]}"; do
+            if [[ "$sink" =~ bluez_output ]]; then
+                pw-link "${source_node}:output_FL" "${sink}:playback_FL" 2>/dev/null || true
+                pw-link "${source_node}:output_FR" "${sink}:playback_FR" 2>/dev/null || true
+            fi
+        done
+    else
+        # Direct broadcast to all external sinks
+        for sink in "${ext_sinks[@]}"; do
+            pw-link "${source_node}:output_FL" "${sink}:playback_FL" 2>/dev/null || true
+            pw-link "${source_node}:output_FR" "${sink}:playback_FR" 2>/dev/null || true
+        done
+    fi
+
+    # Ensure all physical endpoints remain at 100% hardware scale so master volume controls loudness
+    for sink in "${ext_sinks[@]}"; do
+        local sink_id
+        sink_id=$(pw-cli info "$sink" 2>/dev/null | grep 'id:' | head -n 1 | awk '{print $2}')
+        if [ -n "$sink_id" ] && command -v wpctl >/dev/null 2>&1; then
+            wpctl set-volume "$sink_id" 1.0 2>/dev/null || true
+        fi
+    done
+
+    notify "ON"
+}
+
+broadcast_toggle() {
+    if [ -f "$STATE_FILE" ]; then
+        broadcast_off
+    else
+        broadcast_on
+    fi
+}
+
+cmd="${1:-toggle}"
+case "$cmd" in
+    toggle)
+        broadcast_toggle
+        ;;
+    on)
+        broadcast_on
+        ;;
+    off)
+        broadcast_off
+        ;;
+    status)
+        if [ -f "$STATE_FILE" ]; then
+            echo "Status: Active (Multi-output ON)"
+        else
+            echo "Status: Inactive (Multi-output OFF)"
+        fi
+        echo "Source: $(find_source_node)"
+        echo "External Sinks:"
+        get_external_sinks | sed 's/^/  - /'
+        ;;
+    help|-h|--help)
+        usage
+        ;;
+    *)
+        echo "Unknown command: $cmd" >&2
+        usage >&2
+        exit 1
+        ;;
+esac

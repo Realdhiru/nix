@@ -7,7 +7,7 @@
 [![QuickShell](https://img.shields.io/badge/UI-QuickShell_(QML)-8338EC?style=for-the-badge)](https://git.outfoxxed.me/outfoxxed/quickshell)
 [![Theming](https://img.shields.io/badge/Theme-Wallust-FF006E?style=for-the-badge)](https://codeberg.org/explosion-mental/wallust)
 [![Flakes](https://img.shields.io/badge/Config-Nix_Flakes-52B788?style=for-the-badge&logo=nixos)](https://wiki.nixos.org/wiki/Flakes)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg?style=for-the-badge)](LICENSE)
 
 <p align="center">
   A declarative Wayland desktop for NixOS, Hyprland, and custom QuickShell widgets. Hardware facts are isolated per host; the current flake targets x86_64-linux.
@@ -174,3 +174,11 @@ Architecture, hardware notes, and recovery specs documented in [`docs/`](docs/):
 | 🖥️ **Compositor & UI** | [Hyprland Engine](docs/03%20-%20Compositor%20&%20Hyprland%20Engine/) · [QuickShell](docs/04%20-%20QuickShell%20QML%20Desktop/) · [Wallust](docs/05%20-%20Theming%20&%20Wallust%20Engine/) | Dual layout switcher, Qt6/QML widgets, semantic color palette |
 | ⚡ **Hardware & Power** | [Power Authority](docs/06%20-%20Power%20&%20Hardware%20Authority/) · [Audio Pipeline](docs/07%20-%20Audio%20&%20Media%20Pipeline/) | TLP power policy, PipeWire 10-band DSP equalizer, LADSPA plugins |
 | 🛡️ **Recovery & ADR** | [Recovery Procedures](docs/08%20-%20Operational%20Flow%20&%20Recovery/) · [Decisions](docs/decisions.md) · [Tacit Knowledge](docs/tacit_knowledge.md) | Emergency rollbacks, architecture decision records, hardware quirks |
+
+---
+
+## 📜 License
+
+Licensed under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`).
+
+> **Note**: Commits and releases prior to November 2026 were licensed under the MIT License.

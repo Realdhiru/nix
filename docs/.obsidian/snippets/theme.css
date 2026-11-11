@@ -1,62 +1,62 @@
 /* Dynamic Wallust Palette for Obsidian */
 .theme-dark, .theme-light {
-    --background-primary: #000000;
-    --background-primary-alt: #111116;
-    --background-secondary: #000000;
-    --background-secondary-alt: #181820;
-    --background-modifier-border: #22222a;
-    --background-modifier-border-hover: #6c7086;
-    --background-modifier-border-focus: #EDE6DC;
-    --background-modifier-form-field: #111116;
+    --background-primary: #020408;
+    --background-primary-alt: #0C0E12;
+    --background-secondary: #020408;
+    --background-secondary-alt: #16181C;
+    --background-modifier-border: #202226;
+    --background-modifier-border-hover: #303134;
+    --background-modifier-border-focus: #5D5D98;
+    --background-modifier-form-field: #0C0E12;
     
-    --text-normal: #EDE6DC;
-    --text-muted: #C9BFB5;
-    --text-faint: #A89F95;
-    --text-accent: #EDE6DC;
-    --text-accent-hover: #C9BFB5;
+    --text-normal: #F4F4F6;
+    --text-muted: #CECED5;
+    --text-faint: #ADADB8;
+    --text-accent: #5D5D98;
+    --text-accent-hover: #CECED5;
     
-    --interactive-normal: #111116;
-    --interactive-hover: #181820;
-    --interactive-accent: #EDE6DC;
-    --interactive-accent-hover: #C9BFB5;
+    --interactive-normal: #0C0E12;
+    --interactive-hover: #16181C;
+    --interactive-accent: #5D5D98;
+    --interactive-accent-hover: #CECED5;
     
-    --text-selection: #31313155;
+    --text-selection: #5D5D9855;
     
     /* Headings & Links */
-    --link-color: #EDE6DC;
-    --link-color-hover: #C9BFB5;
-    --h1-color: #EDE6DC;
-    --h2-color: #ADADAF;
-    --h3-color: #7E7E7F;
-    --h4-color: #828284;
-    --h5-color: #EDE6DC;
-    --h6-color: #C9BFB5;
+    --link-color: #5D5D98;
+    --link-color-hover: #CECED5;
+    --h1-color: #5D5D98;
+    --h2-color: #3B862F;
+    --h3-color: #5F7893;
+    --h4-color: #54847D;
+    --h5-color: #5D5D98;
+    --h6-color: #CECED5;
 
     /* Graph View Elements */
-    --graph-node: #EDE6DC;
-    --graph-node-focused: #EDE6DC;
-    --graph-line: #22222a;
+    --graph-node: #5D5D98;
+    --graph-node-focused: #F4F4F6;
+    --graph-line: #202226;
 }
 
 .theme-dark {
-    --color-base-00: #000000;
-    --color-base-10: #000000;
-    --color-base-20: #000000;
-    --color-base-25: #111116;
-    --color-base-30: #181820;
-    --color-base-35: #22222a;
-    --color-base-40: #6c7086;
-    --color-base-50: #7f849c;
-    --color-base-60: #9399b2;
-    --color-base-70: #A89F95;
-    --color-base-100: #EDE6DC;
+    --color-base-00: #020307;
+    --color-base-10: #020408;
+    --color-base-20: #020408;
+    --color-base-25: #0C0E12;
+    --color-base-30: #16181C;
+    --color-base-35: #202226;
+    --color-base-40: #303134;
+    --color-base-50: #3F4043;
+    --color-base-60: #4E4F52;
+    --color-base-70: #ADADB8;
+    --color-base-100: #F4F4F6;
     
-    --color-red: #484849;
-    --color-orange: #828284;
-    --color-yellow: #747576;
-    --color-green: #5E5E60;
-    --color-cyan: #ADADAF;
-    --color-blue: #7E7E7F;
-    --color-purple: #EDE6DC;
-    --color-pink: #B4B5B7;
+    --color-red: #484F58;
+    --color-orange: #54847D;
+    --color-yellow: #5A7B75;
+    --color-green: #746D71;
+    --color-cyan: #3B862F;
+    --color-blue: #5F7893;
+    --color-purple: #5D5D98;
+    --color-pink: #A45CA6;
 }

@@ -581,3 +581,9 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
   3. Widgets must never declare competing window-level `Shortcut { sequence: "Escape" }` or fork asynchronous shell commands (`qs_manager.sh close`) on Escape.
 - **Rationale:** Declaring `Shortcut { sequence: "Escape"; context: Qt.ApplicationShortcut }` inside widgets (e.g. FocusTime or WallpaperPicker) collided with `Main.qml`'s window shortcut or swallowed Escape events when conditions did not match, preventing widgets from quitting at the first step and breaking back navigation. Forking `qs_manager.sh close` spawned extraneous bash subprocesses and IPC roundtrips instead of performing instant, native QML layer-shell dismissal. Hierarchical key bubbling guarantees 100% consistent Escape behavior across all QuickShell widgets with zero IPC latency.
 
+---
+
+### ADR-093: Repository Licensing Standard & Copyleft Policy
+- **Decision:** All self-owned configurations, desktop shells, and CLI tools adopt the GNU General Public License v3.0 or later (`GPL-3.0-or-later`). Web applications and server services adopt `AGPL-3.0-or-later`, while reusable libraries utilize weak copyleft (`MPL-2.0`). Existing personal forks and third-party contributions strictly retain their original licensing. Historical commits released prior to this standard remain protected under their respective legacy licenses (e.g. MIT).
+- **Rationale:** Copyleft ensures modifications, improvements, and custom widgets remain free and open source for the community without proprietary capture. Standardizing SPDX identifiers across repository manifests (`AGENTS.md`, `README.md`, `CHANGELOG.md`) prevents licensing ambiguity during cross-project sharing.
+

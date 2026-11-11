@@ -307,6 +307,7 @@ hl.bind(mainMod .. " + P", hl.dsp.window.pseudo(), { description = "toggle pseud
 
 hl.bind(mainMod .. " + Z", hl.dsp.window.drag(), { mouse = true, description = "hold to move window" })
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true, description = "drag window with mouse" })
+hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "resize window with mouse" })
 
 -- ======================================================
 -- 10. Rarely Used: Special Workspaces
