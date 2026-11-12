@@ -19,7 +19,6 @@
     "mem_sleep_default=deep"
     "rd.systemd.show_status=auto"
     "rd.udev.log_level=3"
-    "usbcore.quirks=3277:0022:k"
   ]
   ++ lib.optional user.power.disableNmiWatchdog "nmi_watchdog=0"
   ++ lib.optional user.workarounds.disableUsbAutosuspend "usbcore.autosuspend=-1";
@@ -28,7 +27,7 @@
     options uvcvideo nodrop=1
   '';
 
-  boot.kernelPackages = pkgs.linuxPackages;
+  boot.kernelPackages = pkgs.linuxPackages_latest;
   boot.kernel.sysctl = {
     "kernel.kptr_restrict" = 2;
     "kernel.dmesg_restrict" = 1;
