@@ -93,13 +93,10 @@ switch_to_profile() {
     notify-send -a "Audio" -t 1500 -u low "$desc" 2>/dev/null || true
 }
 
-# Check if 3.5mm wired headphones are physically plugged in
+# Check if 3.5mm wired headphones are physically plugged in via ALSA kernel jack switch
 jack_connected=false
-if [ -n "$ALSA_CARD_ID" ]; then
-    jack_avail=$(pw-dump Device 2>/dev/null | jq -r '
-      [ .[] | select(.info.props["device.name"] | test("alsa_card")) | .info.params.Route[]? | select(.name == "[Out] Headphones") | .available ] | .[0] // "unknown"
-    ')
-    [ "$jack_avail" = "yes" ] && jack_connected=true
+if amixer -c 0 contents 2>/dev/null | grep -A 2 -i "Headphone Jack" | grep -q "values=on"; then
+    jack_connected=true
 fi
 
 # Build list of cycle candidates in priority order: Speaker, Headphones (if plugged), External Sinks (Bluetooth, USB)
@@ -147,10 +144,15 @@ if [ "$num_ext" -gt 0 ]; then
         switch_to_profile 2 "Speaker" "Laptop Speaker"
     fi
 else
-    # No external Bluetooth/USB: cycle between Speaker and Headphones (if connected or manual toggle)
-    if [[ "$cur_target_name" == *"Headphone"* ]]; then
-        switch_to_profile 2 "Speaker" "Laptop Speaker"
+    # No external Bluetooth/USB: cycle between Speaker and Headphones ONLY if headphones are physically connected
+    if [ "$jack_connected" = "true" ]; then
+        if [[ "$cur_target_name" == *"Headphone"* ]]; then
+            switch_to_profile 2 "Speaker" "Laptop Speaker"
+        else
+            switch_to_profile 1 "Headphones" "Headphones"
+        fi
     else
-        switch_to_profile 1 "Headphones" "Headphones"
+        # Only speaker is physically available; ensure we stay on Speaker
+        switch_to_profile 2 "Speaker" "Laptop Speaker"
     fi
 fi

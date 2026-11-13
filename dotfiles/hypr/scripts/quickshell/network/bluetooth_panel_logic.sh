@@ -158,11 +158,20 @@ toggle_power() {
 
 connect_dev() {
     local mac="$1"
-    timeout 2 bluetoothctl trust "$mac" > /dev/null 2>&1
+    rfkill unblock bluetooth 2>/dev/null || true
+    timeout 2 bluetoothctl power on > /dev/null 2>&1 || true
+    timeout 2 bluetoothctl trust "$mac" > /dev/null 2>&1 || true
     if ! timeout 1 bluetoothctl info "$mac" 2>/dev/null | grep -q "Paired: yes"; then
         timeout 10 bluetoothctl pair "$mac" > /dev/null 2>&1 || true
     fi
-    timeout 8 bluetoothctl connect "$mac" > /dev/null 2>&1 || true
+    timeout 10 bluetoothctl connect "$mac" > /dev/null 2>&1 || true
+
+    # Verify backend connection state directly from BlueZ D-Bus/bluetoothctl
+    if timeout 1 bluetoothctl info "$mac" 2>/dev/null | grep -q "Connected: yes"; then
+        return 0
+    else
+        return 1
+    fi
 }
 
 disconnect_dev() {
