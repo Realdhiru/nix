@@ -25,7 +25,7 @@
   boot.kernelParams = [
     "i915.fastboot=1"
     "i915.enable_fbc=1"
-    "i915.enable_psr=1"
+    "i915.enable_psr=0"
     "resume_offset=39880704"
   ];
 

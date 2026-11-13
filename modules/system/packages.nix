@@ -57,7 +57,6 @@ in
     unrar
     (p7zip.override { enableUnfree = true; })
     unzip
-    zip
     ffmpegthumbnailer
     gdk-pixbuf
     librsvg

@@ -69,25 +69,40 @@ else
     CONNECTED_JSON="null"
 fi
 
-# AWK processes the entire network list natively, zero sub-shells
+SAVED_WIFI=$(nmcli -t -f NAME,TYPE connection show 2>/dev/null | awk -F: '$2=="802-11-wireless"{print $1}')
+NETWORKS_RAW=$(LC_ALL=C nmcli -t -f active,mode,ssid,signal,security device wifi list --rescan "$RESCAN_MODE" 2>/dev/null)
+
+# AWK processes both active scanned networks and previously saved connections
 # Excludes both connected SSID and the active hotspot SSID
-NETWORKS_JSON=$(LC_ALL=C nmcli -t -f active,mode,ssid,signal,security device wifi list --rescan "$RESCAN_MODE" 2>/dev/null | awk -F: -v conn="$ssid" -v hs="$HOTSPOT_SSID" '
-    $2 == "Infra" && $3 != "" && $3 != conn && (hs == "" || $3 != hs) && ($4+0) >= 25 && !seen[$3]++ {
-        ssid=$3; signal=$4; security=$5;
-        
-        # Escape quotes and backslashes inside strings
-        gsub(/\\/, "\\\\", ssid);
-        gsub(/\\/, "\\\\", security);
-        gsub(/"/, "\\\"", ssid);
-        gsub(/"/, "\\\"", security);
-        
-        if (signal >= 80) icon="󰤨";
-        else if (signal >= 60) icon="󰤥";
-        else if (signal >= 40) icon="󰤢";
-        else if (signal >= 20) icon="󰤟";
-        else icon="󰤯";
-        
-        printf "{\"id\":\"%s\",\"ssid\":\"%s\",\"icon\":\"%s\",\"signal\":\"%s\",\"security\":\"%s\"}\n", ssid, ssid, icon, signal, security
+NETWORKS_JSON=$({
+    echo "$NETWORKS_RAW"
+    echo "---SAVED---"
+    echo "$SAVED_WIFI"
+} | awk -F: -v conn="$ssid" -v hs="$HOTSPOT_SSID" '
+    BEGIN { in_saved = 0 }
+    /^---SAVED---$/ { in_saved = 1; next }
+    !in_saved {
+        if ($2 == "Infra" && $3 != "" && $3 != conn && (hs == "" || $3 != hs) && ($4+0) >= 25 && !seen[$3]++) {
+            sig = $4; sec = $5;
+            gsub(/\\/, "\\\\", $3); gsub(/\\/, "\\\\", sec);
+            gsub(/"/, "\\\"", $3); gsub(/"/, "\\\"", sec);
+            if (sig >= 80) ico="󰤨";
+            else if (sig >= 60) ico="󰤥";
+            else if (sig >= 40) ico="󰤢";
+            else if (sig >= 20) ico="󰤟";
+            else ico="󰤯";
+            printf "{\"id\":\"%s\",\"ssid\":\"%s\",\"icon\":\"%s\",\"signal\":\"%s\",\"security\":\"%s\"}\n", $3, $3, ico, sig, sec;
+        }
+        next
+    }
+    in_saved {
+        sname = $0
+        if (sname != "" && sname != conn && (hs == "" || sname != hs) && !seen[sname]++) {
+            esc_name = sname;
+            gsub(/\\/, "\\\\", esc_name);
+            gsub(/"/, "\\\"", esc_name);
+            printf "{\"id\":\"%s\",\"ssid\":\"%s\",\"icon\":\"󰤯\",\"signal\":\"0\",\"security\":\"Saved\"}\n", esc_name, esc_name;
+        }
     }
 ' | paste -sd, -)
 

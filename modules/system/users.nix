@@ -33,6 +33,10 @@
           command = "/run/current-system/sw/bin/modprobe snd_hda_intel";
           options = [ "NOPASSWD" ];
         }
+        {
+          command = "/run/current-system/sw/bin/nixos-rebuild";
+          options = [ "NOPASSWD" ];
+        }
       ];
     }
   ];

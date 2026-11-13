@@ -59,8 +59,6 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 - **Decision:** Declare `GDK_SCALE = "2"`, `QT_AUTO_SCREEN_SCALE_FACTOR = "1"`, and `QT_ENABLE_HIGHDPI_SCALING = "1"` in [`env.lua`](file:///home/realdhiru/nix/dotfiles/hypr/env.lua). Add `--disable-features=DownloadBubble,DownloadBubbleV2` to the Brave launcher in [`home.nix`](file:///home/realdhiru/nix/home.nix).
 - **Rationale:** On a 2.0x display (2880×1620), omitting explicit toolkit scale hints causes GTK/Qt/Chromium subsurfaces to compute popup, menu, and dropdown anchor rects against raw physical buffer coordinates. When windows sit near monitor boundaries, `xdg_positioner` flips or clamps the misplaced coordinates off-screen. Disabling the Chromium Download Bubble eliminates the detached subsurface in frameless PWAs (`--app=...`) in favor of stable in-window download progress.
 
----
-
 ### ADR-009: User & Credential Parameterization (`user.nix`)
 - **Decision:** [`user.nix`](file:///home/realdhiru/nix/user.nix) is the single source of truth for `username`, `name`, and `hostname`.
 - **Rationale:** Banished hardcoded `/home/username` across Nix modules, Lua scripts, and Wallust configs for portability. All modules consume `user.username`.
@@ -586,4 +584,10 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 ### ADR-093: Repository Licensing Standard & Copyleft Policy
 - **Decision:** All self-owned configurations, desktop shells, and CLI tools adopt the GNU General Public License v3.0 or later (`GPL-3.0-or-later`). Web applications and server services adopt `AGPL-3.0-or-later`, while reusable libraries utilize weak copyleft (`MPL-2.0`). Existing personal forks and third-party contributions strictly retain their original licensing. Historical commits released prior to this standard remain protected under their respective legacy licenses (e.g. MIT).
 - **Rationale:** Copyleft ensures modifications, improvements, and custom widgets remain free and open source for the community without proprietary capture. Standardizing SPDX identifiers across repository manifests (`AGENTS.md`, `README.md`, `CHANGELOG.md`) prevents licensing ambiguity during cross-project sharing.
+
+---
+
+### ADR-094: Disabling Intel i915 Panel Self-Refresh (PSR) Against GPU Hangs & Compositor Aborts
+- **Decision:** In [`hosts/nixos/system.nix`](file:///home/realdhiru/nix/hosts/nixos/system.nix), set `"i915.enable_psr=0"` in `boot.kernelParams`.
+- **Rationale:** Intel Iris Xe Graphics (Raptor Lake-P `8086:a7a0`) exhibits known DRM microcode/hardware race conditions between eDP Panel Self-Refresh (PSR2/PSR1) selective update and DRM page-flip commits under high-refresh OLED panels (120Hz 2.8K). When a render thread initiates a frame update as the panel enters/exits low-power state, the hardware render command streamer hangs (`GPU HANG: in QSGRenderThread, rcs0 reset request timed out`). The i915 DRM driver fails the GuC engine reset and resets the GPU context. When Hyprland's GL renderer encounters the dead context on next `CHyprOpenGLImpl::begin`, an unhandled assertion triggers `SIGABRT` (signal 6), terminating the compositor session. Disabling PSR (`i915.enable_psr=0`) stabilizes the hardware render pipeline and eliminates `rcs0` engine timeouts with zero impact on UI smoothness or battery profile enforcement.
 

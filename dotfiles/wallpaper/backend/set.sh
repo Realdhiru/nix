@@ -240,7 +240,6 @@ else
             AWWW_ARGS=(
                 --resize crop
                 --transition-type "$TRANS_TYPE"
-                --transition-step 255
                 --transition-duration "$TRANS_DURATION"
                 --transition-fps "$TRANS_FPS"
                 --transition-bezier "$TRANS_BEZIER"

@@ -308,7 +308,7 @@ FocusScope {
     function copyToClipboard(id, isImage) {
         if (pasteProc.running) return;
         let mime = isImage ? "image/png" : "text/plain;charset=utf-8";
-        pasteProc.command = ["bash", "-c", "cliphist decode " + id + " | wl-copy --type " + mime];
+        pasteProc.command = ["bash", "-c", "cliphist decode " + id + " | wl-copy -f --type " + mime];
         pasteProc.running = true;
     }
 
