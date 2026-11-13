@@ -48,11 +48,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793159225,
-        "narHash": "sha256-IEqBjun9Xvlk9gprSbUE1o5ajnfFwVPv1TeMC0M2ZfE=",
+        "lastModified": 1794545470,
+        "narHash": "sha256-K6ebEnQbtHnLjEbyfmHs3tWlLERcmBGLfGqOwHUCgR4=",
         "owner": "Realdhiru",
         "repo": "codex-flake",
-        "rev": "3fed8df88c84cd1a15b963189b79d0b38cfca7a5",
+        "rev": "a80e3f4d795bbc9af30769d1c8ab107cb5e839e3",
         "type": "github"
       },
       "original": {
@@ -142,11 +142,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1792675705,
-        "narHash": "sha256-vpXmfb8qlS8LBySH713mg/kj707/VOKF737ixag351A=",
+        "lastModified": 1794585340,
+        "narHash": "sha256-jO7WGLnwlfyQOvnEki8Rlb2vt74XaPkB47kpcObZd7I=",
         "owner": "oxcl",
         "repo": "nix-flake-helium-browser",
-        "rev": "fe59343ee1fb7c25964ed3853bad3ddca10f65fe",
+        "rev": "1230f02322b369aae7c0c560ccfc4235ca76546a",
         "type": "github"
       },
       "original": {
@@ -162,11 +162,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793033486,
-        "narHash": "sha256-fXVURa0+CSCgaxLt8tmPNJq2U+fGYOwbk5j2YUe7kSc=",
+        "lastModified": 1794278858,
+        "narHash": "sha256-rkrJwLgLSHBnXfgoSKIDa+2LLGdTqynsV3GAxOTGhUU=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "7db163b2aee7e410e396b48aed02f646d742b9b8",
+        "rev": "82ce401aa350502897c3f2e85f384d61cd3b0b6d",
         "type": "github"
       },
       "original": {
@@ -193,11 +193,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1792773339,
-        "narHash": "sha256-rZLrzrC6i+jnTAlvPZHogKDulY7WWDEv9hJeHieO7Zw=",
+        "lastModified": 1794386569,
+        "narHash": "sha256-x9sADJvoVG0L6RejZB+/BB4YiGZFBZrfTlhF4uBq1tQ=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "3ec636362e1816bc2f0888fa0fa2c69f1bc9e504",
+        "rev": "d4f25a3e562008648d45bcf2d70bcc7422cad84e",
         "type": "github"
       },
       "original": {
@@ -226,11 +226,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1792660001,
-        "narHash": "sha256-/U5A1UJCPJeW+84j3joKWyXkzvL60gP7/rBLgiw1Zvg=",
+        "lastModified": 1794485155,
+        "narHash": "sha256-jSphi+tOrTZV2wxItPoGUMHAoI3k0kjRKl/zihvFfsQ=",
         "owner": "Realdhiru",
         "repo": "zen-browser-flake",
-        "rev": "f92980a7ce32f2c0d43f3e847f169eec00a897e2",
+        "rev": "27bedd5a894fc923b3e11416c1f56745fda912d6",
         "type": "github"
       },
       "original": {
