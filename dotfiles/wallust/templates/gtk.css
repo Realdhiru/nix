@@ -1,25 +1,25 @@
 /* Core Colors & Text - Clean Neutral Dark */
 @define-color theme_bg_color #121318;
-@define-color theme_fg_color #EDE6DC;
+@define-color theme_fg_color #F5F5F5;
 @define-color window_bg_color #121318;
-@define-color window_fg_color #EDE6DC;
+@define-color window_fg_color #F5F5F5;
 
 /* Views and Inputs (Main content areas) */
 @define-color view_bg_color #16171f;
-@define-color view_fg_color #EDE6DC;
+@define-color view_fg_color #F5F5F5;
 
 /* Sidebars (Nautilus, PCManFM, Settings) */
 @define-color sidebar_bg_color #14151b;
-@define-color sidebar_fg_color #C9BFB5;
+@define-color sidebar_fg_color #D4D4D4;
 @define-color sidebar_backdrop_color #121318;
 
 /* Headerbars & Popovers */
 @define-color headerbar_bg_color #16171f;
-@define-color headerbar_fg_color #EDE6DC;
+@define-color headerbar_fg_color #F5F5F5;
 @define-color popover_bg_color #1a1b24;
-@define-color popover_fg_color #EDE6DC;
+@define-color popover_fg_color #F5F5F5;
 @define-color dialog_bg_color #16171f;
-@define-color dialog_fg_color #EDE6DC;
+@define-color dialog_fg_color #F5F5F5;
 
 /* Accents & Buttons */
 @define-color accent_color {{color4}};
@@ -47,4 +47,4 @@ textview text selection,
 
 /* Cards */
 @define-color card_bg_color #1c1e27;
-@define-color card_fg_color #EDE6DC;
+@define-color card_fg_color #F5F5F5;

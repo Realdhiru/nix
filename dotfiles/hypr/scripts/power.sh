@@ -372,6 +372,16 @@ cmd_profile() {
         fi
     done
 
+    # Dispatch monitor refresh rate modeset immediately so hardware link retraining
+    # runs concurrently with background TLP and mode state operations.
+    local refresh_script="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/refresh_monitor.sh"
+    [ -x "$refresh_script" ] || refresh_script="$HOME/.config/hypr/scripts/refresh_monitor.sh"
+    local refresh_pid=""
+    if [ -x "$refresh_script" ]; then
+        "$refresh_script" &
+        refresh_pid=$!
+    fi
+
     if [ "$has_battery" = "true" ] && [ "$applied" != "$prof" ]; then
         if ! command -v tlp >/dev/null 2>&1 || ! timeout 15 sudo tlp "$tlp_cmd" 7>&-; then
             notify-send -a "Power" -u critical "Profile Failed" 2>/dev/null || true
@@ -415,11 +425,9 @@ cmd_profile() {
         fi
     fi
 
-    # 4. Monitor refresh rate modeset LAST: ensures all shaders/backgrounds ready, single blink
-    local refresh_script="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/refresh_monitor.sh"
-    [ -x "$refresh_script" ] || refresh_script="$HOME/.config/hypr/scripts/refresh_monitor.sh"
-    if [ -x "$refresh_script" ]; then
-        timeout 5 "$refresh_script" || echo "power.sh: monitor refresh policy could not be applied" >&2
+    # Wait for monitor refresh script if still running
+    if [ -n "$refresh_pid" ]; then
+        wait "$refresh_pid" 2>/dev/null || true
     fi
 }
 

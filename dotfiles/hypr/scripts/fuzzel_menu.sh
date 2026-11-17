@@ -41,7 +41,7 @@ fi
 
 THEME_ARGS=()
 THEME_COLORS="$HOME/.cache/theme/colors.json"
-if THEME_VALUES=$(jq -r '[((.primary // .mauve // "#EDE6DC") | ltrimstr("#")), ((.base // "#121318") | ltrimstr("#")), (if .opacity == 1 then "ff" else "33" end)] | @tsv' "$THEME_COLORS" 2>/dev/null); then
+if THEME_VALUES=$(jq -r '[((.primary // .mauve // "#F5F5F5") | ltrimstr("#")), ((.base // "#121318") | ltrimstr("#")), (if .opacity == 1 then "ff" else "33" end)] | @tsv' "$THEME_COLORS" 2>/dev/null); then
     IFS=$'\t' read -r MATCH_HEX BACKGROUND_HEX BACKGROUND_ALPHA <<< "$THEME_VALUES"
     THEME_ARGS+=("--match-color=${MATCH_HEX}ff" "--selection-match-color=${MATCH_HEX}ff")
     THEME_ARGS+=("--background-color=${BACKGROUND_HEX}${BACKGROUND_ALPHA}")

@@ -40,7 +40,22 @@ When a new wallpaper is selected, Wallust generates configuration files from tem
 - `fuzzel.ini`: Application launcher color palette.
 - `colors.json`: Master JSON object consumed dynamically by QuickShell via `Theme.qml`.
 
+---
+
+## 4. The Neutral Theme Bypass & Zero-Bloat Distribution
+
+Linux desktop applications span disparate display toolkits—Qt, GTK, compositors, terminal emulators, audio visualizers—each with their own native configuration format. Wallust bridges this without daemons or bloated abstraction layers by emitting rendered files into `~/.cache/theme/`:
+
+1. **Deterministic Neutral Bypass (`generate.sh --neutral`)**:
+   - In wallpaper kill mode, running heavy image processing or color extraction against a pitch-black canvas is wasteful.
+   - `generate.sh --neutral` short-circuits Wallust clustering entirely and writes an exact, high-contrast monochrome white palette (`#F5F5F5` / `#FFFFFF` cursor) into the existing template targets.
+2. **Why Multiple Config Channels Exist**:
+   - There is no single native API in Linux that colors GTK, Qt, Hyprland, and Alacritty simultaneously.
+   - Rather than introducing daemon processes or runtime hooks, the system writes native files (`gtk.css`, `qtct.conf`, `alacritty-colors.toml`, `hyprland-colors.conf`) to symlinked cache targets.
+   - Zero runtime daemons: once written, each application's native inotify/file-watcher reads its respective file directly.
+
 ## Related Nodes
 - [[Theme.qml & Semantic Roles]]
 - [[Compositor Rules & Opacity]]
 - [[QuickShell Event-Driven IPC]]
+- [[Hyprland Architecture]]

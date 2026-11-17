@@ -32,34 +32,34 @@ emit_neutral_theme() {
   "overlay0": "#6c7086",
   "overlay1": "#7f849c",
   "overlay2": "#9399b2",
-  "text": "#EDE6DC",
-  "subtext0": "#C9BFB5",
-  "subtext1": "#A89F95",
+  "text": "#F5F5F5",
+  "subtext0": "#D4D4D4",
+  "subtext1": "#A8A8A8",
   "blue": "#7E7E7F",
   "sapphire": "#8B8C8E",
   "peach": "#828284",
   "green": "#5E5E60",
   "red": "#484849",
-  "mauve": "#EDE6DC",
+  "mauve": "#F5F5F5",
   "pink": "#B4B5B7",
   "yellow": "#747576",
   "maroon": "#4C4D4F",
   "teal": "#ADADAF",
-  "lavender": "#EDE6DC",
+  "lavender": "#F5F5F5",
   "isLight": false,
   "topLuminance": 0.0,
-  "primary": "#EDE6DC",
-  "accent": "#EDE6DC",
+  "primary": "#F5F5F5",
+  "accent": "#F5F5F5",
   "background": "#000000",
-  "foreground": "#EDE6DC",
+  "foreground": "#F5F5F5",
   "opacity": 1.0,
-  "cursor_bg": "#EDE6DC",
+  "cursor_bg": "#FFFFFF",
   "cursor_fg": "#000000",
-  "cursor_border": "#EDE6DC",
+  "cursor_border": "#FFFFFF",
   "selection_bg": "#313131",
-  "selection_fg": "#EDE6DC",
-  "active_border_1": "#EDE6DC",
-  "active_border_2": "#C9BFB5",
+  "selection_fg": "#FFFFFF",
+  "active_border_1": "#F5F5F5",
+  "active_border_2": "#D4D4D4",
   "inactive_border": "#151515",
   "ansi": [
     "#151515",
@@ -97,19 +97,19 @@ gradient_color_4 = '#8b8781'
 gradient_color_5 = '#a39f98'
 gradient_color_6 = '#bcb6ae'
 gradient_color_7 = '#d4cec5'
-gradient_color_8 = '#ede6dc'
+gradient_color_8 = '#f5f5f5'
 EOF
 
-    sed 's/{{color4}}/#EDE6DC/g' "$SCRIPT_DIR/templates/gtk.css" > "$TARGET_CACHE/gtk.css"
+    sed 's/{{color4}}/#F5F5F5/g' "$SCRIPT_DIR/templates/gtk.css" > "$TARGET_CACHE/gtk.css"
     # Substitute EVERY placeholder the templates declare. Leaving any
     # {{background}}/{{foreground}}/{{color0}}/{{color8}} raw writes literal
     # braces into live Qt config (unreadable black-on-dark file manager).
     # Values mirror emit_neutral_theme's colors.json (base/text/surfaces).
-    sed -e 's/{{color4}}/#EDE6DC/g' -e 's/{{color2}}/#5E5E60/g' -e 's/{{color3}}/#747576/g' -e 's/{{background}}/#000000/g' -e 's/{{foreground}}/#EDE6DC/g' -e 's/{{color0}}/#111116/g' -e 's/{{color8}}/#22222a/g' "$SCRIPT_DIR/templates/qtct.conf" > "$TARGET_CACHE/qtct.conf"
-    sed -e 's/{{color4}}/#EDE6DC/g' -e 's/{{background}}/#000000/g' -e 's/{{foreground}}/#EDE6DC/g' -e 's/{{color0}}/#111116/g' -e 's/{{color8}}/#22222a/g' "$SCRIPT_DIR/templates/qt-style.qss" > "$TARGET_CACHE/qt-style.qss"
+    sed -e 's/{{color4}}/#F5F5F5/g' -e 's/{{color2}}/#5E5E60/g' -e 's/{{color3}}/#747576/g' -e 's/{{background}}/#000000/g' -e 's/{{foreground}}/#F5F5F5/g' -e 's/{{color0}}/#111116/g' -e 's/{{color8}}/#22222a/g' "$SCRIPT_DIR/templates/qtct.conf" > "$TARGET_CACHE/qtct.conf"
+    sed -e 's/{{color4}}/#F5F5F5/g' -e 's/{{background}}/#000000/g' -e 's/{{foreground}}/#F5F5F5/g' -e 's/{{color0}}/#111116/g' -e 's/{{color8}}/#22222a/g' "$SCRIPT_DIR/templates/qt-style.qss" > "$TARGET_CACHE/qt-style.qss"
     cat <<'EOF' > "$TARGET_CACHE/hyprland-colors.conf"
-$active_border_col_1 = rgb(EDE6DC)
-$active_border_col_2 = rgb(C9BFB5)
+$active_border_col_1 = rgb(F5F5F5)
+$active_border_col_2 = rgb(D4D4D4)
 $inactive_border_col = rgb(282828)
 EOF
 
@@ -117,28 +117,28 @@ EOF
     cat <<'EOF' > "$TARGET_CACHE/alacritty-colors.toml"
 [colors.primary]
 background = "#000000"
-foreground = "#EDE6DC"
+foreground = "#F5F5F5"
 
 [colors.cursor]
 text = "#000000"
-cursor = "#EDE6DC"
+cursor = "#FFFFFF"
 
 [colors.normal]
 black = "#111116"
 red = "#484849"
 green = "#5E5E60"
 yellow = "#747576"
-blue = "#EDE6DC"
+blue = "#F5F5F5"
 magenta = "#B4B5B7"
 cyan = "#ADADAF"
-white = "#EDE6DC"
+white = "#F5F5F5"
 
 [colors.bright]
 black = "#22222a"
 red = "#4C4D4F"
 green = "#6A6A6C"
 yellow = "#828284"
-blue = "#EDE6DC"
+blue = "#F5F5F5"
 magenta = "#B4B5B7"
 cyan = "#E6E7E9"
 white = "#FFFFFF"
@@ -454,7 +454,7 @@ fi
 # 5. Inject dynamic wallpaper palette into GTK, Qt, WezTerm, and Cava
 if [ -n "$ACCENT" ]; then
     BG=$(jq -r '.base // "#121318"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#121318")
-    FG=$(jq -r '.text // "#EDE6DC"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#EDE6DC")
+    FG=$(jq -r '.text // "#F5F5F5"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#F5F5F5")
     SURF0=$(jq -r '.surface0 // "#16171f"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#16171f")
     SURF1=$(jq -r '.surface1 // "#2b2d3a"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#2b2d3a")
 

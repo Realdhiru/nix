@@ -6,6 +6,7 @@ hl.config({
         background_color        = 0x000000, -- OLED pure pitch-black (0 light emitted on OLED)
         key_press_enables_dpms  = false,    -- Disallow keypresses from waking DPMS to prevent typing keys into focused windows/lockscreen
         mouse_move_enables_dpms = true,     -- Wakes display cleanly on mouse/touchpad movement
+        splash_font_family      = "JetBrainsMono Nerd Font",
     },
 
     -- https://wiki.hypr.land/Configuring/Variables/#debug

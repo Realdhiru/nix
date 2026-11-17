@@ -26,8 +26,8 @@
   systemd.user.timers.hypr-refresh-rate = {
     Unit.Description = "Coalesce power-supply change bursts before applying desktop power policy";
     Timer = {
-      OnActiveSec = "500ms";
-      AccuracySec = "100ms";
+      OnActiveSec = "150ms";
+      AccuracySec = "20ms";
       Unit = "hypr-refresh-rate.service";
     };
     Install.WantedBy = [ "timers.target" ];

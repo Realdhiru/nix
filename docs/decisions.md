@@ -206,8 +206,9 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 - **Physical OLED Pitch-Black Root Compositor Background:**
   - In [`dotfiles/hypr/misc.lua`](file:///home/realdhiru/nix/dotfiles/hypr/misc.lua), `background_color = 0x000000` and `force_default_wallpaper = 0`.
   - When wallpaper daemons are terminated (`wallpaper.sh kill`), Hyprland renders pure `#000000`, turning off OLED pixels completely (0.000 nits, 0 mA draw) instead of illuminating the screen with Hyprland's default `0x111111` gray.
-- **Deterministic Neutral Theme Bypass:**
-  - In [`dotfiles/wallust/generate.sh`](file:///home/realdhiru/nix/dotfiles/wallust/generate.sh), `--neutral` bypasses Wallust salience clustering and ImageMagick histogram extraction, deterministically generating an OLED pitch-black palette without risk of false olive-green color spikes.
+- **Deterministic Neutral Theme Bypass & Typography Alignment:**
+  - In [`dotfiles/wallust/generate.sh`](file:///home/realdhiru/nix/dotfiles/wallust/generate.sh), `--neutral` bypasses Wallust salience clustering and ImageMagick histogram extraction, deterministically generating an OLED pitch-black palette using clean neutral monochrome white (`#F5F5F5` foreground / `#FFFFFF` cursor) matching the white `Bibata-Modern-Ice` cursor pointer.
+  - In [`dotfiles/hypr/misc.lua`](file:///home/realdhiru/nix/dotfiles/hypr/misc.lua), `splash_font_family = "JetBrainsMono Nerd Font"` aligns the compositor's root canvas splash quote font directly with QuickShell's monospace lockscreen typography.
 
 ### ADR-024: Bootloader Generation Retention & EFI Partition Protection
 - **Decision:** Strict `boot.loader.systemd-boot.configurationLimit = 10` in [`modules/system/boot.nix`](file:///home/realdhiru/nix/modules/system/boot.nix).
