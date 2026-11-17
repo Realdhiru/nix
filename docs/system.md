@@ -11,6 +11,7 @@ Generic technical facts, architecture invariants, and subsystem designs. Machine
 - **Cleanup Safety**: `gameclean -y` refuses when unreferenced or stray Wine prefixes are present unless `--include-unmanaged-prefixes` is explicitly supplied; preview mode remains the default.
 - **Fast Compiled Execution**: Native compiled binaries (Rust, C/C++), Qt/QML bindings, or instant POSIX C utilities (`jq`, `awk`, coreutils) in interactive paths. No Python or Node in hot paths.
 - **Dynamic Theming (SSOT)**: Semantic color tokens dynamically extracted from wallpaper via Wallust (Rust, K-Means in Lch colorspace). Hardcoded hex color literals in widgets are forbidden.
+- **Font Authority & Single Source of Truth (SSOT)**: All desktop and widget fonts are governed strictly by `modules/system/fonts.nix`. Fontconfig enforces aliases from generic family names (`JetBrains Mono`, `Iosevka`, `monospace`, `sans-serif`) to the exact installed Nerd Font binaries (`JetBrainsMono Nerd Font`, `Iosevka Nerd Font`, `Noto Sans`). QuickShell components inherit fonts exclusively via semantic tokens (`Theme.fontMono`, `Theme.fontUi`, `Theme.fontIcon`), eliminating hardcoded font strings and cold-cache font fallback anomalies.
 - **Copyleft Licensing Policy**: All core dotfiles, desktop components, and system configurations are maintained under `GPL-3.0-or-later`. Associated web/SaaS services use `AGPL-3.0-or-later`, while libraries use `MPL-2.0`. Multi-author forks and upstream repositories strictly retain their inherited license.
 
 ## 2. QuickShell Architecture & Widget Invariants

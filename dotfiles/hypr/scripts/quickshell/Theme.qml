@@ -43,6 +43,11 @@ Item {
     property string themeMode: "dark"
     property bool isLightMode: themeMode === "light"
 
+    // Unified system font tokens mapped to fontconfig standard aliases
+    readonly property string fontMono: "JetBrainsMono Nerd Font"
+    readonly property string fontUi: "Noto Sans"
+    readonly property string fontIcon: "Iosevka Nerd Font"
+
     // Internal state cache to prevent redundant processing
     property string _lastJson: ""
 

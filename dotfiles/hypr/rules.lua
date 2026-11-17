@@ -33,7 +33,7 @@ hl.window_rule({ match = { class = "^app.liten.Gram$" }, opacity = "0.76" })
 hl.window_rule({ match = { class = "^antigravity$" }, opacity = "0.47" })
 hl.window_rule({ match = { class = "^chatgpt$" }, opacity = "0.47" })
 hl.window_rule({ match = { class = "^Chatgpt$" }, opacity = "0.5" })
-hl.window_rule({ match = { class = "^(pcmanfm-qt)$" }, opacity = "0.6" })
+hl.window_rule({ match = { class = "^(health-check-probe)$" }, workspace = "special:silent", opacity = "0.0 override 0.0 override" })
 hl.window_rule({ match = { class = "^(Alacritty)$", title = "^(health-check-probe)$" }, workspace = "special:silent", opacity = "0.0 override 0.0 override" })
 hl.window_rule({ match = { class = "^(Alacritty)$" }, opacity = "0.70" })
 hl.window_rule({ match = { class = "^(obsidian|md.obsidian.Obsidian)$" }, opacity = "0.65" })
@@ -122,7 +122,14 @@ hl.window_rule({ match = { class = "^(pcmanfm-qt)$", title = "^(Search Files)$" 
 -- ======================================================
 
 -- Universal Picture-in-Picture (matches any browser/app PiP title)
-hl.window_rule({ match = { title = "^(.*[Pp]icture[- ][Ii]n[- ][Pp]icture.*)$" }, float = true, pin = true, size = { "25%", "25%" }, move = { "73%", "72%" }, opacity = "1.0 override 1.0 override" })
+hl.window_rule({
+    match = { title = "^(.*[Pp]icture[- ][Ii]n[- ][Pp]icture.*)$" },
+    float = true,
+    pin = true,
+    size = { "25%", "25%" },
+    move = { "73%", "72%" },
+    opacity = "1.0 override 1.0 override",
+})
 
 -- ======================================================
 -- System Dialogs, Portals & Authentication

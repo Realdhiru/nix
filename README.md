@@ -144,8 +144,9 @@ Install on a fresh NixOS system:
 
 ### 📁 Where Data & Customizations Live
 
-- **User Preferences**: [`user.nix`](user.nix) is the single file for username, default terminal, browser, and apps.
-- **Hardware Profile**: [`hosts/nixos/hardware-configuration.nix`](hosts/nixos/hardware-configuration.nix) contains machine-specific kernel modules and drive UUIDs.
+- **User Preferences**: [`user.nix`](user.nix) contains identity (username, locale, defaults) tailored for the author. **If you fork or clone this repository, you should adjust `user.nix` with your own username and preferred defaults.**
+- **Hardware Profile**: [`hosts/nixos/hardware-configuration.nix`](hosts/nixos/hardware-configuration.nix) and [`hosts/nixos/system.nix`](hosts/nixos/system.nix) contain device-specific kernel parameters (e.g. Intel Iris Xe i915 parameters, audio quirks, and drive UUIDs). **Other users must generate their own hardware configuration (`nixos-generate-config --show-hardware-config`) and verify kernel parameters before deploying to different hardware.**
+- **System Fonts**: Governed strictly by [`modules/system/fonts.nix`](modules/system/fonts.nix). Fontconfig provides OS-level aliases and fallbacks for monospace, sans-serif, and symbols; QuickShell components inherit fonts via [`Theme.qml`](dotfiles/hypr/scripts/quickshell/Theme.qml) tokens (`Theme.fontMono`, `Theme.fontUi`, `Theme.fontIcon`).
 - **Wallpapers**: Stored in `~/Pictures/Wallpapers/` (default fallback in `dotfiles/wallpaper/default.jpg`).
 - **Runtime State**: Desktop state (wallpapers, modes, screen time) lives in `~/.local/state/desktop/` and persists across rebuilds.
 

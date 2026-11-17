@@ -427,7 +427,7 @@ ShellRoot {
                                 Text {
                                     id: clockHours
                                     text: Qt.formatDateTime(new Date(), "hh")
-                                    font.family: "JetBrains Mono"
+                                    font.family: _theme.fontMono
                                     font.pixelSize: Math.round(52 * screenRoot.sc)
                                     font.weight: Font.Black
                                     color: root.primary
@@ -435,7 +435,7 @@ ShellRoot {
 
                                 Text {
                                     text: ":"
-                                    font.family: "JetBrains Mono"
+                                    font.family: _theme.fontMono
                                     font.pixelSize: Math.round(52 * screenRoot.sc)
                                     font.weight: Font.Black
                                     color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.5)
@@ -444,7 +444,7 @@ ShellRoot {
                                 Text {
                                     id: clockMinutes
                                     text: Qt.formatDateTime(new Date(), "mm")
-                                    font.family: "JetBrains Mono"
+                                    font.family: _theme.fontMono
                                     font.pixelSize: Math.round(52 * screenRoot.sc)
                                     font.weight: Font.Black
                                     color: root.lockText
@@ -463,7 +463,7 @@ ShellRoot {
                                 id: dateText
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: Qt.formatDateTime(new Date(), "ddd, MMM d")
-                                font.family: "JetBrains Mono"
+                                font.family: _theme.fontMono
                                 font.pixelSize: Math.round(22 * screenRoot.sc)
                                 font.weight: Font.DemiBold
                                 color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.90)
@@ -491,7 +491,7 @@ ShellRoot {
                         anchors.left: parent.left
                         anchors.leftMargin: screenRoot.cornerMargin
                         text: screenRoot.splashQuote !== "" ? screenRoot.splashQuote : "Have a nice day!"
-                        font.family: "JetBrains Mono"
+                        font.family: _theme.fontMono
                         font.pixelSize: Math.round(18 * screenRoot.sc)
                         font.weight: Font.DemiBold
                         color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.90)
@@ -610,7 +610,7 @@ ShellRoot {
                                 visible: opacity > 0.01
                                 opacity: (passModel.count === 0 && !lockUI.authenticating && !lockUI.failed) ? 1.0 : 0.0
                                 text: "Password..."
-                                font.family: "JetBrains Mono"
+                                font.family: _theme.fontMono
                                 font.italic: true
                                 font.weight: Font.Medium
                                 font.pixelSize: Math.round(12 * screenRoot.sc)
@@ -624,7 +624,7 @@ ShellRoot {
                                 anchors.centerIn: parent
                                 visible: lockUI.authenticating
                                 text: "Verifying..."
-                                font.family: "JetBrains Mono"
+                                font.family: _theme.fontMono
                                 font.weight: Font.Bold
                                 font.pixelSize: Math.round(12 * screenRoot.sc)
                                 color: root.peach
@@ -643,7 +643,7 @@ ShellRoot {
                                 anchors.centerIn: parent
                                 visible: lockUI.failed && passModel.count === 0
                                 text: "Access Denied"
-                                font.family: "JetBrains Mono"
+                                font.family: _theme.fontMono
                                 font.weight: Font.Bold
                                 font.pixelSize: Math.round(12 * screenRoot.sc)
                                 color: root.red
@@ -838,7 +838,7 @@ ShellRoot {
 
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    font.family: "Iosevka Nerd Font"
+                                    font.family: _theme.fontIcon
                                     font.pixelSize: Math.round(16 * screenRoot.sc)
                                     color: screenRoot.isCharging ? root.green : (parseInt(screenRoot.batPct) < 20 ? root.red : root.primary)
                                     text: screenRoot.batIcon
@@ -847,7 +847,7 @@ ShellRoot {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: screenRoot.batPct + "%"
-                                    font.family: "JetBrains Mono"
+                                    font.family: _theme.fontMono
                                     font.weight: Font.Bold
                                     font.pixelSize: Math.round(13 * screenRoot.sc)
                                     color: root.lockText

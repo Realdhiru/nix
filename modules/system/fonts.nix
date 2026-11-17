@@ -24,5 +24,22 @@
       serif = [ "Noto Serif" "Noto Serif CJK JP" ];
       emoji = [ "Noto Color Emoji" ];
     };
+
+    localConf = ''
+      <?xml version="1.0"?>
+      <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+      <fontconfig>
+        <!-- Map legacy/generic JetBrains Mono name to JetBrainsMono Nerd Font -->
+        <match target="pattern">
+          <test qual="any" name="family"><string>JetBrains Mono</string></test>
+          <edit name="family" mode="assign" binding="same"><string>JetBrainsMono Nerd Font</string></edit>
+        </match>
+        <!-- Map legacy/generic Iosevka name to Iosevka Nerd Font -->
+        <match target="pattern">
+          <test qual="any" name="family"><string>Iosevka</string></test>
+          <edit name="family" mode="assign" binding="same"><string>Iosevka Nerd Font</string></edit>
+        </match>
+      </fontconfig>
+    '';
   };
 }
