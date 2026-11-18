@@ -108,9 +108,11 @@ Standardized keybind conventions organized into distinct functional tiers:
 | | `SUPER + T` / `SUPER + B` / `SUPER + E` / `SUPER + C` | Terminal (Alacritty) / Browser / File Manager / Editor |
 | | `SUPER + Q` | Close focused window gracefully (`Actions::closeWindow`) |
 | | `SUPER + F10` | Toggle dual layout (Dwindle $\leftrightarrow$ Continuous Scrolling Ribbon) |
-| **Daily Widgets** | `SUPER + N` / `SUPER + U` / `SUPER + V` / `SUPER + M` / `SUPER + F` | Toggle Network / Battery / Clipboard / Music / Focus Timer |
+| **Daily Widgets** | `SUPER + I` | Quick Note Spawn Modal (Pinned Desk Note) |
+| | `SUPER + N` / `SUPER + U` / `SUPER + V` / `SUPER + M` / `SUPER + F` | Toggle Network / Battery / Clipboard / Music / Focus Timer |
 | | `SUPER + L` | Toggle Light / Dark quickshell theme mode |
-| **Secondary Widgets** | `SUPER + SHIFT + W` / `SUPER + SHIFT + N` / `SUPER + SHIFT + M` / `SUPER + SHIFT + A` | Toggle Wallpaper Picker / Calendar / Display Manager / Sunset Tint |
+| **Secondary Widgets** | `SUPER + SHIFT + I` | Toggle Pinned Desk Note Visibility |
+| | `SUPER + SHIFT + W` / `SUPER + SHIFT + N` / `SUPER + SHIFT + M` / `SUPER + SHIFT + A` | Toggle Wallpaper Picker / Calendar / Display Manager / Sunset Tint |
 | | `SUPER + SHIFT + X` | Fast offline OCR region capture to clipboard |
 | | `\` (in Wallpaper Picker) | Toggle favorite wallpaper |
 | **Web Applications** | `SUPER + ALT + W` / `Y` / `C` / `A` / `N` / `D` | Launch WhatsApp / YouTube / ChatGPT / Claude / Notion / To-Do |

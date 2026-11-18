@@ -165,6 +165,7 @@ in
       wireplumber.settings = {
         "linking.allow-moving-streams" = true
         "linking.follow-default-target" = true
+        "node.stream.restore-target" = false
         "device.restore-profile" = false
         "bluetooth.autoswitch-to-headset-profile" = false
         "bluetooth.profile-preference" = "quality"

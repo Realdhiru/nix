@@ -1,6 +1,7 @@
 //@ pragma UseQApplication
 import QtQuick
 import Quickshell
+import "notes"
 
 ShellRoot {
     Connections {
@@ -21,4 +22,6 @@ ShellRoot {
     SideBar {}
     Floating {}
     NotifToast {}
+    DesktopBook {}
+    QuickNoteModal {}
 }
