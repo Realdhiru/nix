@@ -9,7 +9,7 @@ require("misc")
 require("scrolling")
 
 -- 1. Universal catch-all rule: any unknown monitor works with zero config
-hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto", bitdepth = 10 })
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto", bitdepth = 10, cm = "srgb" })
 
 -- 2. Dynamic layout intent manager (persisted in $DESKTOP_STATE_DIR/monitors/intent.json)
 local connected_monitors = {}
@@ -138,7 +138,7 @@ function apply_layout(explicit_intent)
         local mode_val = (internal_cfg and internal_cfg.mode) or "preferred"
         local scale_val = (internal_cfg and internal_cfg.scale) or (internal and internal.scale or "auto")
         local transform_val = (internal_cfg and internal_cfg.transform) or 0
-        hl.monitor({ output = known_internal_name, mode = mode_val, position = "0x0", scale = scale_val, transform = transform_val, bitdepth = 10, disabled = false })
+        hl.monitor({ output = known_internal_name, mode = mode_val, position = "0x0", scale = scale_val, transform = transform_val, bitdepth = 10, cm = "srgb", disabled = false })
         return
     end
 
@@ -171,7 +171,7 @@ function apply_layout(explicit_intent)
                     local disp_cfg = get_display_intent(intent_data.raw, m.description, name)
                     local scale_val = disp_cfg and disp_cfg.scale or (m.scale or "auto")
                     local mode_val = disp_cfg and disp_cfg.mode or "preferred"
-                    local mon_opts = { output = name, mode = mode_val, position = "0x0", scale = scale_val, mirror = "", disabled = false }
+                    local mon_opts = { output = name, mode = mode_val, position = "0x0", scale = scale_val, mirror = "", disabled = false, bitdepth = 10, cm = "srgb" }
                     if disp_cfg and disp_cfg.transform then
                         mon_opts.transform = disp_cfg.transform
                     end
@@ -190,7 +190,7 @@ function apply_layout(explicit_intent)
                 local scale_val = disp_cfg and disp_cfg.scale or (m.scale or "auto")
                 local mode_val = disp_cfg and disp_cfg.mode or "preferred"
                 local pos_val = (disp_cfg and disp_cfg.placement and disp_cfg.placement ~= "auto") and disp_cfg.placement or string.format("%dx0", internal_logical_w)
-                local mon_opts = { output = name, mode = mode_val, position = pos_val, scale = scale_val, mirror = "", disabled = false }
+                local mon_opts = { output = name, mode = mode_val, position = pos_val, scale = scale_val, mirror = "", disabled = false, bitdepth = 10, cm = "srgb" }
                 if disp_cfg and disp_cfg.transform then
                     mon_opts.transform = disp_cfg.transform
                 end
@@ -252,7 +252,7 @@ hl.on("monitor.removed", function(m)
         end
     end
     if external_count == 0 and known_internal_name then
-        hl.monitor({ output = known_internal_name, disabled = false, position = "0x0", bitdepth = 10 })
+        hl.monitor({ output = known_internal_name, disabled = false, position = "0x0", bitdepth = 10, cm = "srgb" })
         for ws = 11, 20 do
             pcall(function()
                 hl.dispatch(hl.dsp.workspace.move_to_monitor({ workspace = ws, monitor = known_internal_name }))

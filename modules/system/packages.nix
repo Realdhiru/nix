@@ -133,6 +133,7 @@ in
     antigravity-hub
     chatgpt
     claude-code
+    findmy-beacon
     opencode
     gram
     nil

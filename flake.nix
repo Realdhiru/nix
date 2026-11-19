@@ -52,6 +52,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Standalone repo: https://github.com/Realdhiru/findmy-linux.
+    findmy-linux = {
+      url = "github:Realdhiru/findmy-linux";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
   };
 
   outputs = inputs@{ nixpkgs, home-manager, ... }:
@@ -107,6 +113,7 @@
                 })
                 inputs.chatgpt.overlays.default
                 inputs.budslink.overlays.default
+                inputs.findmy-linux.overlays.default
               ];
             })
             systemModule

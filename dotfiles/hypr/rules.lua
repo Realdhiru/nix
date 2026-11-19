@@ -186,12 +186,6 @@ hl.window_rule({
 -- ======================================================
 
 hl.window_rule({ match = { title = "^app-launcher$" }, float = true, center = true, size = { 1200, 600 } })
-hl.window_rule({
-    match = { class = "^(org\\.quickshell)$", title = "^(DeskNotes)$" },
-    float = true,
-    pin = true,
-    no_shadow = true,
-})
 
 -- ======================================================
 -- Layer Rules

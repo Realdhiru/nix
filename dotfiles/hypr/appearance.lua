@@ -55,6 +55,8 @@ hl.config({
 
     render = {
         direct_scanout = direct_scanout,
+        cm_auto_hdr = 0,
+        send_content_type = false,
     },
 
     decoration = {

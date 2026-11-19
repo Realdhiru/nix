@@ -665,12 +665,18 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 
 ---
 
-### ADR-101: Native 10-Bit Color Depth for Wide Color Gamut & Dwindle Isolation for Special Workspaces
+### ADR-101: Native 10-Bit Color Depth, Zero-Modeset Fullscreen Invariants, & Dwindle Special Workspaces
 - **Decision:**
-  1. In `dotfiles/hypr/hyprland.lua`, `dotfiles/hypr/scripts/refresh_monitor.sh`, `rotate_display.sh`, and QuickShell monitor managers (`Config.qml`, `MonitorPopup.qml`), configure the internal Samsung OLED panel (`eDP-1`) with explicit `bitdepth = 10`, running the display natively in `XRGB2101010` (10-bit color mode).
-  2. In `dotfiles/hypr/rules.lua`, configure special workspaces (`special:magic`, `special:music`, `special:silent`) with `hl.workspace_rule({ workspace = ..., layout = "dwindle" })`. In `dotfiles/hypr/scrolling.lua`, update `is_scrolling_layout` to return `false` for special workspaces.
-  3. In `dotfiles/hypr/keybinds.lua`, bind Keybindings Cheatsheet widget strictly to `SUPER + /` (`SUPER + slash`), removing the redundant secondary binding `SUPER + SHIFT + K`.
-- **Rationale:** The Vivobook OLED panel hardware supports BT2020 and HDR. When running in default 8-bit mode (`XRGB8888`), fullscreen video players and browsers requesting wide color gamut triggered DRM modeset renegotiation, causing the display to blink black for seconds, fail format negotiation, and emit `⚠ Monitor eDP-1: wide color gamut is enabled but the display is not in 10-bit mode`. Running the display natively in 10-bit mode (`XRGB2101010`) satisfies wide color gamut invariants without modeset renegotiation. Special workspaces act as drop-down scratchpads where dynamic binary-tree tiling (Dwindle) provides intuitive window splitting without continuous ribbon navigation. Enforcing a single shortcut `SUPER + /` adheres to strict keybind minimalism.
+  1. In `dotfiles/hypr/appearance.lua`, configure `render.cm_auto_hdr = 0` and `render.send_content_type = false`.
+  2. Across `dotfiles/hypr/hyprland.lua`, `dotfiles/hypr/scripts/refresh_monitor.sh`, `rotate_display.sh`, and QuickShell monitor managers (`Config.qml`, `MonitorPopup.qml`), configure outputs with explicit `bitdepth = 10` and `cm = "srgb"`, running the display natively in `XRGB2101010` locked to standard sRGB space.
+  3. In `dotfiles/hypr/rules.lua`, configure special workspaces (`special:magic`, `special:music`, `special:silent`) with `hl.workspace_rule({ workspace = ..., layout = "dwindle" })`. In `dotfiles/hypr/scrolling.lua`, update `is_scrolling_layout` to return `false` for special workspaces.
+  4. In `dotfiles/hypr/keybinds.lua`, bind Keybindings Cheatsheet widget strictly to `SUPER + /` (`SUPER + slash`), removing the redundant secondary binding `SUPER + SHIFT + K`.
+- **Rationale:** 
+  The Vivobook OLED panel hardware supports BT2020 and HDR (`hardwareDetails: hdr: yes, bt2020: yes`). When applications entered fullscreen:
+  - Hyprland default `render:cm_auto_hdr = 1` triggered automated dynamic promotion to Wide Color Gamut / HDR, attempting color space transitions that forced DRM CRTC modesetting (`DEBUG from aquamarine ]: drm: Modesetting eDP-1 with 2880x1620@120.00Hz`) and threw `⚠ Monitor eDP-1: wide color gamut is enabled but the display is not in 10-bit mode`.
+  - Hyprland default `render:send_content_type = true` sent atomic DRM `content_type` updates over the Intel `i915` eDP connector, which triggered a hardware modeset renegotiation (`DRM_MODE_ATOMIC_ALLOW_MODESET`) freezing the display pipeline for ~1.4s.
+  Setting `render:cm_auto_hdr = 0`, `render:send_content_type = false`, and locking the output to `cm = "srgb"` with `bitdepth = 10` eliminates all dynamic KMS modesetting calls, ensuring zero black screen blinking and seamless fullscreen transitions.
+
 
 
 

@@ -314,7 +314,7 @@ Item {
                 mode: m.resW + "x" + m.resH + "@" + m.rate,
                 scale: m.sysScale, transform: m.transform, placement: "0x0"
             };
-            let evalCmd = "timeout 3 hyprctl eval \"hl.monitor({output='" + m.name + "',mode='" + m.resW + "x" + m.resH + "@" + m.rate + "',position='0x0',scale='" + m.sysScale + "'" + (m.transform !== 0 ? ",transform=" + m.transform : "") + ",bitdepth=10})\"";
+            let evalCmd = "timeout 3 hyprctl eval \"hl.monitor({output='" + m.name + "',mode='" + m.resW + "x" + m.resH + "@" + m.rate + "',position='0x0',scale='" + m.sysScale + "'" + (m.transform !== 0 ? ",transform=" + m.transform : "") + ",bitdepth=10,cm='srgb'})\"";
             config.sh(config.monitorIntentWriteCommand(displayUpdates) + " && " + evalCmd + " && ~/.config/wallpaper/wallpaper.sh ensure --restart");
             Quickshell.execDetached(["notify-send", "-a", "Display", "-u", "low", "Applied", m.resW + "x" + m.resH]);
         } else {
