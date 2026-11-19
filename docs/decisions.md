@@ -594,15 +594,13 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 
 ---
 
-### ADR-095: Tactile Torn-Paper Desk Reminder Card (NotesCard) & Natural Quick-Add Inscription
+### ADR-095: Procedural Tactile Torn-Paper Desk Reminder Window Architecture
 - **Decision:**
-  1. Desktop paper notes widget (`NotesCard.qml`) operates natively on `WlrLayershell.layer: root.adding ? WlrLayer.Top : WlrLayer.Bottom` with `exclusionMode: ExclusionMode.Ignore` and input masking `mask: Region { item: paperSheet }`, resting directly on the wallpaper beneath all application windows while letting outside clicks pass freely through. When quick-add is engaged (`SUPER + SHIFT + I`), it dynamically elevates to `WlrLayer.Top` with `WlrKeyboardFocus.Exclusive` for keyboard entry, returning to `WlrLayer.Bottom` on submit or Escape.
-  2. Visual design utilizes an authentic cutout texture of stacked aged parchment papers with deckled/ragged edges and a forged iron nail driven into the top center (`paper_stack.png`), eliminating artificial rounded-rectangle borders, glass trays, verbose fantasy quotes, and decorative logos.
-  3. Interactive dragging is supported directly across the nail/header area (or via `Super + Drag`), and freeform resizing is supported via the bottom-right corner grip (`Qt.SizeFDiagCursor`), with geometry (`posX`, `posY`, `cardWidth`, `cardHeight`) atomically persisted to `${XDG_STATE_HOME:-$HOME/.local/state}/desktop/notes/geometry.json`.
-  4. Features include minimal category tabs (`TODAY`, `SOON`, `SOMEDAY`, `DONE`), a dedicated `Clear all` action on the `DONE` tab to wipe completed reminders, sub-goal progress counters (`2/5`), relative due dates (`in 3 days`, `today 6pm`), dynamic ink urgency color shifting, animated ink strikethroughs, desktop notifications via `notify-send -a "Reminders"`, and natural language quick-add parsing (`! task fri 6pm x5 // margin note`).
-  5. Reminders are atomically persisted to `~/.local/share/quickshell-notes/reminders.json` with automatic directory and file initialization on cold boot, strictly excluded from Git tracking.
-  6. Keybindings are unified: `SUPER + I` toggles visibility via QuickShell IPC (`notes.toggle()`), and `SUPER + SHIFT + I` opens quick-add (`notes.quickAdd()`).
-- **Rationale:** Merging the separate background desk note and overlay modal into a single dynamic-layer component eliminates redundant processes, memory duplication, and state sync bugs. Using an authentic raster paper texture with torn deckled edges delivers the tactile aesthetic requested without rigid boxy geometry. Fullscreen input masking paired with QML item-level dragging and resizing delivers 120 FPS hardware-accelerated positioning without layer-shell surface resize lag. Persistent storage in `$XDG_STATE_HOME` and `$XDG_DATA_HOME` guarantees user privacy and portable deployment across different machines.
+  1. Desktop paper notes widget (`NotesCard.qml`) operates as a true native Wayland application window (`FloatingWindow` with title `DeskNotes`) governed directly by Hyprland window rules (`float = true`, `pin = true`, `no_shadow = true`), enabling native compositor drag (`SUPER + Z`, `SUPER + mouse:272`) and resize (`SUPER + mouse:273`) with the user's existing keybindings.
+  2. Visual appearance is 100% procedurally generated in QML Canvas with deterministic PRNG seeds, rendering multiple stacked sheets askew (+1.8°, -1.5°), organic deckled/torn edges, aged parchment gradients, micro-fibers, and an authentic chiseled wrought-iron nail head with downward cast shadows. Blind image raster copying and rigid rounded-rectangle borders are eliminated.
+  3. Typography matches the authentic vintage paper aesthetic using installed fonts: `Cormorant Garamond` serif for tabs/titles, `Courier Prime` typewriter mono for tasks and counters, and `TeX Gyre Chorus` cursive script for margin notes. All unnecessary chatty preview texts, quotes, placeholders, and sentence instructions are stripped out.
+  4. Features include category tabs (`TODAY`, `SOON`, `SOMEDAY`, `DONE`), a dedicated `Clear all` completed tasks button in `DONE`, sub-goal progress counters (`2/5`), relative due dates, and animated ink strikethroughs. Reminders are saved to `~/.local/share/quickshell-notes/reminders.json`.
+- **Rationale:** Packaging the desk note as a native floating window gives users full compositor ergonomics: window movement and resizing integrate seamlessly with Hyprland's dispatchers and mouse binds (`SUPER + Z`, `SUPER + mouse:272/273`) without clunky in-widget cursor simulation. Procedural Canvas rendering delivers authentic torn paper without image stretching artifacts. Muted typography and eliminating chatter strings keeps the widget focused, tactile, and quiet.
 
 ---
 
@@ -620,4 +618,59 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
   2. In `dotfiles/hypr/scripts/quickshell/Main.qml`, attach a `Connections` listener to `Config.topBarPositionChanged` to invalidate layout cache and invoke `handleNativeScreenChange()` whenever the bar position toggles between top and side (`SUPER + ALT + Up/Down`).
   3. In `dotfiles/hypr/rules.lua`, reinstate the explicit translucency window rule for `pcmanfm-qt` (`opacity = "0.6"`).
 - **Rationale:** Fuzzel's default `--match-mode=fzf` performed non-contiguous character sequence matching over long descriptive strings. For short queries like `fire`, almost every smiley description containing `face`, `smile`, and `relief` matched `f-i-r-e` non-contiguously, burying the intended emoji. Exact substring matching ensures queries like `fire` rank `🔥` first. In QuickShell, widgets anchored relative to bar margins only updated coordinates on root window geometry changes; reacting dynamically to `topBarPositionChanged` ensures open widgets instantly relocate when the bar moves without requiring widget dismiss and re-open cycles. Reinstating `pcmanfm-qt`'s opacity rule restores the frosted glass aesthetic matching the system visual theme.
+
+---
+
+### ADR-098: Declarative PAM Realtime Audio Scheduling, Low-Latency MMAP, & Network Popup Auto-Connect
+- **Decision:**
+  1. In `modules/system/services.nix`, configure declarative `security.pam.loginLimits` granting the `@users` group `rtprio 95`, `memlock unlimited`, and `nice -19`.
+  2. In `modules/home/audio.nix`, remove `api.alsa.disable-mmap = true` so ALSA nodes operate with zero-copy direct memory access; lower `default.clock.min-quantum` from 512 to 128 (with bounds `128..2048` and default `1024`).
+  3. In `dotfiles/hypr/scripts/quickshell/network/NetworkPopup.qml`, trigger instant rescans upon `Tab` key cycling or widget opening (`triggerScanAndAutoConnect()`), and immediately auto-connect to the first visible saved Wi-Fi SSID or paired Bluetooth device when in a disconnected state.
+  4. Standardize peripheral notifications to display device names (`notify-send -a "Wi-Fi" "Connected" "<SSID>"` and `notify-send -a "Bluetooth" "Connected" "<Name>"`).
+- **Rationale:** PipeWire realtime scheduling requires user-level PAM limits to prevent xruns during heavy compilation or GPU rendering loads. Disabling ALSA mmap introduced superfluous memory copies; enabling zero-copy MMAP and bounding min-quantum down to 128 samples reduces audio input-to-output roundtrip latency without increasing dropouts. Rescanning upon widget opening and instant auto-connection resolves user friction when managing multiple Bluetooth headsets or switching between Wi-Fi access points.
+
+---
+
+### ADR-099: Special Workspace Ribbon Continuity & Keybinds Live Reflection Subsystem
+- **Decision:**
+  1. In `dotfiles/hypr/scrolling.lua`, track active special workspaces via `hl.on("workspace.special_active")` and window workspace metadata (`w.workspace.name:find("^special:")`). Allow scrolling layout ribbon commands (`move -col`, `move +col`, `colresize`) to operate unhindered inside special workspaces while exempting special workspaces from standard coordinate normalization (`sync_workspace_layout`), preserving Hyprland's native centered insets. Ensure fullscreen detection is isolated per-workspace so background fullscreen surfaces do not lock scrolling inside special workspaces.
+  2. Built the Keybindings Cheatsheet widget (`KeybindsPopup.qml`) governed by live state generation (`update_binds.sh`). `hyprctl binds -j` is queried and written atomically (`flock` + `jq` + `mv -f`) to `${XDG_STATE_HOME:-$HOME/.local/state}/desktop/keybinds/binds.json` with categorized badges and live filter search, updating automatically on compositor startup, reload (`SUPER + R`), or widget load. Bound globally to `SUPER + SHIFT + K` and `SUPER + /`.
+- **Rationale:** In Hyprland Lua, special workspaces have `workspace.id == nil` and string names (`special:magic`). Checking `workspace.id` caused special workspace windows to be dropped from window lists, and treating centered special insets as void left margins permanently blocked ribbon navigation. The live keybinds widget provides instant discoverability without manual documentation maintenance, staying 100% in sync with actual Hyprland key bindings at all times.
+- **Decision:**
+  1. In `modules/system/services.nix`, configure declarative `security.pam.loginLimits` granting the `@users` group `rtprio 95`, `memlock unlimited`, and `nice -19`.
+  2. In `modules/home/audio.nix`, remove `api.alsa.disable-mmap = true` so ALSA nodes operate with zero-copy direct memory access; lower `default.clock.min-quantum` from 512 to 128 (with bounds `128..2048` and default `1024`).
+  3. In `dotfiles/hypr/scripts/quickshell/network/NetworkPopup.qml`, trigger instant rescans upon `Tab` key cycling or widget opening (`triggerScanAndAutoConnect()`), and immediately auto-connect to the first visible saved Wi-Fi SSID or paired Bluetooth device when in a disconnected state.
+  4. Standardize peripheral notifications to display device names (`notify-send -a "Wi-Fi" "Connected" "<SSID>"` and `notify-send -a "Bluetooth" "Connected" "<Name>"`).
+- **Rationale:** PipeWire and WirePlumber suffered frequent buffer underruns (`graph xrun not-triggered`) and stuttering under GPU/CPU load because systemd session limits blocked `RLIMIT_RTPRIO` (`mod.rt: setrlimit() failed: Operation not permitted`), forcing audio processing threads to run at CFS user priority. Enabling PAM `rtprio 95` and unlimited `memlock` gives PipeWire genuine RTKit real-time scheduling. Removing `disable-mmap` allows direct DMA transfer to the Intel SOF audio DSP without intermediate kernel copying. In QuickShell, cycling modes via `Tab` previously only switched visual variables; triggering active rescans and auto-connecting to paired devices delivers a seamless desktop experience without resident polling daemons.
+
+---
+
+### ADR-099: Single-Instance QuickShell Lifecycle, Lock File Descriptor Leak Elimination & In-Process IPC Reload Hierarchy
+- **Decision:**
+  1. Launch QuickShell directly via `qs_manager.sh` without a persistent `flock` parent wrapper process. Explicitly close lock file descriptors (`9>&-`) upon spawning to prevent lock descriptor leaks into child follower processes (`playerctl`, `cava`).
+  2. Record the exact binary process ID directly to `quickshell-shell.pid`, eliminating proxy PID mismatches between management wrappers and the actual Qt6 engine.
+  3. Structure `qs_manager.sh reload` with an in-process native D-Bus IPC reload hierarchy (`quickshell ipc -p Shell.qml call main forceReload`), keeping Wayland display sockets intact and eliminating process destruction, duplicate bar layer surface registration, and visual geometry snaps.
+  4. Out-of-process teardown (`stop_shell`) uses graceful `SIGTERM` followed by bounded process wait and fallback `SIGKILL`, immediately executing an unconditional orphan sweep of follower processes (`playerctl -a --follow`, `cava`), preventing zombie lock retention and duplicate instances across compositor restarts.
+- **Rationale:** Wrapping QuickShell under `flock` kept a resident wrapper process alive whose command line matched `quickshell`, creating the appearance of duplicate running processes in system monitors. Because the kernel lock file descriptor was inherited by QuickShell and its child processes, terminating QuickShell orphaned follower processes that kept the lock descriptor open, causing new QuickShell instances to deadlock on startup. Direct process execution, closed file descriptors, true PID tracking, and in-process IPC reloads provide a bulletproof, bloat-free single-instance desktop shell.
+
+---
+
+### ADR-100: Native Socket IPC Active Window Query & FocusTime Daemon Session Resiliency
+- **Decision:**
+  1. In `dotfiles/hypr/scripts/quickshell/focustime/rust/src/daemon.rs`, query active window state directly via Hyprland's native Unix domain socket (`b"j/activewindow"` sent to `.socket.sock`), eliminating all external `hyprctl` fork/exec subprocesses and external timeout utilities.
+  2. Implement authoritative Hyprland instance resolution (`resolve_hypr_instance`) that reads `$HYPRLAND_INSTANCE_SIGNATURE`, inspects active sessions via `/run/user/<uid>/hypr/*/hyprland.lock`, and selects the latest active Wayland socket. This guarantees full operational resilience when running under systemd user services (`focustime-daemon.service`) where compositor environment variables may not be inherited.
+  3. Propagate `HYPRLAND_INSTANCE_SIGNATURE` synchronously to systemd user and D-Bus activation environments during compositor boot in `dotfiles/hypr/startup.lua`.
+  4. Exclude bogus `Unknown` fallback records from time accounting by defaulting unmapped focus to `Desktop` and purging orphaned historical `Unknown` entries from `focustime.db`.
+- **Rationale:** Spawning `timeout 3 hyprctl activewindow -j` from a systemd user unit lacked `HYPRLAND_INSTANCE_SIGNATURE`, causing `hyprctl` to print an error message to stdout that broke JSON deserialization and caused the daemon to attribute 93.7% of all active user screen time to `Unknown` while reporting 0m for today's app time. Direct native Unix socket communication is zero-fork, sub-millisecond, robust against missing environment signatures, and eliminates process bloat.
+
+---
+
+### ADR-101: Native 10-Bit Color Depth for Wide Color Gamut & Dwindle Isolation for Special Workspaces
+- **Decision:**
+  1. In `dotfiles/hypr/hyprland.lua`, `dotfiles/hypr/scripts/refresh_monitor.sh`, `rotate_display.sh`, and QuickShell monitor managers (`Config.qml`, `MonitorPopup.qml`), configure the internal Samsung OLED panel (`eDP-1`) with explicit `bitdepth = 10`, running the display natively in `XRGB2101010` (10-bit color mode).
+  2. In `dotfiles/hypr/rules.lua`, configure special workspaces (`special:magic`, `special:music`, `special:silent`) with `hl.workspace_rule({ workspace = ..., layout = "dwindle" })`. In `dotfiles/hypr/scrolling.lua`, update `is_scrolling_layout` to return `false` for special workspaces.
+  3. In `dotfiles/hypr/keybinds.lua`, bind Keybindings Cheatsheet widget strictly to `SUPER + /` (`SUPER + slash`), removing the redundant secondary binding `SUPER + SHIFT + K`.
+- **Rationale:** The Vivobook OLED panel hardware supports BT2020 and HDR. When running in default 8-bit mode (`XRGB8888`), fullscreen video players and browsers requesting wide color gamut triggered DRM modeset renegotiation, causing the display to blink black for seconds, fail format negotiation, and emit `⚠ Monitor eDP-1: wide color gamut is enabled but the display is not in 10-bit mode`. Running the display natively in 10-bit mode (`XRGB2101010`) satisfies wide color gamut invariants without modeset renegotiation. Special workspaces act as drop-down scratchpads where dynamic binary-tree tiling (Dwindle) provides intuitive window splitting without continuous ribbon navigation. Enforcing a single shortcut `SUPER + /` adheres to strict keybind minimalism.
+
+
 

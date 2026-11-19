@@ -31,29 +31,18 @@ TARGET="${2:-}"
 SUBTARGET="${3:-}"
 
 # -----------------------------------------------------------------------------
-# ORPHAN REAPER: SIGKILLing quickshell (below) orphans its stateless
-# follower processes (PPID 1) because QML onDestruction never runs.
-# Fresh instances respawn everything, so reaping ONLY PPID-1 strays is
-# always safe — live children (PPID=quickshell) are never touched.
-# Patterns are exact full-command matches: never bare names (a bare
-# "wl-paste" or "playerctl" pattern would hit clipboard owners / daemons).
+# ORPHAN REAPER: Clean up stateless follower processes spawned by QuickShell.
 # -----------------------------------------------------------------------------
 reap_qs_orphans() {
-    local pid ppid
-    for pid in $(pgrep -f "playerctl -a --follow" 2>/dev/null || true) $(pgrep -f "cava -p .*cava_topbar.conf" 2>/dev/null || true) $(pgrep -f "udevadm monitor --subsystem-match" 2>/dev/null || true); do
-        [ -n "$pid" ] || continue
-        ppid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ' || true)
-        if [ "$ppid" = "1" ]; then
-            kill -9 "$pid" 2>/dev/null || true
-        fi
-    done
+    pkill -9 -f "playerctl -a --follow" 2>/dev/null || true
+    pkill -9 -f "cava -p .*cava_topbar.conf" 2>/dev/null || true
+    pkill -9 -f "udevadm monitor --subsystem-match" 2>/dev/null || true
 }
 
 QS_LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/desktop/quickshell"
 QS_LOG_FILE="$QS_LOG_DIR/quickshell.log"
 QS_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 QS_INSTANCE_LOCK="$QS_RUNTIME_DIR/quickshell-shell.lock"
-QS_PROCESS_LOCK="$QS_RUNTIME_DIR/quickshell-shell.process.lock"
 QS_PID_FILE="$QS_RUNTIME_DIR/quickshell-shell.pid"
 
 qs_ipc() {
@@ -63,10 +52,13 @@ qs_ipc() {
 shell_is_running() {
     local pid
     if [ -r "$QS_PID_FILE" ]; then
-        read -r pid < "$QS_PID_FILE"
-        if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null \
-            && ps -o args= -p "$pid" 2>/dev/null | grep -Fq -- "$SHELL_QML_PATH"; then
-            return 0
+        read -r pid < "$QS_PID_FILE" 2>/dev/null || true
+        if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+            local cmd
+            cmd=$(ps -o args= -p "$pid" 2>/dev/null || true)
+            if echo "$cmd" | grep -Fq -- "$SHELL_QML_PATH"; then
+                return 0
+            fi
         fi
     fi
     pgrep -f -- "$SHELL_QML_PATH" >/dev/null 2>&1
@@ -74,17 +66,31 @@ shell_is_running() {
 
 start_shell() {
     mkdir -p "$QS_LOG_DIR"
-    # The operation lock serializes commands; this second lock is inherited
-    # by QuickShell and held for its lifetime. A replacement waits on the
-    # kernel lock until a killed process has fully exited, preventing overlap
-    # without sleep/poll loops.
-    nohup flock -x "$QS_PROCESS_LOCK" "$QS_BIN" -p "$SHELL_QML_PATH" > "$QS_LOG_FILE" 2>&1 </dev/null 9>&- &
-    printf '%s\n' "$!" > "$QS_PID_FILE.tmp"
+    # Launch QuickShell directly without a lingering flock wrapper.
+    # Close lock file descriptors (9>&-) so child processes never inherit them.
+    nohup "$QS_BIN" -p "$SHELL_QML_PATH" > "$QS_LOG_FILE" 2>&1 </dev/null 9>&- &
+    local qs_pid=$!
+    printf '%s\n' "$qs_pid" > "$QS_PID_FILE.tmp"
     mv -f "$QS_PID_FILE.tmp" "$QS_PID_FILE"
-    disown || true
+    disown "$qs_pid" 2>/dev/null || true
 }
 
 stop_shell() {
+    local pid
+    if [ -r "$QS_PID_FILE" ]; then
+        read -r pid < "$QS_PID_FILE" 2>/dev/null || true
+        if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+            kill -15 "$pid" 2>/dev/null || true
+            local i
+            for (( i=0; i<10; i++ )); do
+                kill -0 "$pid" 2>/dev/null || break
+                read -t 0.05 -N 0 2>/dev/null || true
+            done
+            if kill -0 "$pid" 2>/dev/null; then
+                kill -9 "$pid" 2>/dev/null || true
+            fi
+        fi
+    fi
     pkill -9 -f -- "$SHELL_QML_PATH" 2>/dev/null || true
     rm -f "$QS_PID_FILE"
     reap_qs_orphans
@@ -95,6 +101,9 @@ if [[ "$ACTION" == "start" || "$ACTION" == "reload" || ( "$ACTION" == "toggle" &
     flock -w 10 9 || { echo "qs_manager.sh: shell-operation lock timed out" >&2; exit 1; }
 
     if [[ "$ACTION" == "reload" ]]; then
+        if shell_is_running && qs_ipc -p "$SHELL_QML_PATH" call main forceReload >/dev/null 2>&1; then
+            exit 0
+        fi
         stop_shell
         start_shell
     elif [[ "$ACTION" == "start" ]]; then

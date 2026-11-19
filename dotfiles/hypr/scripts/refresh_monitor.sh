@@ -100,7 +100,7 @@ if [ "$same_resolution" -ne 1 ] || [ "$same_rate" -ne 1 ]; then
     lua_output="$(lua_quote "$output_name")"
     lua_mode="$(lua_quote "$target_mode")"
     lua_position="$(lua_quote "${current_x}x${current_y}")"
-    timeout 3 "$hyprctl_bin" eval "hl.monitor({output=$lua_output, mode=$lua_mode, position=$lua_position, scale=$saved_scale, transform=$saved_transform})"
+    timeout 3 "$hyprctl_bin" eval "hl.monitor({output=$lua_output, mode=$lua_mode, position=$lua_position, scale=$saved_scale, transform=$saved_transform, bitdepth=10})"
 fi
 
 # Power policy owns refresh only; serialize the merge so monitor UI changes to

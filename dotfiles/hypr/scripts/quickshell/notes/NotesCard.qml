@@ -1,25 +1,16 @@
-// NotesCard.qml  --  tactile torn-paper reminder desk card for Quickshell (Hyprland)
+// NotesCard.qml  --  tactile torn-paper reminder desk window for Quickshell (Hyprland)
 //
 // Drop this file next to your Shell.qml and add `NotesCard {}` to it.
 //
 //   qs ipc call notes toggle            show / hide
-//   qs ipc call notes quickAdd          open + focus the input (bind this to a key)
-//   qs ipc call notes add "aws course fri 6pm x5 // module 3"
-//   qs ipc call notes clearDone         clear all completed tasks
-//
-// Quick-add syntax (all parts optional):
-//   !            pin it                      "! pay rent tomorrow 9am"
-//   today / tomorrow / fri / tonight          day
-//   6pm / 18:30 / at 6:30pm                   time
-//   in 3 days / in 2h / in 30m                relative
-//   x5                                        counter, shows 0/5 and fills as you click it
-//   // text                                   margin note under the title
+//   qs ipc call notes quickAdd          open and focus input
+//   qs ipc call notes add "task fri 6pm x5 // notes"
+//   qs ipc call notes clearDone         clear completed tasks
 
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import ".."
 
 Scope {
@@ -27,28 +18,21 @@ Scope {
 
     Theme { id: theme }
 
-    // ───────────────────────── public settings ─────────────────────────
     property bool   shown: true
-    property real   cardWidth: 500
-    property real   cardHeight: 400
-    property real   posX: -1
-    property real   posY: -1
+    property real   cardWidth: 420
+    property real   cardHeight: 500
 
-    property string layerNamespace: "qs-notes"
     property string storagePath: Quickshell.env("HOME") + "/.local/share/quickshell-notes/reminders.json"
-    property string geomPath: {
-        var xdg = Quickshell.env("XDG_STATE_HOME");
-        return (xdg && xdg.length > 0 ? xdg : Quickshell.env("HOME") + "/.local/state") + "/desktop/notes/geometry.json";
-    }
 
-    // Palette: deep plum-black ink and wine red accents
-    property color ink:        "#2a0e1c"
+    // Palette: warm parchment, deep plum-black ink, wine red accents
+    property color ink:        "#2c121e"
     property color wine:       "#8c2452"
     property color accent:     theme.primary ? theme.primary : "#f06fb4"
 
+    // Fonts: Installed book serif, typewriter mono, and cursive calligraphy
+    property string serifFont: "Cormorant Garamond, DejaVu Serif, serif"
     property string monoFont:  "Courier Prime, JetBrainsMono Nerd Font, monospace"
-    property string serifFont: "Cormorant, Cormorant Garamond, Libre Baskerville, Noto Serif, serif"
-    property string handFont:  "Caveat, Kalam, cursive"
+    property string handFont:  "TeX Gyre Chorus, cursive"
 
     // ───────────────────────── internal state ─────────────────────────
     property var    items: []
@@ -56,7 +40,6 @@ Scope {
     property real   now: Date.now()
     property string dayKey: new Date().toDateString()
     property bool   ready: false
-    property bool   adding: false
 
     property var shownItems: listFor(items, tab, dayKey)
     property var counts: countsFor(items, dayKey)
@@ -110,17 +93,17 @@ Scope {
         var d = new Date(ms);
         if (ms < nowMs) {
             var mins = Math.floor((nowMs - ms) / 60000);
-            if (mins < 1) return "due now";
-            if (mins < 60) return mins + "m overdue";
-            if (mins < 1440) return Math.floor(mins / 60) + "h overdue";
-            return Math.floor(mins / 1440) + "d overdue";
+            if (mins < 1) return "now";
+            if (mins < 60) return mins + "m";
+            if (mins < 1440) return Math.floor(mins / 60) + "h";
+            return Math.floor(mins / 1440) + "d";
         }
         var t = Qt.formatTime(d, "h:mm ap");
         var diff = Math.round((startOfDay(d) - startOfDay(nowMs)) / 86400000);
-        if (diff === 0) return "today " + t;
-        if (diff === 1) return "tomorrow " + t;
+        if (diff === 0) return t;
+        if (diff === 1) return "tmrw " + t;
         if (diff < 7) return Qt.formatDate(d, "ddd") + " " + t;
-        return Qt.formatDate(d, "d MMM") + " " + t;
+        return Qt.formatDate(d, "d MMM");
     }
 
     // ───────────────────────── quick-add parser ─────────────────────────
@@ -141,7 +124,6 @@ Scope {
         m = s.match(/\sx(\d+)(?=\s)/i);
         if (m) { res.total = Math.min(99, parseInt(m[1], 10)); s = s.replace(m[0], ""); }
 
-        // "in 3 days", "in 2h", "in 30 min"
         m = s.match(/\sin\s+(\d+)\s*(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w)(?=\s)/i);
         if (m) {
             var n = parseInt(m[1], 10);
@@ -153,7 +135,6 @@ Scope {
             return res;
         }
 
-        // time of day
         var hh = -1, mi = 0;
         m = s.match(/\s(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?=\s)/i);
         if (m) {
@@ -170,7 +151,6 @@ Scope {
             }
         }
 
-        // day
         var day = new Date();
         day.setHours(0, 0, 0, 0);
         var hadDay = false, isToday = false;
@@ -201,18 +181,6 @@ Scope {
 
         res.title = tidy(s);
         return res;
-    }
-
-    function previewText(s) {
-        if (s.trim() === "")
-            return "e.g. call mom tomorrow 6pm   ·   x3 counter   ·   ! pin   ·   // note";
-        var p = parseQuick(s);
-        if (!p.title) return "…";
-        var out = p.title;
-        if (p.due) out += "  ·  " + dueText(p.due, Date.now());
-        if (p.total) out += "  ·  0/" + p.total;
-        if (p.pinned) out += "  ·  pinned";
-        return out;
     }
 
     // ───────────────────────── data operations ─────────────────────────
@@ -273,17 +241,6 @@ Scope {
         commit(filtered);
     }
 
-    function saveGeometry() {
-        if (!ready) return;
-        var data = {
-            x: paperSheet.x,
-            y: paperSheet.y,
-            width: paperSheet.width,
-            height: paperSheet.height
-        };
-        geomStore.setText(JSON.stringify(data));
-    }
-
     function checkDue() {
         if (!ready) return;
         var a = clone(items), changed = false, t = Date.now();
@@ -302,7 +259,7 @@ Scope {
     // ───────────────────────── storage plumbing ─────────────────────────
     Process {
         id: mkdir
-        command: ["bash", "-c", "mkdir -p \"$(dirname \"" + root.storagePath + "\")\" \"$(dirname \"" + root.geomPath + "\")\" && [ -f \"" + root.storagePath + "\" ] || echo '[]' > \"" + root.storagePath + "\"; [ -f \"" + root.geomPath + "\" ] || echo '{}' > \"" + root.geomPath + "\""]
+        command: ["bash", "-c", "mkdir -p \"$(dirname \"" + root.storagePath + "\")\" && [ -f \"" + root.storagePath + "\" ] || echo '[]' > \"" + root.storagePath + "\""]
         running: true
         onExited: root.ready = true
     }
@@ -315,22 +272,6 @@ Scope {
             try {
                 var a = JSON.parse(text());
                 if (Array.isArray(a)) root.items = a;
-            } catch (e) {}
-        }
-        onLoadFailed: error => {}
-    }
-
-    FileView {
-        id: geomStore
-        path: root.ready ? root.geomPath : ""
-        watchChanges: false
-        onLoaded: {
-            try {
-                var g = JSON.parse(text());
-                if (g.x !== undefined && g.x >= 0) root.posX = g.x;
-                if (g.y !== undefined && g.y >= 0) root.posY = g.y;
-                if (g.width !== undefined && g.width >= 360) root.cardWidth = g.width;
-                if (g.height !== undefined && g.height >= 280) root.cardHeight = g.height;
             } catch (e) {}
         }
         onLoadFailed: error => {}
@@ -351,150 +292,227 @@ Scope {
 
     IpcHandler {
         target: "notes"
-        function toggle(): void { root.shown = !root.shown; if (!root.shown) root.adding = false; }
+        function toggle(): void { root.shown = !root.shown; }
         function show(): void { root.shown = true; }
-        function hide(): void { root.shown = false; root.adding = false; }
-        function quickAdd(): void { root.shown = true; root.adding = true; }
+        function hide(): void { root.shown = false; }
+        function quickAdd(): void {
+            root.shown = true;
+            inputLine.forceActiveFocus();
+        }
         function add(text: string): void { root.addQuick(text); }
         function clearDone(): void { root.clearDone(); }
     }
 
-    // ───────────────────────── fullscreen layer-shell host ─────────────────────────
-    PanelWindow {
+    // ───────────────────────── Native Wayland Application Window ─────────────────────────
+    FloatingWindow {
         id: win
-        visible: root.shown || paperSheet.opacity > 0.01
+        title: "DeskNotes"
+        visible: root.shown
         color: "transparent"
-        exclusionMode: ExclusionMode.Ignore
+        implicitWidth: root.cardWidth
+        implicitHeight: root.cardHeight
 
-        anchors {
-            top: true
-            bottom: true
-            left: true
-            right: true
-        }
-
-        // Only clicks inside paperSheet are captured; outside clicks pass straight to desktop
-        mask: Region { item: paperSheet }
-
-        WlrLayershell.namespace: root.layerNamespace
-        WlrLayershell.layer: root.adding ? WlrLayer.Top : WlrLayer.Bottom
-        WlrLayershell.keyboardFocus: root.adding ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-
-        readonly property real barClearanceLeft: (Config.topBarPosition === "left" && Config.topBarVisible) ? 58 : 18
-        readonly property real barClearanceTop: (Config.topBarPosition !== "left" && Config.topBarVisible) ? 58 : 18
-        readonly property real maxX: Math.max(barClearanceLeft, win.width - paperSheet.width - 18)
-        readonly property real maxY: Math.max(barClearanceTop, win.height - paperSheet.height - 18)
-        readonly property real defaultX: Math.max(barClearanceLeft, win.width - root.cardWidth - 40)
-        readonly property real defaultY: Math.max(barClearanceTop, 80)
-
-        // ───────────────────────── Pinned Authentic Torn-Paper Desk Sheet ─────────────────────────
         Item {
-            id: paperSheet
-            x: (root.posX >= 0 && root.posX <= win.maxX) ? Math.max(win.barClearanceLeft, root.posX) : win.defaultX
-            y: (root.posY >= 0 && root.posY <= win.maxY) ? Math.max(win.barClearanceTop, root.posY) : win.defaultY
-            width: root.cardWidth
-            height: root.cardHeight
+            anchors.fill: parent
 
-            opacity: root.shown ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: Motion.fadeMs } }
-
-            // Authentic torn-paper texture with stacked deckled pages and iron nail
-            Image {
-                id: paperBg
+            // Procedurally rendered aged parchment stack with wrought iron nail
+            Canvas {
+                id: paperCanvas
                 anchors.fill: parent
-                source: Qt.resolvedUrl("paper_stack.png")
-                fillMode: Image.Stretch
-                smooth: true
-                mipmap: true
-            }
+                Component.onCompleted: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
 
-            // Top Drag Handle across nail and upper deckled region
-            MouseArea {
-                id: dragHeader
-                anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
+                function drawDeckledPath(ctx, x, y, w, h, seed) {
+                    var s = seed;
+                    function rnd() {
+                        s = (s * 16807) % 2147483647;
+                        return (s / 2147483647) - 0.5;
+                    }
+                    var step = 8;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+
+                    // Top
+                    for (var px = x + step; px < x + w - step; px += step) {
+                        ctx.lineTo(px, y + rnd() * 2.8);
+                    }
+                    ctx.lineTo(x + w, y);
+
+                    // Right
+                    for (var py = y + step; py < y + h - step; py += step) {
+                        ctx.lineTo(x + w + rnd() * 2.8, py);
+                    }
+                    ctx.lineTo(x + w, y + h);
+
+                    // Bottom
+                    for (px = x + w - step; px > x + step; px -= step) {
+                        ctx.lineTo(px, y + h + rnd() * 3.2);
+                    }
+                    ctx.lineTo(x, y + h);
+
+                    // Left
+                    for (py = y + h - step; py > y + step; py -= step) {
+                        ctx.lineTo(x + rnd() * 2.8, py);
+                    }
+                    ctx.closePath();
                 }
-                height: parent.height * 0.28
-                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                drag.target: paperSheet
-                drag.minimumX: win.barClearanceLeft
-                drag.maximumX: win.maxX
-                drag.minimumY: win.barClearanceTop
-                drag.maximumY: win.maxY
 
-                onReleased: {
-                    root.posX = paperSheet.x;
-                    root.posY = paperSheet.y;
-                    root.saveGeometry();
-                }
-            }
+                onPaint: {
+                    var ctx = getContext("2d");
+                    var w = width, h = height;
+                    ctx.reset();
 
-            // Bottom-Right Corner Resize Grip
-            Item {
-                id: resizeCorner
-                anchors.bottom: parent.bottom
-                anchors.right: parent.right
-                width: 32
-                height: 32
-                z: 60
+                    var pad = 12;
+                    var sw = w - pad * 2;
+                    var sh = h - pad * 2;
 
-                MouseArea {
-                    id: resizeArea
-                    anchors.fill: parent
-                    cursorShape: Qt.SizeFDiagCursor
-                    property real startX: 0
-                    property real startY: 0
-                    property real startW: 0
-                    property real startH: 0
+                    // ── Stacked sheet 2 (bottom-most, askew +1.8°) ──
+                    ctx.save();
+                    ctx.translate(w / 2, h / 2);
+                    ctx.rotate(1.8 * Math.PI / 180);
+                    ctx.translate(-w / 2, -h / 2);
 
-                    onPressed: function(mouse) {
-                        startX = mouse.x;
-                        startY = mouse.y;
-                        startW = paperSheet.width;
-                        startH = paperSheet.height;
+                    drawDeckledPath(ctx, pad + 4, pad + 6, sw, sh, 102);
+                    ctx.fillStyle = "#cbb299";
+                    ctx.fill();
+                    ctx.strokeStyle = "rgba(120, 80, 50, 0.25)";
+                    ctx.lineWidth = 0.8;
+                    ctx.stroke();
+                    ctx.restore();
+
+                    // ── Stacked sheet 1 (middle, askew -1.5°) ──
+                    ctx.save();
+                    ctx.translate(w / 2, h / 2);
+                    ctx.rotate(-1.5 * Math.PI / 180);
+                    ctx.translate(-w / 2, -h / 2);
+
+                    drawDeckledPath(ctx, pad - 3, pad + 3, sw, sh, 204);
+                    ctx.fillStyle = "#dec4a8";
+                    ctx.fill();
+                    ctx.strokeStyle = "rgba(120, 80, 50, 0.22)";
+                    ctx.lineWidth = 0.8;
+                    ctx.stroke();
+                    ctx.restore();
+
+                    // ── Main top parchment sheet ──
+                    ctx.save();
+                    ctx.translate(w / 2, h / 2);
+                    ctx.rotate(-0.5 * Math.PI / 180);
+                    ctx.translate(-w / 2, -h / 2);
+
+                    // Drop shadow onto underlying sheets
+                    ctx.shadowColor = "rgba(40, 20, 15, 0.26)";
+                    ctx.shadowBlur = 10;
+                    ctx.shadowOffsetX = 2;
+                    ctx.shadowOffsetY = 4;
+
+                    drawDeckledPath(ctx, pad, pad, sw, sh, 308);
+                    ctx.shadowColor = "transparent";
+
+                    // Base warm parchment gradient
+                    var g = ctx.createLinearGradient(pad, pad, pad + sw, pad + sh);
+                    g.addColorStop(0, "#f8eedb");
+                    g.addColorStop(0.5, "#f1e2c8");
+                    g.addColorStop(1, "#e6d1b6");
+                    ctx.fillStyle = g;
+                    ctx.fill();
+
+                    // Faint age vignette along the torn borders
+                    if (sw > 50 && sh > 50) {
+                        var cx = pad + sw / 2;
+                        var cy = pad + sh / 2;
+                        var r0 = Math.max(1, Math.min(sw, sh) * 0.32);
+                        var r1 = Math.max(r0 + 1, Math.max(sw, sh) * 0.72);
+                        var vg = ctx.createRadialGradient(cx, cy, r0, cx, cy, r1);
+                        vg.addColorStop(0, "rgba(0,0,0,0)");
+                        vg.addColorStop(1, "rgba(110, 65, 35, 0.18)");
+                        ctx.fillStyle = vg;
+                        ctx.fill();
                     }
 
-                    onPositionChanged: function(mouse) {
-                        if (pressed) {
-                            var newW = Math.max(380, Math.min(win.width - paperSheet.x - 20, startW + (mouse.x - startX)));
-                            var newH = Math.max(300, Math.min(win.height - paperSheet.y - 20, startH + (mouse.y - startY)));
-                            paperSheet.width = newW;
-                            paperSheet.height = newH;
-                        }
+                    // Micro fibers
+                    var s = 777;
+                    function rndF() { s = (s * 16807) % 2147483647; return (s / 2147483647); }
+                    ctx.lineWidth = 0.5;
+                    for (var i = 0; i < 70; i++) {
+                        var fx = pad + 15 + rndF() * (sw - 30);
+                        var fy = pad + 15 + rndF() * (sh - 30);
+                        var fa = rndF() * Math.PI * 2;
+                        var flen = 4 + rndF() * 8;
+                        ctx.strokeStyle = rndF() > 0.5 ? "rgba(90, 50, 25, 0.05)" : "rgba(255, 255, 255, 0.12)";
+                        ctx.beginPath();
+                        ctx.moveTo(fx, fy);
+                        ctx.lineTo(fx + Math.cos(fa) * flen, fy + Math.sin(fa) * flen);
+                        ctx.stroke();
                     }
 
-                    onReleased: {
-                        root.cardWidth = paperSheet.width;
-                        root.cardHeight = paperSheet.height;
-                        root.saveGeometry();
-                    }
+                    // Delicate deckled outline
+                    ctx.strokeStyle = "rgba(100, 55, 30, 0.30)";
+                    ctx.lineWidth = 0.8;
+                    ctx.stroke();
+
+                    // ── Authentic Forged Iron Nail (Top Center) ──
+                    var nx = pad + sw / 2;
+                    var ny = pad + 18;
+
+                    // Puncture depression
+                    ctx.fillStyle = "rgba(40, 20, 10, 0.30)";
+                    ctx.beginPath();
+                    ctx.ellipse(nx, ny + 1, 9, 8, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Downward-right directional shadow
+                    ctx.fillStyle = "rgba(30, 15, 8, 0.38)";
+                    ctx.beginPath();
+                    ctx.ellipse(nx + 3, ny + 5, 8, 7, 0.2, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Chiseled iron nail head
+                    ctx.fillStyle = "#261512";
+                    ctx.beginPath();
+                    ctx.ellipse(nx, ny, 7.5, 7.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = "#3e241e";
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+
+                    // Inner facet
+                    ctx.fillStyle = "#381f19";
+                    ctx.beginPath();
+                    ctx.ellipse(nx - 0.5, ny - 0.5, 4.5, 4.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Specular highlight
+                    ctx.fillStyle = "rgba(180, 155, 145, 0.75)";
+                    ctx.beginPath();
+                    ctx.arc(nx - 2, ny - 2, 1.4, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
                 }
             }
 
-            // ───────────────────────── Writable Surface on Top Parchment Page ─────────────────────────
+            // ───────────────────────── Writable Surface ─────────────────────────
             Item {
                 id: contentArea
                 anchors {
-                    left: parent.left
-                    leftMargin: parent.width * 0.16
-                    right: parent.right
-                    rightMargin: parent.width * 0.14
-                    top: parent.top
-                    topMargin: parent.height * 0.28
-                    bottom: parent.bottom
-                    bottomMargin: parent.height * 0.10
+                    fill: parent
+                    topMargin: 46
+                    bottomMargin: 24
+                    leftMargin: 26
+                    rightMargin: 26
                 }
 
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: 8
 
-                    // Header Row: Category Tabs, Clear Done Action, and Close Button
+                    // Header: Category Tabs and Clear Done Action
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 8
 
                         Row {
                             spacing: 12
@@ -512,8 +530,8 @@ Scope {
                                         id: tabText
                                         anchors.centerIn: parent
                                         text: tabDeleg.modelData
-                                        font.family: root.monoFont
-                                        font.pixelSize: 11
+                                        font.family: root.serifFont
+                                        font.pixelSize: 13
                                         font.bold: tabDeleg.active
                                         font.letterSpacing: 1.1
                                         color: tabDeleg.active ? root.ink : root.fade(root.ink, 0.45)
@@ -558,29 +576,13 @@ Scope {
                                 onClicked: root.clearDone()
                             }
                         }
-
-                        // Close Button (✕)
-                        Text {
-                            text: "✕"
-                            font.pixelSize: 12
-                            color: closeArea.containsMouse ? root.wine : root.fade(root.ink, 0.45)
-
-                            MouseArea {
-                                id: closeArea
-                                anchors.fill: parent
-                                anchors.margins: -4
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.shown = false
-                            }
-                        }
                     }
 
-                    // Delicate ink divider
+                    // Delicate ink line
                     Rectangle {
                         Layout.fillWidth: true
                         height: 1
-                        color: root.fade(root.ink, 0.22)
+                        color: root.fade(root.ink, 0.18)
                     }
 
                     // Task List
@@ -604,12 +606,12 @@ Scope {
                                 readonly property color tone: root.mix(root.ink, root.wine, root.urgency(it.due, root.now, it.done))
 
                                 width: ListView.view ? ListView.view.width : 0
-                                implicitHeight: rowLayout.implicitHeight + 14
+                                implicitHeight: rowLayout.implicitHeight + 12
                                 height: implicitHeight
 
                                 function finish() { striking = true; finishTimer.restart(); }
 
-                                Timer { id: finishTimer; interval: Motion.heroMs; onTriggered: root.setDone(row.it.id, true) }
+                                Timer { id: finishTimer; interval: 280; onTriggered: root.setDone(row.it.id, true) }
                                 HoverHandler { id: hh }
 
                                 RowLayout {
@@ -618,11 +620,11 @@ Scope {
                                         left: parent.left
                                         right: parent.right
                                         top: parent.top
-                                        topMargin: 6
+                                        topMargin: 4
                                     }
                                     spacing: 8
 
-                                    // Diamond checkbox marker
+                                    // Diamond checkbox
                                     Item {
                                         Layout.alignment: Qt.AlignTop
                                         Layout.preferredWidth: 16
@@ -637,7 +639,6 @@ Scope {
                                                    : (row.it.pinned ? row.tone : "transparent")
                                             border.width: 1.2
                                             border.color: row.tone
-                                            Behavior on scale { NumberAnimation { duration: Motion.fadeMs } }
                                         }
 
                                         MouseArea {
@@ -649,7 +650,7 @@ Scope {
                                         }
                                     }
 
-                                    // Task Title & Note
+                                    // Task Title & Handwritten Margin Note
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 1
@@ -667,7 +668,6 @@ Scope {
                                                 font.pixelSize: 16
                                                 color: row.tone
                                                 opacity: (row.done || row.striking) ? 0.45 : 1
-                                                Behavior on opacity { NumberAnimation { duration: Motion.enterMs } }
                                             }
 
                                             // Animated ink strikethrough
@@ -681,7 +681,7 @@ Scope {
                                                 opacity: 0.75
                                                 width: (row.done || row.striking)
                                                        ? Math.min(titleText.contentWidth, titleText.width) + 4 : 0
-                                                Behavior on width { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
+                                                Behavior on width { NumberAnimation { duration: 220 } }
                                             }
                                         }
 
@@ -691,8 +691,8 @@ Scope {
                                             text: row.it.note ? row.it.note : ""
                                             wrapMode: Text.WordWrap
                                             font.family: root.handFont
-                                            font.pixelSize: 14
-                                            color: root.fade(root.ink, 0.65)
+                                            font.pixelSize: 15
+                                            color: root.fade(root.ink, 0.70)
                                         }
                                     }
 
@@ -735,7 +735,6 @@ Scope {
                                             font.pixelSize: 11
                                             opacity: hh.hovered ? 0.7 : 0.0
                                             color: delArea.containsMouse ? root.wine : root.fade(root.ink, 0.5)
-                                            Behavior on opacity { NumberAnimation { duration: Motion.fadeMs } }
 
                                             MouseArea {
                                                 id: delArea
@@ -749,97 +748,46 @@ Scope {
                                     }
                                 }
 
-                                // Soft divider line
+                                // Soft ink rule
                                 Rectangle {
                                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                                     height: 1
-                                    color: root.fade(root.ink, 0.12)
+                                    color: root.fade(root.ink, 0.10)
                                 }
                             }
-                        }
-
-                        // Clean Minimal Empty State
-                        Text {
-                            anchors.centerIn: parent
-                            visible: root.shownItems.length === 0
-                            text: root.tab === 3 ? "No completed reminders" : "No reminders"
-                            font.family: root.handFont
-                            font.pixelSize: 18
-                            color: root.fade(root.ink, 0.40)
                         }
                     }
 
-                    // "+ Add reminder" Row
+                    // Bottom Clean Input Line (Type and hit Enter)
                     Rectangle {
-                        id: addBand
                         Layout.fillWidth: true
-                        implicitHeight: root.adding ? 68 : 30
-                        Behavior on implicitHeight { NumberAnimation { duration: Motion.exitMs; easing.type: Motion.heroEasing } }
+                        implicitHeight: 28
                         radius: 2
-                        color: root.fade(root.ink, 0.06)
+                        color: root.fade(root.ink, 0.05)
                         border.width: 1
-                        border.color: root.fade(root.ink, 0.10)
-                        clip: true
+                        border.color: root.fade(root.ink, 0.12)
 
-                        Connections {
-                            target: root
-                            function onAddingChanged() { if (root.adding) inputField.forceActiveFocus(); }
-                        }
-
-                        Text {
-                            visible: !root.adding
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: 10
-                            text: "+  Add reminder"
-                            font.family: root.serifFont
-                            font.pixelSize: 14
-                            color: root.fade(root.ink, 0.55)
-                        }
-
-                        MouseArea {
+                        TextInput {
+                            id: inputLine
                             anchors.fill: parent
-                            enabled: !root.adding
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.adding = true
-                        }
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            font.family: root.monoFont
+                            font.pixelSize: 13
+                            color: root.ink
+                            selectionColor: root.accent
+                            selectedTextColor: root.ink
+                            clip: true
+                            cursorDelegate: Rectangle { width: 1.5; color: root.ink }
 
-                        Column {
-                            visible: root.adding
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            spacing: 6
-
-                            TextInput {
-                                id: inputField
-                                width: parent.width
-                                font.family: root.monoFont
-                                font.pixelSize: 13
-                                color: root.ink
-                                selectionColor: root.accent
-                                selectedTextColor: root.ink
-                                clip: true
-                                cursorDelegate: Rectangle { width: 2; color: root.ink }
-                                onAccepted: {
-                                    if (text.trim() === "") { root.adding = false; return; }
-                                    if (root.addQuick(text)) text = "";
-                                    root.adding = false;
-                                }
-                                Keys.onEscapePressed: { text = ""; root.adding = false; }
-                                Text {
-                                    visible: inputField.text === ""
-                                    text: "aws course fri 6pm x5 // notes"
-                                    font: inputField.font
-                                    color: root.fade(root.ink, 0.30)
+                            onAccepted: {
+                                if (text.trim() !== "") {
+                                    root.addQuick(text);
+                                    text = "";
                                 }
                             }
-
-                            Text {
-                                width: parent.width
-                                text: root.previewText(inputField.text)
-                                elide: Text.ElideRight
-                                font.family: root.handFont
-                                font.pixelSize: 14
-                                color: inputField.text === "" ? root.fade(root.ink, 0.40) : root.wine
+                            Keys.onEscapePressed: {
+                                text = "";
                             }
                         }
                     }

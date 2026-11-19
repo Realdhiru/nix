@@ -103,6 +103,17 @@ The desktop audio architecture routes all client audio through a unified virtual
 
 ---
 
+### Issue 7: PipeWire Realtime Buffer Underruns (xruns) and Audio Stutter Under Load
+* **Problem**: Playing audio while launching applications, compiling code, or switching workspaces caused brief audio dropouts, clicks, and micro-stutters. System journal showed `pw.node: graph xrun not-triggered` and `mod.rt: setrlimit() failed: Operation not permitted`.
+* **Root Cause**:
+  1. Although `security.rtkit.enable = true` was active, Linux PAM limits blocked `RLIMIT_RTPRIO` for user sessions. WirePlumber and PipeWire RT threads were denied realtime CFS scheduling priority and ran at standard unprivileged user priority.
+  2. In `modules/home/audio.nix`, `api.alsa.disable-mmap = true` forced ALSA to disable direct DMA ring buffer access and perform intermediate software buffer copies. Furthermore, `default.clock.min-quantum = 512` clamped buffer flexibility.
+* **Fix**:
+  - Added declarative PAM login limits for the `@users` group in `modules/system/services.nix`: `rtprio 95`, `memlock unlimited`, and `nice -19`.
+  - Removed `api.alsa.disable-mmap = true` in `modules/home/audio.nix` allowing direct memory mapped access to Intel SOF DSP, and widened PipeWire's dynamic quantum bounds from `512..2048` to `128..2048` (default 1024).
+
+---
+
 ## 3. Complete Preset Engineering & Acoustic Curves
 
 All system presets are engineered with precise decibel targets across the 10-band biquad peaking equalizer ($Q = 1.414$) to achieve their specific sonic targets:

@@ -85,3 +85,7 @@ Non-obvious pitfalls, race conditions, and hardware traps discovered in producti
 
 ### 10. Showcase & Pitch Playbook
 - [[The 5-Minute Distro Showcase]] — Structured script and presentation guide for technical demos and walkthroughs.
+
+### 11. Personal Distro Chronicle & Deep Battle Logs
+Living chronicle, architectural philosophy, and battle-tested post-mortems for real-world incidents.
+- [[Personal Distro Chronicle]] — The narrative journey, design philosophy, race-to-sleep power dynamics, and exhaustive battle logs for desktop bugs and engineering solutions.

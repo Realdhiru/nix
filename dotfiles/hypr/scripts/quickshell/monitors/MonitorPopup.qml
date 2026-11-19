@@ -644,7 +644,7 @@ FocusScope {
         for (let i = 0; i < monitorsModel.count; i++) {
             let m = monitorsModel.get(i);
             if (m) {
-                let monOpts = "output='" + m.name + "',mode='" + m.resW + "x" + m.resH + "@" + m.rate + "',scale=" + m.sysScale;
+                let monOpts = "output='" + m.name + "',mode='" + m.resW + "x" + m.resH + "@" + m.rate + "',scale=" + m.sysScale + ",bitdepth=10";
                 if (m.transform !== 0) monOpts += ",transform=" + m.transform;
                 evalCmds.push("hl.monitor({" + monOpts + "})");
             }

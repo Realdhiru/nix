@@ -20,10 +20,10 @@ BIOS → systemd-boot → NixOS (systemd)
 
 ## 2. Startup (`dotfiles/hypr/startup.lua`, sequential)
 
-1. `dbus-update-activation-environment` (Wayland → D-Bus sync for notifications)
+1. `dbus-update-activation-environment` and `systemctl --user import-environment` (synchronizes `WAYLAND_DISPLAY`, `XDG_CURRENT_DESKTOP`, and `HYPRLAND_INSTANCE_SIGNATURE` for user systemd units)
 2. `systemctl --user start hyprland-session.target`
 3. `power.sh auto` applies the detected AC/battery profile before UI startup.
-4. `qs_manager.sh start` owns the single `Shell.qml` process and its per-session lock.
+4. `qs_manager.sh start` owns the single `Shell.qml` process, closes lock file descriptor 9 upon spawn, tracks exact binary PID in `quickshell-shell.pid`, and enables in-process D-Bus IPC reload (`quickshell ipc -p Shell.qml call main forceReload`).
 5. `hyprctl setcursor Bibata-Modern-Ice 32`
 6. `wallpaper.sh boot` and `wallpaper.sh watch` start the wallpaper backend and event watcher.
 7. `hypridle`, `equalizer.sh --init`

@@ -68,7 +68,7 @@ mkdir -p "$STATE_DIR"
     mv -f "$TMP_FILE" "$INTENT_FILE"
 ) 9>"$LOCK_FILE"
 
-if ! hyprctl eval "hl.monitor({output='${MONITOR}',transform=${NEW}})" >/dev/null; then
+if ! hyprctl eval "hl.monitor({output='${MONITOR}',transform=${NEW},bitdepth=10})" >/dev/null; then
     notify-send -a "Display" -u critical "Rotation Failed" 2>/dev/null || true
     exit 1
 fi

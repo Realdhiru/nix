@@ -112,6 +112,7 @@ Standardized keybind conventions organized into distinct functional tiers:
 | | `SUPER + N` / `SUPER + U` / `SUPER + V` / `SUPER + M` / `SUPER + F` | Toggle Network / Battery / Clipboard / Music / Focus Timer |
 | | `SUPER + L` | Toggle Light / Dark quickshell theme mode |
 | **Secondary Widgets** | `SUPER + SHIFT + I` | Quick-Add Reminder (Natural Language Parser & Focus Grab) |
+| | `SUPER + /` | Toggle Interactive Keybindings Cheatsheet |
 | | `SUPER + SHIFT + W` / `SUPER + SHIFT + N` / `SUPER + SHIFT + M` / `SUPER + SHIFT + A` | Toggle Wallpaper Picker / Calendar / Display Manager / Sunset Tint |
 | | `SUPER + SHIFT + X` | Fast offline OCR region capture to clipboard |
 | | `\` (in Wallpaper Picker) | Toggle favorite wallpaper |

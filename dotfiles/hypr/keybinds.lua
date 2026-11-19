@@ -238,6 +238,8 @@ hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd(scripts .. "qs_manager.sh tog
     { description = "toggle sunset screen tint" })
 hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("quickshell ipc -p " .. scripts .. "quickshell/Shell.qml call notes quickAdd"),
     { description = "quick add desktop note reminder" })
+hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle keybinds"),
+    { description = "toggle keybindings cheatsheet" })
 
 -- Toggle Active Bar Only (SUPER + CTRL + ALT in any press order)
 local bar_toggle_combos = {

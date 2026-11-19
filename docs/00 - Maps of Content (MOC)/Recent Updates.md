@@ -14,6 +14,20 @@ Whenever a component is modified in code, its corresponding documentation entry 
 
 ---
 
+## Latest Updates: 2026-11-19
+
+### 1. The Personal Distro Chronicle & Deep Post-Mortems
+- **[[Personal Distro Chronicle]]**: The dedicated personal master chronicle and blog-ready documentation book covering the entire engineering journey, philosophy, race-to-sleep power dynamics, and exhaustive root-cause battle logs for all real-world issues faced on this NixOS machine (PAM real-time audio scheduling, Intel Iris Xe GPU ring buffer hangs, Coffee Mode lockouts, Bluetooth profile arbitration, Niri continuous scrolling, tactile desk notes, QuickShell single-instance FD leak elimination, and FocusTime native socket IPC tracking).
+
+### 2. Desktop Shell Lifecycle & Telemetry Hardening
+- **[[QuickShell Desktop MOC]]** / **[[Widgets Breakdown]]**: Documented QuickShell single-instance lifecycle hardening in `qs_manager.sh` (eliminated persistent `flock` wrapper process, closed file descriptor 9 upon spawn, and upgraded reload to in-process D-Bus IPC `forceReload`). Documented FocusTime daemon (`daemon.rs`) migration from subprocess `hyprctl` to native Unix domain socket IPC (`b"j/activewindow"` over `.socket.sock`) with automatic instance resolution and purge of corrupt historical `Unknown` entries.
+
+### 3. Audio & Media Pipeline Hardening
+- **[[Audio Engineering & DSP Architecture]]**: Added Section 2.7 detailing PipeWire real-time priority denials (`mod.rt: setrlimit() failed: Operation not permitted`), buffer underrun elimination via declarative PAM login limits (`security.pam.loginLimits` for `@users`), and dynamic ALSA zero-copy MMAP buffer scaling.
+- **[[Widgets Breakdown]]**: Documented Network Popup instant rescan upon `Tab` cycling (`triggerScanAndAutoConnect`), intelligent auto-connect to saved Wi-Fi and paired Bluetooth devices, and standardized device-name notifications.
+
+---
+
 ## Latest Updates: 2026-10-18
 
 ### 1. Second-Brain & Knowledge Vault Integration

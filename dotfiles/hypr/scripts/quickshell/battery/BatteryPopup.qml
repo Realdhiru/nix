@@ -169,19 +169,37 @@ FocusScope {
             window.selectedActionIndex = (window.selectedActionIndex + dir + 4) % 4;
             event.accepted = true;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            if (event.isAutoRepeat) {
+                event.accepted = true;
+                return;
+            }
             window.keyboardActive = true;
             window.activateSelectedAction();
             event.accepted = true;
         }
     }
 
+    Keys.onReleased: (event) => {
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            if (event.isAutoRepeat) {
+                event.accepted = true;
+                return;
+            }
+            window.stopSelectedAction();
+            event.accepted = true;
+        }
+    }
+
     // Mirrors the mouse path: starts the selected capsule's fill animation
-    // through the same single activation entry point the MouseArea uses.
-    // Delegates' beginAction() handles drain-stop + fill-start; the fill's
-    // onFinished then covers triggering, flash and the exit timer.
+    // while held down. Releasing before 100% drains the fill safely back to 0.
     function activateSelectedAction() {
         let del = actionRowRepeater.itemAt(window.selectedActionIndex);
         if (del) del.beginAction();
+    }
+
+    function stopSelectedAction() {
+        let del = actionRowRepeater.itemAt(window.selectedActionIndex);
+        if (del) del.stopAction();
     }
 
     // Called by Main.qml whenever this cached popup is shown again.
@@ -1077,11 +1095,13 @@ FocusScope {
                                         opacity: introActions
                                         transform: Translate { y: window.s(30) * (1.0 - introActions) + (index * window.s(12) * (1.0 - introActions)) }
                                         
-                                        property color c1: (index === 1 && window.trackerActive) ? (window.teal || window.sapphire) : (window[baseColor] || window.surface1)
+                                        property color c1: (index === 1 && !window.trackerActive)
+                                            ? window.surface1
+                                            : (window[baseColor] || window.surface1)
                                         property color c2: Qt.lighter(c1, 1.2)
 
                                         color: (index === 1 && window.trackerActive)
-                                            ? Qt.rgba(c1.r, c1.g, c1.b, 0.25)
+                                            ? Qt.rgba(c1.r, c1.g, c1.b, 0.20)
                                             : (actionMa.containsMouse || actionCapsule.isSelected ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.18) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08))
                                         border.color: (index === 1 && window.trackerActive) ? c1 : (actionMa.containsMouse || actionCapsule.isSelected ? c1 : "transparent")
                                         border.width: actionMa.containsMouse || actionCapsule.isSelected ? Math.max(1, Config.borderWidth) : Config.borderWidth
@@ -1097,13 +1117,19 @@ FocusScope {
 
                                         // Single activation entry point shared by mouse
                                         // (`onPressed`) and keyboard (`window.activateSelectedAction`).
-                                        // Pressing starts the fill animation; its onFinished
-                                        // handles triggering, flash and the exit timer, exactly
-                                        // as if the mouse were held down.
+                                        // Pressing/holding starts the fill animation; releasing
+                                        // before 100% drains it safely back to 0.
                                         function beginAction() {
                                             if (actionCapsule.triggered) return;
                                             drainAnim.stop();
                                             fillAnim.start();
+                                        }
+
+                                        function stopAction() {
+                                            if (!actionCapsule.triggered && actionCapsule.fillLevel < 1.0) {
+                                                fillAnim.stop();
+                                                drainAnim.start();
+                                            }
                                         }
                                         
                                         Canvas {
@@ -1175,7 +1201,9 @@ FocusScope {
                                             anchors.centerIn: parent
                                             font.family: "Iosevka Nerd Font"
                                             font.pixelSize: window.s(24)
-                                            color: (index === 1 && window.trackerActive) ? c1 : (actionMa.containsMouse || actionCapsule.isSelected ? window.text : window.subtext0)
+                                            color: (index === 1 && window.trackerActive)
+                                                ? c1
+                                                : (actionMa.containsMouse || actionCapsule.isSelected ? window.text : (index === 1 ? window.subtext1 : window.subtext0))
                                             text: icon
                                             Behavior on color { ColorAnimation { duration: 150 } }
                                         }
@@ -1205,18 +1233,12 @@ FocusScope {
                                                 actionCapsule.beginAction();
                                             }
                                             onReleased: {
-                                                if (!actionCapsule.triggered && actionCapsule.fillLevel < 1.0) { 
-                                                    fillAnim.stop(); 
-                                                    drainAnim.start(); 
-                                                }
+                                                actionCapsule.stopAction();
                                             }
                                             onClicked: {
                                                 if (index === 0) {
                                                     // Instant reliable logoff
                                                     Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/exit.sh"]);
-                                                } else if (index === 1) {
-                                                    // Instant FindMy Location Tracker toggle
-                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/tracker_toggle.sh", "toggle"]);
                                                 }
                                             }
                                         }

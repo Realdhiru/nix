@@ -39,6 +39,11 @@ hl.window_rule({ match = { class = "^(Alacritty)$" }, opacity = "0.70" })
 hl.window_rule({ match = { class = "^(obsidian|md.obsidian.Obsidian)$" }, opacity = "0.65" })
 hl.window_rule({ match = { class = "^(pcmanfm-qt)$" }, opacity = "0.6" })
 
+-- Special workspaces use Dwindle layout instead of Scrolling
+hl.workspace_rule({ workspace = "special:magic", layout = "dwindle" })
+hl.workspace_rule({ workspace = "special:music", layout = "dwindle" })
+hl.workspace_rule({ workspace = "special:silent", layout = "dwindle" })
+
 -- Brave Apps
 hl.window_rule({ match = { class = "^brave-chat\\.openai\\.com__-Default$" }, opacity = "0.57" })                               -- ChatGPT
 hl.window_rule({ match = { class = "^brave-gemini\\.google\\.com__app-Default$" }, opacity = "0.57" })                          -- Gemini
@@ -181,6 +186,12 @@ hl.window_rule({
 -- ======================================================
 
 hl.window_rule({ match = { title = "^app-launcher$" }, float = true, center = true, size = { 1200, 600 } })
+hl.window_rule({
+    match = { class = "^(org\\.quickshell)$", title = "^(DeskNotes)$" },
+    float = true,
+    pin = true,
+    no_shadow = true,
+})
 
 -- ======================================================
 -- Layer Rules

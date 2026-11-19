@@ -5,9 +5,9 @@ use rusqlite::Connection;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -21,22 +21,31 @@ struct LiveState {
     last_updated: String,
 }
 
-fn resolve_hypr_socket() -> Option<PathBuf> {
+fn resolve_hypr_instance() -> Option<PathBuf> {
     let runtime_dir = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".to_string());
     if let Ok(sig) = std::env::var("HYPRLAND_INSTANCE_SIGNATURE") {
-        let candidate = PathBuf::from(&runtime_dir).join("hypr").join(&sig).join(".socket2.sock");
-        if candidate.exists() {
+        let candidate = PathBuf::from(&runtime_dir).join("hypr").join(&sig);
+        if candidate.join(".socket.sock").exists() && candidate.join(".socket2.sock").exists() {
             return Some(candidate);
         }
     }
 
     let hypr_base = PathBuf::from(&runtime_dir).join("hypr");
     if let Ok(entries) = fs::read_dir(hypr_base) {
+        let mut candidates: Vec<PathBuf> = Vec::new();
         for entry in entries.flatten() {
-            let p = entry.path().join(".socket2.sock");
-            if p.exists() {
-                return Some(p);
+            let p = entry.path();
+            if p.join(".socket.sock").exists() && p.join(".socket2.sock").exists() {
+                // If hyprland.lock exists, it is the authoritative live instance
+                if p.join("hyprland.lock").exists() {
+                    return Some(p);
+                }
+                candidates.push(p);
             }
+        }
+        candidates.sort_by_key(|p| p.metadata().and_then(|m| m.modified()).ok());
+        if let Some(last) = candidates.pop() {
+            return Some(last);
         }
     }
     None
@@ -61,16 +70,24 @@ fn is_locked() -> bool {
     false
 }
 
-fn query_active_window() -> (String, String) {
-    let output = match std::process::Command::new("timeout")
-        .args(["3", "hyprctl", "activewindow", "-j"])
-        .output()
-    {
-        Ok(out) => out,
+fn query_active_window(hypr_dir: &Path) -> (String, String) {
+    let sock_path = hypr_dir.join(".socket.sock");
+    let mut stream = match UnixStream::connect(&sock_path) {
+        Ok(s) => s,
         Err(_) => return ("Desktop".to_string(), "Desktop".to_string()),
     };
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
 
-    let text = String::from_utf8_lossy(&output.stdout);
+    if stream.write_all(b"j/activewindow").is_err() {
+        return ("Desktop".to_string(), "Desktop".to_string());
+    }
+
+    let mut text = String::new();
+    if stream.read_to_string(&mut text).is_err() {
+        return ("Desktop".to_string(), "Desktop".to_string());
+    }
+
     if text.trim() == "{}" || text.trim().is_empty() {
         return ("Desktop".to_string(), "Desktop".to_string());
     }
@@ -96,13 +113,16 @@ fn query_active_window() -> (String, String) {
             return ("Desktop".to_string(), "Desktop".to_string());
         }
 
-        let app_cls = if cls.is_empty() { "Unknown".to_string() } else { cls };
+        if cls.is_empty() {
+            return ("Desktop".to_string(), "Desktop".to_string());
+        }
+
         let mut cache = common::DESKTOP_CACHE.lock().unwrap();
-        let clean_name = cache.resolve_app_name(&app_cls, &title);
-        return (app_cls, clean_name);
+        let clean_name = cache.resolve_app_name(&cls, &title);
+        return (cls, clean_name);
     }
 
-    ("Unknown".to_string(), "Unknown".to_string())
+    ("Desktop".to_string(), "Desktop".to_string())
 }
 
 struct TickRecord {
@@ -209,13 +229,20 @@ fn main() {
         let hypr_connected = Arc::clone(&hypr_connected);
         thread::spawn(move || {
             loop {
-                if let Some(sock_path) = resolve_hypr_socket() {
-                    if let Ok(stream) = UnixStream::connect(sock_path) {
+                if let Some(instance_dir) = resolve_hypr_instance() {
+                    let sock2_path = instance_dir.join(".socket2.sock");
+                    if let Ok(stream) = UnixStream::connect(&sock2_path) {
                         hypr_connected.store(true, Ordering::SeqCst);
+                        // Query immediately on connection so current window is captured
+                        let (cls, title) = query_active_window(&instance_dir);
+                        {
+                            let mut cur = current_window.lock().unwrap();
+                            *cur = (cls, title);
+                        }
                         let reader = BufReader::new(stream);
                         for line in reader.lines().map_while(Result::ok) {
                             if line.starts_with("activewindow>>") {
-                                let (cls, title) = query_active_window();
+                                let (cls, title) = query_active_window(&instance_dir);
                                 let mut cur = current_window.lock().unwrap();
                                 *cur = (cls, title);
                             }
@@ -232,9 +259,9 @@ fn main() {
     let mut today_total: i64 = 0;
     let mut last_date = Local::now().date_naive().format("%Y-%m-%d").to_string();
 
-    // Query today total initially
+    // Query today total initially (excluding system / non-app time)
     if let Ok(tot) = conn.query_row(
-        "SELECT COALESCE(SUM(seconds), 0) FROM focus_log WHERE log_date = ?",
+        "SELECT COALESCE(SUM(seconds), 0) FROM focus_log WHERE log_date = ? AND app_class NOT IN ('Desktop', 'Unknown', 'Quickshell')",
         [&last_date],
         |r| r.get::<_, i64>(0),
     ) {
@@ -262,10 +289,15 @@ fn main() {
             ("Locked".to_string(), "Locked".to_string())
         } else {
             let cur = current_window.lock().unwrap();
-            cur.clone()
+            let (c, t) = cur.clone();
+            if c == "Unknown" || c.is_empty() {
+                ("Desktop".to_string(), "Desktop".to_string())
+            } else {
+                (c, t)
+            }
         };
 
-        if cls != "Desktop" && cls != "Unknown" && cls != "Quickshell" {
+        if cls != "Desktop" && cls != "Quickshell" {
             today_total += 1;
         }
 

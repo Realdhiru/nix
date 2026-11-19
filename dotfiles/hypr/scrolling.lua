@@ -6,6 +6,7 @@
 
 local mainMod = "SUPER"
 local is_syncing = false
+local active_special_ws = nil
 
 -- 1. Compositor Layout & Gesture Configuration
 hl.config({
@@ -45,26 +46,46 @@ local function get_left_margin()
     return 52
 end
 
-local function get_current_workspace_id()
-    -- Check if any special workspace is currently active on any monitor FIRST
-    for _, mon in ipairs(hl.get_monitors()) do
-        if mon.special_workspace and mon.special_workspace.id and mon.special_workspace.id ~= 0 then
-            return mon.special_workspace.id
-        end
+local function is_special_workspace(target)
+    if not target then return false end
+    if type(target) == "string" and target:find("^special:") then
+        return true
     end
-    local win = hl.get_active_window()
-    if win and win.workspace and win.workspace.id then
-        return win.workspace.id
-    end
-    local ws = hl.get_active_workspace()
-    return ws and ws.id
+    return false
 end
 
-local function get_tiled_windows_on_workspace(ws_id, exclude_addr)
+local function get_current_workspace()
+    if active_special_ws then
+        return active_special_ws
+    end
+    local win = hl.get_active_window()
+    if win and win.workspace then
+        if win.workspace.name and win.workspace.name:find("^special:") then
+            return win.workspace.name
+        end
+        if win.workspace.id and win.workspace.id ~= 0 then
+            return win.workspace.id
+        end
+    end
+    local ws = hl.get_active_workspace()
+    return ws and (ws.id or ws.name)
+end
+
+local function match_workspace(w, ws_target)
+    if not w or not w.workspace or not ws_target then return false end
+    if type(ws_target) == "number" then
+        return w.workspace.id == ws_target or w.workspace.name == tostring(ws_target)
+    else
+        return w.workspace.name == ws_target or tostring(w.workspace.id) == tostring(ws_target)
+    end
+end
+
+local function get_tiled_windows_on_workspace(ws_target, exclude_addr)
     local list = {}
-    if not ws_id then return list end
+    local target = ws_target or get_current_workspace()
+    if not target then return list end
     for _, w in ipairs(hl.get_windows()) do
-        if w.mapped and not w.floating and w.workspace and w.workspace.id == ws_id then
+        if w.mapped and not w.floating and match_workspace(w, target) then
             if not exclude_addr or w.address ~= exclude_addr then
                 local w_w = (w.size and w.size.x) or 0
                 local w_h = (w.size and w.size.y) or 0
@@ -80,26 +101,31 @@ local function get_tiled_windows_on_workspace(ws_id, exclude_addr)
     return list
 end
 
-local function is_any_window_fullscreen(ws_id)
-    local target_ws = ws_id or get_current_workspace_id()
-    if not target_ws then return false end
+local function is_any_window_fullscreen(ws_target)
+    local target = ws_target or get_current_workspace()
+    if not target then return false end
     for _, w in ipairs(hl.get_windows()) do
-        if w.workspace and w.workspace.id == target_ws and w.fullscreen and w.fullscreen ~= 0 then
+        if match_workspace(w, target) and w.fullscreen and w.fullscreen ~= 0 then
             return true
         end
     end
     return false
 end
 
-local function is_scrolling_layout(ws_id)
-    local target_ws = ws_id or get_current_workspace_id()
-    if target_ws then
-        local ws = hl.get_workspace(target_ws)
+local function is_scrolling_layout(ws_target)
+    local target = ws_target or get_current_workspace()
+    if not target or is_special_workspace(target) then
+        return false
+    end
+    if type(target) == "number" then
+        local ws = hl.get_workspace(target)
         if ws and ws.tiled_layout and ws.tiled_layout ~= "" then
             return ws.tiled_layout == "scrolling"
         end
-        for _, w in ipairs(hl.get_workspaces()) do
-            if w.id == target_ws and w.tiled_layout and w.tiled_layout ~= "" then
+    end
+    for _, w in ipairs(hl.get_workspaces()) do
+        if (type(target) == "number" and w.id == target) or (type(target) == "string" and w.name == target) then
+            if w.tiled_layout and w.tiled_layout ~= "" then
                 return w.tiled_layout == "scrolling"
             end
         end
@@ -110,12 +136,14 @@ end
 
 -- 3. Space-Filling Scaling & Boundary Normalization
 -- Prevents windows from collapsing into slivers and prevents Hyprland from centering columns
-local function sync_workspace_layout(ws_id, exclude_addr)
+local function sync_workspace_layout(ws_target, exclude_addr)
     if is_syncing then return end
-    local target_ws_id = ws_id or get_current_workspace_id()
-    if not target_ws_id or not is_scrolling_layout(target_ws_id) or is_any_window_fullscreen(target_ws_id) then return end
+    local target_ws = ws_target or get_current_workspace()
+    if not target_ws or not is_scrolling_layout(target_ws) or is_any_window_fullscreen(target_ws) then return end
+    -- Special workspaces use Hyprland native centered insets; do not override coordinates
+    if is_special_workspace(target_ws) then return end
 
-    local wins = get_tiled_windows_on_workspace(target_ws_id, exclude_addr)
+    local wins = get_tiled_windows_on_workspace(target_ws, exclude_addr)
     local count = #wins
     if count == 0 then return end
 
@@ -126,11 +154,11 @@ local function sync_workspace_layout(ws_id, exclude_addr)
     is_syncing = true
     pcall(function()
         local active_win = hl.get_active_window()
-        local active_ws = active_win and active_win.workspace and active_win.workspace.id
+        local active_ws = active_win and active_win.workspace and (active_win.workspace.id or active_win.workspace.name)
 
         if count == 1 then
             -- 1 window: spans 100% full usable screen, flush to left margin
-            if active_ws == target_ws_id and active_win and active_win.address == first.address then
+            if active_ws == target_ws and active_win and active_win.address == first.address then
                 hl.dispatch(hl.dsp.layout("colresize 1.0"))
             end
             if cur_x and cur_x ~= left_margin then
@@ -143,8 +171,8 @@ end
 
 -- 4. Dynamic Resizing (Keyboard & Mouse Wheel — Niri Independent Column Scaling)
 local function smart_resize(dx, dy)
-    local ws_id = get_current_workspace_id()
-    if not ws_id or is_any_window_fullscreen(ws_id) or (dy ~= 0 and dx == 0) then
+    local ws_target = get_current_workspace()
+    if not ws_target or is_any_window_fullscreen(ws_target) or (dy ~= 0 and dx == 0) then
         hl.dispatch(hl.dsp.window.resize({ x = dx, y = dy, relative = true }))
         return
     end
@@ -155,7 +183,7 @@ local function smart_resize(dx, dy)
         return
     end
 
-    if not is_scrolling_layout(ws_id) then
+    if not is_scrolling_layout(ws_target) then
         hl.dispatch(hl.dsp.window.resize({ x = dx, y = dy, relative = true }))
         return
     end
@@ -168,10 +196,15 @@ end
 
 -- 5. Bounded Ribbon Navigation (Mouse Wheel)
 local function scroll_ribbon_left()
-    local ws_id = get_current_workspace_id()
-    if not ws_id or not is_scrolling_layout(ws_id) or is_any_window_fullscreen(ws_id) then return end
-    local wins = get_tiled_windows_on_workspace(ws_id)
+    local ws_target = get_current_workspace()
+    if not ws_target or not is_scrolling_layout(ws_target) or is_any_window_fullscreen(ws_target) then return end
+    local wins = get_tiled_windows_on_workspace(ws_target)
     if #wins <= 1 then return end
+
+    if is_special_workspace(ws_target) then
+        hl.dispatch(hl.dsp.layout("move -col"))
+        return
+    end
 
     local first_x = (wins[1].at and wins[1].at.x) or 0
     local left_margin = get_left_margin()
@@ -186,7 +219,7 @@ local function scroll_ribbon_left()
 
     hl.dispatch(hl.dsp.layout("move -col"))
     pcall(function()
-        local post_wins = get_tiled_windows_on_workspace(ws_id)
+        local post_wins = get_tiled_windows_on_workspace(ws_target)
         if #post_wins > 0 and post_wins[1].at and post_wins[1].at.x > left_margin then
             hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - post_wins[1].at.x)))
         end
@@ -194,10 +227,15 @@ local function scroll_ribbon_left()
 end
 
 local function scroll_ribbon_right()
-    local ws_id = get_current_workspace_id()
-    if not ws_id or not is_scrolling_layout(ws_id) or is_any_window_fullscreen(ws_id) then return end
-    local wins = get_tiled_windows_on_workspace(ws_id)
+    local ws_target = get_current_workspace()
+    if not ws_target or not is_scrolling_layout(ws_target) or is_any_window_fullscreen(ws_target) then return end
+    local wins = get_tiled_windows_on_workspace(ws_target)
     if #wins <= 1 then return end
+
+    if is_special_workspace(ws_target) then
+        hl.dispatch(hl.dsp.layout("move +col"))
+        return
+    end
 
     local first_x = (wins[1].at and wins[1].at.x) or 0
     local last = wins[#wins]
@@ -221,7 +259,7 @@ local function scroll_ribbon_right()
 
     hl.dispatch(hl.dsp.layout("move +col"))
     pcall(function()
-        local post_wins = get_tiled_windows_on_workspace(ws_id)
+        local post_wins = get_tiled_windows_on_workspace(ws_target)
         if #post_wins > 0 then
             local u_last = post_wins[#post_wins]
             local u_right = ((u_last.at and u_last.at.x) or 0) + ((u_last.size and u_last.size.x) or 0)
@@ -255,20 +293,20 @@ hl.bind(mainMod .. " + ALT + mouse_up", scroll_ribbon_left, { description = "scr
 
 -- 7. Fullscreen Inhibit & Lifecycle Events
 local function sync_fullscreen_inhibit(target_win)
-    local ws_id = get_current_workspace_id()
-    if not ws_id or not is_scrolling_layout(ws_id) then
+    local ws_target = get_current_workspace()
+    if not ws_target or not is_scrolling_layout(ws_target) then
         return
     end
 
     local win = hl.get_active_window()
-    local is_fs = (win and win.fullscreen and win.fullscreen ~= 0)
+    local is_fs = (win and win.fullscreen and win.fullscreen ~= 0 and match_workspace(win, ws_target))
 
-    if not is_fs and target_win and type(target_win) == "userdata" and target_win.fullscreen and target_win.fullscreen ~= 0 then
+    if not is_fs and target_win and type(target_win) == "userdata" and target_win.fullscreen and target_win.fullscreen ~= 0 and match_workspace(target_win, ws_target) then
         is_fs = true
     end
 
     if not is_fs then
-        if is_any_window_fullscreen(ws_id) then
+        if is_any_window_fullscreen(ws_target) then
             is_fs = true
         end
     end
@@ -279,16 +317,16 @@ local function sync_fullscreen_inhibit(target_win)
 end
 
 hl.on("window.open", function(w)
-    local ws_id = (w and w.workspace and w.workspace.id)
+    local ws_target = (w and w.workspace and (w.workspace.id or w.workspace.name))
     sync_fullscreen_inhibit(w)
-    sync_workspace_layout(ws_id)
+    sync_workspace_layout(ws_target)
 end)
 
 hl.on("window.close", function(w)
-    local ws_id = (w and w.workspace and w.workspace.id)
+    local ws_target = (w and w.workspace and (w.workspace.id or w.workspace.name))
     local addr = (w and w.address)
     sync_fullscreen_inhibit()
-    sync_workspace_layout(ws_id, addr)
+    sync_workspace_layout(ws_target, addr)
 end)
 
 hl.on("window.destroy", function()
@@ -300,7 +338,12 @@ hl.on("workspace.active", function()
     sync_fullscreen_inhibit()
 end)
 
-hl.on("workspace.special_active", function()
+hl.on("workspace.special_active", function(ws, mon)
+    if ws and ws.name and ws.name ~= "" then
+        active_special_ws = ws.name
+    else
+        active_special_ws = nil
+    end
     sync_fullscreen_inhibit()
 end)
 

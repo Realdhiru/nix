@@ -9,7 +9,7 @@ require("misc")
 require("scrolling")
 
 -- 1. Universal catch-all rule: any unknown monitor works with zero config
-hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto", bitdepth = 10 })
 
 -- 2. Dynamic layout intent manager (persisted in $DESKTOP_STATE_DIR/monitors/intent.json)
 local connected_monitors = {}
@@ -138,7 +138,7 @@ function apply_layout(explicit_intent)
         local mode_val = (internal_cfg and internal_cfg.mode) or "preferred"
         local scale_val = (internal_cfg and internal_cfg.scale) or (internal and internal.scale or "auto")
         local transform_val = (internal_cfg and internal_cfg.transform) or 0
-        hl.monitor({ output = known_internal_name, mode = mode_val, position = "0x0", scale = scale_val, transform = transform_val, disabled = false })
+        hl.monitor({ output = known_internal_name, mode = mode_val, position = "0x0", scale = scale_val, transform = transform_val, bitdepth = 10, disabled = false })
         return
     end
 
@@ -252,7 +252,7 @@ hl.on("monitor.removed", function(m)
         end
     end
     if external_count == 0 and known_internal_name then
-        hl.monitor({ output = known_internal_name, disabled = false, position = "0x0" })
+        hl.monitor({ output = known_internal_name, disabled = false, position = "0x0", bitdepth = 10 })
         for ws = 11, 20 do
             pcall(function()
                 hl.dispatch(hl.dsp.workspace.move_to_monitor({ workspace = ws, monitor = known_internal_name }))
