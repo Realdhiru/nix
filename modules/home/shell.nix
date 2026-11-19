@@ -1,4 +1,4 @@
-{ inputs, pkgs, user, ... }:
+{ inputs, pkgs, ... }:
 
 {
   # anifetch backs the af() zsh function below.

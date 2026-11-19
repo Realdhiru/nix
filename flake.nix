@@ -79,10 +79,10 @@
         else nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs user; };
           modules = [
-            ({ pkgs, inputs, ... }: {
+            ({ inputs, ... }: {
               nixpkgs.hostPlatform = system;
               nixpkgs.overlays = [
-                (final: prev: {
+                (_final: prev: {
                   buuf-nestort-icon-theme = prev.callPackage ./pkgs/buuf-nestort.nix { };
                   hypr-kdeconnect-portal = prev.callPackage ./pkgs/hypr-kdeconnect-portal.nix { };
                   gameclean = prev.callPackage ./pkgs/gameclean.nix { };
@@ -108,7 +108,7 @@
                     buildFHSEnvChroot = patchFHS prev.buildFHSEnvChroot;
                   }
                 ))
-                (final: prev: {
+                (final: _prev: {
                   gamescope = inputs.gamescope-pkgs.legacyPackages.${final.stdenv.hostPlatform.system}.gamescope;
                 })
                 inputs.chatgpt.overlays.default
@@ -129,7 +129,7 @@
           ];
         };
       motion-tokens = import ./dotfiles/hypr/motion-tokens.nix;
-      motion-gen = import ./lib/motion-gen.nix { lib = pkgs.lib; };
+      motion-gen = import ./lib/motion-gen.nix { inherit (pkgs) lib; };
     in {
     nixosConfigurations = builtins.listToAttrs (map (hostName: {
       name = hostName;
