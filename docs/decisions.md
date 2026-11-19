@@ -677,6 +677,22 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
   - Hyprland default `render:send_content_type = true` sent atomic DRM `content_type` updates over the Intel `i915` eDP connector, which triggered a hardware modeset renegotiation (`DRM_MODE_ATOMIC_ALLOW_MODESET`) freezing the display pipeline for ~1.4s.
   Setting `render:cm_auto_hdr = 0`, `render:send_content_type = false`, and locking the output to `cm = "srgb"` with `bitdepth = 10` eliminates all dynamic KMS modesetting calls, ensuring zero black screen blinking and seamless fullscreen transitions.
 
+---
+
+### ADR-102: Dual-Surface Architecture for Desktop Desk Notes & Floating Quick-Capture Memo
+- **Decision:**
+  1. Structure `NotesCard.qml` into a dual-surface architecture:
+     - **Desktop Desk Book (`deskWin`)**: A native Wayland layer shell surface (`PanelWindow`) placed on `WlrLayershell.layer: WlrLayer.Bottom` (`exclusionMode: ExclusionMode.Ignore`, `keyboardFocus: None`). Sits directly on the desktop wallpaper strictly beneath all application windows (both tiled and floating).
+     - **Floating Quick Note Capture Modal (`quickModalWin`)**: A centered modal surface on `WlrLayershell.layer: WlrLayer.Overlay` with `WlrKeyboardFocus.Exclusive`. Summoned on demand via `SUPER + I` (`quickshell ipc ... call notes quickAdd`). Grabs focus immediately, accepts quick input (e.g., `aws course fri 6pm x5 // module 3`), commits to persistent storage upon pressing `Enter`, and dismisses automatically. `Esc` or clicking the backdrop dismisses without saving.
+  2. Implement paginated physical paper sheets with top-pivot page-turning animations on the desktop desk card:
+     - Paging controls (`◀` / `▶` and mouse wheel scroll) navigate sheets with `turnPage()`.
+     - Page transitions physically pivot outgoing sheets around the forged nail pin at top center (`transformOrigin: Item.Top`) using `Motion.heroMs` and `Motion.heroEasing`, animating rotation, horizontal deflection, and opacity fade while revealing the underlying page.
+  3. Remove the in-widget input box from the desktop desk card to maintain a pristine, tranquil reading and ticking desk surface.
+  4. Bind `SUPER + I` to `quickshell ipc ... call notes quickAdd` and `SUPER + SHIFT + I` to `quickshell ipc ... call notes toggle`.
+- **Rationale:** 
+  XDG toplevel floating windows in Wayland/Hyprland float on top of tiled application windows, cluttering the active workspace and disrupting window workflows. Moving the desk card to `WlrLayer.Bottom` anchors it firmly to the wallpaper surface under all running applications. Decoupling note capture into a dedicated floating modal summoned on `SUPER + I` provides instant keyboard-driven memo capture without polluting the desktop sheet with persistent input boxes or requiring manual mouse navigation.
+
+
 
 
 
