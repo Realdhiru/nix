@@ -925,7 +925,7 @@ FocusScope {
                     Process {
                         id: searchCityProc
                         property string query: ""
-                        command: ["bash", "-c", window.scriptsDir + "/search_city.sh '" + query + "'"]
+                        command: ["bash", window.scriptsDir + "/search_city.sh", query]
                         running: false
                         stdout: StdioCollector {
                             onStreamFinished: {
@@ -944,7 +944,7 @@ FocusScope {
                     Process {
                         id: setCityProc
                         property string cityId: ""
-                        command: ["bash", "-c", window.scriptsDir + "/set_city.sh " + cityId]
+                        command: ["bash", window.scriptsDir + "/set_city.sh", cityId]
                         running: false
                         onExited: {
                             weatherPoller.running = false;

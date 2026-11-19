@@ -1108,7 +1108,7 @@ FocusScope {
                                                 
                                                 Image {
                                                     visible: model.icon !== ""
-                                                    source: model.icon.startsWith("/") ? "file://" + model.icon : "image://icon/" + model.icon
+                                                    source: (model.icon && model.icon !== "") ? (model.icon.startsWith("/") ? "file://" + model.icon : "image://icon/" + model.icon) : ""
                                                     sourceSize: Qt.size(window.s(20), window.s(20))
                                                     Layout.preferredWidth: window.s(20)
                                                     Layout.preferredHeight: window.s(20)
@@ -1506,7 +1506,7 @@ FocusScope {
                                             
                                             Image {
                                                 visible: model.icon !== ""
-                                                source: model.icon.startsWith("/") ? "file://" + model.icon : "image://icon/" + model.icon
+                                                source: (model.icon && model.icon !== "") ? (model.icon.startsWith("/") ? "file://" + model.icon : "image://icon/" + model.icon) : ""
                                                 sourceSize: Qt.size(window.s(20), window.s(20))
                                                 Layout.preferredWidth: window.s(20)
                                                 Layout.preferredHeight: window.s(20)

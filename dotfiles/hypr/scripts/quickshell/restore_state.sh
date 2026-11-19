@@ -2,6 +2,7 @@
 # QuickShell System-Wide State Restoration Script
 hyprctl() { timeout 3 env hyprctl "$@"; }
 DESKTOP_STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE_DIR="$DESKTOP_STATE_DIR/quickshell"
 STATE_FILE="$STATE_DIR/state.json"
 MODES_DIR="$DESKTOP_STATE_DIR/modes"

@@ -533,8 +533,8 @@ FocusScope {
                             NumberAnimation on rotation {
                                 from: 0; to: 360; duration: 8000
                                 loops: Animation.Infinite
-                                running: root.visible && root.musicData.status === "Playing" && Config.animationsEnabled
-                                paused: !root.visible || root.musicData.status !== "Playing" || !Config.animationsEnabled
+                                running: root.visible && (root.musicData.status === "Playing" || root.musicData.status === "Paused") && Config.animationsEnabled
+                                paused: running && (root.musicData.status === "Paused")
                             }
                         }
                     }

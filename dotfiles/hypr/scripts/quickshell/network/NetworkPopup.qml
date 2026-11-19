@@ -337,12 +337,12 @@ FocusScope {
         if (connectProcess.running) connectProcess.running = false;
 
         if (mode === "eth") {
-            connectProcess.command = ["bash", "-c", "nmcli device connect '" + macOrSsid + "'"];
+            connectProcess.command = ["nmcli", "device", "connect", macOrSsid];
         } else if (mode === "wifi") {
             if (password !== "") {
-                connectProcess.command = ["bash", "-c", "nmcli device wifi connect '" + macOrSsid + "' password '" + password + "'"];
+                connectProcess.command = ["nmcli", "device", "wifi", "connect", macOrSsid, "password", password];
             } else {
-                connectProcess.command = ["bash", "-c", "if nmcli -t -f NAME connection show | grep -Fxq '" + macOrSsid + "'; then nmcli connection up id '" + macOrSsid + "'; else nmcli device wifi connect '" + macOrSsid + "'; fi"];
+                connectProcess.command = ["bash", "-c", "if nmcli -t -f NAME connection show | grep -Fxq -- \"$1\"; then nmcli connection up id \"$1\"; else nmcli device wifi connect \"$1\"; fi", "--", macOrSsid];
             }
         } else {
             connectProcess.command = ["bash", window.scriptsDir + "/bluetooth_panel_logic.sh", "--connect", macOrSsid];

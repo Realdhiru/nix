@@ -49,7 +49,7 @@ FocusScope {
     Process {
         id: searchCityProc
         property string query: ""
-        command: ["bash", "-c", window.scriptsDir + "/search_city.sh '" + query + "'"]
+        command: ["bash", window.scriptsDir + "/search_city.sh", query]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
