@@ -1,0 +1,184 @@
+---
+title: The Personal NixOS Chronicle - My Distro Journey, Engineering Philosophy, and Battle Log
+tags: [nixos, personal, distro, chronicle, post-mortem, blog, architecture, battle-log]
+status: living-document
+author: realdhiru
+created: 2026-11-19
+---
+
+# The Personal NixOS Chronicle: My Distro, My Architecture, and the Battle Log
+
+> *"Most people build rices on Arch or Debian with duct tape, Python daemons, and shell polling loops. They look gorgeous for a Reddit screenshot, but one routine update bricks the display driver, or the battery drains in 90 minutes. I wanted an indestructible daily-driver workstation: mathematically reproducible, whisper-quiet, 120 FPS fluid, battery-conscious, and fully customized to how my mind works."*
+
+---
+
+## 1. Why I Built My Own Distro Instead of Using Existing Setups
+
+This repository isn't just a set of dotfiles; it is an opinionated, self-contained personal operating system built on top of **NixOS**, **Hyprland**, and **QuickShell (Qt6 / QML)**.
+
+### The Problem With Standard Linux Distributions
+1. **The Mutable Trap (Arch / Debian / Fedora)**:
+   In conventional distributions, system state mutates unpredictably over time. You run `pacman -Syu` or `apt upgrade`, a library version bumps, and suddenly your audio server doesn't see your Bluetooth headphones, or your display manager fails to start. Reverting means chrooting from a USB live stick and guessing what broke.
+2. **The "Rice" Fragility**:
+   Standard ricing often involves 15 different bash scripts running in the background with `while true; do ... sleep 1; done`. Every single one of those loops forces Intel CPU package C-states out of $C8/C10$ into $C0$, wasting 5 to 10 Watts of battery on idle and generating unnecessary heat.
+3. **Bloat vs. Control**:
+   Pre-packaged desktop environments (GNOME, KDE) bring gigabytes of background services, indexing daemons, and rigid UI conventions that fight Wayland tiling compositors.
+
+### The Core Personal Invariants of this System
+* **Zero Shell Polling Loops**: QuickShell interfaces directly with Hyprland and PipeWire via native C++ sockets and Linux IPC. No continuous `while true` sleep scripts in interactive paths.
+* **Pure Declarative Authority**: The host configuration in `hosts/nixos/` and user configuration in `modules/` define the whole machine. Any build failure is isolated before switching.
+* **Atomic Rollbacks**: Every system generation is an immutable Nix derivation. If an experiment goes wrong, one bootloader entry or `rebuild rollback` restores the exact prior working state.
+* **Native C / POSIX / QML Engineering**: No Python or Node in hot interactive paths. Hot paths use Rust, C, native QML, or lightweight POSIX shell/awk/jq.
+
+---
+
+## 2. Exhaustive Log of Real-World Battles, Bugs, and Technical Solutions
+
+Here is the unvarnished record of the actual engineering obstacles encountered on this machine, why they occurred, and how they were solved for good.
+
+---
+
+### Battle 1: Audio Micro-Stutter, Crackling, and Buffer Underruns Under Load
+* **The Symptom**:
+  Whenever launching a heavy browser (Brave), compiling code, or switching workspaces, audio output to speakers or Bluetooth earbuds suffered from micro-stutters, crackles, and dropouts.
+* **The Root Cause Investigation**:
+  Inspecting systemd journal (`journalctl --user -u pipewire -u wireplumber`) revealed:
+  ```text
+  pw.node: (bluez_output...) graph xrun not-triggered
+  mod.rt: setrlimit() failed: Operation not permitted
+  mod.rt: failed to set realtime policy: Operation not permitted
+  ```
+  Even though `security.rtkit.enable = true` was set, Linux PAM user session limits blocked `RLIMIT_RTPRIO`. PipeWire and WirePlumber audio threads were denied real-time priority (`SCHED_RR` / `SCHED_FIFO`) and were relegated to standard CFS user scheduling. When Hyprland or Chromium demanded CPU/GPU time, audio threads were starved of processing slices.
+  Additionally, `modules/home/audio.nix` had `api.alsa.disable-mmap = true` (forcing high-latency software copies instead of direct DMA) and `min-quantum = 512` (locking PipeWire buffer elasticity).
+* **The Fix**:
+  1. Configured declarative PAM login limits in `modules/system/services.nix`:
+     ```nix
+     security.pam.loginLimits = [
+       { domain = "@users"; type = "-"; item = "rtprio"; value = "95"; }
+       { domain = "@users"; type = "-"; item = "memlock"; value = "unlimited"; }
+       { domain = "@users"; type = "-"; item = "nice"; value = "-19"; }
+     ];
+     ```
+  2. In `modules/home/audio.nix`, removed `api.alsa.disable-mmap = true` so the Realtek ALC294 and Intel SOF DSP use direct hardware DMA buffers, and widened quantum bounds to `128..2048` (default 1024).
+
+---
+
+### Battle 2: Network & Bluetooth Tab Cycling and Disconnected Inactivity
+* **The Symptom**:
+  When opening the Network widget (`SUPER + N`) or switching between Ethernet, Wi-Fi, and Bluetooth via `Tab`, the widget would stay empty or refuse to connect to known devices. If Wi-Fi was disconnected, it didn't look for saved networks unless manually forced.
+* **The Root Cause**:
+  In `NetworkPopup.qml`, the `Tab` shortcut only toggled an internal string variable (`activeMode = nextMode`) without triggering any event to refresh the underlying interface or initiate connection logic. If a connection was dropped, the poller only ran on a conservative periodic timer, creating a sluggish, non-responsive feel.
+* **The Fix**:
+  1. Implemented `triggerScanAndAutoConnect(mode)` in `NetworkPopup.qml`: switching tabs or opening the popup immediately runs `nmcli device wifi rescan` or BlueZ D-Bus discovery.
+  2. Implemented intelligent auto-connect: if in Wi-Fi mode and disconnected, it immediately compares visible networks against saved connections (`nmcli connection show`) and auto-connects to the strongest saved SSID. In Bluetooth mode, it immediately negotiates connection to paired in-range devices.
+  3. Added descriptive notifications (`notify-send -a "Wi-Fi"` and `notify-send -a "Bluetooth"`) announcing the exact SSID or device name when connected or disconnected.
+
+---
+
+### Battle 3: Intel Iris Xe GPU Ring Buffer Hangs & Safe Mode Compositor Aborts
+* **The Symptom**:
+  Rapidly testing wallpaper changes or reloading QuickShell in tight loops caused the entire desktop to freeze, flash black, and dump into Hyprland Safe Mode with all apps closed.
+* **The Root Cause**:
+  On a 2.8K 120Hz OLED screen, each mode toggle or full UI reload reallocates massive 3K surface textures. Rapid back-to-back allocations flooded the integrated Intel GPU execution ring (`rcs0`), causing the kernel driver to report:
+  `i915: GPU HANG: ecode 12:1:84dffffb in QSGRenderThread; rcs0 reset request timed out`.
+  When the firmware reset timed out, Aquamarine DRM page-flips failed, and Hyprland aborted with `CHyprOpenGLImpl::begin: Assertion failed`.
+* **The Fix**:
+  1. Added `i915.enable_psr=0` in kernel parameters (`boot.kernelParams`), preventing panel self-refresh race conditions between eDP low-power states and DRM page-flips.
+  2. Enforced a mandatory architectural rule: interactive and automated script transitions must maintain a **1.5-second settle pacing delay** to prevent ring buffer saturation.
+
+---
+
+### Battle 4: The Coffee Mode Lockout & Black Screen Trap
+* **The Symptom**:
+  Toggling screen off with Coffee Mode active left the laptop permanently stuck on a black screen; hitting keys or trackpad did nothing to bring the display back.
+* **The Root Cause**:
+  Coffee Mode (`SUPER + CTRL + U`) acquires a systemd `idle:sleep` inhibitor so background builds don't sleep. However, this also halted `hypridle`'s DPMS wakeup hooks. With `misc:key_press_enables_dpms = false` and `misc:mouse_move_enables_dpms = false` in Hyprland, hardware input events were discarded while the display was powered off.
+* **The Fix**:
+  Enabled `key_press_enables_dpms = true` and `mouse_move_enables_dpms = true` in `dotfiles/hypr/misc.lua`, and bound the physical chassis power button (`XF86PowerOff`) directly to `power.sh display toggle` with `{ locked = true }`. In `services.logind.settings.Login`, ignored chassis power events so firmware debounces never trigger unexpected shutdowns.
+
+---
+
+### Battle 5: Bluetooth Headset vs. Stereo Audio Profiles & Audio Routing
+* **The Symptom**:
+  Connecting Bluetooth earbuds caused the desktop to switch to the low-bandwidth mono "Headset (HFP/HSP)" profile with terrible audio quality, or audio would continue playing through laptop speakers instead of switching to the newly connected earbuds.
+* **The Root Cause**:
+  WirePlumber's default policy automatically switched Bluetooth profiles to HFP whenever an application registered a microphone stream (even an idle web browser tab). Additionally, `node.stream.restore-target = true` caused PipeWire to bind streams to stale hardware node IDs rather than following the current default sink.
+* **The Fix**:
+  1. In `modules/home/audio.nix`, configured WirePlumber settings:
+     ```nix
+     bluetooth.autoswitch-to-headset-profile = false;
+     bluetooth.profile-preference = "quality";
+     node.stream.restore-target = false;
+     linking.follow-default-target = true;
+     ```
+  2. Unified all client audio through the native PipeWire 10-band equalizer virtual sink (`effect_input.eq10`), which dynamically links to whichever physical endpoint (Speaker, Wired Headphones, or Bluetooth A2DP) is active.
+
+---
+
+### Battle 6: Fast-Scrolling Layout Blinking & Zero-Sum Neighbor Fighting
+* **The Symptom**:
+  In the scrolling layout (`scrolling.lua`), entering fullscreen on a window caused visual blinking, focus bounces, and layout jitter. Resizing one column artificially forced adjacent columns to shrink in a zero-sum fraction calculation.
+* **The Root Cause**:
+  The old scrolling script attempted to maintain `frac_w1 + frac_w2 == 1.0` between two windows, mimicking a rigid split instead of a continuous tape. Fullscreen transitions cycled focus across windows to calculate dimensions, disrupting compositor state.
+* **The Fix**:
+  1. Replaced split calculations with true Niri-style independent column scaling (`colresize %+0.05` / `%-0.05`), allowing columns to scale freely along the continuous ribbon.
+  2. Implemented native scroll inhibition during fullscreen (`hl.dsp.layout("inhibit_scroll true")` / `false`), completely stopping ribbon motion without stealing focus or flickering.
+
+---
+
+### Battle 7: Tactile Desk Reminders & Eliminating Floating Tray Clutter
+* **The Symptom**:
+  Having multiple reminder apps and quick-note modals created window clutter, IPC desynchronization, and jarring visual contrast against the desktop wallpaper.
+* **The Root Cause**:
+  Separate floating modal overlays and background panels duplicated memory and state logic.
+* **The Fix**:
+  Designed and implemented `NotesCard.qml`:
+  1. Operates on `WlrLayershell.layer: root.adding ? WlrLayer.Top : WlrLayer.Bottom` resting on the desktop beneath windows like real physical desk paper, with input pass-through for empty areas.
+  2. Uses an authentic texture of aged parchment with deckled torn edges and an iron nail (`paper_stack.png`), natural language quick-add (`! task fri 6pm x5 // margin note`), relative human due dates (`in 3 days`), and hardware-accelerated desktop drag-and-resize.
+
+---
+
+### Battle 8: QuickShell Multi-Process Spawning, File Descriptor Leaks, and Duplicate Bar Surfaces
+* **The Symptom**:
+  Multiple instances of QuickShell appeared in process monitors (`ps`, `pgrep`), and multiple overlapping TopBar layer surfaces were rendered on screen. Reloading QuickShell via `qs_manager.sh reload` or compositor restart either spawned duplicate bars or froze waiting for lock acquisition.
+* **The Root Cause**:
+  1. `qs_manager.sh` launched QuickShell by wrapping it in `flock -n "$LOCK_FILE" quickshell ...`. The persistent wrapper process command line matched `quickshell`, creating the false appearance of two running QuickShell instances.
+  2. QuickShell and follower processes (`playerctl --follow`, `cava`) inherited file descriptor 9 pointing to the lock file. When QuickShell was killed, background followers held descriptor 9 open, causing newly spawned QuickShell instances to deadlock on lock acquisition.
+  3. Reloads killed the old QuickShell process and spawned a new one, destroying Wayland layer surfaces and racing against the compositor, creating duplicate visual bars before the old surface fully unmapped.
+* **The Fix**:
+  1. Refactored `qs_manager.sh`: QuickShell is spawned directly from a subshell and file descriptor 9 is explicitly closed upon launch (`9>&-`), preventing lock inheritance by any child processes.
+  2. Stored the true binary PID in `quickshell-shell.pid`, eliminating proxy PID mismatches.
+  3. Upgraded `reload` to native in-process D-Bus IPC: `quickshell ipc -p Shell.qml call main forceReload`. This reloads the QML engine cleanly without tearing down the Wayland socket or spawning duplicate layer surfaces.
+  4. Structured `stop_shell` with graceful `SIGTERM`, bounded exit wait, fallback `SIGKILL`, and an unconditional orphan sweep of follower processes (`playerctl`, `cava`).
+
+---
+
+### Battle 9: FocusTime Daemon IPC Breakage, Missing Environment Signatures, and "Unknown" Metric Pollution
+* **The Symptom**:
+  The FocusTime widget displayed 93.7% "Unknown" (e.g. 7h 26m Unknown out of 8h 36m) with zero real applications tracked, and "Today" displayed `0m` even after hours of active desktop usage.
+* **The Root Cause**:
+  1. The tracking daemon (`focus_daemon`) is supervised as a systemd user service (`focustime-daemon.service`). Systemd user session environments do not automatically inherit `HYPRLAND_INSTANCE_SIGNATURE` from the compositor.
+  2. Previously, `daemon.rs` executed `timeout 3 hyprctl activewindow -j` via child process fork. Without `HYPRLAND_INSTANCE_SIGNATURE`, `hyprctl` dumped an error string to stdout: `HYPRLAND_INSTANCE_SIGNATURE not set! (is hyprland running?)`.
+  3. Serde JSON parsing failed on this error string, causing `daemon.rs` to fall back to `("Unknown", "Unknown")`.
+  4. Because `today_total` explicitly filtered out `Unknown`, today's screen time remained `0m`, while 6,733 minutes of `Unknown` were accumulated into SQLite tables (`focus_log`, `focus_hourly`, `focus_intervals`, `focus_minutes`).
+* **The Fix**:
+  1. Upgraded `daemon.rs` to query active window state directly via Hyprland's native Unix domain socket (`b"j/activewindow"` sent to `.socket.sock`), eliminating all external `hyprctl` fork/exec subprocesses and external timeout utilities.
+  2. Implemented `resolve_hypr_instance()`: scans `/run/user/<uid>/hypr/*/hyprland.lock` to discover the live Hyprland session socket even if environment variables are not set.
+  3. Synchronously exported `HYPRLAND_INSTANCE_SIGNATURE` to systemd and D-Bus activation environments in `dotfiles/hypr/startup.lua`.
+  4. Banned `Unknown` fallbacks (defaulting unmapped desktop states to `Desktop`), and purged 6,733 corrupt historical `Unknown` entries from `focustime.db`.
+
+---
+
+## 3. The Power Strategy: Race-to-Sleep vs. Artificial Throttling
+
+A common misconception in laptop battery optimization is that capping CPU clock frequency to low values saves battery. In modern Intel silicon (e.g. 13th Gen Raptor Lake-P):
+* **Static Package Power**: Running the SoC and RAM at active voltage costs significant baseline power.
+* **Race-to-Sleep**: It is far more battery-efficient to let CPU cores burst quickly at high frequencies (3.5 – 4.2 GHz) to finish the workload in 50 milliseconds and immediately return the package to deep sleep ($C8/C10$ states consuming <0.8W), rather than crawling at 1.2 GHz for 600 milliseconds in active $C0$ state.
+* **The GPU Voltage Wall**: While CPU burst is efficient, integrated GPU clock frequencies exhibit exponential voltage curves above ~1100 MHz. By setting `user.power.balancedBatteryFirst = true`, the system caps GPU battery burst to 1100 MHz and sets Energy Performance Preference (EPP) to `power`, eliminating thermal spikes on battery without making the desktop feel sluggish.
+
+---
+
+## 4. Operational Principles for Distro Maintenance
+1. **Never guess**: Check raw logs (`journalctl`, `pw-top`, `hyprctl configerrors`, `dmesg`).
+2. **Never break reproducibility**: Every hardware quirk and service limit belongs in a declarative Nix module, never in an imperative one-off command.
+3. **Keep the changelog lean and the chronicle rich**: `CHANGELOG.md` is for token-friendly commit summaries; this Chronicle is for deep architectural understanding, learnings, and personal engineering growth.
