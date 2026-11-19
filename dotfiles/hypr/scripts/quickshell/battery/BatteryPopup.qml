@@ -119,6 +119,33 @@ FocusScope {
     // Coffee state lives in SysData (single source); this popup only reads
     // SysData.coffeeActive and writes via SysData.setCoffee().
 
+    // Tracker state bound to $XDG_STATE_HOME/desktop/tracker/status.json
+    property bool trackerActive: false
+
+    FileView {
+        id: trackerStateWatcher
+        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/desktop/tracker/status.json"
+        watchChanges: true
+        onLoadedChanged: window.syncTrackerState()
+        onFileChanged: {
+            trackerStateWatcher.reload();
+            window.syncTrackerState();
+        }
+        onTextChanged: window.syncTrackerState()
+    }
+
+    function syncTrackerState() {
+        try {
+            let raw = "";
+            if (typeof trackerStateWatcher.text === "function") raw = trackerStateWatcher.text();
+            else if (typeof trackerStateWatcher.text === "string") raw = trackerStateWatcher.text;
+            if (raw) {
+                let parsed = JSON.parse(raw.trim());
+                window.trackerActive = !!parsed.active;
+            }
+        } catch(e) {}
+    }
+
 
     property var collapsedGroups: ({})
 
@@ -1031,7 +1058,7 @@ FocusScope {
 
                                     model: ListModel {
                                         ListElement { cmd: "bash $HOME/.config/hypr/scripts/exit.sh"; icon: "󰍃"; baseColor: "mauve"; weight: 1.0 }
-                                        ListElement { cmd: "bash $HOME/.config/hypr/scripts/power.sh suspend"; icon: "ᶻ 𝗓 𝗓"; baseColor: "blue"; weight: 1.0 }
+                                        ListElement { cmd: "bash $HOME/.config/hypr/scripts/tracker_toggle.sh toggle"; icon: "󰍎"; baseColor: "blue"; weight: 1.0 }
                                         ListElement { cmd: "systemctl poweroff -i"; icon: ""; baseColor: "red"; weight: 3.5 }
                                         ListElement { cmd: "systemctl reboot"; icon: "󰑓"; baseColor: "yellow"; weight: 2.5 }
                                     }
@@ -1050,11 +1077,13 @@ FocusScope {
                                         opacity: introActions
                                         transform: Translate { y: window.s(30) * (1.0 - introActions) + (index * window.s(12) * (1.0 - introActions)) }
                                         
-                                        property color c1: window[baseColor] || window.surface1
+                                        property color c1: (index === 1 && window.trackerActive) ? (window.teal || window.sapphire) : (window[baseColor] || window.surface1)
                                         property color c2: Qt.lighter(c1, 1.2)
 
-                                        color: actionMa.containsMouse || actionCapsule.isSelected ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.18) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
-                                        border.color: actionMa.containsMouse || actionCapsule.isSelected ? c1 : "transparent"
+                                        color: (index === 1 && window.trackerActive)
+                                            ? Qt.rgba(c1.r, c1.g, c1.b, 0.25)
+                                            : (actionMa.containsMouse || actionCapsule.isSelected ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.18) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08))
+                                        border.color: (index === 1 && window.trackerActive) ? c1 : (actionMa.containsMouse || actionCapsule.isSelected ? c1 : "transparent")
                                         border.width: actionMa.containsMouse || actionCapsule.isSelected ? Math.max(1, Config.borderWidth) : Config.borderWidth
                                         Behavior on color { ColorAnimation { duration: 200 } }
                                         Behavior on border.color { ColorAnimation { duration: 200 } }
@@ -1146,7 +1175,7 @@ FocusScope {
                                             anchors.centerIn: parent
                                             font.family: "Iosevka Nerd Font"
                                             font.pixelSize: window.s(24)
-                                            color: actionMa.containsMouse || actionCapsule.isSelected ? window.text : window.subtext0
+                                            color: (index === 1 && window.trackerActive) ? c1 : (actionMa.containsMouse || actionCapsule.isSelected ? window.text : window.subtext0)
                                             text: icon
                                             Behavior on color { ColorAnimation { duration: 150 } }
                                         }
@@ -1186,9 +1215,8 @@ FocusScope {
                                                     // Instant reliable logoff
                                                     Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/exit.sh"]);
                                                 } else if (index === 1) {
-                                                    // Instant sleep
-                                                    Quickshell.execDetached(["systemctl", "suspend"]);
-                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
+                                                    // Instant FindMy Location Tracker toggle
+                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/tracker_toggle.sh", "toggle"]);
                                                 }
                                             }
                                         }
@@ -1212,6 +1240,8 @@ FocusScope {
                                             onTriggered: { 
                                                 if (index === 0) {
                                                     Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/exit.sh"]);
+                                                } else if (index === 1) {
+                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/tracker_toggle.sh", "toggle"]);
                                                 } else {
                                                     Quickshell.execDetached(["bash", "-c", cmd]); 
                                                     Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);

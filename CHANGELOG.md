@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Hardened PipeWire audio scheduling, buffer limits, and Network/Bluetooth quick actions ([`services.nix`](modules/system/services.nix), [`audio.nix`](modules/home/audio.nix), [`NetworkPopup.qml`](dotfiles/hypr/scripts/quickshell/network/NetworkPopup.qml)):
+  1. Fixed audio pipeline xruns and stutter under load: configured `security.pam.loginLimits` for `@users` (`rtprio 95`, `memlock unlimited`, `nice -19`) so PipeWire and WirePlumber acquire real-time scheduling priority without permission denials.
+  2. Relaxed PipeWire quantum constraints from restrictive 512–2048 to dynamic 128–2048 and removed forced `api.alsa.disable-mmap = true`, enabling low-latency zero-copy direct memory access on Intel SOF DSP.
+  3. Integrated instant scan and auto-connect in Network widget: pressing `Tab` or opening the widget immediately triggers a network rescan and auto-connects to saved Wi-Fi networks or paired Bluetooth devices if disconnected.
+  4. Standardized peripheral connection and disconnection notifications with device names via `notify-send -a "Wi-Fi"` and `notify-send -a "Bluetooth"`.
+
 - Resolved desktop rice stability regressions, restored file manager glass translucency, implemented Niri-style independent scrolling layout column scaling, stabilized fullscreen transitions, and sharpened emoji search relevance ([`rules.lua`](dotfiles/hypr/rules.lua), [`scrolling.lua`](dotfiles/hypr/scrolling.lua), [`fuzzel_menu.sh`](dotfiles/hypr/scripts/fuzzel_menu.sh), [`emoji.db`](dotfiles/hypr/assets/emoji.db), [`Main.qml`](dotfiles/hypr/scripts/quickshell/Main.qml), [`wallpaper.sh`](dotfiles/wallpaper/wallpaper.sh), [`services.nix`](modules/system/services.nix), [`docs/decisions.md`](docs/decisions.md), [`docs/system.md`](docs/system.md)):
   1. Restored `pcmanfm-qt` glass window rule (`opacity = 0.6`) in `dotfiles/hypr/rules.lua` matching the system glass visual theme.
   2. Eliminated fullscreen transition display blinking and layout shifting in `dotfiles/hypr/scrolling.lua`: replaced dynamic gesture unsetting and multi-window focus-bouncing / resizing logic with native non-disruptive layout scroll inhibition (`hl.dsp.layout("inhibit_scroll true")` / `false`).

@@ -76,7 +76,28 @@ FocusScope {
                     window.powerAnimAllowed = false;
                     powerAnimBlocker.restart();
                     window.activeMode = nextMode;
+                    window.triggerScanAndAutoConnect(nextMode);
                 }
+            }
+        }
+    }
+
+    function triggerScanAndAutoConnect(mode) {
+        if (!window.isPopupActive) return;
+        if (mode === "wifi") {
+            if (window.wifiPower === "on") {
+                savedNetworksFetcher.running = true;
+                if (!wifiPoller.running) wifiPoller.running = true;
+                Quickshell.execDetached(["bash", "-c", "nmcli device wifi rescan 2>/dev/null || true"]);
+            }
+        } else if (mode === "bt") {
+            if (window.btPower === "on") {
+                window._syncBtScan();
+                if (!btPoller.running) btPoller.running = true;
+            }
+        } else if (mode === "eth") {
+            if (window.ethPower === "on" && !ethPoller.running) {
+                ethPoller.running = true;
             }
         }
     }
@@ -764,6 +785,17 @@ FocusScope {
                     if (Object.keys(window.busyTasks).length === 0 && Object.keys(window.disconnectingDevices).length === 0) busyTimeout.stop();
                 }
 
+                // Auto-connect to available saved Wi-Fi if currently disconnected and not already connecting
+                if (!isNowWifiConn && window.isPopupActive && window.connectingId === "" && !connectProcess.running && window.wifiPower === "on") {
+                    for (let i = 0; i < newNetworks.length; i++) {
+                        let candidateSsid = newNetworks[i].id || newNetworks[i].ssid;
+                        if (candidateSsid && window.savedWifiNetworks.indexOf(candidateSsid) !== -1) {
+                            window.connectDevice("wifi", candidateSsid, candidateSsid, "");
+                            break;
+                        }
+                    }
+                }
+
                 if (isNowWifiConn || window.isBtConn || window.isEthConn) window.updateInfoNodes();
             }
         } catch(e) {}
@@ -807,8 +839,16 @@ FocusScope {
 
     Connections {
         target: window
-        function onIsPopupActiveChanged() { window._syncBtScan(); }
-        function onActiveModeChanged() { window._syncBtScan(); }
+        function onIsPopupActiveChanged() {
+            window._syncBtScan();
+            if (window.isPopupActive) {
+                window.triggerScanAndAutoConnect(window.activeMode);
+            }
+        }
+        function onActiveModeChanged() {
+            window._syncBtScan();
+            window.triggerScanAndAutoConnect(window.activeMode);
+        }
         function onBtPowerChanged() { window._syncBtScan(); }
     }
 
@@ -891,9 +931,24 @@ FocusScope {
                     }
                 }
                 if (newlyConnected) {
+                    let dName = "";
+                    for (let i = 0; i < newBtConnected.length; i++) {
+                        if (newBtConnected[i].name) { dName = newBtConnected[i].name; break; }
+                    }
+                    Quickshell.execDetached(["notify-send", "-a", "Bluetooth", "Connected", dName]);
                     window.playSfx("connect.wav");
                     window.busyTasks = Object.assign({}, bt);
                     if (Object.keys(window.busyTasks).length === 0 && Object.keys(window.disconnectingDevices).length === 0) busyTimeout.stop();
+                }
+
+                // Auto-connect to first available paired device if currently disconnected and not already connecting
+                if (!isNowBtConn && window.isPopupActive && window.connectingId === "" && !connectProcess.running && window.btPower === "on") {
+                    for (let i = 0; i < newDevices.length; i++) {
+                        if (newDevices[i].action === "Connect" && newDevices[i].mac && window.failedId !== newDevices[i].mac) {
+                            window.connectDevice("bt", newDevices[i].mac, newDevices[i].mac, "");
+                            break;
+                        }
+                    }
                 }
 
                 if (isNowBtConn || window.isWifiConn || window.isEthConn) window.updateInfoNodes();
