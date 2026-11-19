@@ -381,6 +381,14 @@
             fail=1
           fi
 
+          echo "Guard 12: broken symlinks in dotfiles"
+          while IFS= read -r link; do
+            if [ ! -e "$link" ]; then
+              echo "FAIL: Broken symlink found in dotfiles: $link -> $(readlink "$link")"
+              fail=1
+            fi
+          done < <(find dotfiles/ -type l)
+
           mkdir -p "$out"
           exit "$fail"
         '';
