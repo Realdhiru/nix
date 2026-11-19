@@ -12,6 +12,8 @@
     font-awesome
     liberation_ttf
     stix-two
+    courier-prime
+    cormorant
   ];
 
   fonts.fontconfig = {

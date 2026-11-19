@@ -260,8 +260,9 @@ cmd_fav() {
 }
 
 cmd_cycle() {
-    local cycle_sh="$SCRIPT_DIR/../hypr/scripts/cycle_wallpaper.sh"
-    [ -f "$cycle_sh" ] || cycle_sh="$HOME/.config/hypr/scripts/cycle_wallpaper.sh"
+    local cycle_sh="$SCRIPT_DIR/cycle_wallpaper.sh"
+    [ -f "$cycle_sh" ] || cycle_sh="$SCRIPT_DIR/../hypr/scripts/cycle_wallpaper.sh"
+    [ -f "$cycle_sh" ] || cycle_sh="$HOME/.config/wallpaper/cycle_wallpaper.sh"
     exec "$cycle_sh" "$@"
 }
 

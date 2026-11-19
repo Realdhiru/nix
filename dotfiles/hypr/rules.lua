@@ -37,6 +37,7 @@ hl.window_rule({ match = { class = "^(health-check-probe)$" }, workspace = "spec
 hl.window_rule({ match = { class = "^(Alacritty)$", title = "^(health-check-probe)$" }, workspace = "special:silent", opacity = "0.0 override 0.0 override" })
 hl.window_rule({ match = { class = "^(Alacritty)$" }, opacity = "0.70" })
 hl.window_rule({ match = { class = "^(obsidian|md.obsidian.Obsidian)$" }, opacity = "0.65" })
+hl.window_rule({ match = { class = "^(pcmanfm-qt)$" }, opacity = "0.6" })
 
 -- Brave Apps
 hl.window_rule({ match = { class = "^brave-chat\\.openai\\.com__-Default$" }, opacity = "0.57" })                               -- ChatGPT

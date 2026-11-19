@@ -44,8 +44,8 @@ hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "close focused
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(scripts .. "fuzzel_menu.sh app"), { description = "application launcher" })
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(scripts .. "fuzzel_menu.sh file"), { description = "file finder" })
 hl.bind(mainMod .. " + PERIOD", hl.dsp.exec_cmd(scripts .. "fuzzel_menu.sh emoji"), { description = "emoji picker" })
-hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("quickshell ipc -p " .. scripts .. "quickshell/Shell.qml call quicknote toggle"),
-    { description = "quick note spawn modal" })
+hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("quickshell ipc -p " .. scripts .. "quickshell/Shell.qml call notes toggle"),
+    { description = "toggle desktop notes card" })
 
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(default_terminal), { description = "launch default terminal" })
 hl.bind(mainMod .. " + ALT + T", hl.dsp.exec_cmd(default_terminal .. " -o font.size=7 -e zsh -c 'fastfetch; exec zsh'"),
@@ -185,13 +185,13 @@ hl.bind(mainMod .. " + F1", hl.dsp.exec_cmd(home .. "/.config/wallpaper/wallpape
     { description = "toggle solid mode (kill wallpaper)" })
 hl.bind(mainMod .. " + F2", hl.dsp.exec_cmd(scripts .. "power.sh inhibit"),
     { description = "toggle coffee mode idle inhibit" })
-hl.bind(mainMod .. " + F3", hl.dsp.exec_cmd(scripts .. "toggle_gaming_mode.sh"),
+hl.bind(mainMod .. " + F3", hl.dsp.exec_cmd(scripts .. "mode_ctl.sh toggle gaming"),
     { description = "toggle gaming mode" })
 hl.bind(mainMod .. " + F4", hl.dsp.exec_cmd(scripts .. "kdeconnect_toggle.sh"),
     { description = "toggle kde connect daemon & tray" })
 hl.bind(mainMod .. " + F5", hl.dsp.exec_cmd(scripts .. "mode_ctl.sh toggle power-saver"),
     { description = "toggle power-saver mode" })
-hl.bind(mainMod .. " + F6", hl.dsp.exec_cmd(scripts .. "toggle_multi_sink.sh"),
+hl.bind(mainMod .. " + F6", hl.dsp.exec_cmd(scripts .. "pw-broadcast toggle"),
     { description = "toggle multi-sink audio broadcast" })
 hl.bind(mainMod .. " + F7", hl.dsp.exec_cmd(scripts .. "fix_audio.sh"),
     { description = "recover audio subsystem" })
@@ -236,8 +236,8 @@ hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd(scripts .. "qs_manager.sh tog
     { description = "toggle monitors widget" })
 hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle sunset"),
     { description = "toggle sunset screen tint" })
-hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("quickshell ipc -p " .. scripts .. "quickshell/Shell.qml call desktopnotes toggle"),
-    { description = "toggle desktop notes widget" })
+hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("quickshell ipc -p " .. scripts .. "quickshell/Shell.qml call notes quickAdd"),
+    { description = "quick add desktop note reminder" })
 
 -- Toggle Active Bar Only (SUPER + CTRL + ALT in any press order)
 local bar_toggle_combos = {

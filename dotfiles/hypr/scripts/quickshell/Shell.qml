@@ -22,6 +22,5 @@ ShellRoot {
     SideBar {}
     Floating {}
     NotifToast {}
-    DesktopBook {}
-    QuickNoteModal {}
+    NotesCard {}
 }

@@ -27,8 +27,28 @@
     options = "--delete-older-than 14d";
   };
 
-  # Audio.
+  # Audio realtime scheduling & PAM limits (prevents xruns/stutter during load)
   security.rtkit.enable = true;
+  security.pam.loginLimits = [
+    {
+      domain = "@users";
+      type = "-";
+      item = "rtprio";
+      value = "95";
+    }
+    {
+      domain = "@users";
+      type = "-";
+      item = "memlock";
+      value = "unlimited";
+    }
+    {
+      domain = "@users";
+      type = "-";
+      item = "nice";
+      value = "-19";
+    }
+  ];
   services.pipewire = {
     enable = true;
     pulse.enable = true;

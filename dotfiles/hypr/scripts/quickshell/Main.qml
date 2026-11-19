@@ -335,6 +335,14 @@ PanelWindow {
         }
     }
 
+    Connections {
+        target: Config
+        function onTopBarPositionChanged() {
+            _layoutCacheKey = "";
+            handleNativeScreenChange();
+        }
+    }
+
     function handleNativeScreenChange() {
         if (masterWindow.currentActive === "hidden" || masterWindow.width <= 0 || masterWindow.height <= 0) return;
 

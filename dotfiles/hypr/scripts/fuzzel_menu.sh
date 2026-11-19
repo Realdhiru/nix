@@ -224,7 +224,7 @@ case "$MODE" in
             FUZZEL_ARGS=(
                 "${THEME_ARGS[@]}"
                 --dmenu
-                --match-mode=fzf
+                --match-mode=exact
                 --anchor=center
                 --width=46
                 --lines=8

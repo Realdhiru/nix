@@ -155,7 +155,6 @@ in
           ]
           actions = {
             update-props = {
-              "api.alsa.disable-mmap" = true
               "api.alsa.headroom" = 1024
             }
           }
@@ -183,7 +182,7 @@ in
     force = true;
     text = ''
       context.properties = {
-          default.clock.min-quantum = 512
+          default.clock.min-quantum = 128
           default.clock.max-quantum = 2048
           default.clock.quantum = 1024
       }

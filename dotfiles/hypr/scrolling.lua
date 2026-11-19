@@ -136,59 +136,12 @@ local function sync_workspace_layout(ws_id, exclude_addr)
             if cur_x and cur_x ~= left_margin then
                 hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - cur_x)))
             end
-        elseif count == 2 then
-            -- 2 windows: Dwindle parity, split sums to 100% of usable width ($52px to $1428px).
-            -- Total width == screen width guarantees Hyprland NEVER centers columns.
-            local w1 = wins[1]
-            local w2 = wins[2]
-            local w1_w = (w1.size and w1.size.x) or 683
-            local w2_w = (w2.size and w2.size.x) or 683
-            local total_usable = 1366 -- 1440 - 52 (left) - 12 (right) - 10 (gap)
-
-            local active_addr = active_win and active_win.address
-            local active_w = (active_addr == w2.address) and w2_w or w1_w
-            local frac_active = active_w / total_usable
-            if frac_active < 0.25 then frac_active = 0.25 end
-            if frac_active > 0.75 then frac_active = 0.75 end
-
-            local frac_w1, frac_w2
-            if active_addr == w2.address then
-                frac_w2 = frac_active
-                frac_w1 = 1.0 - frac_w2
-            else
-                frac_w1 = frac_active
-                frac_w2 = 1.0 - frac_w1
-            end
-
-            if active_ws == target_ws_id then
-                hl.dispatch(hl.dsp.focus({ window = "address:" .. w1.address }))
-                hl.dispatch(hl.dsp.layout(string.format("colresize %.02f", frac_w1)))
-                hl.dispatch(hl.dsp.focus({ window = "address:" .. w2.address }))
-                hl.dispatch(hl.dsp.layout(string.format("colresize %.02f", frac_w2)))
-                if active_addr then
-                    hl.dispatch(hl.dsp.focus({ window = "address:" .. active_addr }))
-                end
-            end
-        else
-            -- 3+ windows: enforce minimum column width (320px / 0.25) to prevent sliver collapse
-            if active_ws == target_ws_id then
-                for _, w in ipairs(wins) do
-                    local ww = (w.size and w.size.x) or 0
-                    if ww < 320 then
-                        hl.dispatch(hl.dsp.focus({ window = "address:" .. w.address }))
-                        hl.dispatch(hl.dsp.layout("colresize 0.333"))
-                    end
-                end
-                if active_addr then
-                    hl.dispatch(hl.dsp.focus({ window = "address:" .. active_addr }))
-                end
-            end
         end
     end)
     is_syncing = false
 end
 
--- 4. Dynamic Resizing (Keyboard & Mouse Wheel)
+-- 4. Dynamic Resizing (Keyboard & Mouse Wheel — Niri Independent Column Scaling)
 local function smart_resize(dx, dy)
     local ws_id = get_current_workspace_id()
     if not ws_id or is_any_window_fullscreen(ws_id) or (dy ~= 0 and dx == 0) then
@@ -207,50 +160,10 @@ local function smart_resize(dx, dy)
         return
     end
 
-    local wins = get_tiled_windows_on_workspace(ws_id)
-    if #wins <= 1 then
-        local delta_frac = (dx > 0) and 0.04 or -0.04
-        pcall(function()
-            hl.dispatch(hl.dsp.layout(string.format("colresize %+0.02f", delta_frac)))
-        end)
-        return
-    end
-
-    local active_idx = nil
-    for i, w in ipairs(wins) do
-        if w.address == active_win.address then
-            active_idx = i
-            break
-        end
-    end
-    if not active_idx then return end
-
-    local delta = (dx > 0) and 0.04 or -0.04
-    local other = (active_idx == 1) and wins[2] or wins[active_idx - 1]
-    if not other then return end
-
-    local cur_self_w = (active_win.size and active_win.size.x) or 683
-    local cur_other_w = (other.size and other.size.x) or 683
-    if (delta < 0 and cur_self_w <= 320) or (delta > 0 and cur_other_w <= 320) then
-        return
-    end
-
-    is_syncing = true
+    local delta_frac = (dx > 0) and 0.05 or -0.05
     pcall(function()
-        hl.dispatch(hl.dsp.layout(string.format("colresize %+0.02f", delta)))
-        hl.dispatch(hl.dsp.focus({ window = "address:" .. other.address }))
-        hl.dispatch(hl.dsp.layout(string.format("colresize %+0.02f", -delta)))
-        hl.dispatch(hl.dsp.focus({ window = "address:" .. active_win.address }))
+        hl.dispatch(hl.dsp.layout(string.format("colresize %+0.02f", delta_frac)))
     end)
-    is_syncing = false
-
-    local left_margin = get_left_margin()
-    local updated_wins = get_tiled_windows_on_workspace(ws_id)
-    if #updated_wins > 0 and updated_wins[1].at and updated_wins[1].at.x > (left_margin + 6) then
-        pcall(function()
-            hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - updated_wins[1].at.x)))
-        end)
-    end
 end
 
 -- 5. Bounded Ribbon Navigation (Mouse Wheel)
@@ -341,17 +254,9 @@ hl.bind(mainMod .. " + ALT + mouse_down", scroll_ribbon_right, { description = "
 hl.bind(mainMod .. " + ALT + mouse_up", scroll_ribbon_left, { description = "scroll ribbon left with mouse wheel" })
 
 -- 7. Fullscreen Inhibit & Lifecycle Events
-local is_gesture_disabled = false
-
 local function sync_fullscreen_inhibit(target_win)
     local ws_id = get_current_workspace_id()
     if not ws_id or not is_scrolling_layout(ws_id) then
-        if is_gesture_disabled then
-            pcall(function()
-                hl.gesture({ fingers = 3, direction = "horizontal", action = "scroll_move" })
-            end)
-            is_gesture_disabled = false
-        end
         return
     end
 
@@ -371,22 +276,6 @@ local function sync_fullscreen_inhibit(target_win)
     pcall(function()
         hl.dispatch(hl.dsp.layout(is_fs and "inhibit_scroll true" or "inhibit_scroll false"))
     end)
-
-    if is_fs then
-        if not is_gesture_disabled then
-            pcall(function()
-                hl.gesture({ fingers = 3, direction = "horizontal", action = "unset" })
-            end)
-            is_gesture_disabled = true
-        end
-    else
-        if is_gesture_disabled then
-            pcall(function()
-                hl.gesture({ fingers = 3, direction = "horizontal", action = "scroll_move" })
-            end)
-            is_gesture_disabled = false
-        end
-    end
 end
 
 hl.on("window.open", function(w)
@@ -417,7 +306,6 @@ end)
 
 hl.on("window.fullscreen", function(w)
     sync_fullscreen_inhibit(w)
-    sync_workspace_layout()
 end)
 
 hl.on("window.active", function(w)
