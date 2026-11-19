@@ -26,16 +26,12 @@ inputs = {
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  # Self-hosted binary forks (shielded from upstream tarball hash drift):
+  # Self-hosted binary forks and browser inputs:
   zen-browser.url = "github:Realdhiru/zen-browser-flake";
-  helium.url = "github:Realdhiru/helium-flake";
+  helium.url = "github:oxcl/nix-flake-helium-browser";
   chatgpt.url = "github:Realdhiru/codex-flake";
-
-  # Media theming & extensions:
-  spicetify-nix = {
-    url = "github:Gerg-L/spicetify-nix";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
+  budslink.url = "github:Realdhiru/budslink-flake";
+  findmy-linux.url = "github:Realdhiru/findmy-linux";
 };
 ```
 

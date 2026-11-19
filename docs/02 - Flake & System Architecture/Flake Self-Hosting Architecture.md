@@ -32,7 +32,8 @@ Upstream software maintainers outside the Nix ecosystem frequently release binar
 To insulate our operating system from upstream packaging thrashing, we fork and maintain critical binary flakes under the GitHub namespace `Realdhiru`:
 - `Realdhiru/zen-browser-flake`
 - `Realdhiru/codex-flake`
-- `Realdhiru/helium-flake`
+- `Realdhiru/budslink-flake`
+- `Realdhiru/findmy-linux`
 
 ### How the Pipeline Operates
 1. We control the exact commit pointers and SHA-256 integrity hashes in our personal repositories.

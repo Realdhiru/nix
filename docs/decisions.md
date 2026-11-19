@@ -240,7 +240,7 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 ### ADR-029: OLED Typography & Antialiasing Invariants
 - **Decision:** On high-DPI OLED panels with non-standard subpixel layouts (Samsung OLED `eDP-1`), LCD RGB subpixel antialiasing produces red/blue chromatic fringing and edge ghosting.
 - **Rules:**
-  - In WezTerm ([`dotfiles/wezterm.lua`](file:///home/realdhiru/nix/dotfiles/wezterm.lua)), FreeType load and render targets must be set to `"Normal"` to force clean grayscale antialiasing.
+  - In WezTerm ([`dotfiles/wezterm/wezterm.lua`](file:///home/realdhiru/nix/dotfiles/wezterm/wezterm.lua)), FreeType load and render targets must be set to `"Normal"` to force clean grayscale antialiasing.
   - In QuickShell / Qt Quick widgets ([`TopBar.qml`](file:///home/realdhiru/nix/dotfiles/hypr/scripts/quickshell/TopBar.qml)), high-contrast text must use `renderType: Text.NativeRendering` to avoid Qt distance-field texture filtering chromatic fringing.
 
 ### ADR-030: Wayland Layer-Shell Geometry & Scaling Invariants
@@ -679,18 +679,25 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 
 ---
 
-### ADR-102: Dual-Surface Architecture for Desktop Desk Notes & Floating Quick-Capture Memo
+### ADR-102: Native Floating Window with Compositor Lowering, Responsive Paper Sizing, & Layout Inhibit Isolation
 - **Decision:**
   1. Structure `NotesCard.qml` into a dual-surface architecture:
-     - **Desktop Desk Book (`deskWin`)**: A native Wayland layer shell surface (`PanelWindow`) placed on `WlrLayershell.layer: WlrLayer.Bottom` (`exclusionMode: ExclusionMode.Ignore`, `keyboardFocus: None`). Sits directly on the desktop wallpaper strictly beneath all application windows (both tiled and floating).
+     - **Desktop Desk Book (`deskWin`)**: A native Wayland `FloatingWindow` (title `DeskNotes`) governed by Hyprland window rules (`float = true`, `border_size = 0`, `no_shadow = true`, `focus_on_activate = false`). Enables native compositor dragging with `SUPER + Z` / `SUPER + mouse:272` and interactive resizing with `SUPER + X` / `SUPER + mouse:273`.
+     - Automatically lower `DeskNotes` to the bottom of the window stack beneath all active application windows via `hl.dsp.window.alter_zorder({ mode = "bottom", window = "title:^(DeskNotes)$" })` hooked to `window.open` and `window.active` events in `rules.lua`. This eliminates window overlap while retaining full native move and resize capability.
      - **Floating Quick Note Capture Modal (`quickModalWin`)**: A centered modal surface on `WlrLayershell.layer: WlrLayer.Overlay` with `WlrKeyboardFocus.Exclusive`. Summoned on demand via `SUPER + I` (`quickshell ipc ... call notes quickAdd`). Grabs focus immediately, accepts quick input (e.g., `aws course fri 6pm x5 // module 3`), commits to persistent storage upon pressing `Enter`, and dismisses automatically. `Esc` or clicking the backdrop dismisses without saving.
-  2. Implement paginated physical paper sheets with top-pivot page-turning animations on the desktop desk card:
+  2. Implement responsive typography and adaptive pagination scaling in `NotesCard.qml`:
+     - Dynamically compute `fontScale = Math.max(0.70, Math.min(2.0, Math.min(scaleX, scaleY * 1.15)))` based on current paper dimensions (`cardWidth`, `cardHeight`). All fonts (serif titles, typewriter counters, cursive margin notes, tabs) and UI metrics scale proportionally with window resizing.
+     - Dynamically adapt `pageSize` to vertical space: `Math.max(3, Math.min(10, Math.floor((cardHeight - 100 * fontScale) / (48 * fontScale))))`, preventing overflow or awkward whitespace.
+     - Persist geometry to `${XDG_STATE_HOME:-$HOME/.local/state}/desktop/notes/geometry.json` across reloads.
+  3. Implement paginated physical paper sheets with top-pivot page-turning animations on the desktop desk card:
      - Paging controls (`◀` / `▶` and mouse wheel scroll) navigate sheets with `turnPage()`.
      - Page transitions physically pivot outgoing sheets around the forged nail pin at top center (`transformOrigin: Item.Top`) using `Motion.heroMs` and `Motion.heroEasing`, animating rotation, horizontal deflection, and opacity fade while revealing the underlying page.
-  3. Remove the in-widget input box from the desktop desk card to maintain a pristine, tranquil reading and ticking desk surface.
-  4. Bind `SUPER + I` to `quickshell ipc ... call notes quickAdd` and `SUPER + SHIFT + I` to `quickshell ipc ... call notes toggle`.
+  4. Fix `scrolling.lua` runtime error (`Unknown dwindle layoutmsg: inhibit_scroll`):
+     - In `is_special_workspace`, treat negative workspace IDs as special workspaces (`type(target) == "number" and target < 0`).
+     - In `sync_fullscreen_inhibit`, strictly verify that the active workspace uses scrolling layout before dispatching `layout("inhibit_scroll ...")`, completely shielding Dwindle and special workspaces from incompatible layout messages.
 - **Rationale:** 
-  XDG toplevel floating windows in Wayland/Hyprland float on top of tiled application windows, cluttering the active workspace and disrupting window workflows. Moving the desk card to `WlrLayer.Bottom` anchors it firmly to the wallpaper surface under all running applications. Decoupling note capture into a dedicated floating modal summoned on `SUPER + I` provides instant keyboard-driven memo capture without polluting the desktop sheet with persistent input boxes or requiring manual mouse navigation.
+  Layer-shell surfaces (`zwlr_layer_shell_v1`) are completely disconnected from Hyprland's window manipulation subsystem, preventing users from using their standard window drag (`SUPER + Z`) and resize (`SUPER + X`) keybindings. Conversely, unmanaged floating windows float over active applications. Operating as a native `FloatingWindow` combined with automated z-order lowering (`alter_zorder { mode = "bottom" }`) gives the best of both worlds: full native compositor window manipulation while resting peacefully beneath active windows. Proportional typography scaling ensures the vintage parchment aesthetic scales naturally at any user-configured paper size.
+
 
 
 

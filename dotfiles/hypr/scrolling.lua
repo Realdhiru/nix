@@ -48,7 +48,10 @@ end
 
 local function is_special_workspace(target)
     if not target then return false end
-    if type(target) == "string" and target:find("^special:") then
+    if type(target) == "string" and (target:find("^special:") or target:find("special")) then
+        return true
+    end
+    if type(target) == "number" and target < 0 then
         return true
     end
     return false
@@ -293,8 +296,16 @@ hl.bind(mainMod .. " + ALT + mouse_up", scroll_ribbon_left, { description = "scr
 
 -- 7. Fullscreen Inhibit & Lifecycle Events
 local function sync_fullscreen_inhibit(target_win)
+    local act_ws = hl.get_active_workspace()
+    if not act_ws or (act_ws.tiled_layout and act_ws.tiled_layout ~= "scrolling") then
+        return
+    end
+    if (act_ws.name and act_ws.name:find("^special:")) or (act_ws.id and act_ws.id < 0) then
+        return
+    end
+
     local ws_target = get_current_workspace()
-    if not ws_target or not is_scrolling_layout(ws_target) then
+    if not ws_target or not is_scrolling_layout(ws_target) or is_special_workspace(ws_target) then
         return
     end
 
@@ -312,7 +323,10 @@ local function sync_fullscreen_inhibit(target_win)
     end
 
     pcall(function()
-        hl.dispatch(hl.dsp.layout(is_fs and "inhibit_scroll true" or "inhibit_scroll false"))
+        local cur = hl.get_active_workspace()
+        if cur and cur.tiled_layout == "scrolling" then
+            hl.dispatch(hl.dsp.layout(is_fs and "inhibit_scroll true" or "inhibit_scroll false"))
+        end
     end)
 end
 

@@ -1,13 +1,12 @@
 // NotesCard.qml  --  tactile torn-paper reminder desk window & quick-capture modal for Quickshell (Hyprland)
 //
-// Desktop desk card rests on WlrLayer.Bottom directly on wallpaper under all application windows.
-// SUPER + I spawns the floating quick-capture memo modal on WlrLayer.Overlay.
-// SUPER + SHIFT + I toggles the desktop desk card.
+// Desktop desk card is a native Wayland FloatingWindow ("DeskNotes") movable with SUPER + Z
+// and resizable with SUPER + X / SUPER + mouse:273. It is automatically maintained at the bottom
+// of the window stack beneath active application windows.
 //
-//   qs ipc call notes toggle            show / hide desk card
-//   qs ipc call notes quickAdd          open floating memo modal
-//   qs ipc call notes add "task fri 6pm x5 // notes"
-//   qs ipc call notes clearDone         clear completed tasks
+// Typography dynamically scales with paper dimensions.
+// SUPER + I spawns the floating quick-capture memo modal on WlrLayer.Overlay.
+// SUPER + SHIFT + I toggles desk card visibility.
 
 import QtQuick
 import QtQuick.Layouts
@@ -26,7 +25,16 @@ Scope {
     property real   cardWidth: 420
     property real   cardHeight: 490
 
+    // Dynamic responsive font and layout scaling based on paper dimensions
+    readonly property real scaleX: cardWidth / 420.0
+    readonly property real scaleY: cardHeight / 490.0
+    readonly property real fontScale: Math.max(0.70, Math.min(2.0, Math.min(scaleX, scaleY * 1.15)))
+
     property string storagePath: Quickshell.env("HOME") + "/.local/share/quickshell-notes/reminders.json"
+    property string geomPath: {
+        var xdg = Quickshell.env("XDG_STATE_HOME");
+        return (xdg && xdg.length > 0 ? xdg : Quickshell.env("HOME") + "/.local/state") + "/desktop/notes/geometry.json";
+    }
 
     // Palette: warm parchment, deep plum-black ink, wine red accents
     property color ink:        "#2c121e"
@@ -48,9 +56,9 @@ Scope {
     property var shownItems: listFor(items, tab, dayKey)
     property var counts: countsFor(items, dayKey)
 
-    // Pagination
+    // Dynamic adaptive pagination based on paper height and font scale
     property int curPage: 0
-    property int pageSize: 5
+    readonly property int pageSize: Math.max(3, Math.min(10, Math.floor((root.cardHeight - (100 * root.fontScale)) / Math.max(30, 48 * root.fontScale))))
     readonly property int totalPages: Math.max(1, Math.ceil(shownItems.length / pageSize))
     property var displayedItems: pageSlice(shownItems, curPage, pageSize)
     property var oldPageItems: []
@@ -65,6 +73,11 @@ Scope {
     onTabChanged: {
         curPage = 0;
         displayedItems = pageSlice(shownItems, 0, pageSize);
+    }
+
+    onPageSizeChanged: {
+        if (curPage >= totalPages) curPage = Math.max(0, totalPages - 1);
+        displayedItems = pageSlice(shownItems, curPage, pageSize);
     }
 
     function pageSlice(arr, p, sz) {
@@ -293,7 +306,7 @@ Scope {
     // ───────────────────────── storage plumbing ─────────────────────────
     Process {
         id: mkdir
-        command: ["bash", "-c", "mkdir -p \"$(dirname \"" + root.storagePath + "\")\" && [ -f \"" + root.storagePath + "\" ] || echo '[]' > \"" + root.storagePath + "\""]
+        command: ["bash", "-c", "mkdir -p \"$(dirname \"" + root.storagePath + "\")\" \"$(dirname \"" + root.geomPath + "\")\" && [ -f \"" + root.storagePath + "\" ] || echo '[]' > \"" + root.storagePath + "\"; [ -f \"" + root.geomPath + "\" ] || echo '{}' > \"" + root.geomPath + "\""]
         running: true
         onExited: root.ready = true
     }
@@ -309,6 +322,31 @@ Scope {
             } catch (e) {}
         }
         onLoadFailed: error => {}
+    }
+
+    FileView {
+        id: geomStore
+        path: root.ready ? root.geomPath : ""
+        watchChanges: false
+        onLoaded: {
+            try {
+                var g = JSON.parse(text());
+                if (g.width !== undefined && g.width >= 280) root.cardWidth = g.width;
+                if (g.height !== undefined && g.height >= 240) root.cardHeight = g.height;
+            } catch (e) {}
+        }
+        onLoadFailed: error => {}
+    }
+
+    Timer {
+        id: geomSaveTimer
+        interval: 400
+        repeat: false
+        onTriggered: {
+            if (root.ready) {
+                geomStore.setText(JSON.stringify({ width: root.cardWidth, height: root.cardHeight }, null, 1));
+            }
+        }
     }
 
     Timer {
@@ -501,25 +539,31 @@ Scope {
         ctx.restore();
     }
 
-    // ───────────────────────── Desktop Desk Book (Under Windows) ─────────────────────────
-    PanelWindow {
+    // ───────────────────────── Desktop Desk Window (Native Hyprland Window) ─────────────────────────
+    // Operates as an actual window so SUPER + Z (drag) and SUPER + X / SUPER + mouse:273 (resize)
+    // function naturally. Automatically kept lowered beneath active application windows via alter_zorder.
+    FloatingWindow {
         id: deskWin
+        title: "DeskNotes"
         visible: root.shown
         color: "transparent"
-        WlrLayershell.layer: WlrLayer.Bottom
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        exclusionMode: ExclusionMode.Ignore
-
-        anchors {
-            top: true
-            right: true
-        }
-        margins {
-            top: 60
-            right: 48
-        }
         implicitWidth: root.cardWidth
         implicitHeight: root.cardHeight
+        width: root.cardWidth
+        height: root.cardHeight
+
+        onWidthChanged: {
+            if (width >= 260 && Math.abs(root.cardWidth - width) > 1) {
+                root.cardWidth = width;
+                geomSaveTimer.restart();
+            }
+        }
+        onHeightChanged: {
+            if (height >= 220 && Math.abs(root.cardHeight - height) > 1) {
+                root.cardHeight = height;
+                geomSaveTimer.restart();
+            }
+        }
 
         Item {
             anchors.fill: parent
@@ -543,23 +587,23 @@ Scope {
                 id: contentArea
                 anchors {
                     fill: parent
-                    topMargin: 46
-                    bottomMargin: 20
-                    leftMargin: 26
-                    rightMargin: 26
+                    topMargin: Math.round(44 * Math.min(1.4, root.fontScale))
+                    bottomMargin: Math.round(18 * Math.min(1.4, root.fontScale))
+                    leftMargin: Math.round(24 * Math.min(1.4, root.fontScale))
+                    rightMargin: Math.round(24 * Math.min(1.4, root.fontScale))
                 }
 
                 ColumnLayout {
                     anchors.fill: parent
-                    spacing: 6
+                    spacing: Math.round(6 * root.fontScale)
 
                     // Header: Category Tabs
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: Math.round(8 * root.fontScale)
 
                         Row {
-                            spacing: 12
+                            spacing: Math.round(12 * root.fontScale)
                             Repeater {
                                 model: ["TODAY", "SOON", "SOMEDAY", "DONE"]
                                 delegate: Item {
@@ -575,9 +619,9 @@ Scope {
                                         anchors.centerIn: parent
                                         text: tabDeleg.modelData
                                         font.family: root.serifFont
-                                        font.pixelSize: 13
+                                        font.pixelSize: Math.max(10, Math.round(13 * root.fontScale))
                                         font.bold: tabDeleg.active
-                                        font.letterSpacing: 1.1
+                                        font.letterSpacing: 1.1 * root.fontScale
                                         color: tabDeleg.active ? root.ink : root.fade(root.ink, 0.45)
                                     }
 
@@ -585,7 +629,7 @@ Scope {
                                         anchors.bottom: parent.bottom
                                         anchors.left: parent.left
                                         anchors.right: parent.right
-                                        height: 1.5
+                                        height: Math.max(1.2, 1.5 * root.fontScale)
                                         color: root.ink
                                         visible: tabDeleg.active
                                     }
@@ -641,7 +685,7 @@ Scope {
 
                             Column {
                                 anchors.fill: parent
-                                spacing: 4
+                                spacing: Math.round(4 * root.fontScale)
 
                                 Repeater {
                                     model: root.displayedItems
@@ -654,7 +698,7 @@ Scope {
                                         readonly property color tone: root.mix(root.ink, root.wine, root.urgency(it.due, root.now, it.done))
 
                                         width: activePage.width
-                                        implicitHeight: rowLayout.implicitHeight + 10
+                                        implicitHeight: rowLayout.implicitHeight + Math.round(8 * root.fontScale)
                                         height: implicitHeight
 
                                         function finish() { striking = true; finishTimer.restart(); }
@@ -667,24 +711,25 @@ Scope {
                                                 left: parent.left
                                                 right: parent.right
                                                 top: parent.top
-                                                topMargin: 4
+                                                topMargin: Math.round(3 * root.fontScale)
                                             }
-                                            spacing: 8
+                                            spacing: Math.round(8 * root.fontScale)
 
                                             // Diamond checkbox
                                             Item {
                                                 Layout.alignment: Qt.AlignTop
-                                                Layout.preferredWidth: 16
-                                                Layout.preferredHeight: 18
+                                                Layout.preferredWidth: Math.max(14, Math.round(16 * root.fontScale))
+                                                Layout.preferredHeight: Math.max(16, Math.round(18 * root.fontScale))
 
                                                 Rectangle {
                                                     anchors.centerIn: parent
-                                                    width: 9; height: 9
+                                                    width: Math.max(7, Math.round(9 * root.fontScale))
+                                                    height: width
                                                     rotation: 45
                                                     scale: gemArea.containsMouse ? 1.25 : 1
                                                     color: (row.done || row.striking) ? root.fade(root.ink, 0.45)
                                                            : (row.it.pinned ? row.tone : "transparent")
-                                                    border.width: 1.2
+                                                    border.width: Math.max(1, 1.2 * root.fontScale)
                                                     border.color: row.tone
                                                 }
 
@@ -712,7 +757,7 @@ Scope {
                                                         text: row.it.title
                                                         wrapMode: Text.WordWrap
                                                         font.family: root.serifFont
-                                                        font.pixelSize: 15
+                                                        font.pixelSize: Math.max(12, Math.round(15 * root.fontScale))
                                                         color: row.tone
                                                         opacity: (row.done || row.striking) ? 0.45 : 1
                                                     }
@@ -721,7 +766,7 @@ Scope {
                                                     Rectangle {
                                                         x: -2
                                                         y: titleText.font.pixelSize * 0.60
-                                                        height: 1.6
+                                                        height: Math.max(1.2, 1.6 * root.fontScale)
                                                         radius: 1
                                                         rotation: -0.6
                                                         color: root.ink
@@ -738,7 +783,7 @@ Scope {
                                                     text: row.it.note ? row.it.note : ""
                                                     wrapMode: Text.WordWrap
                                                     font.family: root.handFont
-                                                    font.pixelSize: 14
+                                                    font.pixelSize: Math.max(11, Math.round(14 * root.fontScale))
                                                     color: root.fade(root.ink, 0.70)
                                                 }
                                             }
@@ -746,13 +791,13 @@ Scope {
                                             // Due date & Progress Counter
                                             Row {
                                                 Layout.alignment: Qt.AlignTop
-                                                spacing: 8
+                                                spacing: Math.round(8 * root.fontScale)
 
                                                 Text {
                                                     visible: row.it.due > 0 && !row.done
                                                     text: root.dueText(row.it.due, root.now)
                                                     font.family: root.monoFont
-                                                    font.pixelSize: 10
+                                                    font.pixelSize: Math.max(8, Math.round(10 * root.fontScale))
                                                     color: row.tone
                                                 }
 
@@ -760,7 +805,7 @@ Scope {
                                                     visible: row.it.total > 0
                                                     text: row.it.have + "/" + row.it.total
                                                     font.family: root.monoFont
-                                                    font.pixelSize: 11
+                                                    font.pixelSize: Math.max(9, Math.round(11 * root.fontScale))
                                                     font.bold: true
                                                     color: row.tone
 
@@ -779,7 +824,7 @@ Scope {
                                                 // Delete Button
                                                 Text {
                                                     text: "✕"
-                                                    font.pixelSize: 11
+                                                    font.pixelSize: Math.max(9, Math.round(11 * root.fontScale))
                                                     opacity: hh.hovered ? 0.7 : 0.0
                                                     color: delArea.containsMouse ? root.wine : root.fade(root.ink, 0.5)
 
@@ -811,7 +856,7 @@ Scope {
                                 visible: root.displayedItems.length === 0
                                 text: root.tab === 3 ? "No completed reminders" : "No reminders"
                                 font.family: root.handFont
-                                font.pixelSize: 18
+                                font.pixelSize: Math.max(14, Math.round(18 * root.fontScale))
                                 color: root.fade(root.ink, 0.40)
                             }
                         }
@@ -834,22 +879,23 @@ Scope {
 
                             Column {
                                 anchors.fill: parent
-                                spacing: 4
+                                spacing: Math.round(4 * root.fontScale)
 
                                 Repeater {
                                     model: root.oldPageItems
                                     delegate: Item {
                                         required property var modelData
                                         width: outgoingPage.width
-                                        implicitHeight: 34
+                                        implicitHeight: Math.round(34 * root.fontScale)
                                         height: implicitHeight
 
                                         RowLayout {
                                             anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 4 }
-                                            spacing: 8
+                                            spacing: Math.round(8 * root.fontScale)
 
                                             Rectangle {
-                                                width: 8; height: 8
+                                                width: Math.max(6, Math.round(8 * root.fontScale))
+                                                height: width
                                                 rotation: 45
                                                 color: root.fade(root.ink, 0.4)
                                             }
@@ -858,7 +904,7 @@ Scope {
                                                 Layout.fillWidth: true
                                                 text: modelData.title
                                                 font.family: root.serifFont
-                                                font.pixelSize: 15
+                                                font.pixelSize: Math.max(12, Math.round(15 * root.fontScale))
                                                 color: root.fade(root.ink, 0.7)
                                                 elide: Text.ElideRight
                                             }
@@ -923,23 +969,23 @@ Scope {
                     // ───────────────────────── Bottom Page Navigation ─────────────────────────
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: Math.round(8 * root.fontScale)
 
                         // Page Counter
                         Text {
                             text: "Page " + (root.curPage + 1) + " / " + root.totalPages
                             font.family: root.monoFont
-                            font.pixelSize: 11
+                            font.pixelSize: Math.max(9, Math.round(11 * root.fontScale))
                             color: root.fade(root.ink, 0.6)
                         }
 
                         // Page Turn Buttons (◀ / ▶)
                         Row {
-                            spacing: 6
+                            spacing: Math.round(6 * root.fontScale)
 
                             Text {
                                 text: "◀"
-                                font.pixelSize: 12
+                                font.pixelSize: Math.max(10, Math.round(12 * root.fontScale))
                                 opacity: root.curPage > 0 ? (prevMouse.containsMouse ? 1.0 : 0.65) : 0.20
                                 color: root.ink
 
@@ -956,7 +1002,7 @@ Scope {
 
                             Text {
                                 text: "▶"
-                                font.pixelSize: 12
+                                font.pixelSize: Math.max(10, Math.round(12 * root.fontScale))
                                 opacity: root.curPage < root.totalPages - 1 ? (nextMouse.containsMouse ? 1.0 : 0.65) : 0.20
                                 color: root.ink
 
@@ -979,7 +1025,7 @@ Scope {
                             visible: root.tab === 3 && root.shownItems.length > 0
                             text: "Clear all"
                             font.family: root.monoFont
-                            font.pixelSize: 10
+                            font.pixelSize: Math.max(9, Math.round(10 * root.fontScale))
                             font.letterSpacing: 0.8
                             color: clearArea.containsMouse ? root.wine : root.fade(root.ink, 0.6)
 
@@ -998,7 +1044,7 @@ Scope {
                             visible: root.tab !== 3
                             text: "+ Memo (Super+I)"
                             font.family: root.serifFont
-                            font.pixelSize: 12
+                            font.pixelSize: Math.max(10, Math.round(12 * root.fontScale))
                             font.italic: true
                             color: memoTriggerArea.containsMouse ? root.wine : root.fade(root.ink, 0.55)
 

@@ -13,7 +13,7 @@ A chronological, categorized index of all system and rice issues resolved in thi
 ### ASUS OLED Brightness Fn Keys Unresponsive Post-Hibernate
 - **Symptom:** After critical-battery hybrid-sleep or resume, Fn brightness keys stop delivering ACPI events to Hyprland.
 - **Root Cause:** Kernel auxiliary video bus driver (`acpi.video_bus.0`) stalls ACPI notifications across low-power transitions.
-- **Solution:** Rebind the driver via systemd hook in [`hosts/nixos/hardware/asus.nix`](file:///home/realdhiru/nix/hosts/nixos/hardware/asus.nix):
+- **Solution:** Rebind the driver via systemd hook in [`hosts/nixos/system.nix`](file:///home/realdhiru/nix/hosts/nixos/system.nix):
   `echo acpi.video_bus.0 > /sys/bus/auxiliary/drivers/video/unbind` followed by `bind`.
 
 ### Intel Iris Xe KMS Mode-Switch Delay & OEM Splash Double-Flash
