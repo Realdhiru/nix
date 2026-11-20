@@ -554,7 +554,7 @@ PanelWindow {
                 masterWindow._pendingArg = arg;
 
                 if (!widgetCache[newWidget] && t && t.comp) {
-                    let obj = t.comp.createObject(masterWindow, { "visible": false });
+                    let obj = t.comp.createObject(widgetStack, { "visible": false });
                     if (obj) {
                         if (obj.notifModel !== undefined) obj.notifModel = masterWindow.notifModel;
                         if (obj.liveNotifs !== undefined) obj.liveNotifs = masterWindow.liveNotifs;
@@ -586,7 +586,7 @@ PanelWindow {
 
         let targetObj = widgetCache[newWidget];
         if (!targetObj) {
-            let obj = t.comp.createObject(masterWindow, props);
+            let obj = t.comp.createObject(widgetStack, props);
             if (obj) {
                 if (obj.notifModel   !== undefined) obj.notifModel   = masterWindow.notifModel;
                 if (obj.liveNotifs   !== undefined) obj.liveNotifs   = masterWindow.liveNotifs;

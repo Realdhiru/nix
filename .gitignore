@@ -39,4 +39,5 @@ repomix.json
 *.swo
 docs/.obsidian/workspace*
 docs/.obsidian/cache*
+docs/.obsidian/snippets/theme.css
 
