@@ -51,23 +51,30 @@ fn resolve_hypr_instance() -> Option<PathBuf> {
     None
 }
 
-fn is_locked() -> bool {
-    if let Ok(entries) = fs::read_dir("/proc") {
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            if let Some(s) = name.to_str() {
-                if s.chars().all(|c| c.is_ascii_digit()) {
-                    let comm_path = entry.path().join("comm");
-                    if let Ok(comm) = fs::read_to_string(comm_path) {
-                        if comm.trim() == "hyprlock" {
-                            return true;
-                        }
-                    }
+fn find_hyprlock_pid() -> Option<u32> {
+    let entries = fs::read_dir("/proc").ok()?;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let s = name.to_str()?;
+        if s.chars().all(|c| c.is_ascii_digit()) {
+            let comm_path = entry.path().join("comm");
+            if let Ok(comm) = fs::read_to_string(comm_path) {
+                if comm.trim() == "hyprlock" {
+                    return s.parse::<u32>().ok();
                 }
             }
         }
     }
-    false
+    None
+}
+
+fn check_pid_is_hyprlock(pid: u32) -> bool {
+    let comm_path = format!("/proc/{}/comm", pid);
+    if let Ok(comm) = fs::read_to_string(comm_path) {
+        comm.trim() == "hyprlock"
+    } else {
+        false
+    }
 }
 
 fn query_active_window(hypr_dir: &Path) -> (String, String) {
@@ -261,7 +268,7 @@ fn main() {
 
     // Query today total initially (excluding system / non-app time)
     if let Ok(tot) = conn.query_row(
-        "SELECT COALESCE(SUM(seconds), 0) FROM focus_log WHERE log_date = ? AND app_class NOT IN ('Desktop', 'Unknown', 'Quickshell')",
+        "SELECT COALESCE(SUM(seconds), 0) FROM focus_log WHERE log_date = ? AND app_class NOT IN ('Desktop', 'Unknown', 'Quickshell', 'Locked')",
         [&last_date],
         |r| r.get::<_, i64>(0),
     ) {
@@ -273,6 +280,8 @@ fn main() {
     let _ = signal_hook::flag::register(signal_hook::consts::SIGTERM, Arc::clone(&term));
     let mut last_live_write = Instant::now();
     let mut last_live_app: Option<(String, String)> = None;
+    let mut cached_locked_pid: Option<u32> = None;
+    let mut last_lock_scan = Instant::now() - Duration::from_secs(10);
 
     while !term.load(Ordering::SeqCst) {
         thread::sleep(Duration::from_secs(1));
@@ -285,7 +294,26 @@ fn main() {
             today_total = 0;
         }
 
-        let (cls, title) = if is_locked() {
+        let is_locked = if let Some(pid) = cached_locked_pid {
+            if check_pid_is_hyprlock(pid) {
+                true
+            } else {
+                cached_locked_pid = None;
+                false
+            }
+        } else if last_lock_scan.elapsed() >= Duration::from_secs(3) {
+            last_lock_scan = Instant::now();
+            if let Some(pid) = find_hyprlock_pid() {
+                cached_locked_pid = Some(pid);
+                true
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+
+        let (cls, title) = if is_locked {
             ("Locked".to_string(), "Locked".to_string())
         } else {
             let cur = current_window.lock().unwrap();
@@ -297,20 +325,22 @@ fn main() {
             }
         };
 
-        if cls != "Desktop" && cls != "Quickshell" {
+        let is_system = common::is_system_class(&cls);
+
+        if !is_system {
             today_total += 1;
+
+            let hour = now.hour();
+            let minute_idx = hour * 60 + now.minute();
+
+            buffer.push(TickRecord {
+                date_str,
+                cls: cls.clone(),
+                title: title.clone(),
+                hour,
+                minute_idx,
+            });
         }
-
-        let hour = now.hour();
-        let minute_idx = hour * 60 + now.minute();
-
-        buffer.push(TickRecord {
-            date_str,
-            cls: cls.clone(),
-            title: title.clone(),
-            hour,
-            minute_idx,
-        });
 
         // Publish immediately when the focused app changes, then coalesce the
         // changing live total to a 15-second update. Tick accounting stays 1s.

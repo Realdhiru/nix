@@ -24,6 +24,7 @@ venv/
 !flake.lock
 !**/Cargo.lock
 .cache/
+**/target/
 
 
 repomix-output.xml

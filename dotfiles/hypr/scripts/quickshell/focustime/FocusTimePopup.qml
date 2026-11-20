@@ -173,6 +173,7 @@ FocusScope {
 
     onVisibleChanged: {
         if (visible) {
+            window.requestDataUpdate();
             window.parseLiveState();
         }
     }
@@ -271,30 +272,24 @@ FocusScope {
 
     // --- DATA FETCHING ROUTING ---
     function requestDataUpdate() {
-        if (window.selectedAppClass === "" && getIsoDate(window.activeDate) === getIsoDate(new Date())) {
-            window.parseLiveState();
-        } else {
-            let cmd = [window.scriptsDir + "/get_stats", getIsoDate(window.activeDate)];
-            if (window.selectedAppClass !== "") {
-                cmd.push("--app");
-                cmd.push(window.selectedAppClass);
-            }
-            cmd.push("--db-dir");
-            cmd.push(Caching.getStateDir("focustime"));
-            statsPoller.command = cmd;
-            statsPoller.running = true;
+        let cmd = [window.scriptsDir + "/get_stats", getIsoDate(window.activeDate)];
+        if (window.selectedAppClass !== "") {
+            cmd.push("--app");
+            cmd.push(window.selectedAppClass);
         }
+        cmd.push("--db-dir");
+        cmd.push(Caching.getStateDir("focustime"));
+        statsPoller.command = cmd;
+        statsPoller.running = true;
     }
 
-    // --- LIVE FILE READER (For Global Today) ---
-    property real liveStaleFallbackAt: 0
-
+    // --- LIVE FILE READER (For Real-Time State) ---
     FileView {
         id: liveStateFileView
         path: window.stateFilePath
         watchChanges: true
         onTextChanged: {
-            if (window.selectedAppClass === "" && getIsoDate(window.activeDate) === getIsoDate(new Date())) {
+            if (window.visible) {
                 window.parseLiveState();
             }
         }
@@ -305,15 +300,13 @@ FocusScope {
         if (raw === "") return;
         try {
             let data = JSON.parse(raw);
-            if (data.selected_date === getIsoDate(new Date())) {
-                window.updateFromData(data);
-            } else if ((Date.now() - window.liveStaleFallbackAt) > 15000) {
-                window.liveStaleFallbackAt = Date.now();
-                let cmd = [window.scriptsDir + "/get_stats", getIsoDate(new Date())];
-                cmd.push("--db-dir");
-                cmd.push(Caching.getStateDir("focustime"));
-                statsPoller.command = cmd;
-                statsPoller.running = true;
+            if (data.current_app_title && data.current_app_title !== "") {
+                window.liveActiveApp = data.current_app_title;
+            } else if (data.current_app_class && data.current_app_class !== "") {
+                window.liveActiveApp = data.current_app_class;
+            }
+            if (window.selectedAppClass === "" && window.isTodaySelected && typeof data.today_total === "number") {
+                window.totalSeconds = data.today_total;
             }
         } catch(e) {}
     }

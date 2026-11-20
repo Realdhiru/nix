@@ -108,6 +108,8 @@ fn main() {
     let yesterday_date = target_date - Duration::days(1);
     let yesterday_str = yesterday_date.format("%Y-%m-%d").to_string();
 
+    const SYS_FILTER: &str = "app_class NOT IN ('Desktop', 'Locked', 'Quickshell', 'Unknown') AND app_class NOT LIKE 'xdg-desktop-portal%'";
+
     // Yesterday seconds
     let yesterday_seconds: i64 = match &app_filter {
         Some(app) => conn.query_row(
@@ -116,7 +118,7 @@ fn main() {
             |r| r.get(0),
         ),
         None => conn.query_row(
-            "SELECT COALESCE(SUM(seconds), 0) FROM focus_log WHERE log_date = ?",
+            &format!("SELECT COALESCE(SUM(seconds), 0) FROM focus_log WHERE log_date = ? AND {SYS_FILTER}"),
             [&yesterday_str],
             |r| r.get(0),
         ),
@@ -140,8 +142,8 @@ fn main() {
             |r| Ok((r.get(0)?, r.get(1)?)),
         ),
         None => conn.query_row(
-            "SELECT COUNT(DISTINCT log_date), COALESCE(SUM(seconds), 0) FROM focus_log
-             WHERE log_date >= ? AND log_date <= ? AND seconds > 0",
+            &format!("SELECT COUNT(DISTINCT log_date), COALESCE(SUM(seconds), 0) FROM focus_log
+             WHERE log_date >= ? AND log_date <= ? AND seconds > 0 AND {SYS_FILTER}"),
             [&monday_str, &sunday_str],
             |r| Ok((r.get(0)?, r.get(1)?)),
         ),
@@ -157,7 +159,7 @@ fn main() {
             |r| r.get(0),
         ),
         None => conn.query_row(
-            "SELECT COALESCE(SUM(seconds), 0) FROM focus_log WHERE log_date = ?",
+            &format!("SELECT COALESCE(SUM(seconds), 0) FROM focus_log WHERE log_date = ? AND {SYS_FILTER}"),
             [&target_str],
             |r| r.get(0),
         ),
@@ -167,11 +169,11 @@ fn main() {
     let mut all_apps = Vec::new();
     {
         let query = if app_filter.is_some() {
-            "SELECT app_class, COALESCE(app_title, app_class), SUM(seconds) as secs FROM focus_log WHERE log_date = ? AND app_class = ? GROUP BY app_class ORDER BY secs DESC"
+            "SELECT app_class, COALESCE(app_title, app_class), SUM(seconds) as secs FROM focus_log WHERE log_date = ? AND app_class = ? GROUP BY app_class ORDER BY secs DESC".to_string()
         } else {
-            "SELECT app_class, COALESCE(app_title, app_class), SUM(seconds) as secs FROM focus_log WHERE log_date = ? GROUP BY app_class ORDER BY secs DESC"
+            format!("SELECT app_class, COALESCE(app_title, app_class), SUM(seconds) as secs FROM focus_log WHERE log_date = ? AND {SYS_FILTER} GROUP BY app_class ORDER BY secs DESC")
         };
-        let mut stmt = conn.prepare(query).unwrap();
+        let mut stmt = conn.prepare(&query).unwrap();
         let params: Vec<&dyn ToSql> = if let Some(app) = &app_filter {
             vec![&target_str, app]
         } else {
@@ -203,11 +205,11 @@ fn main() {
     let mut week_apps = Vec::new();
     {
         let query = if app_filter.is_some() {
-            "SELECT app_class, COALESCE(app_title, app_class), SUM(seconds) as secs FROM focus_log WHERE log_date >= ? AND log_date <= ? AND app_class = ? GROUP BY app_class ORDER BY secs DESC LIMIT 50"
+            "SELECT app_class, COALESCE(app_title, app_class), SUM(seconds) as secs FROM focus_log WHERE log_date >= ? AND log_date <= ? AND app_class = ? GROUP BY app_class ORDER BY secs DESC LIMIT 50".to_string()
         } else {
-            "SELECT app_class, COALESCE(app_title, app_class), SUM(seconds) as secs FROM focus_log WHERE log_date >= ? AND log_date <= ? GROUP BY app_class ORDER BY secs DESC LIMIT 50"
+            format!("SELECT app_class, COALESCE(app_title, app_class), SUM(seconds) as secs FROM focus_log WHERE log_date >= ? AND log_date <= ? AND {SYS_FILTER} GROUP BY app_class ORDER BY secs DESC LIMIT 50")
         };
-        let mut stmt = conn.prepare(query).unwrap();
+        let mut stmt = conn.prepare(&query).unwrap();
         let params: Vec<&dyn ToSql> = if let Some(app) = &app_filter {
             vec![&monday_str, &sunday_str, app]
         } else {
@@ -244,11 +246,11 @@ fn main() {
     let mut week_map: HashMap<String, i64> = HashMap::new();
     {
         let query = if app_filter.is_some() {
-            "SELECT log_date, SUM(seconds) FROM focus_log WHERE log_date >= ? AND log_date <= ? AND app_class = ? GROUP BY log_date"
+            "SELECT log_date, SUM(seconds) FROM focus_log WHERE log_date >= ? AND log_date <= ? AND app_class = ? GROUP BY log_date".to_string()
         } else {
-            "SELECT log_date, SUM(seconds) FROM focus_log WHERE log_date >= ? AND log_date <= ? GROUP BY log_date"
+            format!("SELECT log_date, SUM(seconds) FROM focus_log WHERE log_date >= ? AND log_date <= ? AND {SYS_FILTER} GROUP BY log_date")
         };
-        let mut stmt = conn.prepare(query).unwrap();
+        let mut stmt = conn.prepare(&query).unwrap();
         let params: Vec<&dyn ToSql> = if let Some(app) = &app_filter {
             vec![&monday_str, &sunday_str, app]
         } else {
@@ -291,11 +293,11 @@ fn main() {
     let mut month_map: HashMap<String, i64> = HashMap::new();
     {
         let query = if app_filter.is_some() {
-            "SELECT log_date, SUM(seconds) FROM focus_log WHERE log_date >= ? AND log_date <= ? AND app_class = ? GROUP BY log_date"
+            "SELECT log_date, SUM(seconds) FROM focus_log WHERE log_date >= ? AND log_date <= ? AND app_class = ? GROUP BY log_date".to_string()
         } else {
-            "SELECT log_date, SUM(seconds) FROM focus_log WHERE log_date >= ? AND log_date <= ? GROUP BY log_date"
+            format!("SELECT log_date, SUM(seconds) FROM focus_log WHERE log_date >= ? AND log_date <= ? AND {SYS_FILTER} GROUP BY log_date")
         };
-        let mut stmt = conn.prepare(query).unwrap();
+        let mut stmt = conn.prepare(&query).unwrap();
         let params: Vec<&dyn ToSql> = if let Some(app) = &app_filter {
             vec![&first_day_str, &last_day_str, app]
         } else {
@@ -330,37 +332,15 @@ fn main() {
         });
     }
 
-    // Hourly
+    // Hourly (48 slots: each is a 30-minute interval, aggregating 15-minute focus_intervals)
     let mut hourly_data = vec![0i64; 48];
     {
-        let q1 = if app_filter.is_some() {
-            "SELECT hour, SUM(seconds) FROM focus_hourly WHERE log_date = ? AND app_class = ? GROUP BY hour"
+        let query = if app_filter.is_some() {
+            "SELECT interval_idx, SUM(seconds) FROM focus_intervals WHERE log_date = ? AND app_class = ? GROUP BY interval_idx".to_string()
         } else {
-            "SELECT hour, SUM(seconds) FROM focus_hourly WHERE log_date = ? GROUP BY hour"
+            format!("SELECT interval_idx, SUM(seconds) FROM focus_intervals WHERE log_date = ? AND {SYS_FILTER} GROUP BY interval_idx")
         };
-        if let Ok(mut stmt) = conn.prepare(q1) {
-            let params: Vec<&dyn ToSql> = if let Some(app) = &app_filter {
-                vec![&target_str, app]
-            } else {
-                vec![&target_str]
-            };
-            if let Ok(mut rows) = stmt.query(params.as_slice()) {
-                while let Ok(Some(row)) = rows.next() {
-                    let hr: i64 = row.get(0).unwrap_or(-1);
-                    let secs: i64 = row.get(1).unwrap_or(0);
-                    if hr >= 0 && hr <= 23 {
-                        hourly_data[(hr * 2) as usize] += secs;
-                    }
-                }
-            }
-        }
-
-        let q2 = if app_filter.is_some() {
-            "SELECT interval_idx, SUM(seconds) FROM focus_intervals WHERE log_date = ? AND app_class = ? GROUP BY interval_idx"
-        } else {
-            "SELECT interval_idx, SUM(seconds) FROM focus_intervals WHERE log_date = ? GROUP BY interval_idx"
-        };
-        if let Ok(mut stmt) = conn.prepare(q2) {
+        if let Ok(mut stmt) = conn.prepare(&query) {
             let params: Vec<&dyn ToSql> = if let Some(app) = &app_filter {
                 vec![&target_str, app]
             } else {
@@ -382,11 +362,11 @@ fn main() {
     let mut week_heatmap = vec![vec![0i64; 24]; 7];
     {
         let query = if app_filter.is_some() {
-            "SELECT log_date, hour, SUM(seconds) FROM focus_hourly WHERE log_date >= ? AND log_date <= ? AND app_class = ? GROUP BY log_date, hour"
+            "SELECT log_date, hour, SUM(seconds) FROM focus_hourly WHERE log_date >= ? AND log_date <= ? AND app_class = ? GROUP BY log_date, hour".to_string()
         } else {
-            "SELECT log_date, hour, SUM(seconds) FROM focus_hourly WHERE log_date >= ? AND log_date <= ? GROUP BY log_date, hour"
+            format!("SELECT log_date, hour, SUM(seconds) FROM focus_hourly WHERE log_date >= ? AND log_date <= ? AND {SYS_FILTER} GROUP BY log_date, hour")
         };
-        if let Ok(mut stmt) = conn.prepare(query) {
+        if let Ok(mut stmt) = conn.prepare(&query) {
             let params: Vec<&dyn ToSql> = if let Some(app) = &app_filter {
                 vec![&monday_str, &sunday_str, app]
             } else {
@@ -412,11 +392,11 @@ fn main() {
     let mut minute_data = vec![0i64; 1440];
     {
         let query = if app_filter.is_some() {
-            "SELECT minute_idx, SUM(seconds) FROM focus_minutes WHERE log_date >= ? AND log_date <= ? AND app_class = ? GROUP BY minute_idx"
+            "SELECT minute_idx, SUM(seconds) FROM focus_minutes WHERE log_date >= ? AND log_date <= ? AND app_class = ? GROUP BY minute_idx".to_string()
         } else {
-            "SELECT minute_idx, SUM(seconds) FROM focus_minutes WHERE log_date >= ? AND log_date <= ? GROUP BY minute_idx"
+            format!("SELECT minute_idx, SUM(seconds) FROM focus_minutes WHERE log_date >= ? AND log_date <= ? AND {SYS_FILTER} GROUP BY minute_idx")
         };
-        if let Ok(mut stmt) = conn.prepare(query) {
+        if let Ok(mut stmt) = conn.prepare(&query) {
             let params: Vec<&dyn ToSql> = if let Some(app) = &app_filter {
                 vec![&monday_str, &sunday_str, app]
             } else {
