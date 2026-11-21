@@ -7,6 +7,8 @@
   boot.loader.timeout = 0;
   boot.loader.systemd-boot.consoleMode = "max";
 
+  boot.tmp.cleanOnBoot = true;
+
   boot.plymouth.enable = false;
 
   boot.consoleLogLevel = 3;

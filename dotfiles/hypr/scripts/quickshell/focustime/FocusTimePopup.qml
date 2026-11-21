@@ -272,7 +272,7 @@ FocusScope {
 
     // --- DATA FETCHING ROUTING ---
     function requestDataUpdate() {
-        let cmd = [window.scriptsDir + "/get_stats", getIsoDate(window.activeDate)];
+        let cmd = ["get_stats", getIsoDate(window.activeDate)];
         if (window.selectedAppClass !== "") {
             cmd.push("--app");
             cmd.push(window.selectedAppClass);

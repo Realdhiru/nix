@@ -147,16 +147,19 @@ function apply_layout(explicit_intent)
 
     local internal_cfg = get_display_intent(intent_data.raw, internal.description, internal.name)
     local internal_pos = (internal_cfg and internal_cfg.placement and internal_cfg.placement ~= "auto") and internal_cfg.placement or "0x0"
+    local internal_mode = (internal_cfg and internal_cfg.mode) or "preferred"
+    local internal_scale = (internal_cfg and internal_cfg.scale) or (internal and internal.scale or "auto")
+    local internal_transform = (internal_cfg and internal_cfg.transform) or 0
 
     if intent == "mirror" then
-        hl.monitor({ output = internal.name, disabled = false, position = internal_pos })
+        hl.monitor({ output = internal.name, mode = internal_mode, position = internal_pos, scale = internal_scale, transform = internal_transform, bitdepth = 10, cm = "srgb", disabled = false })
         for name, m in pairs(connected_monitors) do
             if is_real_external(name) then
                 hl.monitor({ output = name, mirror = internal.name })
             end
         end
     elseif intent == "internal" then
-        hl.monitor({ output = internal.name, disabled = false, position = internal_pos })
+        hl.monitor({ output = internal.name, mode = internal_mode, position = internal_pos, scale = internal_scale, transform = internal_transform, bitdepth = 10, cm = "srgb", disabled = false })
         for name, m in pairs(connected_monitors) do
             if is_real_external(name) then
                 hl.monitor({ output = name, disabled = true })
@@ -164,7 +167,7 @@ function apply_layout(explicit_intent)
         end
     elseif intent == "external" then
         if external_count == 0 then
-            hl.monitor({ output = internal.name, disabled = false, position = internal_pos })
+            hl.monitor({ output = internal.name, mode = internal_mode, position = internal_pos, scale = internal_scale, transform = internal_transform, bitdepth = 10, cm = "srgb", disabled = false })
         else
             for name, m in pairs(connected_monitors) do
                 if is_real_external(name) then
@@ -182,7 +185,7 @@ function apply_layout(explicit_intent)
         end
     else
         -- Extend mode: internal panel is placed at internal_pos. External placed beside internal panel.
-        hl.monitor({ output = internal.name, disabled = false, position = internal_pos })
+        hl.monitor({ output = internal.name, mode = internal_mode, position = internal_pos, scale = internal_scale, transform = internal_transform, bitdepth = 10, cm = "srgb", disabled = false })
         local internal_logical_w = math.floor((internal.width / (internal.scale or 1)) + 0.5)
         for name, m in pairs(connected_monitors) do
             if is_real_external(name) then
@@ -252,7 +255,6 @@ hl.on("monitor.removed", function(m)
         end
     end
     if external_count == 0 and known_internal_name then
-        hl.monitor({ output = known_internal_name, disabled = false, position = "0x0", bitdepth = 10, cm = "srgb" })
         for ws = 11, 20 do
             pcall(function()
                 hl.dispatch(hl.dsp.workspace.move_to_monitor({ workspace = ws, monitor = known_internal_name }))

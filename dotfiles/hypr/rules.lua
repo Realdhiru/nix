@@ -186,32 +186,6 @@ hl.window_rule({
 -- ======================================================
 
 hl.window_rule({ match = { title = "^app-launcher$" }, float = true, center = true, size = { 1200, 600 } })
-hl.window_rule({
-    match = { class = "^(org\\.quickshell)$", title = "^(DeskNotes)$" },
-    float = true,
-    border_size = 0,
-    no_shadow = true,
-    focus_on_activate = false,
-})
-
--- Keep DeskNotes rested on the desktop background beneath active application windows
-local function lower_desk_notes()
-    pcall(function()
-        hl.dispatch(hl.dsp.window.alter_zorder({ mode = "bottom", window = "title:^(DeskNotes)$" }))
-    end)
-end
-
-hl.on("window.open", function(w)
-    if w and w.title ~= "DeskNotes" then
-        lower_desk_notes()
-    end
-end)
-
-hl.on("window.active", function(w)
-    if w and w.title ~= "DeskNotes" then
-        lower_desk_notes()
-    end
-end)
 
 -- ======================================================
 -- Layer Rules

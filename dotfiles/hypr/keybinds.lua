@@ -44,8 +44,6 @@ hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "close focused
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(scripts .. "fuzzel_menu.sh app"), { description = "application launcher" })
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(scripts .. "fuzzel_menu.sh file"), { description = "file finder" })
 hl.bind(mainMod .. " + PERIOD", hl.dsp.exec_cmd(scripts .. "fuzzel_menu.sh emoji"), { description = "emoji picker" })
-hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("quickshell ipc -p " .. scripts .. "quickshell/Shell.qml call notes quickAdd"),
-    { description = "quick memo desktop note capture" })
 
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(default_terminal), { description = "launch default terminal" })
 hl.bind(mainMod .. " + ALT + T", hl.dsp.exec_cmd(default_terminal .. " -o font.size=7 -e zsh -c 'fastfetch; exec zsh'"),
@@ -236,10 +234,6 @@ hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd(scripts .. "qs_manager.sh tog
     { description = "toggle monitors widget" })
 hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle sunset"),
     { description = "toggle sunset screen tint" })
-hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("quickshell ipc -p " .. scripts .. "quickshell/Shell.qml call notes toggle"),
-    { description = "toggle desktop notes card" })
-hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle keybinds"),
-    { description = "toggle keybindings cheatsheet" })
 
 -- Toggle Active Bar Only (SUPER + CTRL + ALT in any press order)
 local bar_toggle_combos = {

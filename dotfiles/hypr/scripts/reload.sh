@@ -10,10 +10,6 @@ if command -v hyprctl >/dev/null 2>&1; then
     MODES_CTL="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/mode_ctl.sh"
     [ ! -x "$MODES_CTL" ] && MODES_CTL="$HOME/.config/hypr/scripts/mode_ctl.sh"
     [ -x "$MODES_CTL" ] && timeout 10 bash "$MODES_CTL" apply > /dev/null 2>&1 || exit 1
-    # Refresh live keybinds state
-    BINDS_UPDATER="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/quickshell/keybinds/update_binds.sh"
-    [ ! -x "$BINDS_UPDATER" ] && BINDS_UPDATER="$HOME/.config/hypr/scripts/quickshell/keybinds/update_binds.sh"
-    [ -x "$BINDS_UPDATER" ] && "$BINDS_UPDATER" >/dev/null 2>&1 || true
 fi
 
 # 2. One locked owner replaces the shell; startup and toggle use the same lock.
