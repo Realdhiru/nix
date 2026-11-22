@@ -35,6 +35,8 @@ Item {
     readonly property bool isCharging: root.acOnline
 
     property bool _lowBatteryNotified: false
+    property bool _notifiedBat10: false
+    property bool _notifiedBat5: false
 
     // --- Coffee mode (idle inhibit) — single shared source ---
     // Canonical state lives in $DESKTOP_STATE_DIR/modes/modes.json
@@ -184,16 +186,49 @@ Item {
             root._smoothedDischargeRate = 0.0;
         }
 
-        if (stat === "Discharging" && root.batCapacity <= 20) {
-            if (!root._lowBatteryNotified) {
-                root._lowBatteryNotified = true;
-                Quickshell.execDetached([
-                    "notify-send", "-u", "critical", "-a", "Battery", "-i", "battery-empty",
-                    "Battery Low (" + root.batCapacity + "%)"
-                ]);
+        if (stat === "Discharging") {
+            if (root.batCapacity <= 5) {
+                if (!root._notifiedBat5) {
+                    root._notifiedBat5 = true;
+                    root._notifiedBat10 = true;
+                    Quickshell.execDetached([
+                        "notify-send", "-u", "critical", "-a", "Battery", "-i", "battery-empty",
+                        "Battery Critical (" + root.batCapacity + "%)", "Plug In Immediately"
+                    ]);
+                    Quickshell.execDetached([
+                        "pw-play", "/run/current-system/sw/share/sounds/freedesktop/stereo/dialog-error.oga"
+                    ]);
+                }
+            } else if (root.batCapacity <= 10) {
+                if (!root._notifiedBat10) {
+                    root._notifiedBat10 = true;
+                    Quickshell.execDetached([
+                        "notify-send", "-u", "critical", "-a", "Battery", "-i", "battery-caution",
+                        "Battery Low (" + root.batCapacity + "%)", "Plug In Charger"
+                    ]);
+                    Quickshell.execDetached([
+                        "pw-play", "/run/current-system/sw/share/sounds/freedesktop/stereo/dialog-warning.oga"
+                    ]);
+                }
+            } else if (root.batCapacity <= 20) {
+                if (!root._lowBatteryNotified) {
+                    root._lowBatteryNotified = true;
+                    Quickshell.execDetached([
+                        "notify-send", "-u", "normal", "-a", "Battery", "-i", "battery-low",
+                        "Battery Low (" + root.batCapacity + "%)"
+                    ]);
+                }
             }
-        } else {
+        }
+
+        if (!onBat || root.acOnline) {
             root._lowBatteryNotified = false;
+            root._notifiedBat10 = false;
+            root._notifiedBat5 = false;
+        } else {
+            if (root.batCapacity > 20) root._lowBatteryNotified = false;
+            if (root.batCapacity > 10) root._notifiedBat10 = false;
+            if (root.batCapacity > 5) root._notifiedBat5 = false;
         }
 
         root._handleAcTransition(wasOnline, root.acOnline);

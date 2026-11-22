@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Implemented multi-stage critical battery warning system with auditory alerts ([`SysData.qml`](dotfiles/hypr/scripts/quickshell/SysData.qml)):
+  1. Low Battery Reminder (10% Threshold): when battery discharges to 10% or below, dispatches a critical desktop notification (`Battery Low (10%)`, `Plug In Charger`) and plays `dialog-warning.oga` via `pw-play`.
+  2. Critical Battery Warning (5% Threshold): when battery discharges to 5% or below, dispatches an urgent critical notification (`Battery Critical (5%)`, `Plug In Immediately`) and plays `dialog-error.oga` before system-level 3% UPower hibernation.
+  3. Dynamic Hysteresis: separate threshold trackers (`_notifiedBat10`, `_notifiedBat5`, `_lowBatteryNotified`) prevent notification spam while automatically resetting whenever AC power is connected or the battery charges above threshold ceilings.
+
 - Optimized balanced battery power profile for maximum battery life, purged configuration bloat, and restored VA-API hardware decoding ([`user.nix`](user.nix), [`power.nix`](modules/system/power.nix), [`services.nix`](modules/system/services.nix), [`env.lua`](dotfiles/hypr/env.lua), [`startup.lua`](dotfiles/hypr/startup.lua), [`MusicPopup.qml`](dotfiles/hypr/scripts/quickshell/music/MusicPopup.qml), [`hosts/nixos/PERSONAL.md`](hosts/nixos/PERSONAL.md), [`docs/11 - Personal Distro Chronicle/Personal Distro Chronicle.md`](docs/11%20-%20Personal%20Distro%20Chronicle/Personal%20Distro%20Chronicle.md)):
   1. Configured Optimal Balanced Battery Profile: set `user.power.balancedBatteryFirst = true` with `CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_power"`, `CPU_BOOST_ON_BAT = 1`, and `CPU_HWP_DYN_BOOST_ON_BAT = 1`. This delivers maximum battery backup via aggressive idle downclocking while preserving Turbo burst for race-to-sleep and instantaneous UI responsiveness without clock clamping.
   2. Fixed Intel GPU TLP Clamping: set `INTEL_GPU_MIN_FREQ_ON_BAT = 100` alongside `INTEL_GPU_MAX_FREQ_ON_BAT = 1100` and `INTEL_GPU_BOOST_FREQ_ON_BAT = 1100`, eliminating TLP configuration errors and capping GPU clocks below the exponential voltage curve.
