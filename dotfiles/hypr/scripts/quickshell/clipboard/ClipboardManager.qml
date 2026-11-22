@@ -123,7 +123,7 @@ FocusScope {
 
     Shortcut {
         sequence: "Up"
-        enabled: window.visible
+        enabled: window.visible && !searchInput.activeFocus
         onActivated: {
             if (window.previewMode && textPreviewFlickable.visible) {
                 textPreviewFlickable.contentY = Math.max(textPreviewFlickable.contentY - window.s(60), 0);
@@ -196,7 +196,7 @@ FocusScope {
     Process {
         id: clipFetcher
         running: false
-        command: ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.sh", window.currentOffset, window.fetchLimit, Caching.getCacheDir("clipboard")]
+        command: ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.sh", window.currentOffset.toString(), window.fetchLimit.toString(), Caching.getCacheDir("clipboard")]
         
         stdout: StdioCollector {
             onStreamFinished: {
@@ -245,7 +245,7 @@ FocusScope {
         if (isLoading || !hasMore) return;
         isLoading = true;
         currentOffset += fetchLimit;
-        clipFetcher.command = ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.sh", window.currentOffset, window.fetchLimit, Caching.getCacheDir("clipboard")];
+        clipFetcher.command = ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.sh", window.currentOffset.toString(), window.fetchLimit.toString(), Caching.getCacheDir("clipboard")];
         clipFetcher.running = true;
     }
 
@@ -292,8 +292,8 @@ FocusScope {
         if (clipModel.count > 0) clipList.currentIndex = 0;
     }
 
-    // Serialized paste: exactly one Process; the close IPC fires only
-    // after wl-copy owns the selection (no racing execDetached pair).
+    // Serialized paste: exactly one Process; the close fires
+    // after wl-copy takes ownership of the selection.
     Process {
         id: pasteProc
         running: false
@@ -301,6 +301,7 @@ FocusScope {
             onStreamFinished: {}
         }
         onExited: {
+            Config.requestWidgetCommand("close", "", "");
             Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
         }
     }
@@ -308,7 +309,7 @@ FocusScope {
     function copyToClipboard(id, isImage) {
         if (pasteProc.running) return;
         let mime = isImage ? "image/png" : "text/plain;charset=utf-8";
-        pasteProc.command = ["bash", "-c", "cliphist decode " + id + " | wl-copy -f --type " + mime];
+        pasteProc.command = ["bash", "-c", "cliphist decode " + id + " | wl-copy --type " + mime];
         pasteProc.running = true;
     }
 
@@ -336,7 +337,7 @@ FocusScope {
         if (clipFetcher.running) {
             clipFetcher.running = false;
         }
-        clipFetcher.command = ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.sh", 0, window.fetchLimit, Caching.getCacheDir("clipboard")];
+        clipFetcher.command = ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.sh", "0", window.fetchLimit.toString(), Caching.getCacheDir("clipboard")];
         clipFetcher.running = true;
     }
 

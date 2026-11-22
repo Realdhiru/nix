@@ -480,13 +480,14 @@ FocusScope {
         let desiredMap = {};
         for (let i = 0; i < desired.length; i++) {
             let id = desired[i].id || "";
-            desiredMap[id] = desired[i];
+            if (id !== "") desiredMap[id] = desired[i];
         }
 
         // 1. Remove elements from listModel that are no longer present
         for (let i = listModel.count - 1; i >= 0; i--) {
-            let currentId = listModel.get(i).id;
-            if (!desiredMap[currentId]) {
+            let item = listModel.get(i);
+            let currentId = (item && item.id !== undefined) ? item.id : "";
+            if (!currentId || !desiredMap[currentId]) {
                 listModel.remove(i);
             }
         }
@@ -494,19 +495,25 @@ FocusScope {
         // 2. Build index lookup for existing items
         let currentMap = {};
         for (let i = 0; i < listModel.count; i++) {
-            currentMap[listModel.get(i).id] = i;
+            let item = listModel.get(i);
+            if (item && item.id !== undefined && item.id !== "") {
+                currentMap[item.id] = i;
+            }
         }
 
         // 3. Update existing items in place and append new items
         for (let i = 0; i < desired.length; i++) {
             let d = desired[i];
             let id = d.id || "";
+            if (!id) continue;
             if (currentMap[id] !== undefined) {
                 let idx = currentMap[id];
                 let item = listModel.get(idx);
-                for (let key in d) {
-                    if (item[key] !== d[key]) {
-                        listModel.setProperty(idx, key, d[key]);
+                if (item) {
+                    for (let key in d) {
+                        if (item[key] !== d[key]) {
+                            listModel.setProperty(idx, key, d[key]);
+                        }
                     }
                 }
             } else {
@@ -1533,7 +1540,7 @@ FocusScope {
                                         Layout.alignment: Qt.AlignHCenter
                                         Layout.preferredWidth: pwdLayer.width - window.s(40); height: window.s(36)
                                         radius: window.s(18)
-                                        color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
+                                        color: Qt.rgba(window.crust.r, window.crust.g, window.crust.b, 0.12)
                                         border.color: wifiPasswordField.activeFocus ? window.crust : "transparent"
                                         border.width: Config.borderWidth
                                         Behavior on border.color { ColorAnimation { duration: 200 } }
@@ -1543,7 +1550,7 @@ FocusScope {
                                             anchors.fill: parent
                                             anchors.leftMargin: window.s(15); anchors.rightMargin: window.s(15)
                                             verticalAlignment: TextInput.AlignVCenter
-                                            font.family: "JetBrains Mono"; font.pixelSize: window.s(13); color: window.text
+                                            font.family: "JetBrains Mono"; font.pixelSize: window.s(13); color: window.crust
                                             echoMode: TextInput.Password; clip: true
                                             onAccepted: {
                                                 if (text.trim() !== "") {
@@ -2187,6 +2194,61 @@ FocusScope {
                                     }
                                 }
 
+                                function activateCard() {
+                                    if (!floatCard.isInteractable || floatCard.triggered || floatCard.isMyBusy || floatCard.isCurrentlyConnected) return;
+
+                                    floatCard.triggered = true;
+                                    floatCard.flashOpacity = 0.6;
+                                    cardFlashAnim.start();
+                                    cardBumpAnim.start();
+
+                                    if (cmdStr === "TOGGLE_VIEW") {
+                                        window.playSfx("switch.wav");
+                                        floatCard.triggered = false;
+                                        window.isInteractingWithCard = false;
+                                        window.hoveredCardCount = 0;
+                                        window.showInfoView = !window.showInfoView;
+                                        if (!window.showInfoView) {
+                                            if (window.activeMode === "wifi") {
+                                                if (wifiPoller.running) wifiPoller.running = false;
+                                                wifiPoller.running = true;
+                                            } else if (window.activeMode === "bt") {
+                                                if (btPoller.running) btPoller.running = false;
+                                                btPoller.running = true;
+                                            }
+                                        }
+                                        window.refreshOrbitModel(true);
+                                        drainAnim.start();
+                                    } else if (isInfoNode && action === "IP Address") {
+                                        if (name && name !== "No IP" && name !== "Unknown") {
+                                            window.playSfx("switch.wav");
+                                            let safeIp = name.replace(/'/g, "'\\''");
+                                            Quickshell.execDetached(["bash", "-c", "printf '%s' '" + safeIp + "' | wl-copy"]);
+                                        }
+                                        floatCard.triggered = true;
+                                        drainAnim.start();
+                                    } else if (isInfoNode && cmdStr) {
+                                        Quickshell.execDetached(["sh", "-c", cmdStr]);
+                                        if (window.activeMode === "bt") btPoller.running = true;
+                                        floatCard.triggered = false;
+                                        drainAnim.start();
+                                    } else {
+                                        let sec = typeof security !== "undefined" && security ? security.trim().toLowerCase() : "";
+                                        let isSecure = sec !== "" && sec !== "open" && sec !== "--" && sec !== "none";
+                                        let isSaved = (sec === "saved");
+                                        for (let i = 0; i < window.savedWifiNetworks.length; i++) {
+                                            if (window.savedWifiNetworks[i] === ssid) { isSaved = true; break; }
+                                        }
+
+                                        if (window.activeMode === "wifi" && isSecure && !isSaved) {
+                                            window.pendingWifiSsid = ssid;
+                                            window.pendingWifiId = floatCard.itemId;
+                                        } else {
+                                            window.connectDevice(window.activeMode, floatCard.itemId, window.activeMode === "wifi" ? ssid : (window.activeMode === "eth" ? floatCard.itemId : mac), "");
+                                        }
+                                    }
+                                }
+
                                 MouseArea {
                                     id: floatMa
                                     anchors.fill: parent
@@ -2220,6 +2282,12 @@ FocusScope {
                                             drainAnim.start();
                                         }
                                     }
+                                    onClicked: {
+                                        if (!floatCard.triggered) {
+                                            fillAnim.stop();
+                                            floatCard.activateCard();
+                                        }
+                                    }
                                 }
 
                                 NumberAnimation {
@@ -2234,56 +2302,7 @@ FocusScope {
                                             drainAnim.start();
                                             return;
                                         }
-                                        floatCard.triggered = true;
-                                        floatCard.flashOpacity = 0.6;
-                                        cardFlashAnim.start();
-                                        cardBumpAnim.start();
-
-                                        if (cmdStr === "TOGGLE_VIEW") {
-                                            window.playSfx("switch.wav");
-                                            floatCard.triggered = false;
-                                            window.isInteractingWithCard = false;
-                                            window.hoveredCardCount = 0;
-                                            window.showInfoView = !window.showInfoView;
-                                            if (!window.showInfoView) {
-                                                if (window.activeMode === "wifi") {
-                                                    if (wifiPoller.running) wifiPoller.running = false;
-                                                    wifiPoller.running = true;
-                                                } else if (window.activeMode === "bt") {
-                                                    if (btPoller.running) btPoller.running = false;
-                                                    btPoller.running = true;
-                                                }
-                                            }
-                                            window.refreshOrbitModel(true);
-                                            drainAnim.start();
-                                        } else if (isInfoNode && action === "IP Address") {
-                                            if (name && name !== "No IP" && name !== "Unknown") {
-                                                window.playSfx("switch.wav");
-                                                let safeIp = name.replace(/'/g, "'\\''");
-                                                Quickshell.execDetached(["bash", "-c", "printf '%s' '" + safeIp + "' | wl-copy"]);
-                                            }
-                                            floatCard.triggered = true;
-                                            drainAnim.start();
-                                        } else if (isInfoNode && cmdStr) {
-                                            Quickshell.execDetached(["sh", "-c", cmdStr]);
-                                            if (window.activeMode === "bt") btPoller.running = true;
-                                            floatCard.triggered = false;
-                                            drainAnim.start();
-                                        } else {
-                                            let sec = typeof security !== "undefined" && security ? security.trim().toLowerCase() : "";
-                                            let isSecure = sec !== "" && sec !== "open" && sec !== "--" && sec !== "none";
-                                            let isSaved = false;
-                                            for (let i = 0; i < window.savedWifiNetworks.length; i++) {
-                                                if (window.savedWifiNetworks[i] === ssid) { isSaved = true; break; }
-                                            }
-
-                                            if (window.activeMode === "wifi" && isSecure && !isSaved) {
-                                                window.pendingWifiSsid = ssid;
-                                                window.pendingWifiId = floatCard.itemId;
-                                            } else {
-                                                window.connectDevice(window.activeMode, floatCard.itemId, window.activeMode === "wifi" ? ssid : (window.activeMode === "eth" ? floatCard.itemId : mac), "");
-                                            }
-                                        }
+                                        floatCard.activateCard();
                                     }
                                 }
 
@@ -2358,8 +2377,8 @@ FocusScope {
 
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: Qt.rgba(window.primary.r, window.primary.g, window.primary.b, 0.28) }
-                        GradientStop { position: 1.0; color: Qt.rgba(window.primary.r, window.primary.g, window.primary.b, 0.28) }
+                        GradientStop { position: 0.0; color: Qt.lighter(window.activeColor, 1.15) }
+                        GradientStop { position: 1.0; color: window.activeColor }
                     }
                 }
 

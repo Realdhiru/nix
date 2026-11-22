@@ -182,11 +182,11 @@ disconnect_dev() {
 
 cmd="$1"
 case $cmd in
-    --status) get_status ;;
-    --toggle) toggle_power ;;
-    --connect) connect_dev "$2" ;;
-    --disconnect) disconnect_dev "$2" ;;
-    --scan-start)
+    --status|status) get_status ;;
+    --toggle|toggle) toggle_power ;;
+    --connect|connect) connect_dev "$2" ;;
+    --disconnect|disconnect) disconnect_dev "$2" ;;
+    --scan-start|scan-start)
         rfkill unblock bluetooth 2>/dev/null
         timeout 0.5 bluetoothctl power on > /dev/null 2>&1
         if [ -f "$PID_FILE" ]; then
@@ -205,7 +205,7 @@ case $cmd in
         ) | bluetoothctl > /dev/null 2>&1 &
         echo $! > "$PID_FILE"
         ;;
-    --scan-stop)
+    --scan-stop|scan-stop)
         if [ -f "$PID_FILE" ]; then
             old_pid=$(cat "$PID_FILE" 2>/dev/null || true)
             if [ -n "$old_pid" ]; then
