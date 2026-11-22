@@ -12,7 +12,7 @@ hl.config({
     -- https://wiki.hypr.land/Configuring/Variables/#debug
     debug = {
         vfr              = true, -- POWER OPTIMIZATION: Only render when the screen changes
-        damage_tracking  = 1,
+        damage_tracking  = 2, -- FULL DAMAGE TRACKING: Render only damaged rectangles to prevent 120Hz 2.8K frame drops
     },
 
     -- Layout

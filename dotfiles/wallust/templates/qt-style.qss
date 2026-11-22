@@ -54,6 +54,85 @@ QPushButton:disabled {
 }
 
 /* =========================================================
+   TOOLBARS & TOOL BUTTONS (File Pickers, Breadcrumbs, Nav)
+========================================================= */
+QToolBar {
+    background-color: {{background}};
+    border: none;
+    spacing: 4px;
+    padding: 4px;
+    color: {{foreground}};
+}
+
+QToolBar QWidget {
+    background-color: transparent;
+    color: {{foreground}};
+}
+
+QToolButton {
+    background-color: {{color0}};
+    color: {{foreground}};
+    border: 1px solid {{color8}};
+    border-radius: 6px;
+    padding: 5px 10px;
+    margin: 2px;
+}
+
+QToolButton:hover {
+    background-color: {{color8}};
+    border: 1px solid {{color4}};
+}
+
+QToolButton:pressed, QToolButton:checked {
+    background-color: {{color4}};
+    color: {{background}};
+    border: 1px solid {{color4}};
+}
+
+/* =========================================================
+   DIALOG BUTTON BOX & FILE CHOOSER (KDE/Qt File Dialogs)
+========================================================= */
+QDialogButtonBox {
+    background-color: transparent;
+}
+
+QDialogButtonBox QPushButton {
+    background-color: {{color0}};
+    color: {{foreground}};
+    border: 1px solid {{color8}};
+    border-radius: 6px;
+    padding: 6px 16px;
+    min-width: 70px;
+}
+
+QDialogButtonBox QPushButton:hover {
+    background-color: {{color8}};
+    border: 1px solid {{color4}};
+}
+
+QDialogButtonBox QPushButton:pressed {
+    background-color: {{color4}};
+    color: {{background}};
+}
+
+QFileDialog, QFileDialog QWidget {
+    background-color: {{background}};
+    color: {{foreground}};
+}
+
+QFileDialog QTreeView, QFileDialog QListView {
+    background-color: {{background}};
+    color: {{foreground}};
+    border: 1px solid {{color8}};
+}
+
+QFileDialog QLineEdit, QFileDialog QComboBox {
+    background-color: {{color0}};
+    color: {{foreground}};
+    border: 1px solid {{color8}};
+}
+
+/* =========================================================
    INPUTS (Spinners, Dropdowns, LineEdits)
 ========================================================= */
 QSpinBox, QDoubleSpinBox, QComboBox, QLineEdit {

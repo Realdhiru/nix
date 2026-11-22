@@ -54,6 +54,9 @@
   security.pam.services.hyprlock = {};
   programs.hyprlock.enable = true;
 
+  # D-Bus thumbnailer service for low-priority asynchronous thumbnail caching
+  services.tumbler.enable = true;
+
   services.pipewire = {
     enable = true;
     pulse.enable = true;

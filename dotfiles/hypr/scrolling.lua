@@ -6,7 +6,8 @@
 
 local mainMod = "SUPER"
 local is_syncing = false
-local active_special_ws = nil
+local user_resized_windows = {}
+local auto_expanded_windows = {}
 
 -- 1. Compositor Layout & Gesture Configuration
 hl.config({
@@ -58,9 +59,6 @@ local function is_special_workspace(target)
 end
 
 local function get_current_workspace()
-    if active_special_ws then
-        return active_special_ws
-    end
     local win = hl.get_active_window()
     if win and win.workspace then
         if win.workspace.name and win.workspace.name:find("^special:") then
@@ -115,36 +113,92 @@ local function is_any_window_fullscreen(ws_target)
     return false
 end
 
+local function is_active_context_scrolling()
+    -- 1. Check if any special workspace is currently active/visible on the focused monitor
+    local mons = hl.get_monitors()
+    for _, m in ipairs(mons) do
+        if m.focused then
+            if m.specialWorkspace and m.specialWorkspace.name and m.specialWorkspace.name ~= "" then
+                return false
+            end
+            local cur_ws = m.activeWorkspace
+            if cur_ws and (is_special_workspace(cur_ws.name) or is_special_workspace(cur_ws.id)) then
+                return false
+            end
+            if cur_ws and cur_ws.tiled_layout and cur_ws.tiled_layout ~= "" and cur_ws.tiled_layout ~= "scrolling" then
+                return false
+            end
+            break
+        end
+    end
+
+    -- 2. Check active window's workspace
+    local active_win = hl.get_active_window()
+    if active_win and active_win.workspace then
+        if is_special_workspace(active_win.workspace.name) or is_special_workspace(active_win.workspace.id) then
+            return false
+        end
+    end
+
+    -- 3. Check general layout
+    local gen = hl.get_config("general:layout")
+    if gen ~= "scrolling" then
+        return false
+    end
+
+    return true
+end
+
 local function is_scrolling_layout(ws_target)
+    -- 1. If general layout is not scrolling, standard workspaces run dwindle
+    local gen = hl.get_config("general:layout")
+    if gen ~= "scrolling" then
+        return false
+    end
+
+    -- 2. If active window belongs to a special workspace, Hyprland delegates layout to dwindle
+    local active_win = hl.get_active_window()
+    if active_win and active_win.workspace and active_win.workspace.name and active_win.workspace.name:find("^special:") then
+        return false
+    end
+
     local target = ws_target or get_current_workspace()
     if not target or is_special_workspace(target) then
         return false
     end
+
+    -- 3. Check for workspace-specific layout override if present
     if type(target) == "number" then
         local ws = hl.get_workspace(target)
-        if ws and ws.tiled_layout and ws.tiled_layout ~= "" then
-            return ws.tiled_layout == "scrolling"
+        if ws and ws.tiled_layout and ws.tiled_layout ~= "" and ws.tiled_layout ~= "scrolling" then
+            return false
         end
     end
     for _, w in ipairs(hl.get_workspaces()) do
         if (type(target) == "number" and w.id == target) or (type(target) == "string" and w.name == target) then
-            if w.tiled_layout and w.tiled_layout ~= "" then
-                return w.tiled_layout == "scrolling"
+            if w.tiled_layout and w.tiled_layout ~= "" and w.tiled_layout ~= "scrolling" then
+                return false
             end
         end
     end
-    local gen = hl.get_config("general:layout")
-    return gen == "scrolling"
+    return true
 end
 
 -- 3. Space-Filling Scaling & Boundary Normalization
--- Prevents windows from collapsing into slivers and prevents Hyprland from centering columns
+-- Ensures 1 window fills the usable monitor width, and multiple windows default to half usable width,
+-- strictly respecting manual user resizes (via mouse drag or tandem resize shortcuts).
 local function sync_workspace_layout(ws_target, exclude_addr)
     if is_syncing then return end
-    local target_ws = ws_target or get_current_workspace()
-    if not target_ws or not is_scrolling_layout(target_ws) or is_any_window_fullscreen(target_ws) then return end
-    -- Special workspaces use Hyprland native centered insets; do not override coordinates
-    if is_special_workspace(target_ws) then return end
+    if not is_active_context_scrolling() then return end
+
+    local cur_ws = get_current_workspace()
+    if not cur_ws or is_special_workspace(cur_ws) then return end
+    if ws_target and not match_workspace({ workspace = { id = cur_ws, name = tostring(cur_ws) } }, ws_target) then
+        return
+    end
+
+    local target_ws = cur_ws
+    if not is_scrolling_layout(target_ws) or is_any_window_fullscreen(target_ws) then return end
 
     local wins = get_tiled_windows_on_workspace(target_ws, exclude_addr)
     local count = #wins
@@ -162,9 +216,31 @@ local function sync_workspace_layout(ws_target, exclude_addr)
         if count == 1 then
             -- 1 window: spans 100% full usable screen, flush to left margin
             if active_ws == target_ws and active_win and active_win.address == first.address then
-                hl.dispatch(hl.dsp.layout("colresize 1.0"))
+                if not user_resized_windows[first.address] then
+                    hl.dispatch(hl.dsp.layout("colresize 1.0"))
+                    auto_expanded_windows[first.address] = true
+                end
             end
             if cur_x and cur_x ~= left_margin then
+                hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - cur_x)))
+            end
+        elseif count >= 2 then
+            -- Multiple windows: default to half (0.5) usable screen space (accounting for bar position)
+            -- If the active window was auto-expanded when single, restore it to half width (0.5)
+            if active_ws == target_ws and active_win then
+                if auto_expanded_windows[active_win.address] and not user_resized_windows[active_win.address] then
+                    hl.dispatch(hl.dsp.layout("colresize 0.5"))
+                    auto_expanded_windows[active_win.address] = nil
+                end
+            end
+            for _, w in ipairs(wins) do
+                if auto_expanded_windows[w.address] and not user_resized_windows[w.address] then
+                    auto_expanded_windows[w.address] = nil
+                end
+            end
+
+            -- Ensure ribbon is flush with left_margin (accounting for left sidebar vs topbar)
+            if cur_x and cur_x > left_margin then
                 hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - cur_x)))
             end
         end
@@ -186,9 +262,14 @@ local function smart_resize(dx, dy)
         return
     end
 
-    if not is_scrolling_layout(ws_target) then
+    if not is_scrolling_layout(ws_target) or not is_active_context_scrolling() then
         hl.dispatch(hl.dsp.window.resize({ x = dx, y = dy, relative = true }))
         return
+    end
+
+    -- Record that user has manually resized this window so automatic sizing respects it
+    if active_win.address then
+        user_resized_windows[active_win.address] = true
     end
 
     local delta_frac = (dx > 0) and 0.05 or -0.05
@@ -199,15 +280,11 @@ end
 
 -- 5. Bounded Ribbon Navigation (Mouse Wheel)
 local function scroll_ribbon_left()
+    if not is_active_context_scrolling() then return end
     local ws_target = get_current_workspace()
     if not ws_target or not is_scrolling_layout(ws_target) or is_any_window_fullscreen(ws_target) then return end
     local wins = get_tiled_windows_on_workspace(ws_target)
     if #wins <= 1 then return end
-
-    if is_special_workspace(ws_target) then
-        hl.dispatch(hl.dsp.layout("move -col"))
-        return
-    end
 
     local first_x = (wins[1].at and wins[1].at.x) or 0
     local left_margin = get_left_margin()
@@ -230,15 +307,11 @@ local function scroll_ribbon_left()
 end
 
 local function scroll_ribbon_right()
+    if not is_active_context_scrolling() then return end
     local ws_target = get_current_workspace()
     if not ws_target or not is_scrolling_layout(ws_target) or is_any_window_fullscreen(ws_target) then return end
     local wins = get_tiled_windows_on_workspace(ws_target)
     if #wins <= 1 then return end
-
-    if is_special_workspace(ws_target) then
-        hl.dispatch(hl.dsp.layout("move +col"))
-        return
-    end
 
     local first_x = (wins[1].at and wins[1].at.x) or 0
     local last = wins[#wins]
@@ -286,91 +359,43 @@ hl.bind(mainMod .. " + SHIFT + mouse_up", function() smart_resize(30, 0) end, { 
 
 -- Mouse drag window resize & release normalization
 hl.bind(mainMod .. " + X", hl.dsp.window.resize(), { mouse = true, description = "hold to resize window" })
-hl.bind(mainMod .. " + X", function() sync_workspace_layout() end, { release = true, description = "normalize layout on resize release" })
+hl.bind(mainMod .. " + X", function()
+    local win = hl.get_active_window()
+    if win and win.address then user_resized_windows[win.address] = true end
+    sync_workspace_layout()
+end, { release = true, description = "normalize layout on resize release" })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "resize window with mouse" })
-hl.bind(mainMod .. " + mouse:273", function() sync_workspace_layout() end, { release = true, description = "normalize layout on resize release" })
+hl.bind(mainMod .. " + mouse:273", function()
+    local win = hl.get_active_window()
+    if win and win.address then user_resized_windows[win.address] = true end
+    sync_workspace_layout()
+end, { release = true, description = "normalize layout on resize release" })
 
 -- Mouse wheel ribbon scrolling
 hl.bind(mainMod .. " + ALT + mouse_down", scroll_ribbon_right, { description = "scroll ribbon right with mouse wheel" })
 hl.bind(mainMod .. " + ALT + mouse_up", scroll_ribbon_left, { description = "scroll ribbon left with mouse wheel" })
 
--- 7. Fullscreen Inhibit & Lifecycle Events
-local function sync_fullscreen_inhibit(target_win)
-    local act_ws = hl.get_active_workspace()
-    if not act_ws or (act_ws.tiled_layout and act_ws.tiled_layout ~= "scrolling") then
-        return
-    end
-    if (act_ws.name and act_ws.name:find("^special:")) or (act_ws.id and act_ws.id < 0) then
-        return
-    end
-
-    local ws_target = get_current_workspace()
-    if not ws_target or not is_scrolling_layout(ws_target) or is_special_workspace(ws_target) then
-        return
-    end
-
-    local win = hl.get_active_window()
-    local is_fs = (win and win.fullscreen and win.fullscreen ~= 0 and match_workspace(win, ws_target))
-
-    if not is_fs and target_win and type(target_win) == "userdata" and target_win.fullscreen and target_win.fullscreen ~= 0 and match_workspace(target_win, ws_target) then
-        is_fs = true
-    end
-
-    if not is_fs then
-        if is_any_window_fullscreen(ws_target) then
-            is_fs = true
-        end
-    end
-
-    pcall(function()
-        local cur = hl.get_active_workspace()
-        if cur and cur.tiled_layout == "scrolling" then
-            hl.dispatch(hl.dsp.layout(is_fs and "inhibit_scroll true" or "inhibit_scroll false"))
-        end
-    end)
-end
-
+-- 7. Workspace Normalization Lifecycle Events
 hl.on("window.open", function(w)
     local ws_target = (w and w.workspace and (w.workspace.id or w.workspace.name))
-    sync_fullscreen_inhibit(w)
     sync_workspace_layout(ws_target)
 end)
 
 hl.on("window.close", function(w)
     local ws_target = (w and w.workspace and (w.workspace.id or w.workspace.name))
     local addr = (w and w.address)
-    sync_fullscreen_inhibit()
+    if addr then
+        user_resized_windows[addr] = nil
+        auto_expanded_windows[addr] = nil
+    end
     sync_workspace_layout(ws_target, addr)
 end)
 
 hl.on("window.destroy", function()
-    sync_fullscreen_inhibit()
     sync_workspace_layout()
-end)
-
-hl.on("workspace.active", function()
-    sync_fullscreen_inhibit()
-end)
-
-hl.on("workspace.special_active", function(ws, mon)
-    if ws and ws.name and ws.name ~= "" then
-        active_special_ws = ws.name
-    else
-        active_special_ws = nil
-    end
-    sync_fullscreen_inhibit()
-end)
-
-hl.on("window.fullscreen", function(w)
-    sync_fullscreen_inhibit(w)
-end)
-
-hl.on("window.active", function(w)
-    sync_fullscreen_inhibit(w)
 end)
 
 -- Initial state sync on load (guarded to prevent no-monitor layout dispatch on cold boot)
 if #hl.get_monitors() > 0 then
-    pcall(sync_fullscreen_inhibit)
     pcall(sync_workspace_layout)
 end

@@ -204,6 +204,12 @@ build_manifest() {
 }
 
 handle_wallpaper_prep() {
+    # If the index and thumbnails already exist, avoid running an expensive batch job on toggle
+    local index_file="$HOME/.cache/quickshell/wallpaper_index.json"
+    if [ -s "$index_file" ] && [ -d "$THUMB_DIR" ] && [ "$(ls -A "$THUMB_DIR" 2>/dev/null)" ]; then
+        return 0
+    fi
+
     mkdir -p "$THUMB_DIR"
 
     (

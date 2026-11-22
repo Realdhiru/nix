@@ -60,8 +60,8 @@ function hex2score(hex, res,   r, g, b, max_c, min_c, d, l, s, h) {
 
         now = systime();
         printf "{\"srcDir\":\"%s\",\"updatedAt\":%d,\"items\":[\n", src, now;
-        first = 1;
         cmd = "find " ENVIRON["HOME"] "/.cache/quickshell/wallpaper_picker/flat -type l -printf \"%f\\t%l\\n\" 2>/dev/null";
+        count = 0;
         while ((cmd | getline l) > 0) {
             split(l, f_target, "\t");
             fn_sym = f_target[1];
@@ -77,11 +77,29 @@ function hex2score(hex, res,   r, g, b, max_c, min_c, d, l, s, h) {
 
             hex2score(hex, sc);
 
-            if (!first) printf ",\n";
-            first = 0;
-            printf "{\"fileName\":\"%s\",\"cleanName\":\"%s\",\"filePath\":\"%s\",\"hex\":\"#%s\",\"band\":%d,\"colorKey\":%.2f,\"bucket\":\"%s\",\"theme\":\"%s\",\"isVideo\":%s}", fn_sym, fn, real_path, hex, sc["band"], sc["key"], cat, tolower(cat), is_vid;
+            # Multi-level sort: GIFs first (0), static images second (1), videos last (2)
+            type_rank = 1;
+            if (fn ~ /\.gif$/) type_rank = 0;
+            else if (fn ~ /\.(mp4|mkv|mov|webm)$/) type_rank = 2;
+
+            # Band 1 (chromatic) before Band 0 (achromatic)
+            inv_band = (sc["band"] == 1 ? 0 : 1);
+            s_key = sprintf("%d_%d_%08.2f_%s", type_rank, inv_band, sc["key"], tolower(fn));
+
+            json_str = sprintf("{\"fileName\":\"%s\",\"cleanName\":\"%s\",\"filePath\":\"%s\",\"hex\":\"#%s\",\"band\":%d,\"colorKey\":%.2f,\"bucket\":\"%s\",\"theme\":\"%s\",\"isVideo\":%s}", fn_sym, fn, real_path, hex, sc["band"], sc["key"], cat, tolower(cat), is_vid);
+
+            count++;
+            sort_keys[count] = s_key;
+            items_by_key[s_key] = json_str;
         }
         close(cmd);
+
+        asort(sort_keys);
+        for (i = 1; i <= count; i++) {
+            k = sort_keys[i];
+            if (i > 1) printf ",\n";
+            printf "%s", items_by_key[k];
+        }
         print "\n]}";
     }
     ' > "${OUTPUT_FILE}.tmp" && mv "${OUTPUT_FILE}.tmp" "$OUTPUT_FILE"

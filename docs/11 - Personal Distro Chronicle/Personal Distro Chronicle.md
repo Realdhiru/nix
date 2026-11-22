@@ -187,6 +187,45 @@ Here is the unvarnished record of the actual engineering obstacles encountered o
 
 ---
 
+### Battle 11: Live Lockscreen PAM Architecture and Wallpaper Carousel Optimization
+* **The Symptom**:
+  1. The live lockscreen (`hyprlock`) was either failing to authenticate entirely or felt sluggish, visually cluttered, and slow to render. Password verification failed on valid user credentials with no clear error message.
+  2. The wallpaper picker (`WallpaperPicker.qml`) exhibited stuttering, dropped frames, and input latency when opened. Navigating across hundreds of wallpapers produced noticeable micro-hangs and garbage collection hitches.
+* **The Root Cause**:
+  1. **NixOS PAM Service Isolation**: In NixOS, placing a package like `hyprlock` into `environment.systemPackages` installs the binary into `/nix/store` but does *not* create `/etc/pam.d/hyprlock`. When `hyprlock` prompted for the user's password, Linux PAM fell back to `pam_deny.so`, silently rejecting all valid passwords. Furthermore, uncompressed screen captures (`grim`) coupled with multi-pass blur and unrequested UI adornments (battery pills, now-playing media text, shadows, outer borders) increased draw calls and violated the strict system-wide minimalism invariant.
+  2. **QML Main-Thread JavaScript Sorting**: Upon opening `WallpaperPicker.qml`, `loadIndexData()` executed three sequential passes of an in-engine JavaScript sorting function (`sortListModel()`) directly on the Qt quick scene graph thread. With hundreds of items, this blocked event handling.
+  3. **QML ListView Thrashing & Highlight Sweep**: The carousel `ListView` had `reuseItems: false`, causing continuous allocation and destruction of delegate items during scrolling. Furthermore, `highlightMoveDuration` defaulted to an active transition before `initialFocusSet` was established, causing the carousel to visibly sweep across hundreds of items from index 0 on startup. An unhandled `ReferenceError: folderCount is not defined` occurred inside `syncLocalModel()`.
+  4. **Redundant GPU Overdraw & Background Sweeps**: A hidden `bgBlurThumb` element was rendered beneath an opaque thumbnail rectangle, doubling texture memory allocations. Additionally, `qs_manager.sh` kicked off 15-core thumbnail batch sweeps on widget open regardless of whether thumbnail and index caches were already fresh.
+* **The Fix**:
+  1. **Declarative PAM Integration**: Configured `security.pam.services.hyprlock = {};` and `programs.hyprlock.enable = true;` in `modules/system/services.nix`, generating a valid `/etc/pam.d/hyprlock` PAM stack.
+  2. **Native GPU Screencopy & Minimalist Theme**: Switched `hyprlock.conf` to native Wayland `path = screenshot` (directly utilizing `zwlr_screencopy_v1`), completely eliminating external `grim` snapshot wrappers that caused double-transformation artifacts (180° + 180° = 0°) on rotated displays. Disabled unlock fade-out (`animation = fadeOut, 0`) to provide instant atomic unlock transitions without orientation cross-fading. Streamlined `hyprlock.conf` to single-pass wide blur (`blur_passes = 1, blur_size = 7`) and stripped all non-essential visual elements, adhering strictly to Wallust dynamic palette tokens (`$text`, `$subtext`, `$surface`, `$accent`, `$fail`, `$check`) without drop shadows, borders, or pills.
+  3. **Native Awk Pre-Sorting (`indexer.sh`)**: Replaced main-thread JavaScript sorting with native GNU awk `asort` in `dotfiles/hypr/scripts/quickshell/wallpaper/indexer.sh` (completing in 0.079s for 400+ wallpapers). Items are deterministically pre-sorted into categorized buckets (GIFs $\rightarrow$ static images $\rightarrow$ videos; chromatic hue $0^\circ-360^\circ \rightarrow$ achromatic lightness) before QuickShell ever parses the index.
+  4. **Delegate Pooling & Zero-Duration Initial Snapping**:
+     - Enabled `reuseItems: true` and quadrupled `cacheBuffer` in `WallpaperPicker.qml` to pool item allocations.
+     - Clamped `highlightMoveDuration` to 0 ms when `!initialFocusSet`, snapping directly to the active wallpaper on open without dragging across the list.
+     - Declared missing `let folderCount = localFolderModel.count;` in `syncLocalModel()`.
+     - Removed the hidden `bgBlurThumb` layer, cutting texture memory and decoding bandwidth in half.
+     - Added mtime guards in `qs_manager.sh` (`handle_wallpaper_prep`) to bypass redundant CPU sweeps when cache files exist.
+
+### Battle 12: Compositor Layout Routing, KDE Frameworks Theming Coherence, and Pro Photo Pipeline
+* **The Symptom**:
+  1. A yellow Hyprland toast error `Runtime error in lua: =[C]:-1: Unknown dwindle layoutmsg: move -5` appeared whenever special workspaces (`special:magic`) were active or when windows were opened/closed/destroyed.
+  2. In scrolling layout, window sizing was poorly proportioned: multiple windows did not split 50/50 across usable screen space, causing opened windows to sit off-screen or overflow, and manual user resizes were prone to being overridden.
+  3. KDE Connect and KIO file picker dialogs opened with jarring aesthetic dissonance: bright white navigation bars with black breadcrumbs (`KUrlNavigator`) and bright white "Open" and "Cancel" buttons on top of dark file lists.
+  4. Clicking on `.dng` (Adobe Digital Negative) and camera RAW files in PCManFM-Qt failed to open or threw unsupported format errors; Gnome Loupe could not decode RAW images.
+* **The Root Cause**:
+  1. **Compositor Context Routing Trap**: Hyprland's `layoutmsg` dispatcher possesses no target workspace parameter—it unconditionally dispatches commands to the *currently active workspace on the focused monitor*. Special workspaces run `dwindle` layout by rule (`rules.lua`). When `sync_workspace_layout()` ran on window lifecycle events from background scrolling workspaces, Hyprland delivered `layout("move -5")` directly to `dwindle` on the special workspace, which crashed with `Unknown dwindle layoutmsg`. Furthermore, `scroll_ribbon_left/right` had residual `move -col` / `move +col` dispatches on special workspaces.
+  2. **Imbalanced Ribbon Column Sizing**: When a workspace had 1 window, `sync_workspace_layout()` expanded it to 1.0 (`colresize 1.0`). When a 2nd window opened, window 1 remained locked at 1.0 while window 2 opened at 0.5 off-screen.
+  3. **KDE Frameworks 6 KColorScheme Incomplete Tables**: In `theme.nix`, `kdeglobals` was configured with only `[General] ColorScheme=BreezeDark` and `[KDE] colorScheme=BreezeDark`. Because it lacked the actual color tables (`[Colors:Header]`, `[Colors:Button]`, `[Colors:View]`), `KColorScheme` fell back to Qt's default light palette for toolbars and buttons.
+  4. **Glycin Decoder Limitations**: Loupe uses `glycin-loaders`, which has no backend for Bayer RAW sensor arrays.
+* **The Fix**:
+  1. **Context-Aware Scrolling Layout Guard**: Implemented `is_active_context_scrolling()` in `scrolling.lua` to inspect `mon.specialWorkspace` and active window workspace. Never dispatch `layoutmsg` if any special workspace is open, and ensure events from background workspaces never execute layout messages into the active monitor context. Removed illegal `move -col`/`move +col` dispatches from special workspaces.
+  2. **Usable Space Half-Width Sizing & Resize Memory**: Updated `sync_workspace_layout()` to default multiple windows to half (0.5) usable screen space (accounting for 52px left sidebar margin vs 12px topbar margin) so two tiled windows cleanly share the screen side-by-side. Implemented `user_resized_windows` tracking to ensure manual user resizes (via SUPER+SHIFT+Arrows, mouse wheel tandem resize, or border dragging) are strictly respected.
+  3. **Complete BreezeDark Declarative Link & QSS Hardening**: Linked the full `${pkgs.kdePackages.breeze}/share/color-schemes/BreezeDark.colors` into `~/.config/kdeglobals`, providing complete dark definitions for `[Colors:Header]` and `[Colors:Button]`. Extended `qt-style.qss` with explicit styling for `QToolBar`, `QToolButton`, `QDialogButtonBox`, and `QFileDialog`.
+  4. **Native Gwenview RAW Engine & Fast Header Extractor**: Added `kdePackages.gwenview` and `kdePackages.kimageformats` to `modules/system/packages.nix` for full LibRaw bayer processing; created an immediate high-speed thumbnail extraction runner (`raw-viewer` via ImageMagick `<5ms`) and associated `image/x-adobe-dng`, `image/dng`, and `image/x-raw` in `mimeapps.list`.
+
+---
+
 ## 3. The Power Strategy: Race-to-Sleep vs. Artificial Throttling
 
 A common misconception in laptop battery optimization is that capping CPU clock frequency to low values saves battery. In modern Intel silicon (e.g. 13th Gen Raptor Lake-P):
@@ -200,3 +239,4 @@ A common misconception in laptop battery optimization is that capping CPU clock 
 1. **Never guess**: Check raw logs (`journalctl`, `pw-top`, `hyprctl configerrors`, `dmesg`).
 2. **Never break reproducibility**: Every hardware quirk and service limit belongs in a declarative Nix module, never in an imperative one-off command.
 3. **Keep the changelog lean and the chronicle rich**: `CHANGELOG.md` is for token-friendly commit summaries; this Chronicle is for deep architectural understanding, learnings, and personal engineering growth.
+4. **Never leave out or mask errors**: Report every runtime failure, compositor warning banner, and diagnostic trace immediately—transparency is fundamental to system stability.

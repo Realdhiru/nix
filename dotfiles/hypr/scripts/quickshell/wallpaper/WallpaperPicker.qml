@@ -260,15 +260,12 @@ FocusScope {
                 window.isModelChanging = true;
                 localProxyModel.clear();
                 localProxyModel.append(batchAll);
-                window.sortListModel(localProxyModel);
 
                 gifsProxyModel.clear();
                 gifsProxyModel.append(batchGifs);
-                window.sortListModel(gifsProxyModel);
 
                 videosProxyModel.clear();
                 videosProxyModel.append(batchVids);
-                window.sortListModel(videosProxyModel);
 
                 window._localSyncedCount = batchAll.length;
                 window.isModelChanging = false;
@@ -1784,6 +1781,7 @@ FocusScope {
         window._pendingDeleteTarget = "";
         window._pendingDeleteIndex = -1;
 
+        let folderCount = localFolderModel.count;
         if (folderCount < window._localSyncedCount) {
             if (window.visible) {
                 // Keep carousel stable while user is viewing; item was already removed from UI models
@@ -1932,13 +1930,13 @@ FocusScope {
         orientation: ListView.Horizontal
         clip: false
         interactive: true
-        reuseItems: false
-        cacheBuffer: Math.round(window.itemWidth * 2)
+        reuseItems: true
+        cacheBuffer: Math.round(window.itemWidth * 4)
 
         highlightRangeMode: ListView.StrictlyEnforceRange
         preferredHighlightBegin: Math.max(0, (width / 2) - ((window.itemWidth * 1.5 + window.spacing) / 2) + window.selectedCenterOffset)
         preferredHighlightEnd: Math.max(0, (width / 2) + ((window.itemWidth * 1.5 + window.spacing) / 2) + window.selectedCenterOffset)
-        highlightMoveDuration: (window.isFilterAnimating || window.isModelChanging) ? 0 : Motion.moveMs
+        highlightMoveDuration: (!window.initialFocusSet || window.isFilterAnimating || window.isModelChanging) ? 0 : Motion.moveMs
         focus: true
         
         onWidthChanged: {
@@ -2100,20 +2098,6 @@ FocusScope {
                     }
                 }
 
-                Image {
-                    id: bgBlurThumb
-                    anchors.fill: parent
-                    source: thumbPath
-                    sourceSize: Qt.size(256, 256)
-                    fillMode: Image.Stretch
-                    asynchronous: true
-                    onStatusChanged: {
-                        if (status === Image.Error && thumbPath !== "" && !delegateRoot.isVideo && window.currentFilter !== "Search") {
-                            source = encodeURI(window.flatSrcDir + "/" + delegateRoot.safeFileName);
-                        }
-                    }
-                }
-
                 Item {
                     anchors.fill: parent
                     anchors.margins: window.borderWidth
@@ -2130,6 +2114,7 @@ FocusScope {
                         source: thumbPath
                         sourceSize: Qt.size(400, 400)
                         asynchronous: true
+                        cache: true
                         onStatusChanged: {
                             if (status === Image.Error && thumbPath !== "" && !delegateRoot.isVideo && window.currentFilter !== "Search") {
                                 source = encodeURI(window.flatSrcDir + "/" + delegateRoot.safeFileName);

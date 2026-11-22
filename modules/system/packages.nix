@@ -88,9 +88,11 @@ in
     loupe
     ffmpeg
     imagemagick
+    kdePackages.kimageformats
 
     # Documents & Creative
     kdePackages.okular
+    kdePackages.gwenview
     kdePackages.breeze
     onlyoffice-desktopeditors
     obsidian

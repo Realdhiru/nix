@@ -12,6 +12,135 @@ TARGET_CACHE="$HOME/.cache/theme"
 
 mkdir -p "$TARGET_CACHE"
 
+hex2rgb() {
+    local h="${1#'#'}"
+    printf "%d,%d,%d" "0x${h:0:2}" "0x${h:2:2}" "0x${h:4:2}"
+}
+
+emit_kdeglobals() {
+    local bg="$1"
+    local fg="$2"
+    local surf0="$3"
+    local surf1="$4"
+    local accent="$5"
+    local sub0="$6"
+    local target="$7"
+
+    local rgb_bg; rgb_bg=$(hex2rgb "$bg")
+    local rgb_fg; rgb_fg=$(hex2rgb "$fg")
+    local rgb_surf0; rgb_surf0=$(hex2rgb "$surf0")
+    local rgb_surf1; rgb_surf1=$(hex2rgb "$surf1")
+    local rgb_accent; rgb_accent=$(hex2rgb "$accent")
+    local rgb_sub0; rgb_sub0=$(hex2rgb "$sub0")
+
+    cat <<EOF > "$target"
+[General]
+ColorScheme=WallustDark
+Name=Wallust Dark
+
+[KDE]
+colorScheme=WallustDark
+
+[Colors:Window]
+BackgroundNormal=$rgb_bg
+BackgroundAlternate=$rgb_surf0
+ForegroundNormal=$rgb_fg
+ForegroundInactive=$rgb_sub0
+ForegroundActive=$rgb_accent
+ForegroundLink=$rgb_accent
+ForegroundVisited=$rgb_accent
+ForegroundNegative=218,68,83
+ForegroundNeutral=246,116,0
+ForegroundPositive=39,174,96
+DecorationFocus=$rgb_accent
+DecorationHover=$rgb_accent
+
+[Colors:View]
+BackgroundNormal=$rgb_bg
+BackgroundAlternate=$rgb_surf0
+ForegroundNormal=$rgb_fg
+ForegroundInactive=$rgb_sub0
+ForegroundActive=$rgb_accent
+ForegroundLink=$rgb_accent
+ForegroundVisited=$rgb_accent
+ForegroundNegative=218,68,83
+ForegroundNeutral=246,116,0
+ForegroundPositive=39,174,96
+DecorationFocus=$rgb_accent
+DecorationHover=$rgb_accent
+
+[Colors:Button]
+BackgroundNormal=$rgb_surf0
+BackgroundAlternate=$rgb_surf1
+ForegroundNormal=$rgb_fg
+ForegroundInactive=$rgb_sub0
+ForegroundActive=$rgb_accent
+ForegroundLink=$rgb_accent
+ForegroundVisited=$rgb_accent
+ForegroundNegative=218,68,83
+ForegroundNeutral=246,116,0
+ForegroundPositive=39,174,96
+DecorationFocus=$rgb_accent
+DecorationHover=$rgb_accent
+
+[Colors:Header]
+BackgroundNormal=$rgb_surf0
+BackgroundAlternate=$rgb_surf1
+ForegroundNormal=$rgb_fg
+ForegroundInactive=$rgb_sub0
+ForegroundActive=$rgb_accent
+ForegroundLink=$rgb_accent
+ForegroundVisited=$rgb_accent
+ForegroundNegative=218,68,83
+ForegroundNeutral=246,116,0
+ForegroundPositive=39,174,96
+DecorationFocus=$rgb_accent
+DecorationHover=$rgb_accent
+
+[Colors:Header][Inactive]
+BackgroundNormal=$rgb_bg
+BackgroundAlternate=$rgb_surf0
+ForegroundNormal=$rgb_sub0
+ForegroundInactive=$rgb_sub0
+ForegroundActive=$rgb_sub0
+ForegroundLink=$rgb_accent
+ForegroundVisited=$rgb_accent
+ForegroundNegative=218,68,83
+ForegroundNeutral=246,116,0
+ForegroundPositive=39,174,96
+DecorationFocus=$rgb_accent
+DecorationHover=$rgb_accent
+
+[Colors:Selection]
+BackgroundNormal=$rgb_accent
+BackgroundAlternate=$rgb_accent
+ForegroundNormal=$rgb_bg
+ForegroundInactive=$rgb_bg
+ForegroundActive=$rgb_bg
+ForegroundLink=$rgb_bg
+ForegroundVisited=$rgb_bg
+ForegroundNegative=218,68,83
+ForegroundNeutral=246,116,0
+ForegroundPositive=39,174,96
+DecorationFocus=$rgb_accent
+DecorationHover=$rgb_accent
+
+[Colors:Tooltip]
+BackgroundNormal=$rgb_surf0
+BackgroundAlternate=$rgb_surf1
+ForegroundNormal=$rgb_fg
+ForegroundInactive=$rgb_sub0
+ForegroundActive=$rgb_accent
+ForegroundLink=$rgb_accent
+ForegroundVisited=$rgb_accent
+ForegroundNegative=218,68,83
+ForegroundNeutral=246,116,0
+ForegroundPositive=39,174,96
+DecorationFocus=$rgb_accent
+DecorationHover=$rgb_accent
+EOF
+}
+
 if [ $# -lt 1 ]; then
     echo "Usage: $0 <path-to-wallpaper|--neutral> [dark|light]"
     exit 1
@@ -107,6 +236,7 @@ EOF
     # Values mirror emit_neutral_theme's colors.json (base/text/surfaces).
     sed -e 's/{{color4}}/#F5F5F5/g' -e 's/{{color2}}/#5E5E60/g' -e 's/{{color3}}/#747576/g' -e 's/{{background}}/#000000/g' -e 's/{{foreground}}/#F5F5F5/g' -e 's/{{color0}}/#111116/g' -e 's/{{color8}}/#22222a/g' "$SCRIPT_DIR/templates/qtct.conf" > "$TARGET_CACHE/qtct.conf"
     sed -e 's/{{color4}}/#F5F5F5/g' -e 's/{{background}}/#000000/g' -e 's/{{foreground}}/#F5F5F5/g' -e 's/{{color0}}/#111116/g' -e 's/{{color8}}/#22222a/g' "$SCRIPT_DIR/templates/qt-style.qss" > "$TARGET_CACHE/qt-style.qss"
+    emit_kdeglobals "#000000" "#F5F5F5" "#111116" "#22222a" "#F5F5F5" "#5E5E60" "$TARGET_CACHE/kdeglobals"
     cat <<'EOF' > "$TARGET_CACHE/hyprland-colors.conf"
 $active_border_col_1 = rgb(F5F5F5)
 $active_border_col_2 = rgb(D4D4D4)
@@ -484,6 +614,8 @@ if [ -n "$ACCENT" ]; then
         -e "s/{{color0}}/${SURF0}/g" \
         -e "s/{{color8}}/${SURF1}/g" \
         "$SCRIPT_DIR/templates/qt-style.qss" > "$TARGET_CACHE/qt-style.qss"
+
+    emit_kdeglobals "$BG" "$FG" "$SURF0" "$SURF1" "$ACCENT" "${SUBTEXT0:-#8B8C8E}" "$TARGET_CACHE/kdeglobals"
 
     RED=$(jq -r '.red // "#CC2222"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#CC2222")
     GREEN=$(jq -r '.green // "#595F60"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#595F60")

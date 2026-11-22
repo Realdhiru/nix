@@ -102,12 +102,7 @@ in
     '';
   };
 
-  # Enforce dark theme for KDE Frameworks applications (Okular, Dolphin, Gwenview)
-  xdg.configFile."kdeglobals".text = ''
-    [General]
-    ColorScheme=${kdeColorScheme}
-
-    [KDE]
-    colorScheme=${kdeColorScheme}
-  '';
+  # Dynamic OLED pitch-black theme for KDE Frameworks (KDE Connect, Okular, Gwenview, KIO)
+  xdg.configFile."kdeglobals".source =
+    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.cache/theme/kdeglobals";
 }

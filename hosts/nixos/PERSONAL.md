@@ -18,6 +18,7 @@ Machine- and user-specific facts for this physical installation. Machine-indepen
 - **Automated Profile Switching**: Disconnecting AC power unconditionally switches power profile to `balanced` and clears manual overrides. Cold boots or reloads on battery never restore `performance`.
 - **Lid Policy**: `HandleLidSwitch = "ignore"` in logind. Lid closure never suspends. Suspend is intentional (`Shift + Esc`) or automated via 30-minute idle sleep.
 - **Dark Mode**: Default system aesthetic.
+- **Strict UI Minimalism**: Uncluttered aesthetic system-wide (lockscreen, widgets, bars, notifications). Never inject decorative drop shadows, outer container borders, user identity pills/avatars, media player labels, or alter established typography/geometry without explicit instruction.
 - **KDE Connect Lifecycle**: On-demand manual toggle (`Super + Shift + K`, `kdeconnect_toggle.sh`). Idle `kdeconnectd` is kept stopped on battery to prevent periodic LAN wakeups from breaking CPU/Wi-Fi deep C-states.
 - **Audio Routing Priorities**:
   - `2200`: Virtual 10-band equalizer filter chain (`effect_input.eq10`), capturing all application streams.
