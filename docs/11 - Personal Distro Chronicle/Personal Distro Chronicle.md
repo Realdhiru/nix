@@ -224,6 +224,30 @@ Here is the unvarnished record of the actual engineering obstacles encountered o
   3. **Complete BreezeDark Declarative Link & QSS Hardening**: Linked the full `${pkgs.kdePackages.breeze}/share/color-schemes/BreezeDark.colors` into `~/.config/kdeglobals`, providing complete dark definitions for `[Colors:Header]` and `[Colors:Button]`. Extended `qt-style.qss` with explicit styling for `QToolBar`, `QToolButton`, `QDialogButtonBox`, and `QFileDialog`.
   4. **Native Gwenview RAW Engine & Fast Header Extractor**: Added `kdePackages.gwenview` and `kdePackages.kimageformats` to `modules/system/packages.nix` for full LibRaw bayer processing; created an immediate high-speed thumbnail extraction runner (`raw-viewer` via ImageMagick `<5ms`) and associated `image/x-adobe-dng`, `image/dng`, and `image/x-raw` in `mimeapps.list`.
 
+### Battle 13: Scrolling Layout Left-Edge Border Dragging Under Sidebar & Dual-Window Reciprocal Resizing
+* **Date**: November 2026
+* **The Symptom**:
+  1. In scrolling layout, dragging the left border of a window with the mouse (or resizing an adjacent window to the left) caused the leftmost window to slide into negative coordinates past the 52px left margin, cropping out underneath the QuickShell sidebar.
+  2. Resizing from an adjacent window never adjusted sibling windows proportionally, pushing columns off-screen and leaving void gaps instead of behaving like a cohesive split.
+* **The Root Cause**:
+  1. **Unclamped Tape Offset in Hyprland C++ Core**: Upstream Hyprland's `CScrollingAlgorithm::resizeTarget` adjusts the tape offset on left-edge resizing (`CScrollTapeController::adjustOffset(dx)`) to anchor the right edge on screen. However, `CScrollTapeController::setOffset` has zero boundary clamping against negative values. Previous Lua attempts to restore alignment called `hl.dispatch(hl.dsp.layout("move " .. (left_margin - cur_x)))`, which Hyprland rejected silently because `scrolling:layoutmsg move` only accepts `+col`, `-col`, or `col <idx>`.
+  2. **One-Way Independent Resizing vs Dual-Window Expectation**: While Niri ribbons treat each column as an independent tape strip, a 2-window workspace requires zero-sum reciprocal resizing ($W_1 + W_2 = \text{usable\_width}$) to prevent off-screen drift. Resizing one column without balancing the neighbor left the layout unbalanced.
+* **The Fix**:
+  1. **Strict Left-Boundary Snapping**: Replaced illegal `layoutmsg move <pixels>` with native `hl.dispatch(hl.dsp.layout("move col 0"))` triggered on resize release, mouse move release (`SUPER + mouse:272`), and `window.active` whenever `wins[1].at.x < left_margin`.
+  2. **Reciprocal Tandem Resizing**: Updated `smart_resize` and `sync_workspace_layout`: when 2 windows are present, resizing either window automatically balances the adjacent window so both windows cleanly fill 100% of usable width without clipping or off-screen drift.
+
+### Battle 14: Scrolling Tape Camera Desync vs Window Relocation & Solid Black Mode Hairline Borders
+* **Date**: November 2026
+* **The Symptom**:
+  1. In scrolling layout with 3+ windows, scrolling down the ribbon frequently caused windows to get stuck or violently shoved to the far left/right edges with half of a window cut off, completely blocking mouse wheel or keyboard ribbon navigation.
+  2. In Wallpaper Kill / Solid Black Mode (`isSolidMode`), widgets and popups had no borders against the pure `#000000` OLED background, causing cards to visually dissolve into the void.
+* **The Root Cause**:
+  1. **Semantic Confusion Between Camera Viewport vs Window Movement**: In Hyprland's scrolling layout, `move col 0` is NOT a camera scrolling dispatcher—it is a window relocation command that moves the currently focused window into column index 0 on the tape. In a multi-window continuous ribbon, `first_x < left_margin` is the completely normal position of window 1 when scrolled right! An overzealous check on `window.active` and mouse release saw `first_x < left_margin` and repeatedly dispatched `move col 0` on the active window, displacing windows across the tape and desynchronizing the camera.
+  2. **Zero Border Definition on OLED Black**: On an ASUS 2.8K OLED display with wallpaper killed, the root background is true `#000000`. QuickShell's default `borderWidth = 0` left popups and panel cards with zero visual boundary against the pure black desktop.
+* **The Fix**:
+  1. **Native Viewport Alignment (`fit tobeg`)**: Replaced destructive `move col 0` calls with native camera viewport commands (`layoutmsg fit tobeg`, `fit toend`, `fit active`). Origin snapping is now strictly restricted to 2-window workspaces or when 3+ windows drift into the rightward void (`first_x > left_margin`). Added focused window fallback for mouse wheel events and emergency recovery shortcuts (`SUPER + Home`, `SUPER + End`, `SUPER + BackSpace`).
+  2. **Dynamic Subtle Hairline Borders**: Implemented `Config.effectiveBorderWidth` (1px in solid mode) and `Config.effectiveBorderColor` (`Theme.surface1` @ 0.40 alpha in solid mode) in `Config.qml` and wired them across `Floating.qml`, `SideBar.qml`, `TopBar.qml`, and all 8 main popup delegate cards.
+
 ---
 
 ## 3. The Power Strategy: Race-to-Sleep vs. Artificial Throttling

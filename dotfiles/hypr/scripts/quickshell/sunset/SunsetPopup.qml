@@ -364,8 +364,8 @@ EOF
         anchors.fill: parent
         radius: root.s(20)
         color: Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity)
-        border.width: 0
-        border.color: "transparent"
+        border.width: Config.effectiveBorderWidth
+        border.color: Config.effectiveBorderColor
         clip: true
 
         // Subtle anti-bleed base layer

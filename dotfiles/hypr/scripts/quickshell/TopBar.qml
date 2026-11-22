@@ -103,9 +103,9 @@ Variants {
                 return Qt.rgba(baseCol.r, baseCol.g, baseCol.b, Config.topbarPillHoverOpacity);
             }
 
-            readonly property color pillBorder: (Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, Config.borderOpacity) : "transparent"
+            readonly property color pillBorder: Config.isSolidMode ? Config.effectiveBorderColor : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, Config.borderOpacity) : "transparent")
 
-            readonly property color pillBorderHover: (Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, Config.borderOpacity * 2) : "transparent"
+            readonly property color pillBorderHover: Config.isSolidMode ? Qt.rgba(mocha.surface2.r, mocha.surface2.g, mocha.surface2.b, 0.60) : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, Config.borderOpacity * 2) : "transparent")
 
             property bool isRecording: false
 
@@ -407,8 +407,8 @@ Variants {
                         id: workspacesBox
                         color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
                         radius: barWindow.s(14)
-                        border.width: Config.borderWidth
-                        border.color: Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular)
+                        border.width: Config.effectiveBorderWidth
+                        border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
                         Behavior on color { ColorAnimation { duration: 250 } }
                         Behavior on border.color { ColorAnimation { duration: 250 } }
                         height: barWindow.barHeight
@@ -550,8 +550,8 @@ Variants {
                         id: mediaBox
                         color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
                         radius: barWindow.s(14)
-                        border.width: Config.borderWidth
-                        border.color: Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular)
+                        border.width: Config.effectiveBorderWidth
+                        border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
                         Behavior on color { ColorAnimation { duration: 250 } }
                         Behavior on border.color { ColorAnimation { duration: 250 } }
                         height: barWindow.barHeight
@@ -773,8 +773,8 @@ Variants {
                             }
                             color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
                             radius: barWindow.s(14)
-                            border.width: Config.borderWidth
-                            border.color: Config.borderWidth > 0 ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : Qt.rgba(255, 255, 255, Config.glassSpecular)
+                            border.width: Config.effectiveBorderWidth
+                            border.color: Config.isSolidMode ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : (Config.borderWidth > 0 ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : Qt.rgba(255, 255, 255, Config.glassSpecular))
                             Behavior on color { ColorAnimation { duration: 150 } }
                             Behavior on border.color { ColorAnimation { duration: 150 } }
 
@@ -1144,8 +1144,8 @@ Variants {
                         Rectangle {
                             height: barWindow.barHeight
                             radius: barWindow.s(14)
-                            border.width: Config.borderWidth
-                            border.color: Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular)
+                            border.width: Config.effectiveBorderWidth
+                            border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
                             color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
                             clip: true
                             Behavior on color { ColorAnimation { duration: 150 } }
@@ -1223,8 +1223,8 @@ Variants {
 
                             color: isHovered ? barWindow.pillBgHover : barWindow.pillBg
                             radius: barWindow.s(14)
-                            border.width: Config.borderWidth
-                            border.color: Config.borderWidth > 0 ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : Qt.rgba(255, 255, 255, Config.glassSpecular)
+                            border.width: Config.effectiveBorderWidth
+                            border.color: Config.isSolidMode ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : (Config.borderWidth > 0 ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : Qt.rgba(255, 255, 255, Config.glassSpecular))
                             Behavior on color { ColorAnimation { duration: 150 } }
                             Behavior on border.color { ColorAnimation { duration: 150 } }
 

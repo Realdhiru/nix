@@ -2146,8 +2146,8 @@ FocusScope {
         radius: window.s(16)
         clip: true
         color: Qt.rgba(_theme.base.r, _theme.base.g, _theme.base.b, Config.effectivePopupOpacity)
-        border.color: Config.borderWidth > 0 ? Qt.rgba(255, 255, 255, Config.borderOpacity) : Qt.rgba(255, 255, 255, Config.glassSpecular)
-        border.width: Math.max(1, Config.borderWidth)
+        border.color: Config.isSolidMode ? Config.effectiveBorderColor : (Config.borderWidth > 0 ? Qt.rgba(255, 255, 255, Config.borderOpacity) : Qt.rgba(255, 255, 255, Config.glassSpecular))
+        border.width: Config.effectiveBorderWidth
 
         // Anti-bleed base layer
         Rectangle {

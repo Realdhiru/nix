@@ -391,8 +391,8 @@ FocusScope {
             anchors.margins: 0
             clip: true
             color: Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity)
-            border.width: 0
-            border.color: "transparent"
+            border.width: Config.effectiveBorderWidth
+            border.color: Config.effectiveBorderColor
             radius: root.s(10)
 
 

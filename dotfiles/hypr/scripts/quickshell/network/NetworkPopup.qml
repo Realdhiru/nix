@@ -1049,8 +1049,8 @@ FocusScope {
             anchors.fill: parent
             radius: window.s(20)
             color: Qt.rgba(window.base.r, window.base.g, window.base.b, Config.effectivePopupOpacity)
-            border.color: Config.borderWidth > 0 ? window.surface0 : "transparent"
-            border.width: Config.borderWidth
+            border.color: Config.isSolidMode ? Config.effectiveBorderColor : (Config.borderWidth > 0 ? window.surface0 : "transparent")
+            border.width: Config.effectiveBorderWidth
             clip: true
 
             // Anti-bleed base

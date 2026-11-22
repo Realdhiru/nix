@@ -734,10 +734,8 @@ Variants {
                 radius: floatingWidget.s(6)
 
                 color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
-                border.width: Config.borderWidth
-                border.color: (Config.borderWidth > 0 && Config.borderOpacity > 0)
-                    ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, Config.borderOpacity)
-                    : Qt.rgba(255, 255, 255, Config.glassSpecular)
+                border.width: Config.effectiveBorderWidth
+                border.color: Config.effectiveBorderColor
 
                 opacity: (floatingWidget.isPeekVisible && !floatingWidget.isSidebarVisible) ? (peekMouse.containsMouse || peekMouse.pressed ? 1.0 : 0.6) : 0.0
                 scale: floatingWidget.isPeekVisible ? 1.0 : 0.6
@@ -896,10 +894,8 @@ Variants {
                         height: parent.height
                         radius: floatingWidget.s(15)
                         color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
-                        border.width: Config.borderWidth
-                        border.color: (Config.borderWidth > 0 && Config.borderOpacity > 0)
-                            ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, Config.borderOpacity)
-                            : Qt.rgba(255, 255, 255, Config.glassSpecular)
+                        border.width: Config.effectiveBorderWidth
+                        border.color: Config.effectiveBorderColor
 
                         Rectangle {
                             anchors.fill: parent

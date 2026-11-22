@@ -178,6 +178,17 @@ Item {
 
     property real antiBleedOpacity: config.isSolidMode ? 0.0 : (_theme.isLightMode ? 0.18 : 0.04)
 
+    // Dynamic border properties: in solid/wallpaper-killed black mode, enforce a 1px subtle hairline
+    // matching the Wallust dark theme (surface1 @ 0.40 alpha) so widgets have clean edge definition
+    // against pure-black OLED backgrounds without violating minimalism.
+    readonly property int effectiveBorderWidth: config.isSolidMode ? 1 : config.borderWidth
+    readonly property real effectiveBorderOpacity: config.isSolidMode ? 0.40 : config.borderOpacity
+    readonly property color effectiveBorderColor: config.isSolidMode
+        ? Qt.rgba(_theme.surface1.r, _theme.surface1.g, _theme.surface1.b, 0.40)
+        : ((config.borderWidth > 0 && config.borderOpacity > 0)
+            ? Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, config.borderOpacity)
+            : Qt.rgba(255, 255, 255, config.glassSpecular))
+
     // Single source of truth: toast notification pill matches effectivePopupOpacity
     property real toastOpacity: config.effectivePopupOpacity
     property bool topbarHelpIcon: true

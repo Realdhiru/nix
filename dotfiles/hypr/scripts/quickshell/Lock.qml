@@ -525,8 +525,8 @@ ShellRoot {
                                 : (mediaMouse.containsMouse
                                     ? Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.35)
                                     : Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity))
-                            border.width: Config.borderWidth
-                            border.color: (Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(255, 255, 255, Config.borderOpacity) : "transparent"
+                            border.width: Config.effectiveBorderWidth
+                            border.color: Config.isSolidMode ? Config.effectiveBorderColor : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(255, 255, 255, Config.borderOpacity) : "transparent")
 
                             scale: mediaMouse.pressed ? 0.94 : (mediaMouse.containsMouse ? 1.05 : 1.0)
                             Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -577,8 +577,8 @@ ShellRoot {
                                     : (passModel.count > 0
                                         ? Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.32)
                                         : Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity)))
-                            border.width: Config.borderWidth
-                            border.color: (Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(255, 255, 255, Config.borderOpacity) : "transparent"
+                            border.width: Config.effectiveBorderWidth
+                            border.color: Config.isSolidMode ? Config.effectiveBorderColor : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(255, 255, 255, Config.borderOpacity) : "transparent")
 
                             scale: pinMouse.containsMouse ? 1.02 : (lockUI.authenticating ? 0.98 : 1.0)
                             Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -820,8 +820,8 @@ ShellRoot {
                             clip: true
 
                             color: Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity)
-                            border.width: Config.borderWidth
-                            border.color: (Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(255, 255, 255, Config.borderOpacity) : "transparent"
+                            border.width: Config.effectiveBorderWidth
+                            border.color: Config.isSolidMode ? Config.effectiveBorderColor : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(255, 255, 255, Config.borderOpacity) : "transparent")
 
                             // Anti-bleed base
                             Rectangle {

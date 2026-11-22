@@ -47,6 +47,26 @@ local function get_left_margin()
     return 52
 end
 
+local function get_monitor_width()
+    local mons = hl.get_monitors()
+    for _, m in ipairs(mons) do
+        if m.focused then
+            local scale = tonumber(m.scale) or 1.0
+            if scale <= 0 then scale = 1.0 end
+            local w = tonumber(m.width) or 2880
+            return math.floor(w / scale)
+        end
+    end
+    if #mons > 0 then
+        local m = mons[1]
+        local scale = tonumber(m.scale) or 1.0
+        if scale <= 0 then scale = 1.0 end
+        local w = tonumber(m.width) or 2880
+        return math.floor(w / scale)
+    end
+    return 1440
+end
+
 local function is_special_workspace(target)
     if not target then return false end
     if type(target) == "string" and (target:find("^special:") or target:find("special")) then
@@ -218,12 +238,58 @@ local function sync_workspace_layout(ws_target, exclude_addr)
             -- Never call colresize 1.0! Doing so locks the column width to 1.0 permanently,
             -- preventing Hyprland from automatically reducing it to half when a 2nd window opens.
             if cur_x and cur_x ~= left_margin then
-                hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - cur_x)))
+                hl.dispatch(hl.dsp.layout("fit tobeg"))
             end
-        elseif count >= 2 then
+        elseif count == 2 then
+            -- 2 windows: Dwindle-like reciprocal split parity.
+            -- If user resized one window via mouse drag or tandem resize, balance the other window
+            -- so both windows cleanly partition 100% usable width without off-screen drift.
+            local prev_active = active_win and active_win.address
+            local w1 = wins[1]
+            local w2 = wins[2]
+            local usable_w = get_monitor_width() - left_margin - 12 - 10
+
+            local w1_resized = user_resized_windows[w1.address]
+            local w2_resized = user_resized_windows[w2.address]
+
+            if w1_resized and not w2_resized then
+                local w1_w = (w1.size and w1.size.x) or 0
+                if w1_w > 100 and usable_w > 200 then
+                    local frac1 = math.max(0.2, math.min(0.8, w1_w / usable_w))
+                    local frac2 = 1.0 - frac1
+                    hl.dispatch(hl.dsp.focus({ window = "address:" .. w2.address }))
+                    hl.dispatch(hl.dsp.layout(string.format("colresize %0.02f", frac2)))
+                    user_resized_windows[w2.address] = true
+                end
+            elseif w2_resized and not w1_resized then
+                local w2_w = (w2.size and w2.size.x) or 0
+                if w2_w > 100 and usable_w > 200 then
+                    local frac2 = math.max(0.2, math.min(0.8, w2_w / usable_w))
+                    local frac1 = 1.0 - frac2
+                    hl.dispatch(hl.dsp.focus({ window = "address:" .. w1.address }))
+                    hl.dispatch(hl.dsp.layout(string.format("colresize %0.02f", frac1)))
+                    user_resized_windows[w1.address] = true
+                end
+            elseif not w1_resized and not w2_resized then
+                -- Neither manually resized: default to 50/50 side-by-side
+                for _, w in ipairs(wins) do
+                    local w_w = (w.size and w.size.x) or 0
+                    if auto_expanded_windows[w.address] or w_w > 750 then
+                        hl.dispatch(hl.dsp.focus({ window = "address:" .. w.address }))
+                        hl.dispatch(hl.dsp.layout("colresize default"))
+                        auto_expanded_windows[w.address] = nil
+                    end
+                end
+            end
+
+            if prev_active then
+                hl.dispatch(hl.dsp.focus({ window = "address:" .. prev_active }))
+            end
+
+            -- Strict boundary lock: ribbon must start flush with left_margin
+            hl.dispatch(hl.dsp.layout("fit tobeg"))
+        elseif count >= 3 then
             -- Multiple windows: default to half (0.5) usable screen space
-            -- If any window was previously pinned to 1.0 (or is wider than 750px without manual user resize),
-            -- reset its column width back to default (0.5) so both windows share the screen side-by-side
             local prev_active = active_win and active_win.address
             for _, w in ipairs(wins) do
                 if not user_resized_windows[w.address] then
@@ -239,12 +305,12 @@ local function sync_workspace_layout(ws_target, exclude_addr)
                 hl.dispatch(hl.dsp.focus({ window = "address:" .. prev_active }))
             end
 
-            -- Ensure ribbon is flush with left_margin (accounting for left sidebar vs topbar)
+            -- Ensure ribbon never leaves an empty gap on the left
             local updated_wins = get_tiled_windows_on_workspace(target_ws)
             if #updated_wins > 0 and updated_wins[1].at and updated_wins[1].at.x then
                 local u_x = updated_wins[1].at.x
-                if u_x ~= left_margin then
-                    hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - u_x)))
+                if u_x > left_margin then
+                    hl.dispatch(hl.dsp.layout("fit tobeg"))
                 end
             end
         end
@@ -252,7 +318,7 @@ local function sync_workspace_layout(ws_target, exclude_addr)
     is_syncing = false
 end
 
--- 4. Dynamic Resizing (Keyboard & Mouse Wheel — Niri Independent Column Scaling)
+-- 4. Dynamic Resizing (Keyboard & Mouse Wheel — Niri Independent Column Scaling & Tandem Pairing)
 local function smart_resize(dx, dy)
     local ws_target = get_current_workspace()
     if not ws_target or is_any_window_fullscreen(ws_target) or (dy ~= 0 and dx == 0) then
@@ -271,15 +337,39 @@ local function smart_resize(dx, dy)
         return
     end
 
-    -- Record that user has manually resized this window so automatic sizing respects it
     if active_win.address then
         user_resized_windows[active_win.address] = true
     end
 
-    local delta_frac = (dx > 0) and 0.05 or -0.05
-    pcall(function()
-        hl.dispatch(hl.dsp.layout(string.format("colresize %+0.02f", delta_frac)))
-    end)
+    local wins = get_tiled_windows_on_workspace(ws_target)
+    if #wins == 2 then
+        local w1 = wins[1]
+        local w2 = wins[2]
+        local delta_frac = (dx > 0) and 0.03 or -0.03
+
+        local is_w1 = (active_win.address == w1.address)
+        local target = is_w1 and w1 or w2
+        local other = is_w1 and w2 or w1
+        user_resized_windows[target.address] = true
+        user_resized_windows[other.address] = true
+
+        pcall(function()
+            hl.dispatch(hl.dsp.layout(string.format("colresize %+0.02f", delta_frac)))
+            hl.dispatch(hl.dsp.focus({ window = "address:" .. other.address }))
+            hl.dispatch(hl.dsp.layout(string.format("colresize %+0.02f", -delta_frac)))
+            hl.dispatch(hl.dsp.focus({ window = "address:" .. target.address }))
+            hl.dispatch(hl.dsp.layout("fit tobeg"))
+        end)
+    else
+        local delta_frac = (dx > 0) and 0.05 or -0.05
+        pcall(function()
+            hl.dispatch(hl.dsp.layout(string.format("colresize %+0.02f", delta_frac)))
+            local cur_wins = get_tiled_windows_on_workspace(ws_target)
+            if #cur_wins > 0 and cur_wins[1].at and cur_wins[1].at.x > get_left_margin() then
+                hl.dispatch(hl.dsp.layout("fit tobeg"))
+            end
+        end)
+    end
 end
 
 -- 5. Bounded Ribbon Navigation (Mouse Wheel)
@@ -296,16 +386,22 @@ local function scroll_ribbon_left()
     -- Strict left boundary: leftmost window must NEVER exceed left_margin into void
     if first_x >= left_margin then
         if first_x > left_margin then
-            pcall(function() hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - first_x))) end)
+            pcall(function() hl.dispatch(hl.dsp.layout("fit tobeg")) end)
         end
         return
+    end
+
+    -- Ensure Hyprland has a focused tiled window on this workspace so layoutmsg knows which tape to scroll
+    local cur_win = hl.get_active_window()
+    if not cur_win or cur_win.floating or not match_workspace(cur_win, ws_target) then
+        hl.dispatch(hl.dsp.focus({ window = "address:" .. wins[1].address }))
     end
 
     hl.dispatch(hl.dsp.layout("move -col"))
     pcall(function()
         local post_wins = get_tiled_windows_on_workspace(ws_target)
-        if #post_wins > 0 and post_wins[1].at and post_wins[1].at.x > left_margin then
-            hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - post_wins[1].at.x)))
+        if #post_wins > 0 and post_wins[1].at and post_wins[1].at.x >= left_margin then
+            hl.dispatch(hl.dsp.layout("fit tobeg"))
         end
     end)
 end
@@ -321,33 +417,26 @@ local function scroll_ribbon_right()
     local last = wins[#wins]
     local last_right = ((last.at and last.at.x) or 0) + ((last.size and last.size.x) or 0)
     local left_margin = get_left_margin()
-    local right_margin = 1440 - 12
+    local right_margin = get_monitor_width() - 12
 
     if first_x >= left_margin and last_right <= right_margin then
         if first_x > left_margin then
-            pcall(function() hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - first_x))) end)
+            pcall(function() hl.dispatch(hl.dsp.layout("fit tobeg")) end)
         end
         return
     end
 
     if last_right <= right_margin then
-        if last_right < right_margin and #wins > 1 then
-            pcall(function() hl.dispatch(hl.dsp.layout("move " .. tostring(right_margin - last_right))) end)
-        end
         return
     end
 
+    -- Ensure Hyprland has a focused tiled window on this workspace so layoutmsg knows which tape to scroll
+    local cur_win = hl.get_active_window()
+    if not cur_win or cur_win.floating or not match_workspace(cur_win, ws_target) then
+        hl.dispatch(hl.dsp.focus({ window = "address:" .. wins[#wins].address }))
+    end
+
     hl.dispatch(hl.dsp.layout("move +col"))
-    pcall(function()
-        local post_wins = get_tiled_windows_on_workspace(ws_target)
-        if #post_wins > 0 then
-            local u_last = post_wins[#post_wins]
-            local u_right = ((u_last.at and u_last.at.x) or 0) + ((u_last.size and u_last.size.x) or 0)
-            if u_right < right_margin and #post_wins > 1 then
-                hl.dispatch(hl.dsp.layout("move " .. tostring(right_margin - u_right)))
-            end
-        end
-    end)
 end
 
 -- 6. Keybindings Registration
@@ -361,7 +450,7 @@ hl.bind(mainMod .. " + SHIFT + Down", function() smart_resize(0, 30) end, { repe
 hl.bind(mainMod .. " + SHIFT + mouse_down", function() smart_resize(-30, 0) end, { description = "shrink window with mouse wheel" })
 hl.bind(mainMod .. " + SHIFT + mouse_up", function() smart_resize(30, 0) end, { description = "expand window with mouse wheel" })
 
--- Mouse drag window resize & release normalization
+-- Mouse drag window resize & move release normalization
 hl.bind(mainMod .. " + X", hl.dsp.window.resize(), { mouse = true, description = "hold to resize window" })
 hl.bind(mainMod .. " + X", function()
     local win = hl.get_active_window()
@@ -374,12 +463,37 @@ hl.bind(mainMod .. " + mouse:273", function()
     if win and win.address then user_resized_windows[win.address] = true end
     sync_workspace_layout()
 end, { release = true, description = "normalize layout on resize release" })
+hl.bind(mainMod .. " + mouse:272", function()
+    sync_workspace_layout()
+end, { release = true, description = "normalize layout on mouse move release" })
 
 -- Mouse wheel ribbon scrolling
 hl.bind(mainMod .. " + ALT + mouse_down", scroll_ribbon_right, { description = "scroll ribbon right with mouse wheel" })
 hl.bind(mainMod .. " + ALT + mouse_up", scroll_ribbon_left, { description = "scroll ribbon left with mouse wheel" })
 
+-- Emergency snap & Ribbon View Alignment
+hl.bind(mainMod .. " + Home", function() hl.dispatch(hl.dsp.layout("fit tobeg")) end, { description = "snap ribbon to beginning" })
+hl.bind(mainMod .. " + End", function() hl.dispatch(hl.dsp.layout("fit toend")) end, { description = "snap ribbon to end" })
+hl.bind(mainMod .. " + BackSpace", function() hl.dispatch(hl.dsp.layout("fit active")) end, { description = "fit active window on screen" })
+
 -- 7. Workspace Normalization Lifecycle Events
+hl.on("window.active", function(w)
+    if not is_active_context_scrolling() then return end
+    local ws_target = (w and w.workspace and (w.workspace.id or w.workspace.name)) or get_current_workspace()
+    if not ws_target or not is_scrolling_layout(ws_target) or is_any_window_fullscreen(ws_target) then return end
+    local wins = get_tiled_windows_on_workspace(ws_target)
+    if #wins > 0 and wins[1].at and wins[1].at.x then
+        local first_x = wins[1].at.x
+        local left_margin = get_left_margin()
+        -- Only normalize ribbon origin if there are at most 2 windows (which must fit on screen),
+        -- or if the ribbon drifted into the void (> left_margin) when multiple windows exist.
+        -- NEVER reset tape offset when first_x < left_margin with 3+ windows, because off-screen
+        -- translation is the foundational mechanic of ribbon navigation!
+        if (#wins <= 2 and first_x ~= left_margin) or (#wins > 2 and first_x > left_margin) then
+            pcall(function() hl.dispatch(hl.dsp.layout("fit tobeg")) end)
+        end
+    end
+end)
 hl.on("window.open", function(w)
     local ws_target = (w and w.workspace and (w.workspace.id or w.workspace.name))
     sync_workspace_layout(ws_target)

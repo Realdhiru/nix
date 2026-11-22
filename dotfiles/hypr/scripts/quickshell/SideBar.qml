@@ -100,9 +100,11 @@ Variants {
             readonly property color wifiColor: mocha.text
 
             readonly property color cardBg: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
-            readonly property color cardBorder: (Config.borderWidth > 0 && Config.borderOpacity > 0)
-                ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, Config.borderOpacity)
-                : Qt.rgba(255, 255, 255, Config.glassSpecular)
+            readonly property color cardBorder: Config.isSolidMode
+                ? Config.effectiveBorderColor
+                : ((Config.borderWidth > 0 && Config.borderOpacity > 0)
+                    ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, Config.borderOpacity)
+                    : Qt.rgba(255, 255, 255, Config.glassSpecular))
 
             // ── Dynamic JSON Modules ──
             property var activeModules: ({
@@ -480,7 +482,7 @@ Variants {
                         height: centerCol.implicitHeight + barWindow.s(24)
                         radius: barWindow.s(14)
                         color: barWindow.cardBg
-                        border.width: Config.borderWidth
+                        border.width: Config.effectiveBorderWidth
                         border.color: clockMouse.containsMouse ? barWindow.accentColor : barWindow.cardBorder
                         clip: true
 
@@ -559,7 +561,7 @@ Variants {
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: barWindow.cardBg
                     radius: barWindow.s(14)
-                    border.width: Config.borderWidth
+                    border.width: Config.effectiveBorderWidth
                     border.color: barWindow.cardBorder
                     Behavior on color { ColorAnimation { duration: 250 } }
                     Behavior on border.color { ColorAnimation { duration: 250 } }
@@ -780,7 +782,7 @@ Variants {
                         height: barWindow.isRecording ? barWindow.s(36) : 0
                         radius: barWindow.s(14)
                         color: barWindow.cardBg
-                        border.width: Config.borderWidth
+                        border.width: Config.effectiveBorderWidth
                         border.color: recMouse.containsMouse ? barWindow.accentColor : barWindow.cardBorder
                         opacity: barWindow.isRecording ? 1.0 : 0.0
                         clip: true
@@ -848,7 +850,7 @@ Variants {
                         height: visible ? (trayCol.implicitHeight + barWindow.s(12)) : 0
                         radius: barWindow.s(14)
                         color: barWindow.cardBg
-                        border.width: Config.borderWidth
+                        border.width: Config.effectiveBorderWidth
                         border.color: barWindow.cardBorder
                         clip: false
 
@@ -974,7 +976,7 @@ Variants {
                         height: barWindow.s(104)
                         radius: barWindow.s(14)
                         color: barWindow.cardBg
-                        border.width: Config.borderWidth
+                        border.width: Config.effectiveBorderWidth
                         border.color: (sunsetMouse.containsMouse || volMouse.containsMouse || wifiMouse.containsMouse) ? barWindow.accentColor : barWindow.cardBorder
                         clip: true
 
@@ -1096,7 +1098,7 @@ Variants {
                         height: barWindow.s(52)
                         radius: barWindow.s(14)
                         color: barWindow.cardBg
-                        border.width: Config.borderWidth
+                        border.width: Config.effectiveBorderWidth
                         border.color: batMouse.containsMouse ? barWindow.accentColor : barWindow.cardBorder
                         clip: true
 
