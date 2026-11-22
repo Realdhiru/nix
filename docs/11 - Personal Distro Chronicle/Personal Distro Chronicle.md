@@ -169,12 +169,27 @@ Here is the unvarnished record of the actual engineering obstacles encountered o
 
 ---
 
+### Battle 10: Desktop Micro-Stutter and System Crawl Under Battery Power
+* **The Symptom**:
+  The entire desktop became laggy, sluggish, and unresponsive while running on battery. Typing had latency, browser tabs dropped frames during video playback, and simple operations took multiple seconds despite cool temperatures (45°C) and low RAM usage.
+* **The Root Cause**:
+  1. `user.power.balancedBatteryFirst` was set to `true` in `user.nix`.
+  2. In `modules/system/power.nix`, this enabled `CPU_ENERGY_PERF_POLICY_ON_BAT = "power"` and `CPU_BOOST_ON_BAT = 0` (disabling Intel Turbo Boost entirely).
+  3. Under the `power` EPP policy and `no_turbo = 1`, the Intel `intel_pstate` driver clamped all 16 CPU cores of the Core i5-13500H to 400–700 MHz, even when multi-threaded workloads (Brave, QuickShell, Wayland compositor) demanded immediate cycles.
+  4. Furthermore, TLP reported `INTEL_GPU_MIN_FREQ_ON_BAT=""` configuration errors due to `INTEL_GPU_MAX_FREQ_ON_BAT` clamping on the Iris Xe driver.
+* **The Fix**:
+  1. Disabled `user.power.balancedBatteryFirst = false` in `user.nix`.
+  2. Restored the empirical balanced profile defined in `hosts/nixos/PERSONAL.md`: `CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_performance"`, `CPU_BOOST_ON_BAT = 1`, and `CPU_HWP_DYN_BOOST_ON_BAT = 1`.
+  3. Re-enabled race-to-sleep: CPU cores dynamically scale to 1.6 GHz base and burst up to 4.7 GHz for quick completion of interactive bursts before settling back to deep C-states ($C8/C10$), eliminating UI latency and stutter completely.
+
+---
+
 ## 3. The Power Strategy: Race-to-Sleep vs. Artificial Throttling
 
 A common misconception in laptop battery optimization is that capping CPU clock frequency to low values saves battery. In modern Intel silicon (e.g. 13th Gen Raptor Lake-P):
 * **Static Package Power**: Running the SoC and RAM at active voltage costs significant baseline power.
-* **Race-to-Sleep**: It is far more battery-efficient to let CPU cores burst quickly at high frequencies (3.5 – 4.2 GHz) to finish the workload in 50 milliseconds and immediately return the package to deep sleep ($C8/C10$ states consuming <0.8W), rather than crawling at 1.2 GHz for 600 milliseconds in active $C0$ state.
-* **The GPU Voltage Wall**: While CPU burst is efficient, integrated GPU clock frequencies exhibit exponential voltage curves above ~1100 MHz. By setting `user.power.balancedBatteryFirst = true`, the system caps GPU battery burst to 1100 MHz and sets Energy Performance Preference (EPP) to `power`, eliminating thermal spikes on battery without making the desktop feel sluggish.
+* **Race-to-Sleep**: It is far more battery-efficient to let CPU cores burst quickly at high frequencies (3.5 – 4.7 GHz) to finish the workload in 50 milliseconds and immediately return the package to deep sleep ($C8/C10$ states consuming <0.8W), rather than crawling at 400–700 MHz for seconds in active $C0$ state.
+* **The Artificial Throttling Pitfall**: Disabling Turbo Boost (`no_turbo = 1`) or forcing EPP to `power` starves modern Wayland compositors and browser render threads, turning daily desktop interactions into a sluggish experience while actively harming battery efficiency by prolonging execution time. Keep `balance_performance` and Turbo enabled on battery.
 
 ---
 
