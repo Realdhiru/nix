@@ -113,7 +113,6 @@ in
     libnotify
     polkit_gnome
     hypridle
-    hyprlock
     quickshellWrapped
     qt6Packages.qtmultimedia
     wallust

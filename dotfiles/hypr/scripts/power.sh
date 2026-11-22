@@ -125,7 +125,7 @@ cmd_lock() {
 
     local lock_snap="/dev/shm/lock_snap.jpg"
     if command -v grim >/dev/null 2>&1; then
-        ( umask 077 && grim -t jpeg -q 80 "$lock_snap" 2>/dev/null || true )
+        ( umask 077 && grim -t jpeg -q 65 "$lock_snap" 2>/dev/null || true )
     fi
 
     if command -v hyprlock >/dev/null 2>&1; then

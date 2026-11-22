@@ -111,6 +111,13 @@ EOF
 $active_border_col_1 = rgb(F5F5F5)
 $active_border_col_2 = rgb(D4D4D4)
 $inactive_border_col = rgb(282828)
+$text = rgb(F5F5F5)
+$subtext = rgb(D4D4D4)
+$surface = rgba(111116cc)
+$surface_solid = rgb(111116)
+$accent = rgb(F5F5F5)
+$fail = rgb(CC2222)
+$check = rgb(5E5E60)
 EOF
 
 
@@ -478,10 +485,20 @@ if [ -n "$ACCENT" ]; then
         -e "s/{{color8}}/${SURF1}/g" \
         "$SCRIPT_DIR/templates/qt-style.qss" > "$TARGET_CACHE/qt-style.qss"
 
+    RED=$(jq -r '.red // "#CC2222"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#CC2222")
+    GREEN=$(jq -r '.green // "#595F60"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#595F60")
+
     cat <<EOF > "$TARGET_CACHE/hyprland-colors.conf"
 \$active_border_col_1 = rgb(${ACCENT#'#'})
 \$active_border_col_2 = rgb(${SUBTEXT0#'#'})
 \$inactive_border_col = rgb(282828)
+\$text = rgb(${FG#'#'})
+\$subtext = rgb(${SUBTEXT0#'#'})
+\$surface = rgba(${SURF0#'#'}cc)
+\$surface_solid = rgb(${SURF0#'#'})
+\$accent = rgb(${ACCENT#'#'})
+\$fail = rgb(${RED#'#'})
+\$check = rgb(${GREEN#'#'})
 EOF
 
 

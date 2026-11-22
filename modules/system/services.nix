@@ -49,6 +49,11 @@
       value = "-19";
     }
   ];
+
+  # Hyprlock PAM session verification & instant authentication (<20ms)
+  security.pam.services.hyprlock = {};
+  programs.hyprlock.enable = true;
+
   services.pipewire = {
     enable = true;
     pulse.enable = true;
