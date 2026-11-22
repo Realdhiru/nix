@@ -397,6 +397,7 @@ Item {
     Component.onCompleted: {
         root._updateBatteryTelemetry();
         root.syncCoffeeState();
+        root._handleProfileFileUpdate();
     }
 
     // =========================================================================
@@ -482,20 +483,6 @@ Item {
         }
     }
 
-    Process {
-        id: initProfileReader
-        command: ["bash", "-c", "cat " + Caching.powerProfileFile + " 2>/dev/null || echo ''"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let prof = this.text ? this.text.trim() : "";
-                if (!root._profileLoaded && (prof === "power-saver" || prof === "performance" || prof === "balanced")) {
-                    root._profileLoaded = true;
-                    root._reconcileStartupProfile(root.acOnline, prof);
-                }
-            }
-        }
-    }
 
     function _applyVisualOverrides(targetProfile) {
         // power.sh profile handles mode_ctl.sh sync directly.

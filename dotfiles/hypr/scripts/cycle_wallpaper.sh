@@ -1,1 +1,0 @@
-../../wallpaper/cycle_wallpaper.sh

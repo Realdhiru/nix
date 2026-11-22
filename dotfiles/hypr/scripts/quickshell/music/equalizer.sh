@@ -10,9 +10,11 @@ get_node_id() {
 }
 
 save_preset() {
+    local tmp="${STATE_FILE}.tmp.$$"
     jq -n -c --arg b1 "$1" --arg b2 "$2" --arg b3 "$3" --arg b4 "$4" --arg b5 "$5" \
           --arg b6 "$6" --arg b7 "$7" --arg b8 "$8" --arg b9 "$9" --arg b10 "${10}" --arg p "${11}" \
-       '{"b1": ($b1|tonumber), "b2": ($b2|tonumber), "b3": ($b3|tonumber), "b4": ($b4|tonumber), "b5": ($b5|tonumber), "b6": ($b6|tonumber), "b7": ($b7|tonumber), "b8": ($b8|tonumber), "b9": ($b9|tonumber), "b10": ($b10|tonumber), "preset": $p, "pending": false}' > "$STATE_FILE"
+       '{"b1": ($b1|tonumber), "b2": ($b2|tonumber), "b3": ($b3|tonumber), "b4": ($b4|tonumber), "b5": ($b5|tonumber), "b6": ($b6|tonumber), "b7": ($b7|tonumber), "b8": ($b8|tonumber), "b9": ($b9|tonumber), "b10": ($b10|tonumber), "preset": $p, "pending": false}' > "$tmp"
+    mv -f "$tmp" "$STATE_FILE"
 }
 
 apply_eq() {

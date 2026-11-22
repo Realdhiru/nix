@@ -707,10 +707,15 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 - **Decision:**
   1. **Script Cohesion & Widget Domain Ownership**:
      - Co-located `toggle_sunset.sh` from the generic `quickshell/` directory into `dotfiles/hypr/scripts/quickshell/sunset/toggle_sunset.sh`, establishing unified ownership under the `sunset` widget domain.
-     - Updated call sites in `SideBar.qml`.
+     - Co-located `tracker_toggle.sh` into `dotfiles/hypr/scripts/quickshell/battery/tracker_toggle.sh`, co-locating it with its sole consumer (`BatteryPopup.qml`) while leaving a thin forwarding shim at `dotfiles/hypr/scripts/tracker_toggle.sh`.
+     - Consolidated session exit/logout authority into `power.sh exit`, turning `dotfiles/hypr/scripts/exit.sh` into a clean delegate to `power.sh exit`.
+     - Standardized state directory paths in `WallpaperPicker.qml` to utilize `Caching.wallpaperStateDir`.
   2. **QML $\longleftrightarrow$ Shell IPC & Unidirectional Data Flow Decoupling**:
      - Stripped nested GUI lifecycle commands (`qs_manager.sh close`) out of `dotfiles/hypr/scripts/quickshell/calendar/setup_weather.sh`, ensuring domain shell scripts only manage configuration state (`weather_config.json`) and trigger data refreshes without GUI side-effects. Popups are closed directly by the initiating QML layer (`WeatherSetupPopup.qml`).
-     - Replaced nested external `quickshell ipc` subshell executions in `quickactions/Timer.qml` with direct in-process calls to `floatingWidget.activeIndex` and `floatingWidget.showEdge()`, eliminating recursive D-Bus roundtrips.
+     - Purged nested external `quickshell ipc` subshell executions in `quickactions/Timer.qml`, enforcing direct in-process calls to `floatingWidget.activeIndex` and `floatingWidget.showEdge()`, eliminating recursive D-Bus roundtrips.
+     - Removed redundant `initProfileReader` bash subprocess from `SysData.qml`, relying purely on native passive caching via `profileCacheFile` (`FileView`).
+     - Refactored `music_info.sh` to atomically write `$QS_RUN_MUSIC/music_info.json`, eliminating the `bash -c ... > tmp && mv && cat` pipeline in `MusicState.qml` and establishing pure unidirectional consumption through `FileView`.
+     - Enforced atomic writes (`tmp` + `mv -f`) in `weather.sh` and `equalizer.sh` to prevent partial reads by QML consumers.
      - Documented JSON schema contracts for all state files in `${XDG_STATE_HOME:-$HOME/.local/state}/desktop/<area>/<file>.json` (`quickshell/state.json`, `modes/modes.json`, `tracker/status.json`, `calendar/weather_config.json`, `power/battery_audit/audit.json`), enforcing atomic writes (`flock` + `jq` + `mv -f`).
   3. **Motion Token SSOT & Compositor Drift Elimination**:
      - Built `scripts/gen-motion.sh` to deterministically compile `dotfiles/hypr/motion-tokens.nix` into `dotfiles/hypr/motion.lua` and `dotfiles/hypr/scripts/quickshell/Motion.qml` via `lib/motion-gen.nix`.

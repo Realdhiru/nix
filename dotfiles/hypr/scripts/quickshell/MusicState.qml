@@ -67,26 +67,11 @@ Item {
     }
 
     // --- music_info.sh one-shot (cold-start fetch + retriggered) ---
+    // Background script writes atomically to music_info.json; musicFileView is the passive consumer
     Process {
         id: musicForceRefresh
         running: true
-        command: ["bash", "-c", "bash " + Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/music/music_info.sh > '" + Caching.getRunDir('music') + "/music_info.json.tmp' && mv '" + Caching.getRunDir('music') + "/music_info.json.tmp' '" + Caching.getRunDir('music') + "/music_info.json' && cat '" + Caching.getRunDir('music') + "/music_info.json'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let txt = this.text.trim();
-                if (txt !== "") {
-                    try {
-                        let newData = JSON.parse(txt);
-                        let oldData = root.musicData || {};
-                        let posDiff = Math.abs(newData.position - (oldData.position || 0));
-
-                        if (oldData.title !== newData.title || oldData.status !== newData.status || oldData.artUrl !== newData.artUrl || posDiff >= 1) {
-                            root.musicData = newData;
-                        }
-                    } catch(e) {}
-                }
-            }
-        }
+        command: ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/music/music_info.sh"]
     }
 
     FileView {
@@ -95,6 +80,10 @@ Item {
         watchChanges: true
         onLoadedChanged: root.parseMusicFile()
         onTextChanged: root.parseMusicFile()
+        onFileChanged: {
+            musicFileView.reload();
+            root.parseMusicFile();
+        }
     }
 
     function parseMusicFile() {

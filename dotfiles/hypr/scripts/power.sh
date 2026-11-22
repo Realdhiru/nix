@@ -501,6 +501,13 @@ cmd_battery_audit() {
     exec bash "$audit_script" "${1:-report}"
 }
 
+cmd_exit() {
+    systemctl --user stop graphical-session.target graphical-session-pre.target 2>/dev/null || true
+    if ! hyprctl dispatch exit 2>/dev/null; then
+        pkill -u "$(id -u)" -f '([H]yprland|\.Hyprland-wrapp)' 2>/dev/null || true
+    fi
+}
+
 # -----------------------------------------------------------------------------
 # ROUTER
 # -----------------------------------------------------------------------------
@@ -516,8 +523,9 @@ case "$CMD" in
     profile)  cmd_profile "$@" ;;
     auto)     cmd_auto "$@" ;;
     battery-audit|audit) cmd_battery_audit "$@" ;;
+    exit|logout) cmd_exit "$@" ;;
     *)
-        echo "Usage: power.sh [lock|suspend|resume|lid close|lid open|inhibit|display <off|on|toggle>|keyboard-backlight <off|restore>|profile <performance|balanced|power-saver>|auto|battery-audit [report|status|start|stop|reset]]" >&2
+        echo "Usage: power.sh [lock|suspend|resume|lid close|lid open|inhibit|display <off|on|toggle>|keyboard-backlight <off|restore>|profile <performance|balanced|power-saver>|auto|battery-audit [report|status|start|stop|reset]|exit]" >&2
         exit 1
         ;;
 esac

@@ -1075,8 +1075,8 @@ FocusScope {
                                     id: actionRowRepeater
 
                                     model: ListModel {
-                                        ListElement { cmd: "bash $HOME/.config/hypr/scripts/exit.sh"; icon: "󰍃"; baseColor: "mauve"; weight: 1.0 }
-                                        ListElement { cmd: "bash $HOME/.config/hypr/scripts/tracker_toggle.sh toggle"; icon: "󰍎"; baseColor: "blue"; weight: 1.0 }
+                                        ListElement { cmd: "bash $HOME/.config/hypr/scripts/power.sh exit"; icon: "󰍃"; baseColor: "mauve"; weight: 1.0 }
+                                        ListElement { cmd: "bash $HOME/.config/hypr/scripts/quickshell/battery/tracker_toggle.sh toggle"; icon: "󰍎"; baseColor: "blue"; weight: 1.0 }
                                         ListElement { cmd: "systemctl poweroff -i"; icon: ""; baseColor: "red"; weight: 3.5 }
                                         ListElement { cmd: "systemctl reboot"; icon: "󰑓"; baseColor: "yellow"; weight: 2.5 }
                                     }
@@ -1238,7 +1238,7 @@ FocusScope {
                                             onClicked: {
                                                 if (index === 0) {
                                                     // Instant reliable logoff
-                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/exit.sh"]);
+                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh", "exit"]);
                                                 }
                                             }
                                         }
@@ -1261,9 +1261,9 @@ FocusScope {
                                             id: exitTimer; interval: 500 
                                             onTriggered: { 
                                                 if (index === 0) {
-                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/exit.sh"]);
+                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh", "exit"]);
                                                 } else if (index === 1) {
-                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/tracker_toggle.sh", "toggle"]);
+                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/battery/tracker_toggle.sh", "toggle"]);
                                                 } else {
                                                     Quickshell.execDetached(["bash", "-c", cmd]); 
                                                     Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);

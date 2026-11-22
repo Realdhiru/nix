@@ -214,34 +214,38 @@ local function sync_workspace_layout(ws_target, exclude_addr)
         local active_ws = active_win and active_win.workspace and (active_win.workspace.id or active_win.workspace.name)
 
         if count == 1 then
-            -- 1 window: spans 100% full usable screen, flush to left margin
-            if active_ws == target_ws and active_win and active_win.address == first.address then
-                if not user_resized_windows[first.address] then
-                    hl.dispatch(hl.dsp.layout("colresize 1.0"))
-                    auto_expanded_windows[first.address] = true
-                end
-            end
+            -- 1 window: spans 100% full usable screen natively via fullscreen_on_one_column = true
+            -- Never call colresize 1.0! Doing so locks the column width to 1.0 permanently,
+            -- preventing Hyprland from automatically reducing it to half when a 2nd window opens.
             if cur_x and cur_x ~= left_margin then
                 hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - cur_x)))
             end
         elseif count >= 2 then
-            -- Multiple windows: default to half (0.5) usable screen space (accounting for bar position)
-            -- If the active window was auto-expanded when single, restore it to half width (0.5)
-            if active_ws == target_ws and active_win then
-                if auto_expanded_windows[active_win.address] and not user_resized_windows[active_win.address] then
-                    hl.dispatch(hl.dsp.layout("colresize 0.5"))
-                    auto_expanded_windows[active_win.address] = nil
+            -- Multiple windows: default to half (0.5) usable screen space
+            -- If any window was previously pinned to 1.0 (or is wider than 750px without manual user resize),
+            -- reset its column width back to default (0.5) so both windows share the screen side-by-side
+            local prev_active = active_win and active_win.address
+            for _, w in ipairs(wins) do
+                if not user_resized_windows[w.address] then
+                    local w_w = (w.size and w.size.x) or 0
+                    if auto_expanded_windows[w.address] or w_w > 750 then
+                        hl.dispatch(hl.dsp.focus({ window = "address:" .. w.address }))
+                        hl.dispatch(hl.dsp.layout("colresize default"))
+                        auto_expanded_windows[w.address] = nil
+                    end
                 end
             end
-            for _, w in ipairs(wins) do
-                if auto_expanded_windows[w.address] and not user_resized_windows[w.address] then
-                    auto_expanded_windows[w.address] = nil
-                end
+            if prev_active then
+                hl.dispatch(hl.dsp.focus({ window = "address:" .. prev_active }))
             end
 
             -- Ensure ribbon is flush with left_margin (accounting for left sidebar vs topbar)
-            if cur_x and cur_x > left_margin then
-                hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - cur_x)))
+            local updated_wins = get_tiled_windows_on_workspace(target_ws)
+            if #updated_wins > 0 and updated_wins[1].at and updated_wins[1].at.x then
+                local u_x = updated_wins[1].at.x
+                if u_x ~= left_margin then
+                    hl.dispatch(hl.dsp.layout("move " .. tostring(left_margin - u_x)))
+                end
             end
         end
     end)

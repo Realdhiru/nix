@@ -87,7 +87,6 @@ FocusScope {
         "b6": 0, "b7": 0, "b8": 0, "b9": 0, "b10": 0,
         "preset": "Off", "pending": false
     }
-    property bool karaokeActive: false
 
     property string accumulatedMusicOut: ""
     property string accumulatedEqOut: ""

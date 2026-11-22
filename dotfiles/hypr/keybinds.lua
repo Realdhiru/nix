@@ -1,6 +1,7 @@
 local mainMod = "SUPER"
 local home = os.getenv("HOME") or ("/home/" .. (os.getenv("USER") or "user"))
 local scripts = home .. "/.config/hypr/scripts/"
+local wallpaper_scripts = home .. "/.config/wallpaper/"
 
 -- Default applications resolved from environment
 local default_terminal = os.getenv("TERMINAL") or "alacritty"
@@ -249,9 +250,9 @@ for _, combo in ipairs(bar_toggle_combos) do
 end
 
 -- Cycle Wallpaper Left / Right
-hl.bind(mainMod .. " + ALT + Left", hl.dsp.exec_cmd(scripts .. "cycle_wallpaper.sh prev"),
+hl.bind(mainMod .. " + ALT + Left", hl.dsp.exec_cmd(wallpaper_scripts .. "cycle_wallpaper.sh prev"),
     { repeating = true, description = "previous wallpaper" })
-hl.bind(mainMod .. " + ALT + Right", hl.dsp.exec_cmd(scripts .. "cycle_wallpaper.sh next"),
+hl.bind(mainMod .. " + ALT + Right", hl.dsp.exec_cmd(wallpaper_scripts .. "cycle_wallpaper.sh next"),
     { repeating = true, description = "next wallpaper" })
 
 -- TopBar Position (Top / Left)

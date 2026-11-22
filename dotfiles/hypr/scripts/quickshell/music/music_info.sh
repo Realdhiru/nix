@@ -91,6 +91,7 @@ get_active_playback_device() {
     echo "$dev_icon|$dev_name"
 }
 
+OUTPUT_JSON=$(
 if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
 
     rawUrl=$($PT metadata mpris:artUrl 2>/dev/null)
@@ -323,3 +324,11 @@ else
         artReady: "false"
     }'
 fi
+)
+
+OUT_JSON="${QS_RUN_MUSIC}/music_info.json"
+TMP_OUT="${OUT_JSON}.tmp.$$"
+printf '%s\n' "$OUTPUT_JSON" > "$TMP_OUT"
+mv -f "$TMP_OUT" "$OUT_JSON"
+
+printf '%s\n' "$OUTPUT_JSON"

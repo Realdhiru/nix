@@ -706,7 +706,7 @@ FocusScope {
         window._lastFilter = window.currentFilter;
         Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/state_ctl.sh", "set", "ui.wallpaperFilter", window.currentFilter]);
         if (window.currentFilter !== "" && window.currentFilter !== "Search") {
-            Quickshell.execDetached(["bash", "-c", "mkdir -p ~/.local/state/desktop/wallpaper && echo '" + window.currentFilter + "' > ~/.local/state/desktop/wallpaper/picker_filter.txt"]);
+            Quickshell.execDetached(["bash", "-c", "mkdir -p '" + Caching.wallpaperStateDir + "' && echo '" + window.currentFilter + "' > '" + Caching.wallpaperStateDir + "/picker_filter.txt'"]);
         }
         
         if (returningFromSearch) window.searchIndexRestored = false;

@@ -45,11 +45,14 @@ get_data() {
 
     if [ -z "$raw_api" ] || ! echo "$raw_api" | jq -e '.current' >/dev/null 2>&1; then
         if [ ! -f "$json_file" ]; then
-            echo '{ "timezone": "0", "current_temp": "--", "current_icon": "", "current_hex": "#bac2de", "forecast": [] }' > "$json_file"
+            local tmp="${json_file}.tmp.$$"
+            echo '{ "timezone": "0", "current_temp": "--", "current_icon": "", "current_hex": "#bac2de", "forecast": [] }' > "$tmp"
+            mv -f "$tmp" "$json_file"
         fi
         return
     fi
 
+    local tmp="${json_file}.tmp.$$"
     echo "$raw_api" | jq --arg unit "$UNIT" '
       def wmo_icon(code):
         if code == 0 then ""
@@ -121,7 +124,8 @@ get_data() {
           }
         ]
       }
-    ' > "$json_file"
+    ' > "$tmp"
+    mv -f "$tmp" "$json_file"
 }
 
 # -----------------------------------------------------------------------------
