@@ -698,6 +698,28 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 - **Rationale:** 
   Layer-shell surfaces (`zwlr_layer_shell_v1`) are completely disconnected from Hyprland's window manipulation subsystem, preventing users from using their standard window drag (`SUPER + Z`) and resize (`SUPER + X`) keybindings. Conversely, unmanaged floating windows float over active applications. Operating as a native `FloatingWindow` combined with automated z-order lowering (`alter_zorder { mode = "bottom" }`) gives the best of both worlds: full native compositor window manipulation while resting peacefully beneath active windows. Proportional typography scaling ensures the vintage parchment aesthetic scales naturally at any user-configured paper size.
 
+---
+
+### ADR-103: Strict Low Coupling, High Cohesion Architecture, Motion Token SSOT, & Unidirectional State Flow
+- **Decision:**
+  1. **Script Cohesion & Widget Domain Ownership**:
+     - Co-located `toggle_sunset.sh` from the generic `quickshell/` directory into `dotfiles/hypr/scripts/quickshell/sunset/toggle_sunset.sh`, establishing unified ownership under the `sunset` widget domain.
+     - Updated call sites in `SideBar.qml`.
+  2. **QML $\longleftrightarrow$ Shell IPC & Unidirectional Data Flow Decoupling**:
+     - Stripped nested GUI lifecycle commands (`qs_manager.sh close`) out of `dotfiles/hypr/scripts/quickshell/calendar/setup_weather.sh`, ensuring domain shell scripts only manage configuration state (`weather_config.json`) and trigger data refreshes without GUI side-effects. Popups are closed directly by the initiating QML layer (`WeatherSetupPopup.qml`).
+     - Replaced nested external `quickshell ipc` subshell executions in `quickactions/Timer.qml` with direct in-process calls to `floatingWidget.activeIndex` and `floatingWidget.showEdge()`, eliminating recursive D-Bus roundtrips.
+     - Documented JSON schema contracts for all state files in `${XDG_STATE_HOME:-$HOME/.local/state}/desktop/<area>/<file>.json` (`quickshell/state.json`, `modes/modes.json`, `tracker/status.json`, `calendar/weather_config.json`, `power/battery_audit/audit.json`), enforcing atomic writes (`flock` + `jq` + `mv -f`).
+  3. **Motion Token SSOT & Compositor Drift Elimination**:
+     - Built `scripts/gen-motion.sh` to deterministically compile `dotfiles/hypr/motion-tokens.nix` into `dotfiles/hypr/motion.lua` and `dotfiles/hypr/scripts/quickshell/Motion.qml` via `lib/motion-gen.nix`.
+     - Purged 15 legacy animation curves and 12 drifting animation leaf configs from `dotfiles/hypr/appearance.lua`.
+     - Loaded `motion.lua` in `dotfiles/hypr/hyprland.lua` immediately after `appearance.lua`, strictly driving compositor animations from the single source of truth without manual triple-synchronization.
+  4. **Peripheral Projects Clean Boundary Verification**:
+     - Verified `acapellaminus`: Zero runtime dependencies (`-lm`), strict LADSPA descriptor API conformance, zero heap allocations in `run_spectral_karaoke()`.
+     - Verified `findmy-linux`: Clean binary separation between `findmy-beacon` (pure C99 raw HCI socket broadcast) and `findmy-keygen` (cryptography via OpenSSL libcrypto).
+     - Verified `pulse`: Clean isolation between Lambda HTTP handlers, DynamoDB optimistic concurrency control with conditional writes, and real-time dashboard telemetry.
+- **Rationale:** 
+  Temporal and circular coupling between shell scripts and QuickShell QML components leads to silent failures, race conditions, and hung IPC sockets. Embedding external IPC commands inside backend scripts breaks separation of concerns. Furthermore, maintaining duplicated animation definitions across Lua, Nix, and QML inevitably causes configuration drift. Enforcing unidirectional data flow, domain-bound co-location, and automated SSOT code generation guarantees deterministic desktop behavior and effortless maintainability.
+
 
 
 

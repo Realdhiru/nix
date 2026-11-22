@@ -140,11 +140,16 @@ Item {
         root.notify("Timer Finished", "preferences-system-time");
 
         // Slide the sidepopup widget open and switch to Timer tab (tab 2)
-        Quickshell.execDetached([
-            "bash", "-c",
-            "timeout 5 quickshell ipc -p ~/.config/hypr/scripts/quickshell/Shell.qml call floating setIndex 2; " +
-            "timeout 5 quickshell ipc -p ~/.config/hypr/scripts/quickshell/Shell.qml call floating showEdge left"
-        ]);
+        if (typeof floatingWidget !== "undefined") {
+            floatingWidget.activeIndex = 2;
+            floatingWidget.showEdge("left");
+        } else {
+            Quickshell.execDetached([
+                "bash", "-c",
+                "timeout 5 quickshell ipc -p ~/.config/hypr/scripts/quickshell/Shell.qml call floating setIndex 2; " +
+                "timeout 5 quickshell ipc -p ~/.config/hypr/scripts/quickshell/Shell.qml call floating showEdge left"
+            ]);
+        }
     }
 
     function notify(title, icon) {

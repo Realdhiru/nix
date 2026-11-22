@@ -10,6 +10,3 @@ TARGET="${ARG2:-$ARG1}"
 if [ -n "$TARGET" ]; then
     "$(dirname "${BASH_SOURCE[0]}")/set_city.sh" "$TARGET"
 fi
-
-# Close the setup popup
-~/.config/hypr/scripts/qs_manager.sh close 2>/dev/null || true

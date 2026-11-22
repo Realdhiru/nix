@@ -5,6 +5,7 @@ require("keybinds")
 require("rules")
 require("input")
 require("appearance")
+require("motion")
 require("misc")
 require("scrolling")
 
