@@ -3,8 +3,8 @@ local scripts = home .. "/.config/hypr/scripts/"
 
 hl.on("hyprland.start", function()
     -- 1. Critical: Sync Wayland environment synchronously before triggering session target
-    os.execute("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
-    os.execute("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
+    os.execute("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE PATH")
+    os.execute("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE PATH")
     hl.exec_cmd("systemctl --user start hyprland-session.target")
 
     -- 2. Apply display and power policy through one serialized request.

@@ -304,7 +304,7 @@ FocusScope {
     }
 
     Timer {
-        interval: 500
+        interval: 3000
         running: root.visible
         repeat: true
         triggeredOnStart: true

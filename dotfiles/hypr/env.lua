@@ -1,3 +1,4 @@
+hl.env("PATH", (os.getenv("HOME") or "/home/realdhiru") .. "/.local/bin:" .. (os.getenv("PATH") or ""))
 hl.env("NIXOS_OZONE_WL", "1")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 hl.env("QT_STYLE_OVERRIDE", "")

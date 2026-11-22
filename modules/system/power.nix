@@ -8,9 +8,10 @@ let
   };
 
   batteryFirstSettings = lib.optionalAttrs user.power.balancedBatteryFirst {
-    CPU_ENERGY_PERF_POLICY_ON_BAT = "power";
-    CPU_BOOST_ON_BAT = 0;
-    CPU_HWP_DYN_BOOST_ON_BAT = 0;
+    CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_power";
+    CPU_BOOST_ON_BAT = 1;
+    CPU_HWP_DYN_BOOST_ON_BAT = 1;
+    INTEL_GPU_MIN_FREQ_ON_BAT = 100;
     INTEL_GPU_MAX_FREQ_ON_BAT = 1100;
     INTEL_GPU_BOOST_FREQ_ON_BAT = 1100;
   };
