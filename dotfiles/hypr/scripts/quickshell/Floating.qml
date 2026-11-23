@@ -129,7 +129,8 @@ Variants {
                 }
 
                 function forceReload() {
-                    Quickshell.reload(true)
+                    Config.prepareForReload();
+                    Qt.callLater(() => { Quickshell.reload(true); });
                 }
             }
 

@@ -26,22 +26,24 @@ FocusScope {
     property bool isPopupActive: Config.isPopupOpen && Config.activeWidget === "network"
 
     function showWidget() {
-        window.showInfoView = false;
+        if (window.currentConn) {
+            window.showInfoView = true;
+            window.updateInfoNodes();
+        } else {
+            window.showInfoView = false;
+        }
         window.isInteractingWithCard = false;
-        if (window.activeMode === "eth") ethPoller.running = true;
-        else if (window.activeMode === "wifi") {
-            wifiPoller.running = true;
-            savedNetworksFetcher.running = true;
-            Quickshell.execDetached(["bash", "-c", "nmcli device wifi rescan 2>/dev/null || true"]);
-        } else if (window.activeMode === "bt") btPoller.running = true;
+        if (window.activeMode === "eth") {
+            if (!ethPoller.running) ethPoller.running = true;
+        } else if (window.activeMode === "wifi") {
+            if (!wifiPoller.running) wifiPoller.running = true;
+            if (!savedNetworksFetcher.running) savedNetworksFetcher.running = true;
+        } else if (window.activeMode === "bt") {
+            if (!btPoller.running) btPoller.running = true;
+        }
         syncCores();
         window._syncBtScan();
-    }
-
-    onVisibleChanged: {
-        if (visible) {
-            window.showWidget();
-        }
+        refreshOrbitModel(true);
     }
 
     property real layoutWidth
@@ -86,9 +88,8 @@ FocusScope {
         if (!window.isPopupActive) return;
         if (mode === "wifi") {
             if (window.wifiPower === "on") {
-                savedNetworksFetcher.running = true;
+                if (!savedNetworksFetcher.running) savedNetworksFetcher.running = true;
                 if (!wifiPoller.running) wifiPoller.running = true;
-                Quickshell.execDetached(["bash", "-c", "nmcli device wifi rescan 2>/dev/null || true"]);
             }
         } else if (mode === "bt") {
             if (window.btPower === "on") {
@@ -113,8 +114,8 @@ FocusScope {
     readonly property string cacheDir: Caching.getCacheDir("network")
 
     property bool ethPresent: false
-    property bool wifiPresent: false
-    property bool btPresent: false
+    property bool wifiPresent: true
+    property bool btPresent: true
 
     property bool ethFirstLoad: true
     property bool wifiFirstLoad: true
@@ -1449,7 +1450,7 @@ FocusScope {
                                 border.width: window.s(3)
                                 z: -2
 
-                                property real pulseOp: 0.0
+                                property real pulseOp: 0.3
                                 property real pulseSc: 1.0
                                 opacity: ((window.currentConn || showPassword) && window.showInfoView && window.currentPower && !isMyDisconnecting) ? pulseOp : 0.0
                                 scale: pulseSc
@@ -1750,11 +1751,15 @@ FocusScope {
                             visible: opacity > 0.01
                             Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutQuint } }
 
+                            property bool animReady: false
+                            Component.onCompleted: Qt.callLater(() => { animReady = true; })
+
                             property real entryAnim: 1.0
 
                             property int myParentIdx: model.parentIndex !== undefined ? model.parentIndex : -1
 
                             property int siblingsCount: {
+                                if (myParentIdx === -1) return 1;
                                 let c = 0;
                                 let m = orbitRepeater.model;
                                 if (m && m.count !== undefined) {
@@ -1766,6 +1771,7 @@ FocusScope {
                                 return Math.max(1, c);
                             }
                             property int localIndex: {
+                                if (myParentIdx === -1) return index;
                                 let idx = 0;
                                 let m = orbitRepeater.model;
                                 if (m && m.count !== undefined) {
@@ -1793,7 +1799,7 @@ FocusScope {
                             property real targetSingleBaseAngle: (index / Math.max(1, orbitRepeater.count)) * Math.PI * 2
                             property real singleBaseAngle: targetSingleBaseAngle
                             Behavior on singleBaseAngle {
-                                enabled: floatCardDelegateContainer.visible
+                                enabled: floatCardDelegateContainer.animReady && window.isPopupActive
                                 NumberAnimation { duration: 400; easing.type: Easing.OutCubic }
                             }
 
@@ -1803,7 +1809,7 @@ FocusScope {
                             property real targetNodeOffset: (siblingsCount > 1) ? ((localIndex / (siblingsCount - 1)) - 0.5) * arcSpread : 0
                             property real nodeOffset: targetNodeOffset
                             Behavior on nodeOffset {
-                                enabled: floatCardDelegateContainer.visible
+                                enabled: floatCardDelegateContainer.animReady && window.isPopupActive
                                 NumberAnimation { duration: 400; easing.type: Easing.OutCubic }
                             }
 
@@ -1814,7 +1820,7 @@ FocusScope {
                             property real targetRingOffset: ringIndex * window.s(40)
                             property real ringOffset: targetRingOffset
                             Behavior on ringOffset {
-                                enabled: floatCardDelegateContainer.visible
+                                enabled: floatCardDelegateContainer.animReady && window.isPopupActive
                                 NumberAnimation { duration: 400; easing.type: Easing.OutCubic }
                             }
 
@@ -2345,8 +2351,8 @@ FocusScope {
                     radius: window.s(10)
                     z: 0
 
-                    property int prevIdx: 1
                     property int curIdx: window.activeMode === "eth" ? 0 : (window.activeMode === "wifi" ? 1 : 2)
+                    property int prevIdx: curIdx
 
                     onCurIdxChanged: {
                         if (curIdx > prevIdx) { rightAnim.duration = 200; leftAnim.duration = 350; }
@@ -2367,8 +2373,17 @@ FocusScope {
                     property real actualLeft: targetLeft
                     property real actualRight: targetRight
 
-                    Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: 250; easing.type: Easing.OutExpo } }
-                    Behavior on actualRight { NumberAnimation { id: rightAnim; duration: 250; easing.type: Easing.OutExpo } }
+                    property bool tabsLayoutReady: false
+                    Component.onCompleted: Qt.callLater(() => { activeTabHighlight.tabsLayoutReady = true; })
+
+                    Behavior on actualLeft {
+                        enabled: activeTabHighlight.tabsLayoutReady && window.isPopupActive
+                        NumberAnimation { id: leftAnim; duration: 250; easing.type: Easing.OutExpo }
+                    }
+                    Behavior on actualRight {
+                        enabled: activeTabHighlight.tabsLayoutReady && window.isPopupActive
+                        NumberAnimation { id: rightAnim; duration: 250; easing.type: Easing.OutExpo }
+                    }
 
                     x: window.s(6) + actualLeft
                     width: Math.max(0, actualRight - actualLeft)

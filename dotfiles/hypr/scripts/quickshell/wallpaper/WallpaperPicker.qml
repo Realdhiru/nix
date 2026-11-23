@@ -1224,6 +1224,7 @@ FocusScope {
     function showWidget() {
         window.centerRetryCount = 0;
         view.forceActiveFocus();
+        window.centerActiveWallpaper();
     }
 
 

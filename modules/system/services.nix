@@ -54,6 +54,14 @@
   security.pam.services.hyprlock = {};
   programs.hyprlock.enable = true;
 
+  # Grant raw Bluetooth HCI socket capabilities to findmy-beacon for unprivileged offline tracking
+  security.wrappers.findmy-beacon = {
+    source = "${pkgs.findmy-beacon}/bin/findmy-beacon";
+    capabilities = "cap_net_admin,cap_net_raw+ep";
+    owner = "root";
+    group = "root";
+  };
+
   # D-Bus thumbnailer service for low-priority asynchronous thumbnail caching
   services.tumbler.enable = true;
 

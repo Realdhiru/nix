@@ -14,10 +14,16 @@ Variants {
     delegate: Component {
         PanelWindow {
             id: barWindow
-            // Staggered position-switch handoff (mirrors TopBar): when this
-            // bar loses its edge, stay mapped briefly so the incoming bar's
-            // space reservation lands first, then release.
-            visible: Config.topBarVisible && Config.topBarPosition === "left"
+            property bool isUnmappingForReload: false
+            visible: Config.topBarVisible && Config.topBarPosition === "left" && !barWindow.isUnmappingForReload
+
+            Connections {
+                target: Config
+                function onPrepareForReload() {
+                    barWindow.isUnmappingForReload = true;
+                }
+            }
+
             onVisibleChanged: {
                 if (visible) {
                     barWindow.updateNativeWorkspaces();
@@ -29,10 +35,12 @@ Variants {
             IpcHandler {
                 target: "sidebar"
                 function forceReload() {
-                    Quickshell.reload(true);
+                    Config.prepareForReload();
+                    Qt.callLater(() => { Quickshell.reload(true); });
                 }
                 function queueReload() {
-                    Quickshell.reload(true);
+                    Config.prepareForReload();
+                    Qt.callLater(() => { Quickshell.reload(true); });
                 }
                 function refreshMusic() {
                     MusicState.refreshMusic();
@@ -546,7 +554,7 @@ Variants {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh toggle calendar"]);
+                                Config.requestWidgetCommand("toggle", "calendar", "");
                             }
                         }
                     }
@@ -1016,7 +1024,7 @@ Variants {
                                         if (mouse.button === Qt.RightButton) {
                                             Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/sunset/toggle_sunset.sh"]);
                                         } else {
-                                            Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh toggle sunset"]);
+                                            Config.requestWidgetCommand("toggle", "sunset", "");
                                         }
                                     }
                                     onWheel: (wheel) => {
@@ -1051,7 +1059,7 @@ Variants {
                                         if (mouse.button === Qt.RightButton) {
                                             Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/osd.sh vol-mute"]);
                                         } else {
-                                            Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh toggle music"]);
+                                            Config.requestWidgetCommand("toggle", "music", "");
                                         }
                                     }
                                     onWheel: (wheel) => {
@@ -1083,7 +1091,7 @@ Variants {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh open network wifi"])
+                                    onClicked: Config.requestWidgetCommand("open", "network", "wifi")
                                 }
                             }
                         }
@@ -1145,7 +1153,7 @@ Variants {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh toggle battery"])
+                            onClicked: Config.requestWidgetCommand("toggle", "battery", "")
                         }
                     }
                 }

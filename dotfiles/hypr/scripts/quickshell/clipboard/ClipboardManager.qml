@@ -302,7 +302,6 @@ FocusScope {
         }
         onExited: {
             Config.requestWidgetCommand("close", "", "");
-            Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
         }
     }
 
@@ -360,8 +359,8 @@ FocusScope {
 
     Timer {
         id: focusTimer
-        interval: 120
-        running: true
+        interval: 16
+        running: false
         repeat: false
         onTriggered: {
             clipList.forceActiveFocus();

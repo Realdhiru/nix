@@ -73,26 +73,15 @@ if [ -n "$ws_id" ] && [ "$count" -ge 2 ]; then
                     if [ "$next" = "dwindle" ]; then
                         hyprctl eval "hl.dispatch(hl.dsp.focus({ window = \"address:$left_addr\" })); hl.dispatch(hl.dsp.window.resize({ x = $delta, y = 0, relative = true }))" >/dev/null 2>&1
                     elif [ "$next" = "scrolling" ]; then
-                        delta_frac=$(awk -v d="$delta" 'BEGIN { printf "%+0.02f", d / 1440 }')
-                        inv_frac=$(awk -v d="$delta" 'BEGIN { printf "%+0.02f", -d / 1440 }')
-                        hyprctl eval "hl.dispatch(hl.dsp.focus({ window = \"address:$left_addr\" })); hl.dispatch(hl.dsp.layout(\"colresize $delta_frac\")); hl.dispatch(hl.dsp.focus({ window = \"address:$right_addr\" })); hl.dispatch(hl.dsp.layout(\"colresize $inv_frac\")); hl.dispatch(hl.dsp.focus({ window = \"address:$left_addr\" }))" >/dev/null 2>&1
+                        mon_w=$(hyprctl monitors -j 2>/dev/null | jq -r '.[0] | (.width / .scale) | floor' 2>/dev/null || echo "1440")
+                        mon_w=${mon_w:-1440}
+                        usable_w=$(( mon_w - 74 ))
+                        left_frac=$(awk -v w="$target_left_w" -v uw="$usable_w" 'BEGIN { f = w / uw; if (f < 0.2) f = 0.2; if (f > 0.8) f = 0.8; printf "%0.02f", f }')
+                        right_frac=$(awk -v lf="$left_frac" 'BEGIN { printf "%0.02f", 1.0 - lf }')
+                        hyprctl eval "hl.dispatch(hl.dsp.focus({ window = \"address:$left_addr\" })); hl.dispatch(hl.dsp.layout(\"colresize $left_frac\")); hl.dispatch(hl.dsp.focus({ window = \"address:$right_addr\" })); hl.dispatch(hl.dsp.layout(\"colresize $right_frac\")); hl.dispatch(hl.dsp.focus({ window = \"address:$left_addr\" }))" >/dev/null 2>&1
                     fi
                 fi
             fi
-        fi
-    elif [ "$count" -ge 3 ]; then
-        if [ "$next" = "scrolling" ]; then
-            # If switching from Dwindle, check if any windows were vertically stacked (sharing X coordinate)
-            mapfile -t addrs < <(echo "$ws_windows" | jq -r '.[].address')
-            mapfile -t xs < <(echo "$ws_windows" | jq -r '.[].at[0]')
-            for ((i = 1; i < ${#addrs[@]}; i++)); do
-                prev_x=${xs[$((i-1))]}
-                cur_x=${xs[$i]}
-                diff=$(( cur_x - prev_x ))
-                if [ "$diff" -ge -20 ] && [ "$diff" -le 20 ]; then
-                    hyprctl eval "hl.dispatch(hl.dsp.focus({ window = \"address:${addrs[$((i-1))]}\" })); hl.dispatch(hl.dsp.layout(\"consume\"))" >/dev/null 2>&1
-                fi
-            done
         fi
     fi
 fi

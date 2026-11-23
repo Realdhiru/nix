@@ -17,16 +17,26 @@ Variants {
             // reservation lands first (correct-edge motion), then release.
             // Without this, the outgoing top strip and incoming left strip
             // animate as one top-originated move.
-            visible: Config.topBarVisible && Config.topBarPosition !== "left"
+            property bool isUnmappingForReload: false
+            visible: Config.topBarVisible && Config.topBarPosition !== "left" && !barWindow.isUnmappingForReload
             property bool pendingReload: false
+
+            Connections {
+                target: Config
+                function onPrepareForReload() {
+                    barWindow.isUnmappingForReload = true;
+                }
+            }
 
             IpcHandler {
                 target: "topbar"
                 function forceReload() {
-                    Quickshell.reload(true)
+                    Config.prepareForReload();
+                    Qt.callLater(() => { Quickshell.reload(true); });
                 }
                 function queueReload() {
-                    Quickshell.reload(true)
+                    Config.prepareForReload();
+                    Qt.callLater(() => { Quickshell.reload(true); });
                 }
                 function toggleUpdate() {
                     barWindow.forceUpdateShow = !barWindow.forceUpdateShow
@@ -580,7 +590,7 @@ Variants {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: (event) => {
-                                Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh toggle music"])
+                                Config.requestWidgetCommand("toggle", "music", "")
                             }
 
 
@@ -816,7 +826,7 @@ Variants {
                                         NotifTicker.invokeDefault();
                                     }
                                 } else {
-                                    Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh toggle calendar"])
+                                    Config.requestWidgetCommand("toggle", "calendar", "")
                                 }
 
                             }
@@ -1126,7 +1136,7 @@ Variants {
                                     onClicked: {
                                         if (notifLayout.n) {
                                             if (notifLayout.n.summary === "Brightness") {
-                                                Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh toggle quickactions"])
+                                                Config.requestWidgetCommand("toggle", "quickactions", "")
                                             }
                                         }
                                     }
@@ -1210,7 +1220,7 @@ Variants {
                                     MouseArea {
                                         id: batMouse; hoverEnabled: true; anchors.fill: parent;
                                         onClicked: (event) => {
-                                            Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh toggle battery"])
+                                            Config.requestWidgetCommand("toggle", "battery", "")
                                         }
                                     }
                                 }

@@ -14,6 +14,11 @@ FocusScope {
     width: layoutWidth
     height: layoutHeight
 
+    function showWidget() {
+        window.forceActiveFocus();
+        citySearchInput.forceActiveFocus();
+    }
+
     Keys.onEscapePressed: (event) => {
         if (searchResultsList.visible) {
             searchResultsList.visible = false;
@@ -228,7 +233,7 @@ FocusScope {
                         onClicked: {
                             if (apiKeyInput.text.length > 0 && cityIdInput.text.length > 0) {
                                 Quickshell.execDetached(["bash", window.scriptsDir + "/setup_weather.sh", apiKeyInput.text, cityIdInput.text]);
-                                Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
+                                Config.requestWidgetCommand("close", "", "");
                             }
                         }
                     }

@@ -36,7 +36,10 @@ PanelWindow {
         }
 
         function forceReload(): void {
-            Quickshell.reload(true)
+            Config.prepareForReload();
+            Qt.callLater(() => {
+                Quickshell.reload(true);
+            });
         }
 
         function handleCommand(cmd: string, targetWidget: string, arg: string): void {
@@ -554,7 +557,11 @@ PanelWindow {
                 masterWindow._pendingArg = arg;
 
                 if (!widgetCache[newWidget] && t && t.comp) {
-                    let obj = t.comp.createObject(widgetStack, { "visible": false });
+                    let obj = t.comp.createObject(widgetStack, {
+                        "visible": false,
+                        "layoutWidth": t.w,
+                        "layoutHeight": t.h
+                    });
                     if (obj) {
                         if (obj.notifModel !== undefined) obj.notifModel = masterWindow.notifModel;
                         if (obj.liveNotifs !== undefined) obj.liveNotifs = masterWindow.liveNotifs;

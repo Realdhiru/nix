@@ -129,10 +129,19 @@ if [[ "$ACTION" == "position" && ("$TARGET" == "topbar" || "$TARGET" == "bar") ]
 fi
 
 if [[ "$ACTION" == "open" || "$ACTION" == "toggle" || "$ACTION" == "close" ]]; then
-    if [[ "$TARGET" != "network" && "$TARGET" != "wallpaper" && "$TARGET" != "calendar" ]]; then
-        qs_ipc -p "$SHELL_QML_PATH" call main handleCommand "$ACTION" "$TARGET" "$SUBTARGET" >/dev/null 2>&1
-        exit 0
+    if [[ "$TARGET" == "wallpaper" && -z "$SUBTARGET" ]]; then
+        _wall_file="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}/wallpaper/current_wallpaper.txt"
+        if [ -s "$_wall_file" ]; then
+            read -r _cur_src < "$_wall_file" 2>/dev/null || _cur_src=""
+            if [ -n "$_cur_src" ]; then
+                _base=$(basename "$_cur_src")
+                _ext="${_base##*.}"
+                [[ "${_ext,,}" =~ ^(mp4|mkv|mov|webm)$ ]] && SUBTARGET="000_$_base" || SUBTARGET="$_base"
+            fi
+        fi
     fi
+    qs_ipc -p "$SHELL_QML_PATH" call main handleCommand "$ACTION" "$TARGET" "$SUBTARGET" >/dev/null 2>&1
+    exit 0
 fi
 
 

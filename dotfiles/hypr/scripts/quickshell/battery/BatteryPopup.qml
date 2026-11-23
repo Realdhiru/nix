@@ -82,6 +82,7 @@ FocusScope {
     readonly property color crust: _theme.crust
     readonly property color text: _theme.text
     readonly property color subtext0: _theme.subtext0
+    readonly property color subtext1: _theme.subtext1
     readonly property color overlay0: _theme.overlay0
     readonly property color overlay1: _theme.overlay1
     readonly property color surface0: _theme.surface0
@@ -217,6 +218,7 @@ FocusScope {
         introSliders = 1;
         introActions = 1;
         introProfiles = 1;
+        window.syncTrackerState();
         for (var i = 0; i < actionRowRepeater.count; i++) {
             let cap = actionRowRepeater.itemAt(i);
             if (cap) {
@@ -558,7 +560,7 @@ FocusScope {
                             opacity: centralCore.isDangerState ? 0.15 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 1000 } }
                             SequentialAnimation on opacity {
-                                loops: Animation.Infinite; running: centralCore.isDangerState && Config.animationsEnabled
+                                loops: Animation.Infinite; running: window.visible && centralCore.isDangerState && Config.animationsEnabled
                                 NumberAnimation { to: 0.25; duration: 600; easing.type: Easing.InOutSine }
                                 NumberAnimation { to: 0.15; duration: 600; easing.type: Easing.InOutSine }
                             }
@@ -1095,13 +1097,11 @@ FocusScope {
                                         opacity: introActions
                                         transform: Translate { y: window.s(30) * (1.0 - introActions) + (index * window.s(12) * (1.0 - introActions)) }
                                         
-                                        property color c1: (index === 1 && !window.trackerActive)
-                                            ? window.surface1
-                                            : (window[baseColor] || window.surface1)
+                                        property color c1: window[baseColor] || window.surface1
                                         property color c2: Qt.lighter(c1, 1.2)
 
                                         color: (index === 1 && window.trackerActive)
-                                            ? Qt.rgba(c1.r, c1.g, c1.b, 0.20)
+                                            ? Qt.rgba(c1.r, c1.g, c1.b, 0.22)
                                             : (actionMa.containsMouse || actionCapsule.isSelected ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.18) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08))
                                         border.color: (index === 1 && window.trackerActive) ? c1 : (actionMa.containsMouse || actionCapsule.isSelected ? c1 : "transparent")
                                         border.width: actionMa.containsMouse || actionCapsule.isSelected ? Math.max(1, Config.borderWidth) : Config.borderWidth
@@ -1202,8 +1202,8 @@ FocusScope {
                                             font.family: "Iosevka Nerd Font"
                                             font.pixelSize: window.s(24)
                                             color: (index === 1 && window.trackerActive)
-                                                ? c1
-                                                : (actionMa.containsMouse || actionCapsule.isSelected ? window.text : (index === 1 ? window.subtext1 : window.subtext0))
+                                                ? actionCapsule.c1
+                                                : (actionMa.containsMouse || actionCapsule.isSelected ? window.text : window.subtext0)
                                             text: icon
                                             Behavior on color { ColorAnimation { duration: 150 } }
                                         }
@@ -1248,10 +1248,26 @@ FocusScope {
                                             duration: (550 * weight) * (1.0 - actionCapsule.fillLevel); easing.type: Easing.InSine
                                             onFinished: {
                                                 actionCapsule.triggered = true; actionCapsule.flashOpacity = 0.6; cardFlashAnim.start();
-                                                exitAnim.start(); exitTimer.start();
+                                                if (index === 1) {
+                                                    // Toggle FindMy tracker in background without closing/exiting popup
+                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/battery/tracker_toggle.sh", "toggle"]);
+                                                    trackerResetTimer.restart();
+                                                } else {
+                                                    exitAnim.start(); exitTimer.start();
+                                                }
                                             }
                                         }
                                         
+                                        Timer {
+                                            id: trackerResetTimer
+                                            interval: 650
+                                            onTriggered: {
+                                                actionCapsule.triggered = false;
+                                                actionCapsule.fillLevel = 0;
+                                                window.syncTrackerState();
+                                            }
+                                        }
+
                                         NumberAnimation {
                                             id: drainAnim; target: actionCapsule; property: "fillLevel"; to: 0.0
                                             duration: 1500 * actionCapsule.fillLevel; easing.type: Easing.OutQuad
@@ -1262,11 +1278,9 @@ FocusScope {
                                             onTriggered: { 
                                                 if (index === 0) {
                                                     Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh", "exit"]);
-                                                } else if (index === 1) {
-                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/battery/tracker_toggle.sh", "toggle"]);
                                                 } else {
                                                     Quickshell.execDetached(["bash", "-c", cmd]); 
-                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
+                                                    Config.requestWidgetCommand("close", "", "");
                                                 }
                                             }
                                         }

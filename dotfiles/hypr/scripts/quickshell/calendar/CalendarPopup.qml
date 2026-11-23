@@ -189,7 +189,7 @@ FocusScope {
     }
 
     onVisibleChanged: {
-        if (visible) {
+        if (visible && (!calendarModel || calendarModel.count === 0)) {
             showWidget();
         }
     }

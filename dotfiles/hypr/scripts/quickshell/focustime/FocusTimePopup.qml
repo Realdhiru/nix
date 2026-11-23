@@ -171,11 +171,9 @@ FocusScope {
         requestDataUpdate();
     }
 
-    onVisibleChanged: {
-        if (visible) {
-            window.requestDataUpdate();
-            window.parseLiveState();
-        }
+    function showWidget() {
+        window.requestDataUpdate();
+        window.parseLiveState();
     }
 
     // Clean, unified exit animation for when an action is clicked

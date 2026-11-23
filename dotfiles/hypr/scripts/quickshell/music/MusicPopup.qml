@@ -17,13 +17,17 @@ FocusScope {
     width: layoutWidth
     height: layoutHeight
 
+    function showWidget() {
+        root.forceActiveFocus();
+        root.lastEqUpdate = 0;
+        if (!musicProc.running) musicProc.running = true;
+        eqProc.running = false;
+        eqProc.running = true;
+    }
+
     onVisibleChanged: {
-        if (visible) {
-            root.forceActiveFocus();
-            root.lastEqUpdate = 0;
-            if (!musicProc.running) musicProc.running = true;
-            eqProc.running = false;
-            eqProc.running = true;
+        if (visible && !musicProc.running) {
+            root.showWidget();
         }
     }
 

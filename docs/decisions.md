@@ -703,30 +703,41 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 
 ---
 
-### ADR-103: Strict Low Coupling, High Cohesion Architecture, Motion Token SSOT, & Unidirectional State Flow
+### ADR-104: QuickShell In-Process Command Decoupling, Balanced Mode Traversal Optimization, and Compositor Event Latency Elimination
 - **Decision:**
-  1. **Script Cohesion & Widget Domain Ownership**:
-     - Co-located `toggle_sunset.sh` from the generic `quickshell/` directory into `dotfiles/hypr/scripts/quickshell/sunset/toggle_sunset.sh`, establishing unified ownership under the `sunset` widget domain.
-     - Co-located `tracker_toggle.sh` into `dotfiles/hypr/scripts/quickshell/battery/tracker_toggle.sh`, co-locating it with its sole consumer (`BatteryPopup.qml`) while leaving a thin forwarding shim at `dotfiles/hypr/scripts/tracker_toggle.sh`.
-     - Consolidated session exit/logout authority into `power.sh exit`, turning `dotfiles/hypr/scripts/exit.sh` into a clean delegate to `power.sh exit`.
-     - Standardized state directory paths in `WallpaperPicker.qml` to utilize `Caching.wallpaperStateDir`.
-  2. **QML $\longleftrightarrow$ Shell IPC & Unidirectional Data Flow Decoupling**:
-     - Stripped nested GUI lifecycle commands (`qs_manager.sh close`) out of `dotfiles/hypr/scripts/quickshell/calendar/setup_weather.sh`, ensuring domain shell scripts only manage configuration state (`weather_config.json`) and trigger data refreshes without GUI side-effects. Popups are closed directly by the initiating QML layer (`WeatherSetupPopup.qml`).
-     - Purged nested external `quickshell ipc` subshell executions in `quickactions/Timer.qml`, enforcing direct in-process calls to `floatingWidget.activeIndex` and `floatingWidget.showEdge()`, eliminating recursive D-Bus roundtrips.
-     - Removed redundant `initProfileReader` bash subprocess from `SysData.qml`, relying purely on native passive caching via `profileCacheFile` (`FileView`).
-     - Refactored `music_info.sh` to atomically write `$QS_RUN_MUSIC/music_info.json`, eliminating the `bash -c ... > tmp && mv && cat` pipeline in `MusicState.qml` and establishing pure unidirectional consumption through `FileView`.
-     - Enforced atomic writes (`tmp` + `mv -f`) in `weather.sh` and `equalizer.sh` to prevent partial reads by QML consumers.
-     - Documented JSON schema contracts for all state files in `${XDG_STATE_HOME:-$HOME/.local/state}/desktop/<area>/<file>.json` (`quickshell/state.json`, `modes/modes.json`, `tracker/status.json`, `calendar/weather_config.json`, `power/battery_audit/audit.json`), enforcing atomic writes (`flock` + `jq` + `mv -f`).
-  3. **Motion Token SSOT & Compositor Drift Elimination**:
-     - Built `scripts/gen-motion.sh` to deterministically compile `dotfiles/hypr/motion-tokens.nix` into `dotfiles/hypr/motion.lua` and `dotfiles/hypr/scripts/quickshell/Motion.qml` via `lib/motion-gen.nix`.
-     - Purged 15 legacy animation curves and 12 drifting animation leaf configs from `dotfiles/hypr/appearance.lua`.
-     - Loaded `motion.lua` in `dotfiles/hypr/hyprland.lua` immediately after `appearance.lua`, strictly driving compositor animations from the single source of truth without manual triple-synchronization.
-  4. **Peripheral Projects Clean Boundary Verification**:
-     - Verified `acapellaminus`: Zero runtime dependencies (`-lm`), strict LADSPA descriptor API conformance, zero heap allocations in `run_spectral_karaoke()`.
-     - Verified `findmy-linux`: Clean binary separation between `findmy-beacon` (pure C99 raw HCI socket broadcast) and `findmy-keygen` (cryptography via OpenSSL libcrypto).
-     - Verified `pulse`: Clean isolation between Lambda HTTP handlers, DynamoDB optimistic concurrency control with conditional writes, and real-time dashboard telemetry.
-- **Rationale:** 
-  Temporal and circular coupling between shell scripts and QuickShell QML components leads to silent failures, race conditions, and hung IPC sockets. Embedding external IPC commands inside backend scripts breaks separation of concerns. Furthermore, maintaining duplicated animation definitions across Lua, Nix, and QML inevitably causes configuration drift. Enforcing unidirectional data flow, domain-bound co-location, and automated SSOT code generation guarantees deterministic desktop behavior and effortless maintainability.
+  1. **QuickShell In-Process Signal Decoupling**:
+     - Replaced all external `Quickshell.execDetached(["bash", "-c", ".../qs_manager.sh toggle/open ..."])` calls in [`SideBar.qml`](file:///home/realdhiru/nix/dotfiles/hypr/scripts/quickshell/SideBar.qml) and [`TopBar.qml`](file:///home/realdhiru/nix/dotfiles/hypr/scripts/quickshell/TopBar.qml) with direct in-process `Config.requestWidgetCommand(cmd, target, arg)` invocations.
+     - Updated [`BatteryPopup.qml`](file:///home/realdhiru/nix/dotfiles/hypr/scripts/quickshell/battery/BatteryPopup.qml) and [`WeatherSetupPopup.qml`](file:///home/realdhiru/nix/dotfiles/hypr/scripts/quickshell/calendar/WeatherSetupPopup.qml) to close via `Config.requestWidgetCommand("close", "", "")`.
+     - Removed redundant detached `qs_manager.sh close` process spawn from [`ClipboardManager.qml`](file:///home/realdhiru/nix/dotfiles/hypr/scripts/quickshell/clipboard/ClipboardManager.qml).
+  2. **Balanced Mode Traversal Responsiveness**:
+     - In [`user.nix`](file:///home/realdhiru/nix/user.nix), set `balancedBatteryFirst = false`, restoring the canonical `balance_performance` CPU EPP and dynamic HWP boost on battery as documented in `AGENTS.md` and `SKILL.md`.
+     - In [`modules/system/power.nix`](file:///home/realdhiru/nix/modules/system/power.nix), updated `INTEL_GPU_MIN_FREQ_ON_BAT = 300` (from 100), ensuring the Intel Iris Xe GPU never downclocks below its 300 MHz hardware floor, protecting the 16.6ms frame budget during 2.8K 10-bit OLED compositing.
+     - In [`dotfiles/hypr/scrolling.lua`](file:///home/realdhiru/nix/dotfiles/hypr/scrolling.lua), optimized `is_active_context_scrolling()` to verify `hl.get_config("general:layout") == "scrolling"` immediately before executing compositor IPC queries, and cached `get_left_margin()` to eliminate synchronous disk I/O (`settings.json`) on every `window.active` event.
+- **Rationale:**
+  Spawning external bash subshells and invoking `quickshell ipc` from within QML to manipulate QuickShell widgets created circular IPC dependencies, thread blocking, and latency. Direct QML signal dispatch provides zero-overhead in-process routing. In balanced battery mode, setting CPU EPP to `balance_power` (dropping idle clocks to 400 MHz) and clamping GPU min frequency to 100 MHz starved the compositor when switching windows and workspaces at 2880x1620, while synchronous `settings.json` reads on every focus event stalled the compositor main thread. Caching geometry queries and keeping GPU/CPU base frequencies responsive eliminates UI hitching and stutter while deep C-states ($C8/C10$) preserve idle power efficiency.
+
+---
+
+### ADR-105: Hyprland Native Scrolling Layout Stabilization, Column Condensation Parity, and Ribbon Camera Translation
+- **Decision:**
+  1. **Purged Broken `colresize default` Dispatches**: Replaced invalid `"colresize default"` calls in [`scrolling.lua`](file:///home/realdhiru/nix/dotfiles/hypr/scrolling.lua) with atomic `colresize all 0.5` for unresized multi-column workspaces, and targeted `colresize 0.5` for overexpanded individual columns.
+  2. **Eradicated Reciprocal 2-Window Squashing & Focus-Bouncing**:
+     - Removed the toxic reciprocal split calculation (`frac1 = c1.width / usable_w; frac2 = 1.0 - frac1`) that mistakenly interpreted a single window's full width (1366px) as a manual user resize and violently squashed newly opened 2nd windows into 20% slivers (183px).
+     - Eliminated focus-bouncing (`hl.dsp.focus` to sibling and back) during layout sync, preventing Hyprland's `follow_focus` camera motion from racing with coordinate queries.
+     - Enforced clean 50/50 side-by-side parity (`colresize all 0.5`) whenever 2 windows share a workspace without an active user manual split.
+  3. **Identified Absolute Float Parsing in `colresize`**:
+     - Discovered via binary disassembly of Hyprland 0.57.2 (`_ZN6Layout5Tiled19CScrollingAlgorithm9layoutMsg`) that numeric arguments passed to `colresize` are parsed with `__stoa float` as *absolute* fractions (e.g. `colresize 0.54`), NOT relative deltas. Passing `+0.03` parsed as absolute width 0.03 (clamped to 0.1), which crushed windows.
+     - Updated `smart_resize` to compute new target fractions explicitly (`new_frac = cur_frac + step`) and pass valid absolute fractions (`colresize %0.02f`).
+  4. **Substituted `fit tobeg` with Pure Camera Translation (`move %+d`)**: Replaced all intrusive `fit tobeg` layout calls in focus listeners (`window.active`), origin clamping, smart resize, and ribbon scrolling with pure pixel-delta camera translations (`hl.dispatch(hl.dsp.layout(string.format("move %+d", left_margin - first_x)))`), preventing column width squashing during focus shifts and navigation.
+  5. **Column-Aware Grouping & Display-Agnostic Scaling**:
+     - Introduced `get_columns_on_workspace()` to group tiled windows sharing horizontal coordinates (`|col.x - x| <= 15px`), ensuring vertically stacked windows are never treated as separate horizontal columns.
+     - Replaced hardcoded pixel heuristic (`w_w > 750`) with dynamic ratio evaluation (`width > usable_w * 0.58`), adapting cleanly across any display resolution or scaling factor.
+     - Updated `cached_left_margin` to 57px (accounting for 45px sidebar + 12px `gaps_out`), backed by a 2-second TTL cache to prevent disk I/O while tracking dynamic topbar toggles.
+  6. **Smooth Ribbon Follow-Focus**: Set `scrolling.follow_focus = 1` in compositor config, enabling Hyprland to naturally bring focused windows into view without manual focus-stealing or tape snap-back hacks.
+  7. **Display-Agnostic Layout Toggle**: Updated [`toggle_layout.sh`](file:///home/realdhiru/nix/dotfiles/hypr/scripts/toggle_layout.sh) to query active monitor width dynamically via `hyprctl monitors -j` and calculate clean fractional column allocations for 2-window restoration, purging the obsolete `consume` command.
+- **Rationale:**
+  Hyprland's `scrolling` layout treats `fit tobeg` as an aggressive column-resizing operation that squashes windows to fit within a single screen view. Calling it during focus changes and margin clamping destroyed window geometries. Furthermore, `colresize default` and relative delta syntax like `colresize +0.03` are unsupported in Hyprland's C++ parser, either failing silently or crushing windows into micro-slivers. Using atomic `colresize all 0.5`, calculating absolute fraction targets for manual adjustments, eliminating focus-bouncing, and utilizing pure camera translations (`move %+d`) achieves continuous, zero-glitch Niri-style scrolling tape parity.
+
 
 
 
