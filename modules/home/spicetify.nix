@@ -51,7 +51,7 @@ in
         shopt -s dotglob
         cp -rfL "$SPOTIFY_STORE_PATH/"* "$CLIENT_DIR/"
         chmod -R u+w "$CLIENT_DIR"
-        sed -i "s|\"$SPOTIFY_STORE_PATH/.spotify-wrapped\"|\"$CLIENT_DIR/.spotify-wrapped\" --enable-features=UseOzonePlatform --ozone-platform=wayland --disable-gpu-sandbox|g" "$CLIENT_DIR/spotify"
+        sed -i "s|\"$SPOTIFY_STORE_PATH/.spotify-wrapped\"|\"$CLIENT_DIR/.spotify-wrapped\" --enable-features=UseOzonePlatform --ozone-platform=wayland|g" "$CLIENT_DIR/spotify"
         echo "$SPOTIFY_STORE_PATH" > "$VERSION_FILE"
 
         # Apply initial spicetify configuration if needed
@@ -79,7 +79,6 @@ in
       exec "$HOME/.local/share/spotify-client/spotify" \
         --enable-features=UseOzonePlatform \
         --ozone-platform=wayland \
-        --disable-gpu-sandbox \
         "$@"
     '';
   };

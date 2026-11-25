@@ -52,6 +52,7 @@ apply_profile() {
   nid=$(get_eq_node_id)
   set_mix 0.0 1.0
   save_state true
+  local tmp="${EQ_STATE}.tmp.$$"
 
   case "$prof" in
     1|detail|micro)
@@ -73,8 +74,10 @@ apply_profile() {
         \"eq_band_9_l:Gain\" 3 \"eq_band_9_r:Gain\" 3 \
         \"eq_band_10_l:Gain\" 3 \"eq_band_10_r:Gain\" 3 \
       ] }" >/dev/null 2>&1 || true
-      notify-send -a "Karaoke" -u low "Profile: Niche Detail Revealer" 2>/dev/null || true
-      echo "Profile 1: Niche Detail Revealer (Subtle Melodies & Ambient Sparkle)"
+      [ -f "$EQ_STATE" ] && jq -c '.b1=2 | .b2=2 | .b3=2 | .b4=1 | .b5=0 | .b6=1 | .b7=3 | .b8=4 | .b9=3 | .b10=3 | .preset="Karaoke" | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
+      echo "detail" > "${STATE_DIR}/karaoke_profile.txt"
+      notify-send -a "Karaoke" -u low "Karaoke: 1/4 Niche Detail" "Subtle melodies & ambient sparkle" 2>/dev/null || true
+      echo "Profile 1: Niche Detail Revealer"
       ;;
 
     2|balanced|stage)
@@ -96,8 +99,10 @@ apply_profile() {
         \"eq_band_9_l:Gain\" 2 \"eq_band_9_r:Gain\" 2 \
         \"eq_band_10_l:Gain\" 2 \"eq_band_10_r:Gain\" 2 \
       ] }" >/dev/null 2>&1 || true
-      notify-send -a "Karaoke" -u low "Profile: Stage Balance" 2>/dev/null || true
-      echo "Profile 2: Stage Balance (Warm Fullness & Clear Vocal Cut)"
+      [ -f "$EQ_STATE" ] && jq -c '.b1=3 | .b2=3 | .b3=2 | .b4=1 | .b5=0 | .b6=0 | .b7=1 | .b8=2 | .b9=2 | .b10=2 | .preset="Karaoke" | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
+      echo "balanced" > "${STATE_DIR}/karaoke_profile.txt"
+      notify-send -a "Karaoke" -u low "Karaoke: 2/4 Stage Balance" "Full acoustic body & vocal cut" 2>/dev/null || true
+      echo "Profile 2: Stage Balance"
       ;;
 
     3|deep|kill)
@@ -119,8 +124,10 @@ apply_profile() {
         \"eq_band_9_l:Gain\" 3 \"eq_band_9_r:Gain\" 3 \
         \"eq_band_10_l:Gain\" 3 \"eq_band_10_r:Gain\" 3 \
       ] }" >/dev/null 2>&1 || true
-      notify-send -a "Karaoke" -u low "Profile: Deep Vocal Kill" 2>/dev/null || true
-      echo "Profile 3: Deep Vocal Kill (Maximum Suppression for Sing-Along)"
+      [ -f "$EQ_STATE" ] && jq -c '.b1=3 | .b2=3 | .b3=2 | .b4=1 | .b5=-1 | .b6=-1 | .b7=0 | .b8=2 | .b9=3 | .b10=3 | .preset="Karaoke" | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
+      echo "deep" > "${STATE_DIR}/karaoke_profile.txt"
+      notify-send -a "Karaoke" -u low "Karaoke: 3/4 Deep Vocal Kill" "Maximum suppression for singing" 2>/dev/null || true
+      echo "Profile 3: Deep Vocal Kill"
       ;;
 
     4|ambient|spatial)
@@ -142,8 +149,10 @@ apply_profile() {
         \"eq_band_9_l:Gain\" 4 \"eq_band_9_r:Gain\" 4 \
         \"eq_band_10_l:Gain\" 3 \"eq_band_10_r:Gain\" 3 \
       ] }" >/dev/null 2>&1 || true
-      notify-send -a "Karaoke" -u low "Profile: Ambient Spatializer" 2>/dev/null || true
-      echo "Profile 4: Ambient Spatializer (Lush Surround & Zero Pad Loss)"
+      [ -f "$EQ_STATE" ] && jq -c '.b1=2 | .b2=3 | .b3=3 | .b4=2 | .b5=1 | .b6=1 | .b7=2 | .b8=3 | .b9=4 | .b10=3 | .preset="Karaoke" | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
+      echo "ambient" > "${STATE_DIR}/karaoke_profile.txt"
+      notify-send -a "Karaoke" -u low "Karaoke: 4/4 Ambient Spatializer" "Lush surround, zero pad loss" 2>/dev/null || true
+      echo "Profile 4: Ambient Spatializer"
       ;;
 
     *)
@@ -152,8 +161,28 @@ apply_profile() {
   esac
 }
 
+cycle_profile() {
+  local cur_prof="detail"
+  if [ -f "${STATE_DIR}/karaoke_profile.txt" ]; then
+    cur_prof=$(cat "${STATE_DIR}/karaoke_profile.txt" 2>/dev/null || echo "detail")
+  fi
+  local next_prof="detail"
+  case "$cur_prof" in
+    detail|1)   next_prof="balanced" ;;
+    balanced|2) next_prof="deep" ;;
+    deep|3)     next_prof="ambient" ;;
+    ambient|4)  next_prof="detail" ;;
+    *)          next_prof="detail" ;;
+  esac
+  apply_profile "$next_prof"
+}
+
 apply_preset_params() {
-  apply_profile "${KARAOKE_PROFILE:-detail}"
+  local cur_prof="detail"
+  if [ -f "${STATE_DIR}/karaoke_profile.txt" ]; then
+    cur_prof=$(cat "${STATE_DIR}/karaoke_profile.txt" 2>/dev/null || echo "detail")
+  fi
+  apply_profile "$cur_prof"
 }
 
 update_eq_preset() {
@@ -252,6 +281,10 @@ case "$cmd" in
       notify-send -a "Karaoke" -u low "Karaoke ON" 2>/dev/null || true
       echo "Karaoke ON"
     fi
+    ;;
+
+  cycle_profile|cycle-profile|next_profile)
+    cycle_profile
     ;;
 
   profile|preset|p)

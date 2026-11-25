@@ -97,6 +97,14 @@
         __GL_SHADER_DISK_CACHE: "1"
   '';
 
+  xdg.dataFile."lutris/runners/wine.yml" = {
+    text = ''
+      wine:
+        version: GE-Proton11-12-x86_64
+    '';
+    force = true;
+  };
+
   xdg.configFile."hypr" = {
     source = config.lib.file.mkOutOfStoreSymlink
       "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}/dotfiles/hypr";

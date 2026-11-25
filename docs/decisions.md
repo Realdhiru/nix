@@ -740,27 +740,30 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 
 ### ADR-106: Wayland Native CEF/Electron Acceleration & Low-Latency Wine/UMU Container Execution
 - **Context:**
-  1. Spotify (CEF/Chromium) took 20–30s to launch and crashed repeatedly (`FATAL: GPU process isn't usable. Goodbye.`) because `NIXOS_OZONE_WL=1` unsets `DISPLAY` in Nixpkgs wrapper, while Spotify lacked explicit Ozone Wayland flags and failed GPU sandboxing in the Nix store environment.
+  1. Spotify (CEF/Chromium) took 20–30s to launch and hung or crashed. In Nixpkgs, setting `NIXOS_OZONE_WL=1` triggers `unset DISPLAY`. When `DISPLAY` is unset, Spotify's bundled CEF runtime attempts to bind to X11 by default, failing to acquire a display connection unless explicitly directed to the Ozone Wayland platform backend.
   2. Lutris and Wine/Proton games took 30–70s to launch due to:
+     - Unpinned Wine runner versions: Upstream Lutris defaults unconfigured games to `GE_PROTON_LATEST` (`PROTONPATH="GE-Proton"`). In UMU (`umu_run.py`), passing a floating keyword (`GE-Proton`) sets `do_download = True`, causing UMU to query `api.github.com` on every game launch, acquire `~/.local/share/umu/compatibilitytools.d.lock`, and download a 500MB Proton tarball in the foreground before starting.
      - `pressure-vessel-locale-gen` compiling glibc locales on every launch because `LANG=en_US.UTF-8` was missing in the container's minimal rootfs.
-     - `UMU` performing network checks for runtime updates on each startup.
+     - `UMU` performing online checks for runtime updates on each startup.
      - `winemenubuilder.exe` scanning desktop file associations and writing hundreds of unused MIME shortcuts during prefix boot.
-     - `vulkan-tools` missing inside Lutris's FHS chroot, causing upstream's hardcoded `/usr/bin/vulkaninfo` checks to fail and trigger slow sysfs/lspci fallbacks.
+     - `vulkan-tools` missing inside Lutris's FHS chroot, causing upstream's hardcoded `/usr/bin/vulkaninfo --summary` probe in `gpu.py` to fail and trigger slow sysfs/lspci fallbacks.
      - Corrupted cover art (`coverart/osu.png`) triggering gdk-pixbuf GErrors during UI rendering.
 - **Decision:**
-  1. **Spotify Wayland & Sandbox Flags**: In [`modules/home/spicetify.nix`](file:///home/realdhiru/nix/modules/home/spicetify.nix), wrap Spotify with `--enable-features=UseOzonePlatform --ozone-platform=wayland --disable-gpu-sandbox "$@"`. Bypasses the broken GPU sandbox crash loop, connects natively to Wayland with EGL/VA-API acceleration, and launches instantaneously.
-  2. **Lutris FHS `vulkan-tools` Integration**: In [`modules/system/gaming.nix`](file:///home/realdhiru/nix/modules/system/gaming.nix), override `lutris` with `extraPkgs = pkgs: [ pkgs.vulkan-tools ];`, ensuring `/usr/bin/vulkaninfo` exists inside the bubblewrap FHS container for sub-millisecond hardware detection.
-  3. **Global Wine & UMU Performance Invariants**: Declaratively configured via `xdg.dataFile."lutris/system.yml"` in [`modules/home/desktop.nix`](file:///home/realdhiru/nix/modules/home/desktop.nix) to guarantee 100% universal reproducibility across all machines and GPUs:
-     - `LANG: "C.UTF-8"`: Prevents `pressure-vessel-locale-gen` from compiling locales on launch.
-     - `UMU_RUNTIME_UPDATE: "0"`: Disables startup network checks.
-     - `WINEDLLOVERRIDES: "winemenubuilder.exe=d"`: Eliminates slow Windows-to-Linux desktop menu registration.
-     - `WINEDEBUG: "-all"`: Silences debug output in hot paths.
-     - `DXVK_ASYNC: "1"` & `DXVK_LOG_LEVEL: "error"`: Asynchronous background shader compilation.
-     - `WINE_LARGE_ADDRESS_AWARE: "1"`: Extends 32-bit game memory limits to 4GB.
-     - `__GL_SHADER_DISK_CACHE: "1"` & `MESA_SHADER_CACHE_DIR`: Maximizes Intel Iris Xe Mesa shader caching.
+  1. **Spotify Wayland Ozone Flags with Full Sandbox Isolation**: In [`modules/home/spicetify.nix`](file:///home/realdhiru/nix/modules/home/spicetify.nix), pass `--enable-features=UseOzonePlatform --ozone-platform=wayland "$@"` directly to the client binary. Eliminates display negotiation hangs and binds directly to Wayland in ~0.6s while preserving standard Chromium GPU seccomp sandbox security isolation (never use `--disable-gpu-sandbox`).
+  2. **Proton Runner Pinning & Universal Defaults**:
+     - Declaratively pin `xdg.dataFile."lutris/runners/wine.yml"` with `wine.version: GE-Proton11-12-x86_64` in [`modules/home/desktop.nix`](file:///home/realdhiru/nix/modules/home/desktop.nix) and pin installed versions across all game YAML definitions. Completely bypasses UMU GitHub release polling and foreground downloads, launching locally installed Proton instantly.
+     - Declaratively configure `xdg.dataFile."lutris/system.yml"` in [`modules/home/desktop.nix`](file:///home/realdhiru/nix/modules/home/desktop.nix) to guarantee universal reproducibility across all machines and GPUs:
+       - `LANG: "C.UTF-8"`: Prevents `pressure-vessel-locale-gen` from compiling locales on launch.
+       - `UMU_RUNTIME_UPDATE: "0"`: Disables startup runtime update checks.
+       - `WINEDLLOVERRIDES: "winemenubuilder.exe=d"`: Eliminates slow Windows-to-Linux desktop menu registration.
+       - `WINEDEBUG: "-all"`: Silences debug output in hot paths.
+       - `DXVK_ASYNC: "1"` & `DXVK_LOG_LEVEL: "error"`: Asynchronous background shader compilation.
+       - `WINE_LARGE_ADDRESS_AWARE: "1"`: Extends 32-bit game memory limits to 4GB.
+       - `__GL_SHADER_DISK_CACHE: "1"`: Maximizes driver disk shader caching without hardcoded user paths.
+  3. **Lutris FHS `vulkan-tools` Integration**: In [`modules/system/gaming.nix`](file:///home/realdhiru/nix/modules/system/gaming.nix), override `lutris` with `extraPkgs = pkgs: [ pkgs.vulkan-tools ];`, ensuring `/usr/bin/vulkaninfo` exists inside the bubblewrap FHS container for sub-millisecond hardware detection.
   4. **Coverart Sanitization**: Regenerated valid PNG coverart for osu! to eliminate gdk-pixbuf image decoding crashes.
 - **Rationale:**
-  Containerized game runners (UMU/Pressure-Vessel) and CEF applications on NixOS encounter sandbox mismatches and unnecessary build/check steps by default. Explicit Wayland/GPU flags for CEF and container-level locale/update/override bypasses for Wine eliminate all launch stalls and provide native, instantaneous execution.
+  Root cause analysis over workarounds: CEF applications on Wayland require explicit Ozone platform flags when `DISPLAY` is unset, not sandbox de-isolation. Pinning Proton versions stops UMU's floating-tag release polling and 500MB foreground download trap. Container locale alignment and disabling winemenubuilder eliminate container I/O bottlenecks, delivering native zero-lag execution.
 
 
 

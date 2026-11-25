@@ -1370,8 +1370,15 @@ FocusScope {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                root.applyPresetOptimistically(parent.name);
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: (mouse) => {
+                if (mouse.button === Qt.RightButton && parent.name === "Karaoke") {
+                    root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/karaoke.sh cycle_profile");
+                    root.triggerEqLightning();
+                    eqPollTimer.restart();
+                } else if (mouse.button === Qt.LeftButton) {
+                    root.applyPresetOptimistically(parent.name);
+                }
             }
         }
     }
