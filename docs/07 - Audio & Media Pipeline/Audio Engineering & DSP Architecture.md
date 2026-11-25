@@ -82,7 +82,7 @@ The desktop audio architecture routes all client audio through a unified virtual
 * **Problem**: When unplugging headphones while audio played, a split-second burst of sound leaked through the laptop speaker before pausing.
 * **Root Cause**: PipeWire ALSA sink nodes default to `node.drain-on-empty = true`. When the stream rerouted, the speaker driver flushed the remaining audio frames stored in the hardware ring buffer.
 * **Fix**:
-  - In `home.nix` under `monitor.alsa.rules`, added `node.drain-on-empty = false` and `session.suspend-timeout-seconds = 0` to `~alsa_output.*Speaker.*`. Hardware buffers drop instantly upon disconnect.
+  - In `home.nix` under `monitor.alsa.rules`, added `node.drain-on-empty = false` and `session.suspend-timeout-seconds = 5` to `~alsa_output.*Speaker.*`. Hardware buffers drop cleanly upon disconnect and allow automatic idle amplifier power-gating to eliminate analog hiss.
 
 ---
 
@@ -161,6 +161,6 @@ All system presets are engineered with precise decibel targets across the 10-ban
 - **Why Native PipeWire Filter-Chain instead of EasyEffects?**
   EasyEffects is a heavy GTK/Rust application that runs a separate persistent daemon, consumes significant RAM (150MB+), and introduces IPC delay and occasional crashes during PipeWire stream switches. The native PipeWire filter chain runs directly inside PipeWire's processing thread with 0 additional processes, 0 MB extra RSS, and microsecond latency.
 - **Why Custom LADSPA C Plugin instead of Mid-Side Inversion?**
-  Basic mid-side ($L - R$) cancellation destroys all center information including mono bass, kick drums, and centered guitar solos, resulting in a thin, hollow, phase-cancelled mess. Our spectral LADSPA plugin operates in the frequency domain with STFT (1024-point FFT), isolating center vocals by phase correlation ($m = \psi^8$) only between 200 Hz and 4.2 kHz, leaving all stereo instruments, bass, and kick drums 100% untouched.
+  Basic mid-side ($L - R$) cancellation destroys all center information including mono bass, kick drums, and centered guitar solos, resulting in a thin, hollow, phase-cancelled mess. Our spectral LADSPA plugin operates in the frequency domain with STFT (1024-point FFT, 256-hop WOLA), incorporating sharpened $\psi^8$ phase correlation to protect panned guitars and synths, calibrated Depth (0.90) for full acoustic body without headphone antiphase fatigue, 3-tap cross-bin spectral smoothing ($0.25 m[k-1] + 0.5 m[k] + 0.25 m[k+1]$) to eliminate watery metallic noise, formant-aware low-mid punch preservation (100–240 Hz) for uncompromised snare and bass dynamics, and localized coherence-gated side ducking ($P_M \gg P_S$) to attenuate diffuse vocal reverb without squashing wide stereo instruments.
 - **Why Built-in Biquad Filters instead of External Graphic EQ?**
   PipeWire's built-in `bq_peaking` filters run with zero external library overhead and zero memory allocation. Gain changes can be updated atomically on the fly via `pw-cli` without interrupting or clicking audio playback.

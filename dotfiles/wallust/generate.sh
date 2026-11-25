@@ -25,6 +25,7 @@ emit_kdeglobals() {
     local accent="$5"
     local sub0="$6"
     local target="$7"
+    local mode="${8:-dark}"
 
     local rgb_bg; rgb_bg=$(hex2rgb "$bg")
     local rgb_fg; rgb_fg=$(hex2rgb "$fg")
@@ -33,13 +34,20 @@ emit_kdeglobals() {
     local rgb_accent; rgb_accent=$(hex2rgb "$accent")
     local rgb_sub0; rgb_sub0=$(hex2rgb "$sub0")
 
+    local scheme_name="Wallust Dark"
+    local scheme_id="WallustDark"
+    if [ "$mode" = "light" ]; then
+        scheme_name="Wallust Light"
+        scheme_id="WallustLight"
+    fi
+
     cat <<EOF > "$target"
 [General]
-ColorScheme=WallustDark
-Name=Wallust Dark
+ColorScheme=$scheme_id
+Name=$scheme_name
 
 [KDE]
-colorScheme=WallustDark
+colorScheme=$scheme_id
 
 [Colors:Window]
 BackgroundNormal=$rgb_bg
@@ -349,13 +357,18 @@ fi
 
 TOP_LUM_VAL=$(awk -v l="$TOP_LUM" 'BEGIN {printf "%.1f", l}')
 
-# Determine theme mode: strictly manual from settings.json ("dark" | "light") or CLI argument.
+# Determine theme mode: strictly manual from settings.json / state.json ("dark" | "light") or CLI argument.
 # Default is ALWAYS "dark" regardless of wallpaper lightness.
 SETTINGS_FILE="$HOME/.config/hypr/settings.json"
-SETTING_MODE="dark"
-if [ -f "$SETTINGS_FILE" ]; then
+STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/desktop/quickshell/state.json"
+SETTING_MODE=""
+if [ -f "$STATE_FILE" ]; then
+    SETTING_MODE=$(jq -r '.ui.themeMode // empty' "$STATE_FILE" 2>/dev/null || true)
+fi
+if [ -z "$SETTING_MODE" ] && [ -f "$SETTINGS_FILE" ]; then
     SETTING_MODE=$(jq -r '.themeMode // "dark"' "$SETTINGS_FILE" 2>/dev/null || echo "dark")
 fi
+[ -z "$SETTING_MODE" ] && SETTING_MODE="dark"
 if [ -z "$MODE" ]; then
     MODE="$SETTING_MODE"
 fi
@@ -392,7 +405,7 @@ apply_terminal_opacity
 # Uses direct ImageMagick quantization histogram to capture the authentic dominant chromatic tone
 RAW_HIST=$(magick "$WALL_INPUT" -resize 64x64\! -colors 16 -format "%c" histogram:info: 2>/dev/null || true)
 
-ACCENT=$(echo "$RAW_HIST" | awk '
+ACCENT=$(echo "$RAW_HIST" | awk -v mode="$MODE" '
 function hex2hsl(h,   r, g, b, max, min, d, hue, sat, lum) {
     h = substr(h, 2);
     r = strtonum("0x" substr(h, 1, 2)) / 255.0;
@@ -476,7 +489,11 @@ END {
     # MONOCHROME GATE: If wallpaper has virtually zero saturation (< 2.5%),
     # it is strictly black and white. Never invent blue/green/yellow accents!
     if (avg_sat < 0.025 || (best_idx >= 0 && s_arr[best_idx] < 0.025)) {
-        print "#EAEAEA";
+        if (mode == "light") {
+            print "#2D3139";
+        } else {
+            print "#EAEAEA";
+        }
         exit;
     }
 
@@ -485,31 +502,36 @@ END {
         final_s = s_arr[best_idx];
         final_l = l_arr[best_idx];
 
-        # ONLY adjust if the color is actually muddy or dull:
-        # 1. Truly muddy/dull (low saturation + dark): lift luminance to make it legible
-        if (final_s < 0.25 && final_l < 0.35) {
-            final_l = 0.48;
-        }
-        # 2. Richly saturated but very dark: lift gently while capping saturation to avoid neon eye-strain
-        else if (final_l < 0.30) {
-            final_l = 0.36;
-            if (final_s > 0.48) final_s = 0.45;
-        }
-        # 3. Blown out / washed out highlights: pull down slightly
-        else if (final_l > 0.72) {
-            final_l = 0.60;
+        if (mode == "light") {
+            if (final_l > 0.45) final_l = 0.38;
+            else if (final_l < 0.20) final_l = 0.28;
+        } else {
+            # ONLY adjust if the color is actually muddy or dull:
+            # 1. Truly muddy/dull (low saturation + dark): lift luminance to make it legible
+            if (final_s < 0.25 && final_l < 0.35) {
+                final_l = 0.48;
+            }
+            # 2. Richly saturated but very dark: lift gently while capping saturation to avoid neon eye-strain
+            else if (final_l < 0.30) {
+                final_l = 0.36;
+                if (final_s > 0.48) final_s = 0.45;
+            }
+            # 3. Blown out / washed out highlights: pull down slightly
+            else if (final_l > 0.72) {
+                final_l = 0.60;
+            }
         }
 
         print hsl2rgb(final_h, final_s, final_l);
     } else {
-        print "#EAEAEA";
+        print (mode == "light" ? "#2D3139" : "#EAEAEA");
     }
 }' 2>/dev/null || echo "#EAEAEA")
 
 [ -z "$ACCENT" ] && ACCENT=$([ "$MODE" = "light" ] && echo "#2D3139" || echo "#EAEAEA")
 
-# 4. Generate high-contrast wallpaper-tinted white typography
-DERIVED_COLORS=$(awk -v hex="$ACCENT" '
+# 4. Generate high-contrast wallpaper-tinted typography
+DERIVED_COLORS=$(awk -v hex="$ACCENT" -v mode="$MODE" '
 function hex2rgb(h,   rgb) {
     h = substr(h, 2);
     rgb["r"] = strtonum("0x" substr(h, 1, 2)) / 255.0;
@@ -551,11 +573,16 @@ BEGIN {
     split(hex2rgb(hex), rgb, ",");
     split(rgb2hsl(rgb[1], rgb[2], rgb[3]), hsl, ",");
     h = hsl[1];
-    # Crisp wallpaper-tinted white (L=96%, subtle 7.5% tint matching wallpaper hue)
-    # Subtext0: 82% luminance
-    # Subtext1: 70% luminance
-    printf "%s %s %s", hsl2rgb(h, 0.075, 0.96), hsl2rgb(h, 0.075, 0.82), hsl2rgb(h, 0.075, 0.70);
-}' 2>/dev/null || echo "#F2F1F0 #D2CECC #B3AEA9")
+    if (mode == "light") {
+        # Crisp wallpaper-tinted dark typography for light backgrounds (WCAG AAA >= 7:1)
+        printf "%s %s %s", hsl2rgb(h, 0.05, 0.12), hsl2rgb(h, 0.05, 0.28), hsl2rgb(h, 0.05, 0.42);
+    } else {
+        # Crisp wallpaper-tinted white (L=96%, subtle 7.5% tint matching wallpaper hue)
+        # Subtext0: 82% luminance
+        # Subtext1: 70% luminance
+        printf "%s %s %s", hsl2rgb(h, 0.075, 0.96), hsl2rgb(h, 0.075, 0.82), hsl2rgb(h, 0.075, 0.70);
+    }
+}' 2>/dev/null || echo "$([ "$MODE" = "light" ] && echo "#18181A #40424A #60636E" || echo "#F2F1F0 #D2CECC #B3AEA9")")
 
 read -r TEXT_COLOR SUBTEXT0 SUBTEXT1 <<< "$DERIVED_COLORS"
 
@@ -575,6 +602,7 @@ if [ -f "$RAW_COLORS" ]; then
             selection_bg: (if $ac != "" then $ac else .primary end),
             active_border_1: (if $ac != "" then $ac else .primary end),
             active_border_2: $s0,
+            inactive_border: (if $il then "#D0D0D0" else "#010101" end),
             text: $tx,
             foreground: $tx,
             subtext0: $s0,
@@ -595,7 +623,14 @@ if [ -n "$ACCENT" ]; then
     SURF0=$(jq -r '.surface0 // "#16171f"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#16171f")
     SURF1=$(jq -r '.surface1 // "#2b2d3a"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#2b2d3a")
 
-    sed "s/{{color4}}/$ACCENT/g" "$SCRIPT_DIR/templates/gtk.css" > "$TARGET_CACHE/gtk.css"
+    sed -e "s/{{color4}}/$ACCENT/g" \
+        -e "s/{{color2}}/${SUBTEXT0:-#5E5E60}/g" \
+        -e "s/{{color3}}/${SUBTEXT1:-#747576}/g" \
+        -e "s/{{background}}/${BG}/g" \
+        -e "s/{{foreground}}/${FG}/g" \
+        -e "s/{{color0}}/${SURF0}/g" \
+        -e "s/{{color8}}/${SURF1}/g" \
+        "$SCRIPT_DIR/templates/gtk.css" > "$TARGET_CACHE/gtk.css"
 
     sed -e "s/{{color4}}/$ACCENT/g" \
         -e "s/{{color2}}/${SUBTEXT0:-#5E5E60}/g" \
@@ -615,7 +650,7 @@ if [ -n "$ACCENT" ]; then
         -e "s/{{color8}}/${SURF1}/g" \
         "$SCRIPT_DIR/templates/qt-style.qss" > "$TARGET_CACHE/qt-style.qss"
 
-    emit_kdeglobals "$BG" "$FG" "$SURF0" "$SURF1" "$ACCENT" "${SUBTEXT0:-#8B8C8E}" "$TARGET_CACHE/kdeglobals"
+    emit_kdeglobals "$BG" "$FG" "$SURF0" "$SURF1" "$ACCENT" "${SUBTEXT0:-#8B8C8E}" "$TARGET_CACHE/kdeglobals" "$MODE"
 
     RED=$(jq -r '.red // "#CC2222"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#CC2222")
     GREEN=$(jq -r '.green // "#595F60"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#595F60")
@@ -678,7 +713,13 @@ if command -v quickshell >/dev/null 2>&1; then
     timeout 5 quickshell ipc -p "$HOME/.config/hypr/scripts/quickshell/Shell.qml" call main reloadTheme >/dev/null 2>&1 || true
 fi
 if command -v gsettings >/dev/null 2>&1; then
-    gsettings set org.gnome.desktop.interface gtk-theme "Adwaita:dark" >/dev/null 2>&1 || true
+    if [ "$MODE" = "light" ]; then
+        gsettings set org.gnome.desktop.interface color-scheme "prefer-light" >/dev/null 2>&1 || true
+        gsettings set org.gnome.desktop.interface gtk-theme "Adwaita" >/dev/null 2>&1 || true
+    else
+        gsettings set org.gnome.desktop.interface color-scheme "prefer-dark" >/dev/null 2>&1 || true
+        gsettings set org.gnome.desktop.interface gtk-theme "Adwaita:dark" >/dev/null 2>&1 || true
+    fi
     if [ -n "${ACCENT:-}" ] && [ "${#ACCENT}" -ge 7 ]; then
         r=$((16#${ACCENT:1:2}))
         g=$((16#${ACCENT:3:2}))

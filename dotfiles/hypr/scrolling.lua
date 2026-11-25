@@ -239,60 +239,8 @@ local function is_scrolling_layout(ws_target)
 end
 
 -- 3. Space-Filling Scaling & Boundary Normalization
--- Ensures 1 column fills the usable monitor width, 2 columns strictly fill 100% in reciprocal tandem split,
--- and multiple columns default to half usable width (0.5), respecting manual user resizes.
-local function balance_two_windows(ws_target, active_addr)
-    if is_syncing then return end
-    local target_ws = ws_target or get_current_workspace()
-    if not target_ws or not is_scrolling_layout(target_ws) or not is_active_context_scrolling() then return end
-
-    local cols = get_columns_on_workspace(target_ws)
-    if #cols ~= 2 then return end
-
-    local left_margin = get_left_margin()
-    local usable_w = get_monitor_width() - left_margin - 12 - 10
-    local c1 = cols[1]
-    local c2 = cols[2]
-
-    local active = active_addr or (hl.get_active_window() and hl.get_active_window().address)
-
-    local is_c1 = false
-    if active then
-        for _, w in ipairs(c1.windows) do
-            if w.address == active then is_c1 = true; break end
-        end
-    else
-        is_c1 = true
-    end
-
-    local target_col = is_c1 and c1 or c2
-    local other_col = is_c1 and c2 or c1
-
-    -- Target fraction clamped to [0.20, 0.80]
-    local target_frac = math.max(0.20, math.min(0.80, target_col.width / usable_w))
-    local other_frac = 1.0 - target_frac
-
-    is_syncing = true
-    pcall(function()
-        hl.dispatch(hl.dsp.layout(string.format("colresize %0.02f", target_frac)))
-        hl.dispatch(hl.dsp.focus({ window = "address:" .. other_col.windows[1].address }))
-        hl.dispatch(hl.dsp.layout(string.format("colresize %0.02f", other_frac)))
-        if active then
-            hl.dispatch(hl.dsp.focus({ window = "address:" .. active }))
-        else
-            hl.dispatch(hl.dsp.focus({ window = "address:" .. target_col.windows[1].address }))
-        end
-
-        -- Ensure ribbon origin is pinned to left_margin so both windows fill the screen completely
-        local updated_cols = get_columns_on_workspace(target_ws)
-        if #updated_cols > 0 and math.abs(updated_cols[1].x - left_margin) > 3 then
-            local delta = left_margin - updated_cols[1].x
-            hl.dispatch(hl.dsp.layout(string.format("move %+d", delta)))
-        end
-    end)
-    is_syncing = false
-end
-
+-- Ensures 1 column fills the usable monitor width, and multiple columns default to half usable width (0.5),
+-- strictly respecting manual user resizes (via mouse drag or tandem resize shortcuts).
 local function sync_workspace_layout(ws_target, exclude_addr)
     if is_syncing then return end
     if not is_active_context_scrolling() then return end
@@ -327,21 +275,23 @@ local function sync_workspace_layout(ws_target, exclude_addr)
                 hl.dispatch(hl.dsp.layout(string.format("move %+d", delta)))
             end
         elseif count == 2 then
-            local c1 = cols[1]
-            local c2 = cols[2]
-            local total_w = c1.width + c2.width + 10
-
-            -- If one column is still at full screen (> 85%) from when it was single:
-            if c1.width > usable_w * 0.85 or c2.width > usable_w * 0.85 then
-                hl.dispatch(hl.dsp.layout("colresize all 0.5"))
-            elseif math.abs(total_w - usable_w) > 25 then
-                -- Two windows must strictly fill 100% of usable width without gaps or voids
-                balance_two_windows(target_ws, prev_active)
+            -- 2 columns: equal 50/50 split unless an active user tandem split is in place
+            if not user_resized_workspace[target_ws] then
+                local needs_resize = false
+                for _, c in ipairs(cols) do
+                    if c.width > usable_w * 0.58 or c.width < usable_w * 0.42 then
+                        needs_resize = true
+                        break
+                    end
+                end
+                if needs_resize then
+                    hl.dispatch(hl.dsp.layout("colresize all 0.5"))
+                end
             end
 
             -- Ensure ribbon starts flush with left_margin without resizing or focus bouncing
             local updated_cols = get_columns_on_workspace(target_ws)
-            if #updated_cols > 0 and math.abs(updated_cols[1].x - left_margin) > 3 then
+            if #updated_cols > 0 and math.abs(updated_cols[1].x - left_margin) > 5 then
                 local delta = left_margin - updated_cols[1].x
                 hl.dispatch(hl.dsp.layout(string.format("move %+d", delta)))
             end
@@ -430,9 +380,9 @@ local function smart_resize(dx, dy)
             hl.dispatch(hl.dsp.layout(string.format("colresize %0.02f", new_other_frac)))
             hl.dispatch(hl.dsp.focus({ window = "address:" .. target.windows[1].address }))
 
-            local updated_cols = get_columns_on_workspace(ws_target)
-            if #updated_cols > 0 and math.abs(updated_cols[1].x - left_margin) > 5 then
-                local delta = left_margin - updated_cols[1].x
+            local updated = get_columns_on_workspace(ws_target)
+            if #updated > 0 and math.abs(updated[1].x - left_margin) > 3 then
+                local delta = left_margin - updated[1].x
                 hl.dispatch(hl.dsp.layout(string.format("move %+d", delta)))
             end
         end)
@@ -515,29 +465,70 @@ hl.bind(mainMod .. " + SHIFT + Down", function() smart_resize(0, 30) end, { repe
 hl.bind(mainMod .. " + SHIFT + mouse_down", function() smart_resize(-30, 0) end, { description = "shrink window with mouse wheel" })
 hl.bind(mainMod .. " + SHIFT + mouse_up", function() smart_resize(30, 0) end, { description = "expand window with mouse wheel" })
 
--- Mouse drag window resize & move release normalization
-local function handle_mouse_resize_release()
-    local ws_target = get_current_workspace()
-    if not ws_target or not is_scrolling_layout(ws_target) or not is_active_context_scrolling() then
-        return
+-- Helper: in a 2-window workspace, ensure the two windows always partition 100% of usable width (f1 + f2 = 1.0)
+-- so they span the entire display from left_margin to right margin without leaving empty void borders or centering.
+local function balance_two_window_split(ws_target)
+    local target_ws = ws_target or get_current_workspace()
+    if not target_ws or not is_scrolling_layout(target_ws) or is_any_window_fullscreen(target_ws) then return end
+
+    local cols = get_columns_on_workspace(target_ws)
+    if #cols ~= 2 then return end
+
+    local active_win = hl.get_active_window()
+    if not active_win then return end
+
+    local left_margin = get_left_margin()
+    local usable_w = get_monitor_width() - left_margin - 12 - 10
+    if usable_w <= 200 then return end
+
+    local c1 = cols[1]
+    local c2 = cols[2]
+
+    local is_c1 = false
+    for _, w in ipairs(c1.windows) do
+        if active_win.address == w.address then is_c1 = true; break end
     end
 
-    local cols = get_columns_on_workspace(ws_target)
-    if #cols == 2 then
-        local active_win = hl.get_active_window()
-        balance_two_columns(ws_target, active_win)
-    else
-        local win = hl.get_active_window()
-        if win and win.address then user_resized_cols[win.address] = true end
-        sync_workspace_layout(ws_target)
-    end
+    local target = is_c1 and c1 or c2
+    local other = is_c1 and c2 or c1
+
+    local target_frac = math.max(0.2, math.min(0.8, target.width / usable_w))
+    local other_frac = 1.0 - target_frac
+
+    user_resized_workspace[target_ws] = true
+    for _, w in ipairs(target.windows) do user_resized_cols[w.address] = true end
+    for _, w in ipairs(other.windows) do user_resized_cols[w.address] = true end
+
+    pcall(function()
+        hl.dispatch(hl.dsp.layout(string.format("colresize %0.02f", target_frac)))
+        hl.dispatch(hl.dsp.focus({ window = "address:" .. other.windows[1].address }))
+        hl.dispatch(hl.dsp.layout(string.format("colresize %0.02f", other_frac)))
+        hl.dispatch(hl.dsp.focus({ window = "address:" .. target.windows[1].address }))
+
+        local updated = get_columns_on_workspace(target_ws)
+        if #updated > 0 and math.abs(updated[1].x - left_margin) > 3 then
+            local delta = left_margin - updated[1].x
+            hl.dispatch(hl.dsp.layout(string.format("move %+d", delta)))
+        end
+    end)
 end
 
+-- Mouse drag window resize & move release normalization
 hl.bind(mainMod .. " + X", hl.dsp.window.resize(), { mouse = true, description = "hold to resize window" })
-hl.bind(mainMod .. " + X", handle_mouse_resize_release, { release = true, description = "normalize layout on resize release" })
+hl.bind(mainMod .. " + X", function()
+    local ws_target = get_current_workspace()
+    balance_two_window_split(ws_target)
+    sync_workspace_layout()
+end, { release = true, description = "normalize layout on resize release" })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "resize window with mouse" })
-hl.bind(mainMod .. " + mouse:273", handle_mouse_resize_release, { release = true, description = "normalize layout on resize release" })
-hl.bind(mainMod .. " + mouse:272", handle_mouse_resize_release, { release = true, description = "normalize layout on mouse move release" })
+hl.bind(mainMod .. " + mouse:273", function()
+    local ws_target = get_current_workspace()
+    balance_two_window_split(ws_target)
+    sync_workspace_layout()
+end, { release = true, description = "normalize layout on resize release" })
+hl.bind(mainMod .. " + mouse:272", function()
+    sync_workspace_layout()
+end, { release = true, description = "normalize layout on mouse move release" })
 
 -- Mouse wheel ribbon scrolling
 hl.bind(mainMod .. " + ALT + mouse_down", scroll_ribbon_right, { description = "scroll ribbon right with mouse wheel" })
@@ -574,29 +565,18 @@ hl.on("window.active", function(w)
         local left_margin = get_left_margin()
         local usable_w = get_monitor_width() - left_margin - 12 - 10
 
-        -- If 2 columns exist:
-        if #cols == 2 then
-            local c1 = cols[1]
-            local c2 = cols[2]
-            local total_w = c1.width + c2.width + 10
-            if not user_resized_workspace[ws_target] then
-                local needs_resize = false
-                for _, c in ipairs(cols) do
-                    if c.width > usable_w * 0.58 or c.width < usable_w * 0.42 then
-                        needs_resize = true
-                        break
-                    end
+        -- If 2 columns exist and not in manual split, and any column is overexpanded (> 58%), condense
+        if #cols == 2 and not user_resized_workspace[ws_target] then
+            local needs_resize = false
+            for _, c in ipairs(cols) do
+                if c.width > usable_w * 0.58 or c.width < usable_w * 0.42 then
+                    needs_resize = true
+                    break
                 end
-                if needs_resize then
-                    sync_workspace_layout(ws_target)
-                    return
-                end
-            else
-                -- Manual split: if total width doesn't fill the screen (void on sides), balance them
-                if math.abs(total_w - usable_w) > 30 then
-                    balance_two_columns(ws_target, w)
-                    return
-                end
+            end
+            if needs_resize then
+                sync_workspace_layout(ws_target)
+                return
             end
         elseif #cols >= 3 then
             local any_overexpanded = false

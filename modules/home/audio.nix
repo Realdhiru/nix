@@ -103,6 +103,7 @@ in
             update-props = {
               priority.session = 2150
               priority.driver = 2150
+              "session.suspend-timeout-seconds" = ${toString suspendTimeout}
             }
           }
         }
@@ -116,6 +117,7 @@ in
             update-props = {
               priority.session = 2150
               priority.driver = 2150
+              "session.suspend-timeout-seconds" = ${toString suspendTimeout}
             }
           }
         }
@@ -214,12 +216,12 @@ in
                 plugin = "${pkgs.ladspa-spectral-karaoke}/lib/ladspa/spectral_karaoke.so"
                 label = spectral_karaoke
                 control = {
-                  "Depth"                = 0.99
+                  "Depth"                = 0.90
                   "Low Cutoff (Hz)"      = 100.0
                   "Air Depth"            = 0.05
                   "Transient Protection" = 0.0
                   "Release (ms)"         = 40.0
-                  "Reverb Duck (dB)"     = 0.0
+                  "Reverb Duck (dB)"     = 1.0
                 }
               }
 

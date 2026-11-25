@@ -42,20 +42,20 @@ set_mix() {
 }
 
 # USER PREFERENCES:
-# - Lead singer, speech, and mono crowd noise are eliminated via dead-center phase cut (Depth 0.99, Low Cutoff 100 Hz).
-# - Stereo backing harmonies (panned left/right) and instruments (guitars, synths, flutes) are preserved 100%.
-# - Zero reverb ducking (0.0 dB) and zero transient protection (0.0) to eliminate all artificial digital compression and pumping.
-# - Acoustic venue warmth and hidden backing textures are elevated via the live stage EQ curve.
+# - Lead singer and mono speech suppressed via sharpened center phase cut (Depth 0.90, psi^8, Low Cutoff 100 Hz).
+# - Guitars, synths, and panned instruments remain full and unattenuated without antiphase hollow void.
+# - Coherence-gated localized reverb ducking (1.0 dB) cleans diffuse vocal tails while keeping stereo instruments 100% immune.
+# - Neutral mid presence (0 dB @ 500-1000 Hz) preserves acoustic instrument warmth and body.
 apply_preset_params() {
   local nid
   nid=$(get_eq_node_id)
   timeout 2 pw-cli s "$nid" Props "{ params = [ \
-    \"spectral_karaoke:Depth\" 0.99 \
+    \"spectral_karaoke:Depth\" 0.90 \
     \"spectral_karaoke:Low Cutoff (Hz)\" 100.0 \
     \"spectral_karaoke:Air Depth\" 0.05 \
     \"spectral_karaoke:Transient Protection\" 0.0 \
     \"spectral_karaoke:Release (ms)\" 40.0 \
-    \"spectral_karaoke:Reverb Duck (dB)\" 0.0 \
+    \"spectral_karaoke:Reverb Duck (dB)\" 1.0 \
   ] }" >/dev/null 2>&1 || true
 }
 
@@ -65,21 +65,21 @@ update_eq_preset() {
   if [ -f "$EQ_STATE" ]; then
     local tmp="${EQ_STATE}.tmp.$$"
     if [ "$p" = "Karaoke" ]; then
-      jq -c '.b1=3 | .b2=3 | .b3=2 | .b4=1 | .b5=-1 | .b6=-2 | .b7=0 | .b8=2 | .b9=3 | .b10=3 | .preset="Karaoke" | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
+      jq -c '.b1=2 | .b2=2 | .b3=2 | .b4=1 | .b5=0 | .b6=0 | .b7=1 | .b8=2 | .b9=2 | .b10=2 | .preset="Karaoke" | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
       local nid
       nid=$(get_eq_node_id 2>/dev/null || true)
       if [ -n "$nid" ]; then
         pw-cli s "$nid" Props "{ params = [ \
-          \"eq_band_1_l:Gain\" 3 \"eq_band_1_r:Gain\" 3 \
-          \"eq_band_2_l:Gain\" 3 \"eq_band_2_r:Gain\" 3 \
+          \"eq_band_1_l:Gain\" 2 \"eq_band_1_r:Gain\" 2 \
+          \"eq_band_2_l:Gain\" 2 \"eq_band_2_r:Gain\" 2 \
           \"eq_band_3_l:Gain\" 2 \"eq_band_3_r:Gain\" 2 \
           \"eq_band_4_l:Gain\" 1 \"eq_band_4_r:Gain\" 1 \
-          \"eq_band_5_l:Gain\" -1 \"eq_band_5_r:Gain\" -1 \
-          \"eq_band_6_l:Gain\" -2 \"eq_band_6_r:Gain\" -2 \
-          \"eq_band_7_l:Gain\" 0 \"eq_band_7_r:Gain\" 0 \
+          \"eq_band_5_l:Gain\" 0 \"eq_band_5_r:Gain\" 0 \
+          \"eq_band_6_l:Gain\" 0 \"eq_band_6_r:Gain\" 0 \
+          \"eq_band_7_l:Gain\" 1 \"eq_band_7_r:Gain\" 1 \
           \"eq_band_8_l:Gain\" 2 \"eq_band_8_r:Gain\" 2 \
-          \"eq_band_9_l:Gain\" 3 \"eq_band_9_r:Gain\" 3 \
-          \"eq_band_10_l:Gain\" 3 \"eq_band_10_r:Gain\" 3 \
+          \"eq_band_9_l:Gain\" 2 \"eq_band_9_r:Gain\" 2 \
+          \"eq_band_10_l:Gain\" 2 \"eq_band_10_r:Gain\" 2 \
         ] }" >/dev/null 2>&1 || true
       fi
     elif [ "$p" = "Off" ]; then

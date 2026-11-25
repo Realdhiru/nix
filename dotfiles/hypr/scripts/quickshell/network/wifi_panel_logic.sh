@@ -42,7 +42,8 @@ if [ "${1:-}" = "--rescan" ]; then
     RESCAN_MODE="yes"
 fi
 
-CURRENT_RAW=$(LC_ALL=C nmcli -t -f active,mode,ssid,signal,security device wifi list --rescan "$RESCAN_MODE" 2>/dev/null | awk -F: -v hs="$HOTSPOT_SSID" '$1=="yes" && $2=="Infra" && (hs == "" || $3 != hs){print $3":"$4":"$5; exit}')
+NETWORKS_RAW=$(LC_ALL=C nmcli -t -f active,mode,ssid,signal,security device wifi list --rescan "$RESCAN_MODE" 2>/dev/null)
+CURRENT_RAW=$(echo "$NETWORKS_RAW" | awk -F: -v hs="$HOTSPOT_SSID" '$1=="yes" && $2=="Infra" && (hs == "" || $3 != hs){print $3":"$4":"$5; exit}')
 
 if [[ -n "$CURRENT_RAW" ]]; then
     IFS=':' read -r ssid signal security <<< "$CURRENT_RAW"
@@ -70,7 +71,6 @@ else
 fi
 
 SAVED_WIFI=$(nmcli -t -f NAME,TYPE connection show 2>/dev/null | awk -F: '$2=="802-11-wireless"{print $1}')
-NETWORKS_RAW=$(LC_ALL=C nmcli -t -f active,mode,ssid,signal,security device wifi list --rescan "$RESCAN_MODE" 2>/dev/null)
 
 # AWK processes both active scanned networks and previously saved connections
 # Excludes both connected SSID and the active hotspot SSID
@@ -112,5 +112,7 @@ else
     NETWORKS_JSON="[$NETWORKS_JSON]"
 fi
 
-# Final JSON output
-echo "{\"present\":true,\"power\":\"on\",\"connected\":$CONNECTED_JSON,\"networks\":$NETWORKS_JSON}"
+# Final JSON output & cache write
+FINAL_OUTPUT="{\"present\":true,\"power\":\"on\",\"connected\":$CONNECTED_JSON,\"networks\":$NETWORKS_JSON}"
+echo "$FINAL_OUTPUT" > "$CACHE_DIR/last_wifi.json.tmp" && mv -f "$CACHE_DIR/last_wifi.json.tmp" "$CACHE_DIR/last_wifi.json"
+echo "$FINAL_OUTPUT"

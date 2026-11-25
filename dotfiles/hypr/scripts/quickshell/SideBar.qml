@@ -32,15 +32,22 @@ Variants {
             required property var modelData
             screen: modelData
 
+            Timer {
+                id: sidebarReloadTimer
+                interval: 100
+                repeat: false
+                onTriggered: Quickshell.reload(true)
+            }
+
             IpcHandler {
                 target: "sidebar"
                 function forceReload() {
                     Config.prepareForReload();
-                    Qt.callLater(() => { Quickshell.reload(true); });
+                    sidebarReloadTimer.restart();
                 }
                 function queueReload() {
                     Config.prepareForReload();
-                    Qt.callLater(() => { Quickshell.reload(true); });
+                    sidebarReloadTimer.restart();
                 }
                 function refreshMusic() {
                     MusicState.refreshMusic();
@@ -82,7 +89,7 @@ Variants {
             margins { top: barWindow.barMargin; bottom: barWindow.barMargin; left: barWindow.barMargin; right: 0 }
             // Reserve the bar itself while leaving its visual edge margin
             // available to the normal Hyprland outer gap.
-            exclusiveZone: barThickness
+            exclusiveZone: barWindow.isUnmappingForReload ? 0 : barThickness
             color: "transparent"
             WlrLayershell.namespace: "quickshell"
             WlrLayershell.layer: WlrLayer.Top
@@ -93,6 +100,7 @@ Variants {
 
             function ensureBright(col) {
                 if (!col) return mocha.subtext0;
+                if (mocha.isLightMode) return col;
                 let lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
                 if (lum < 0.50) {
                     let f = 0.50 / Math.max(0.08, lum);

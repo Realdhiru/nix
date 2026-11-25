@@ -252,30 +252,35 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
             fft(l_real, l_imag, N, 0);
             fft(r_real, r_imag, N, 0);
 
-            // Transient detection via broadband spectral flux on center mid channel
-            float flux = 0.0f;
-            for (int k = 0; k < NUM_BINS; k++) {
-                float mr = 0.5f * (l_real[k] + r_real[k]);
-                float mi = 0.5f * (l_imag[k] + r_imag[k]);
-                float mag = sqrtf(mr * mr + mi * mi);
-                float diff = mag - plugin->prev_mag_m[k];
-                if (diff > 0.0f) flux += diff;
-                plugin->prev_mag_m[k] = mag;
+            // Transient protection (only compute if enabled to eliminate CPU overhead)
+            float trans_scale = 1.0f;
+            if (plugin->trans_prot_cur >= 0.01f) {
+                float flux = 0.0f;
+                for (int k = 0; k < NUM_BINS; k++) {
+                    float mr = 0.5f * (l_real[k] + r_real[k]);
+                    float mi = 0.5f * (l_imag[k] + r_imag[k]);
+                    float mag = sqrtf(mr * mr + mi * mi);
+                    float diff = mag - plugin->prev_mag_m[k];
+                    if (diff > 0.0f) flux += diff;
+                    plugin->prev_mag_m[k] = mag;
+                }
+
+                float flux_thresh = plugin->flux_env * 2.5f + 0.1f;
+                plugin->flux_env += 0.1f * (flux - plugin->flux_env);
+                if (flux > flux_thresh && flux > 0.5f) {
+                    plugin->transient_counter = (int)(0.040f * fs / (float)H);
+                } else if (plugin->transient_counter > 0) {
+                    plugin->transient_counter--;
+                }
+                trans_scale = (plugin->transient_counter > 0) ? (1.0f - plugin->trans_prot_cur) : 1.0f;
             }
 
-            float flux_thresh = plugin->flux_env * 2.5f + 0.1f;
-            plugin->flux_env += 0.1f * (flux - plugin->flux_env);
-            if (flux > flux_thresh && flux > 0.5f) {
-                plugin->transient_counter = (int)(0.040f * fs / (float)H);
-            } else if (plugin->transient_counter > 0) {
-                plugin->transient_counter--;
-            }
-            float trans_scale = (plugin->transient_counter > 0) ? (1.0f - plugin->trans_prot_cur) : 1.0f;
-
-            float m_corr[NUM_BINS];
+            // Pass 1: Raw center correlation and Mid/Side power estimation
+            float m_raw[NUM_BINS];
+            float mid_pwr[NUM_BINS];
+            float side_pwr[NUM_BINS];
 
             for (int k = 0; k < NUM_BINS; k++) {
-                float freq = (float)k * df;
                 float lr_dot = l_real[k] * r_real[k] + l_imag[k] * r_imag[k];
                 float l_pwr = l_real[k] * l_real[k] + l_imag[k] * l_imag[k];
                 float r_pwr = r_real[k] * r_real[k] + r_imag[k] * r_imag[k];
@@ -285,23 +290,57 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
                 if (psi < 0.0f) psi = 0.0f;
                 if (psi > 1.0f) psi = 1.0f;
 
-                float m = powf(psi, 4.0f);
-                m_corr[k] = m;
+                // Sharpened center-cut cone (psi^8):
+                // Narrow spatial focus targets dead-center lead vocals while sparing
+                // slightly panned instruments, stereo synths, and chorus-widened guitars.
+                m_raw[k] = powf(psi, 8.0f);
 
+                float mr = 0.5f * (l_real[k] + r_real[k]);
+                float mi = 0.5f * (l_imag[k] + r_imag[k]);
+                float sr = 0.5f * (l_real[k] - r_real[k]);
+                float si = 0.5f * (l_imag[k] - r_imag[k]);
+                mid_pwr[k] = mr * mr + mi * mi;
+                side_pwr[k] = sr * sr + si * si;
+            }
+
+            // Pass 2: 3-Tap Cross-Bin Spectral Smoothing
+            // Eradicates isolated bin fluctuations, preventing watery/metallic "musical noise"
+            float m_corr[NUM_BINS];
+            m_corr[0] = 0.75f * m_raw[0] + 0.25f * m_raw[1];
+            for (int k = 1; k < NUM_BINS - 1; k++) {
+                m_corr[k] = 0.25f * m_raw[k - 1] + 0.50f * m_raw[k] + 0.25f * m_raw[k + 1];
+            }
+            m_corr[NUM_BINS - 1] = 0.75f * m_raw[NUM_BINS - 1] + 0.25f * m_raw[NUM_BINS - 2];
+
+            // Pass 3: Formant-contoured suppression and localized side ducking
+            for (int k = 0; k < NUM_BINS; k++) {
+                float freq = (float)k * df;
+
+                // Formant-aware shape envelope:
+                // - Deep bass (< f_lo * 0.8): 0% attenuation (100% immunity for bass/kick sub)
+                // - Snare body / punch (f_lo * 1.2 to 240 Hz): gentle rise to preserve drum punch
+                // - Vocal core (240 Hz to 4500 Hz): 100% full suppression depth
+                // - High air / sparkle (> 4500 Hz): smoothly tapers down to air_depth
                 float shape = 1.0f;
-                if (freq < plugin->f_lo_cur * 0.8f) {
+                float lo_bound = plugin->f_lo_cur * 0.8f;
+                float lo_mid   = plugin->f_lo_cur * 1.2f;
+
+                if (freq < lo_bound) {
                     shape = 0.0f;
-                } else if (freq < plugin->f_lo_cur * 1.2f) {
-                    float t = (freq - plugin->f_lo_cur * 0.8f) / (plugin->f_lo_cur * 0.4f);
-                    shape = 0.5f * (1.0f - cosf(PI * t));
-                } else if (freq > 5000.0f && freq < 10000.0f) {
-                    float t = (freq - 5000.0f) / 5000.0f;
+                } else if (freq < lo_mid) {
+                    float t = (freq - lo_bound) / (lo_mid - lo_bound + 1e-6f);
+                    shape = 0.5f * (1.0f - cosf(PI * t)) * 0.65f;
+                } else if (freq < 240.0f) {
+                    float t = (freq - lo_mid) / (240.0f - lo_mid + 1e-6f);
+                    shape = 0.65f + 0.35f * 0.5f * (1.0f - cosf(PI * t));
+                } else if (freq > 4500.0f && freq < 9000.0f) {
+                    float t = (freq - 4500.0f) / 4500.0f;
                     shape = 1.0f - (1.0f - plugin->air_depth_cur) * t;
-                } else if (freq >= 10000.0f) {
+                } else if (freq >= 9000.0f) {
                     shape = plugin->air_depth_cur;
                 }
 
-                float target_g = plugin->depth_cur * shape * m * trans_scale;
+                float target_g = plugin->depth_cur * shape * m_corr[k] * trans_scale;
                 if (target_g > plugin->g_smooth[k]) {
                     plugin->g_smooth[k] += alpha_att * (target_g - plugin->g_smooth[k]);
                 } else {
@@ -316,15 +355,22 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
                 float sr = 0.5f * (l_real[k] - r_real[k]);
                 float si = 0.5f * (l_imag[k] - r_imag[k]);
 
-                // Attenuate center
+                // Attenuate center Mid channel
                 mr *= (1.0f - g);
                 mi *= (1.0f - g);
 
-                // Side ducking in 500 - 4000 Hz, proportional to center vocal presence
-                if (freq >= 500.0f && freq <= 4000.0f) {
-                    float duck_lin = (1.0f - powf(10.0f, -plugin->duck_db_cur / 20.0f)) * m_corr[k];
-                    sr *= (1.0f - duck_lin);
-                    si *= (1.0f - duck_lin);
+                // Localized per-bin diffuse bleed (reverb) attenuation in 400 - 4500 Hz.
+                // Duck Side ONLY when Mid power significantly dominates Side power (center vocal).
+                // Wide stereo instruments (Side >= Mid) are 100% immune, eliminating side-suck.
+                if (plugin->duck_db_cur > 0.01f && freq >= 400.0f && freq <= 4500.0f) {
+                    float coherence = mid_pwr[k] / (mid_pwr[k] + side_pwr[k] + 1e-9f);
+                    if (coherence > 0.5f) {
+                        float side_weight = (coherence - 0.5f) * 2.0f;
+                        float max_duck = 1.0f - powf(10.0f, -plugin->duck_db_cur / 20.0f);
+                        float duck_lin = max_duck * m_corr[k] * side_weight;
+                        sr *= (1.0f - duck_lin);
+                        si *= (1.0f - duck_lin);
+                    }
                 }
 
                 l_real[k] = mr + sr;

@@ -101,11 +101,9 @@ if [[ "$ACTION" == "start" || "$ACTION" == "reload" || ( "$ACTION" == "toggle" &
     flock -w 10 9 || { echo "qs_manager.sh: shell-operation lock timed out" >&2; exit 1; }
 
     if [[ "$ACTION" == "reload" ]]; then
-        if shell_is_running && qs_ipc -p "$SHELL_QML_PATH" call main forceReload >/dev/null 2>&1; then
-            exit 0
-        fi
         stop_shell
         start_shell
+        exit 0
     elif [[ "$ACTION" == "start" ]]; then
         if ! shell_is_running; then start_shell; fi
     elif shell_is_running; then
@@ -270,7 +268,7 @@ if [[ "$ACTION" == "open" || "$ACTION" == "toggle" ]]; then
 
     if [[ "$TARGET" == "network" ]]; then
         handle_network_prep
-        [[ -n "$SUBTARGET" ]] && { echo "$SUBTARGET" > "$NETWORK_MODE_FILE"; bash "$SCRIPTS_DIR/state_ctl.sh" set ui.networkMode "$SUBTARGET" 2>/dev/null || true; }
+        [[ -n "$SUBTARGET" ]] && echo "$SUBTARGET" > "$NETWORK_MODE_FILE"
         qs_ipc -p "$SHELL_QML_PATH" call main handleCommand "$ACTION" "$TARGET" "$SUBTARGET" >/dev/null 2>&1
         exit 0
     fi

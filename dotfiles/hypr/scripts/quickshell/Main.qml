@@ -26,6 +26,13 @@ PanelWindow {
         onActivated: switchWidget("hidden", "")
     }
 
+    Timer {
+        id: reloadDelayTimer
+        interval: 100
+        repeat: false
+        onTriggered: Quickshell.reload(true)
+    }
+
     IpcHandler {
         id: mainIpcHandler
         target: "main"
@@ -37,9 +44,7 @@ PanelWindow {
 
         function forceReload(): void {
             Config.prepareForReload();
-            Qt.callLater(() => {
-                Quickshell.reload(true);
-            });
+            reloadDelayTimer.restart();
         }
 
         function handleCommand(cmd: string, targetWidget: string, arg: string): void {
@@ -557,11 +562,15 @@ PanelWindow {
                 masterWindow._pendingArg = arg;
 
                 if (!widgetCache[newWidget] && t && t.comp) {
-                    let obj = t.comp.createObject(widgetStack, {
+                    let initProps = {
                         "visible": false,
                         "layoutWidth": t.w,
                         "layoutHeight": t.h
-                    });
+                    };
+                    if (newWidget === "network") {
+                        initProps["activeMode"] = (arg === "wifi" || arg === "eth" || arg === "bt") ? arg : "wifi";
+                    }
+                    let obj = t.comp.createObject(widgetStack, initProps);
                     if (obj) {
                         if (obj.notifModel !== undefined) obj.notifModel = masterWindow.notifModel;
                         if (obj.liveNotifs !== undefined) obj.liveNotifs = masterWindow.liveNotifs;
@@ -636,6 +645,7 @@ PanelWindow {
             if (targetObj.layoutHeight !== undefined) targetObj.layoutHeight = t.h;
             if (newWidget === "wallpaper" && targetObj.widgetArg !== undefined) targetObj.widgetArg = arg;
             if (arg !== "" && targetObj.activeMode !== undefined) targetObj.activeMode = arg;
+            else if (newWidget === "network" && targetObj.activeMode !== undefined) targetObj.activeMode = "wifi";
 
             targetObj.visible = true;
             if (immediate) {
@@ -643,7 +653,7 @@ PanelWindow {
             } else {
                 widgetStack.replace(targetObj, {});
             }
-            if (targetObj.showWidget) targetObj.showWidget();
+            if (targetObj.showWidget) targetObj.showWidget(arg);
             targetObj.forceActiveFocus();
         } else {
             if (immediate) {

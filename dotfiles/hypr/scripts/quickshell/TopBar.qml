@@ -28,15 +28,22 @@ Variants {
                 }
             }
 
+            Timer {
+                id: topbarReloadTimer
+                interval: 100
+                repeat: false
+                onTriggered: Quickshell.reload(true)
+            }
+
             IpcHandler {
                 target: "topbar"
                 function forceReload() {
                     Config.prepareForReload();
-                    Qt.callLater(() => { Quickshell.reload(true); });
+                    topbarReloadTimer.restart();
                 }
                 function queueReload() {
                     Config.prepareForReload();
-                    Qt.callLater(() => { Quickshell.reload(true); });
+                    topbarReloadTimer.restart();
                 }
                 function toggleUpdate() {
                     barWindow.forceUpdateShow = !barWindow.forceUpdateShow
@@ -84,7 +91,7 @@ Variants {
             margins { top: barWindow.barMargin; bottom: 0; left: barWindow.barMargin; right: barWindow.barMargin }
             // Reserve the bar itself while leaving its visual edge margin
             // available to the normal Hyprland outer gap.
-            exclusiveZone: barHeight
+            exclusiveZone: barWindow.isUnmappingForReload ? 0 : barHeight
             color: "transparent"
 
             Theme {
@@ -92,6 +99,7 @@ Variants {
             }
             function ensureBright(col) {
                 if (!col) return mocha.subtext0;
+                if (mocha.isLightMode) return col;
                 let lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
                 if (lum < 0.50) {
                     let f = 0.50 / Math.max(0.08, lum);

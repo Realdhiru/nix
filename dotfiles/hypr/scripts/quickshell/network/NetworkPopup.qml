@@ -25,7 +25,14 @@ FocusScope {
 
     property bool isPopupActive: Config.isPopupOpen && Config.activeWidget === "network"
 
-    function showWidget() {
+    function showWidget(targetMode) {
+        powerToggleContainer.allowPwrAnim = false;
+        activeTabHighlight.allowTabAnim = false;
+        if (targetMode === "wifi" || targetMode === "eth" || targetMode === "bt") {
+            window.activeMode = targetMode;
+        } else {
+            window.activeMode = "wifi";
+        }
         if (window.currentConn) {
             window.showInfoView = true;
             window.updateInfoNodes();
@@ -75,6 +82,7 @@ FocusScope {
                 let idx = modes.indexOf(window.activeMode);
                 let nextMode = modes[(idx + 1) % modes.length];
                 if (window.activeMode !== nextMode) {
+                    activeTabHighlight.allowTabAnim = true;
                     window.powerAnimAllowed = false;
                     powerAnimBlocker.restart();
                     window.activeMode = nextMode;
@@ -112,6 +120,30 @@ FocusScope {
     }
 
     readonly property string cacheDir: Caching.getCacheDir("network")
+
+    FileView {
+        id: wifiCacheFile
+        path: window.cacheDir + "/last_wifi.json"
+        watchChanges: false
+        onTextChanged: {
+            let txt = (text || "").trim();
+            if (txt && window.wifiFirstLoad) {
+                processWifiJson(txt, true);
+            }
+        }
+    }
+
+    FileView {
+        id: btCacheFile
+        path: window.cacheDir + "/last_bt.json"
+        watchChanges: false
+        onTextChanged: {
+            let txt = (text || "").trim();
+            if (txt && window.btFirstLoad) {
+                processBtJson(txt, true);
+            }
+        }
+    }
 
     property bool ethPresent: false
     property bool wifiPresent: true
@@ -157,47 +189,18 @@ FocusScope {
         isValidatingMode = false;
     }
 
-    property bool ignoreNextModeFileUpdate: false
-
-    FileView {
-        id: stateFileView
-        path: Caching.stateJsonFile
-        watchChanges: true
-        onTextChanged: window.syncModeFromState()
-    }
-
-    function syncModeFromState() {
-        let txt = (stateFileView.text() || "").trim();
-        if (!txt) return;
-        try {
-            let state = JSON.parse(txt);
-            let mode = state.ui && state.ui.networkMode ? state.ui.networkMode : "";
-            if ((mode === "wifi" || mode === "bt" || mode === "eth") && window.activeMode !== mode) {
-                if ((mode === "eth" && window.ethPresent) ||
-                    (mode === "wifi" && window.wifiPresent) ||
-                    (mode === "bt" && window.btPresent)) {
-                    window.powerAnimAllowed = false;
-                    powerAnimBlocker.restart();
-                    window.ignoreNextModeFileUpdate = true;
-                    window.activeMode = mode;
-                }
-            }
-        } catch(e) {}
-    }
-
     Component.onCompleted: {
-        console.log("=== NETWORK POPUP COLOR TOKEN DEBUG ===");
-        console.log("window.primary:", window.primary);
-        console.log("window.sharedAccent:", window.sharedAccent);
-        console.log("window.btAccent:", window.btAccent);
-        console.log("window.activeColor:", window.activeColor);
-        console.log("window.activeGradientSecondary:", window.activeGradientSecondary);
-        console.log("NETWORKPOPUP_TOKEN_CHECK: window.crust=" + window.crust + " window.text=" + window.text);
-        console.log("========================================");
-
         window.powerAnimAllowed = false;
         powerAnimBlocker.restart();
-        window.syncModeFromState();
+
+        let cachedWifi = (wifiCacheFile.text() || "").trim();
+        if (cachedWifi) {
+            processWifiJson(cachedWifi, true);
+        }
+        let cachedBt = (btCacheFile.text() || "").trim();
+        if (cachedBt) {
+            processBtJson(cachedBt, true);
+        }
 
         introState = 1.0;
         if (window.activeMode === "wifi") {
@@ -207,14 +210,8 @@ FocusScope {
     }
 
     function playSfx(filename) {
-        if (filename === "switch.wav") return;
-        try {
-            let rawUrl = Qt.resolvedUrl("sounds/" + filename).toString();
-            let cleanPath = rawUrl;
-            if (cleanPath.indexOf("file://") === 0) cleanPath = cleanPath.substring(7);
-            let cmd = "pw-play '" + cleanPath + "' 2>/dev/null || paplay '" + cleanPath + "' 2>/dev/null";
-            Quickshell.execDetached(["sh", "-c", cmd]);
-        } catch(e) {}
+        // All sound effects disabled per user request
+        return;
     }
 
     Theme { id: _theme }
@@ -423,11 +420,6 @@ FocusScope {
     }
 
     onActiveModeChanged: {
-        if (!window.ignoreNextModeFileUpdate) {
-            Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/state_ctl.sh", "set", "ui.networkMode", window.activeMode]);
-        }
-        window.ignoreNextModeFileUpdate = false;
-
         if (window.activeMode === "wifi") {
             savedNetworksFetcher.running = true;
             Quickshell.execDetached(["bash", "-c", "nmcli device wifi rescan 2>/dev/null || true"]);
@@ -562,7 +554,7 @@ FocusScope {
 
     property bool wifiPowerPending: false
     property string expectedWifiPower: ""
-    property string wifiPower: "off"
+    property string wifiPower: "on"
     property var wifiConnected: null
     property var wifiList: []
     property string strongestWifiSsid: ""
@@ -2288,12 +2280,6 @@ FocusScope {
                                             drainAnim.start();
                                         }
                                     }
-                                    onClicked: {
-                                        if (!floatCard.triggered) {
-                                            fillAnim.stop();
-                                            floatCard.activateCard();
-                                        }
-                                    }
                                 }
 
                                 NumberAnimation {
@@ -2351,10 +2337,16 @@ FocusScope {
                     radius: window.s(10)
                     z: 0
 
-                    property int curIdx: window.activeMode === "eth" ? 0 : (window.activeMode === "wifi" ? 1 : 2)
+                    property int curIdx: {
+                        if (window.activeMode === "eth") return 0;
+                        if (window.activeMode === "wifi") return window.ethPresent ? 1 : 0;
+                        return window.ethPresent ? 2 : 1;
+                    }
                     property int prevIdx: curIdx
+                    property bool allowTabAnim: false
 
                     onCurIdxChanged: {
+                        allowTabAnim = true;
                         if (curIdx > prevIdx) { rightAnim.duration = 200; leftAnim.duration = 350; }
                         else if (curIdx < prevIdx) { leftAnim.duration = 200; rightAnim.duration = 350; }
                         prevIdx = curIdx;
@@ -2373,15 +2365,12 @@ FocusScope {
                     property real actualLeft: targetLeft
                     property real actualRight: targetRight
 
-                    property bool tabsLayoutReady: false
-                    Component.onCompleted: Qt.callLater(() => { activeTabHighlight.tabsLayoutReady = true; })
-
                     Behavior on actualLeft {
-                        enabled: activeTabHighlight.tabsLayoutReady && window.isPopupActive
+                        enabled: activeTabHighlight.allowTabAnim && window.isPopupActive
                         NumberAnimation { id: leftAnim; duration: 250; easing.type: Easing.OutExpo }
                     }
                     Behavior on actualRight {
-                        enabled: activeTabHighlight.tabsLayoutReady && window.isPopupActive
+                        enabled: activeTabHighlight.allowTabAnim && window.isPopupActive
                         NumberAnimation { id: rightAnim; duration: 250; easing.type: Easing.OutExpo }
                     }
 
@@ -2423,6 +2412,7 @@ FocusScope {
                             onClicked: {
                                 if (window.pendingWifiId !== "") { window.pendingWifiId = ""; window.pendingWifiSsid = ""; }
                                 if (window.activeMode !== "eth") {
+                                    activeTabHighlight.allowTabAnim = true;
                                     window.powerAnimAllowed = false;
                                     powerAnimBlocker.restart();
                                     window.playSfx("switch.wav");
@@ -2455,6 +2445,7 @@ FocusScope {
                             onClicked: {
                                 if (window.pendingWifiId !== "") { window.pendingWifiId = ""; window.pendingWifiSsid = ""; }
                                 if (window.activeMode !== "wifi") {
+                                    activeTabHighlight.allowTabAnim = true;
                                     window.powerAnimAllowed = false;
                                     powerAnimBlocker.restart();
                                     window.playSfx("switch.wav");
@@ -2486,6 +2477,7 @@ FocusScope {
                             onClicked: {
                                 if (window.pendingWifiId !== "") { window.pendingWifiId = ""; window.pendingWifiSsid = ""; }
                                 if (window.activeMode !== "bt") {
+                                    activeTabHighlight.allowTabAnim = true;
                                     window.powerAnimAllowed = false;
                                     powerAnimBlocker.restart();
                                     window.playSfx("switch.wav");
@@ -2501,10 +2493,11 @@ FocusScope {
                 id: powerToggleContainer
                 z: 100
 
+                property bool allowPwrAnim: false
                 property real pwrMorph: window.currentPower ? 1.0 : 0.0
                 Behavior on pwrMorph {
-                    enabled: window.powerAnimAllowed;
-                    NumberAnimation { duration: 800; easing.type: Easing.InOutQuint }
+                    enabled: powerToggleContainer.allowPwrAnim && window.powerAnimAllowed && window.isPopupActive;
+                    NumberAnimation { duration: 600; easing.type: Easing.InOutQuint }
                 }
 
                 width: window.s(160) + (window.s(48) - window.s(160)) * pwrMorph
@@ -2590,6 +2583,7 @@ FocusScope {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
+                            powerToggleContainer.allowPwrAnim = true;
                             if (window.pendingWifiId !== "") { window.pendingWifiId = ""; window.pendingWifiSsid = ""; }
 
                             if (powerToggleProcess.running) powerToggleProcess.running = false;

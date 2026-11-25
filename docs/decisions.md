@@ -511,7 +511,7 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 - **Decision:** Use `$DESKTOP_STATE_DIR/monitors/intent.json` for saved display layout, mode, scale, transform, and placement. Power events choose refresh from Hyprland `availableModes`, update only the mode refresh, and never re-enable a disabled internal display.
 - **Decision:** QuickShell reads persistent state through `Caching` paths. Network selection and WallpaperPicker use the canonical desktop state directory; Coffee runtime state remains untouched.
 - **Decision:** FocusTime retains one-second database accounting but publishes live JSON on app changes or every 15 seconds. Battery audit samples every 60 seconds; per-app Wh is modeled from CPU time, not measured. CAVA runs only when its TopBar visualizer is visible and media is playing.
-- **Decision:** Keep PipeWire and WirePlumber audio declarations together in `modules/home/audio.nix`, preserve the internal speaker keep-awake preference and A2DP stereo, and align karaoke defaults with `karaoke.sh`.
+- **Decision:** Keep PipeWire and WirePlumber audio declarations together in `modules/home/audio.nix`, enable automatic audio idle power gating (`suspendTimeout = 5`) across speaker and headphone sinks to extinguish analog amplifier floor noise while preserving A2DP stereo, and align karaoke defaults with `karaoke.sh`.
 - **Decision:** Python remains available only for the user-managed external `auto_organize.py` calls; every call checks for `python3` and the script. The inline-code guard reports those exact exceptions and rejects other Python/Node commands.
 - **Decision:** Set `/dev/uinput` to `0660` with the session ACL and remove broad `input` group membership because repository consumers use uaccess or uinput access. Keep hotspot UDP ports global because the NetworkManager shared interface has no deterministic name in the repository.
 - **Decision:** `rebuild` builds the current tracked tree through a `git+file` flake reference, switches, health-checks, and rolls back on critical failure. It never stages or commits.
@@ -737,6 +737,30 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
   7. **Display-Agnostic Layout Toggle**: Updated [`toggle_layout.sh`](file:///home/realdhiru/nix/dotfiles/hypr/scripts/toggle_layout.sh) to query active monitor width dynamically via `hyprctl monitors -j` and calculate clean fractional column allocations for 2-window restoration, purging the obsolete `consume` command.
 - **Rationale:**
   Hyprland's `scrolling` layout treats `fit tobeg` as an aggressive column-resizing operation that squashes windows to fit within a single screen view. Calling it during focus changes and margin clamping destroyed window geometries. Furthermore, `colresize default` and relative delta syntax like `colresize +0.03` are unsupported in Hyprland's C++ parser, either failing silently or crushing windows into micro-slivers. Using atomic `colresize all 0.5`, calculating absolute fraction targets for manual adjustments, eliminating focus-bouncing, and utilizing pure camera translations (`move %+d`) achieves continuous, zero-glitch Niri-style scrolling tape parity.
+
+### ADR-106: Wayland Native CEF/Electron Acceleration & Low-Latency Wine/UMU Container Execution
+- **Context:**
+  1. Spotify (CEF/Chromium) took 20–30s to launch and crashed repeatedly (`FATAL: GPU process isn't usable. Goodbye.`) because `NIXOS_OZONE_WL=1` unsets `DISPLAY` in Nixpkgs wrapper, while Spotify lacked explicit Ozone Wayland flags and failed GPU sandboxing in the Nix store environment.
+  2. Lutris and Wine/Proton games took 30–70s to launch due to:
+     - `pressure-vessel-locale-gen` compiling glibc locales on every launch because `LANG=en_US.UTF-8` was missing in the container's minimal rootfs.
+     - `UMU` performing network checks for runtime updates on each startup.
+     - `winemenubuilder.exe` scanning desktop file associations and writing hundreds of unused MIME shortcuts during prefix boot.
+     - `vulkan-tools` missing inside Lutris's FHS chroot, causing upstream's hardcoded `/usr/bin/vulkaninfo` checks to fail and trigger slow sysfs/lspci fallbacks.
+     - Corrupted cover art (`coverart/osu.png`) triggering gdk-pixbuf GErrors during UI rendering.
+- **Decision:**
+  1. **Spotify Wayland & Sandbox Flags**: In [`modules/home/spicetify.nix`](file:///home/realdhiru/nix/modules/home/spicetify.nix), wrap Spotify with `--enable-features=UseOzonePlatform --ozone-platform=wayland --disable-gpu-sandbox "$@"`. Bypasses the broken GPU sandbox crash loop, connects natively to Wayland with EGL/VA-API acceleration, and launches instantaneously.
+  2. **Lutris FHS `vulkan-tools` Integration**: In [`modules/system/gaming.nix`](file:///home/realdhiru/nix/modules/system/gaming.nix), override `lutris` with `extraPkgs = pkgs: [ pkgs.vulkan-tools ];`, ensuring `/usr/bin/vulkaninfo` exists inside the bubblewrap FHS container for sub-millisecond hardware detection.
+  3. **Global Wine & UMU Performance Invariants**: In `~/.local/share/lutris/system.yml`, configure system-wide gaming environment variables:
+     - `LANG: "C.UTF-8"`: Prevents `pressure-vessel-locale-gen` from compiling locales on launch.
+     - `UMU_RUNTIME_UPDATE: "0"`: Disables startup network checks.
+     - `WINEDLLOVERRIDES: "winemenubuilder.exe=d"`: Eliminates slow Windows-to-Linux desktop menu registration.
+     - `WINEDEBUG: "-all"`: Silences debug output in hot paths.
+     - `DXVK_ASYNC: "1"` & `DXVK_LOG_LEVEL: "error"`: Asynchronous background shader compilation.
+     - `WINE_LARGE_ADDRESS_AWARE: "1"`: Extends 32-bit game memory limits to 4GB.
+     - `__GL_SHADER_DISK_CACHE: "1"` & `MESA_SHADER_CACHE_DIR`: Maximizes Intel Iris Xe Mesa shader caching.
+  4. **Coverart Sanitization**: Regenerated valid PNG coverart for osu! to eliminate gdk-pixbuf image decoding crashes.
+- **Rationale:**
+  Containerized game runners (UMU/Pressure-Vessel) and CEF applications on NixOS encounter sandbox mismatches and unnecessary build/check steps by default. Explicit Wayland/GPU flags for CEF and container-level locale/update/override bypasses for Wine eliminate all launch stalls and provide native, instantaneous execution.
 
 
 

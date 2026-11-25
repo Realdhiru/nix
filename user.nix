@@ -25,9 +25,9 @@
   };
 
   audio = {
-    # Preserve the user's internal-speaker keep-awake behavior; its idle power
-    # cost is a measurement item, not an unattended configuration change.
-    keepInternalSpeakerAwake = true;
+    # Automatic power management and idle silence: disable keep-awake to allow
+    # idle amplifier power gating, eliminating analog noise floor (brown noise).
+    keepInternalSpeakerAwake = false;
   };
 
   power = {

@@ -839,8 +839,8 @@ FocusScope {
                                 Layout.preferredHeight: window.s(96)
                                 radius: window.s(14)
                                 color: Config.effectiveCardOpacity > 0 ? Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, Config.effectiveCardOpacity) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.06)
-                                border.color: Qt.alpha(window.surface1, 0.3)
-                                border.width: Config.borderWidth
+                                border.color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.14)
+                                border.width: Math.max(1, Config.borderWidth)
 
                                 opacity: introSliders
                                 transform: Translate { y: window.s(20) * (1.0 - introSliders) }
@@ -905,8 +905,8 @@ FocusScope {
                                                 anchors.fill: parent
                                                 radius: window.s(9)
                                                 color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.10)
-                                                border.color: Qt.alpha(window.surface2, 0.3)
-                                                border.width: Config.borderWidth
+                                                border.color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.14)
+                                                border.width: Math.max(1, Config.borderWidth)
                                                 clip: true
 
                                                 Rectangle {
@@ -1025,8 +1025,8 @@ FocusScope {
                                                 anchors.fill: parent
                                                 radius: window.s(9)
                                                 color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.10)
-                                                border.color: Qt.alpha(window.surface2, 0.3)
-                                                border.width: Config.borderWidth
+                                                border.color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.14)
+                                                border.width: Math.max(1, Config.borderWidth)
                                                 clip: true
 
                                                 Rectangle {
@@ -1077,7 +1077,7 @@ FocusScope {
                                     id: actionRowRepeater
 
                                     model: ListModel {
-                                        ListElement { cmd: "bash $HOME/.config/hypr/scripts/power.sh exit"; icon: "󰍃"; baseColor: "mauve"; weight: 1.0 }
+                                        ListElement { cmd: "bash $HOME/.config/hypr/scripts/power.sh exit"; icon: "󰍃"; baseColor: "mauve"; weight: 2.0 }
                                         ListElement { cmd: "bash $HOME/.config/hypr/scripts/quickshell/battery/tracker_toggle.sh toggle"; icon: "󰍎"; baseColor: "blue"; weight: 1.0 }
                                         ListElement { cmd: "systemctl poweroff -i"; icon: ""; baseColor: "red"; weight: 3.5 }
                                         ListElement { cmd: "systemctl reboot"; icon: "󰑓"; baseColor: "yellow"; weight: 2.5 }
@@ -1100,11 +1100,11 @@ FocusScope {
                                         property color c1: window[baseColor] || window.surface1
                                         property color c2: Qt.lighter(c1, 1.2)
 
-                                        color: (index === 1 && window.trackerActive)
-                                            ? Qt.rgba(c1.r, c1.g, c1.b, 0.22)
-                                            : (actionMa.containsMouse || actionCapsule.isSelected ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.18) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08))
-                                        border.color: (index === 1 && window.trackerActive) ? c1 : (actionMa.containsMouse || actionCapsule.isSelected ? c1 : "transparent")
-                                        border.width: actionMa.containsMouse || actionCapsule.isSelected ? Math.max(1, Config.borderWidth) : Config.borderWidth
+                                        color: (actionMa.containsMouse || actionCapsule.isSelected)
+                                            ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.18)
+                                            : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
+                                        border.color: (actionMa.containsMouse || actionCapsule.isSelected) ? c1 : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.14)
+                                        border.width: actionMa.containsMouse || actionCapsule.isSelected ? Math.max(1, Config.borderWidth) : 1
                                         Behavior on color { ColorAnimation { duration: 200 } }
                                         Behavior on border.color { ColorAnimation { duration: 200 } }
                                         
@@ -1192,7 +1192,7 @@ FocusScope {
                                         }
 
                                         Rectangle {
-                                            anchors.fill: parent; radius: window.s(14); color: "#ffffff"
+                                            anchors.fill: parent; radius: window.s(14); color: window.text
                                             opacity: actionCapsule.flashOpacity
                                             PropertyAnimation on opacity { id: cardFlashAnim; to: 0; duration: 500; easing.type: Easing.OutExpo }
                                         }
@@ -1203,7 +1203,7 @@ FocusScope {
                                             font.pixelSize: window.s(24)
                                             color: (index === 1 && window.trackerActive)
                                                 ? actionCapsule.c1
-                                                : (actionMa.containsMouse || actionCapsule.isSelected ? window.text : window.subtext0)
+                                                : (actionMa.containsMouse || actionCapsule.isSelected ? window.text : window.text)
                                             text: icon
                                             Behavior on color { ColorAnimation { duration: 150 } }
                                         }
@@ -1235,11 +1235,8 @@ FocusScope {
                                             onReleased: {
                                                 actionCapsule.stopAction();
                                             }
-                                            onClicked: {
-                                                if (index === 0) {
-                                                    // Instant reliable logoff
-                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh", "exit"]);
-                                                }
+                                            onCanceled: {
+                                                actionCapsule.stopAction();
                                             }
                                         }
 
@@ -1293,8 +1290,8 @@ FocusScope {
                                 Layout.preferredHeight: window.s(54)
                                 radius: window.s(14)
                                 color: Config.effectiveCardOpacity > 0 ? Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, Config.effectiveCardOpacity) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.06)
-                                border.color: Qt.alpha(window.surface1, 0.3)
-                                border.width: Config.borderWidth
+                                border.color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.14)
+                                border.width: Math.max(1, Config.borderWidth)
 
                                 opacity: introProfiles
                                 transform: Translate { y: window.s(20) * (1.0 - introProfiles) }
@@ -1343,13 +1340,13 @@ FocusScope {
                                                 spacing: window.s(8)
                                                 Text {
                                                     font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18)
-                                                    color: window.powerProfile === name ? window.crust : (profileMa.containsMouse ? window.text : window.subtext0)
+                                                    color: window.powerProfile === name ? _theme.contrastColor(window.profileStart) : (profileMa.containsMouse ? window.primary : window.text)
                                                     text: icon
                                                     Behavior on color { ColorAnimation { duration: 200 } }
                                                 }
                                                 Text {
                                                     font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13)
-                                                    color: window.powerProfile === name ? window.crust : (profileMa.containsMouse ? window.text : window.subtext0)
+                                                    color: window.powerProfile === name ? _theme.contrastColor(window.profileStart) : (profileMa.containsMouse ? window.primary : window.text)
                                                     text: label
                                                     Behavior on color { ColorAnimation { duration: 200 } }
                                                 }

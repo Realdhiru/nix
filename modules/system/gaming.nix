@@ -52,7 +52,9 @@
     vulkan-tools     # vulkaninfo — Lutris probes it at every start (log error if missing)
 
     # Launchers / prefix managers
-    lutris
+    (lutris.override {
+      extraPkgs = pkgs: [ pkgs.vulkan-tools ];
+    })
     bottles
     protonup-qt      # GUI for installing GE-Proton/Wine-GE builds into Steam/Lutris
     bubblewrap

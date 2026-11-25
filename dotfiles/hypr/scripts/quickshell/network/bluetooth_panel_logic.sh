@@ -132,7 +132,9 @@ get_status() {
         fi
     fi
 
-    echo "{\"present\":true,\"power\":\"$power\",\"connected\":$connected_json,\"devices\":$devices_json}"
+    local final_bt_out="{\"present\":true,\"power\":\"$power\",\"connected\":$connected_json,\"devices\":$devices_json}"
+    echo "$final_bt_out" > "$QS_CACHE_NETWORK/last_bt.json.tmp" && mv -f "$QS_CACHE_NETWORK/last_bt.json.tmp" "$QS_CACHE_NETWORK/last_bt.json"
+    echo "$final_bt_out"
 }
 
 toggle_power() {

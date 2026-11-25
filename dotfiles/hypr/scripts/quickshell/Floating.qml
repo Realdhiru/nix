@@ -93,6 +93,13 @@ Variants {
             // =========================================================
             // --- IPC CONTROLS
             // =========================================================
+            Timer {
+                id: floatingReloadTimer
+                interval: 100
+                repeat: false
+                onTriggered: Quickshell.reload(true)
+            }
+
             IpcHandler {
                 target: "floating"
 
@@ -130,7 +137,7 @@ Variants {
 
                 function forceReload() {
                     Config.prepareForReload();
-                    Qt.callLater(() => { Quickshell.reload(true); });
+                    floatingReloadTimer.restart();
                 }
             }
 

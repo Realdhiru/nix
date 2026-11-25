@@ -12,8 +12,9 @@ Behavior rules only. The single always-loaded file for this repository.
 - **Speed & Scope**: Fast in one go; no benchmark/step sessions unless requested. Proactively report all observed errors and runtime failures immediately (never leave them out); do not touch adjacent issues.
 - **Privacy & Safety**: Never inspect screen images, browser/chat/notes. Screenshots only if strictly vital (delete immediately). Never run/test lockscreen or delete in `~/Projects`.
 - **Modes & State**: Never toggle Coffee Mode or user modes during work. State lives in `$XDG_STATE_HOME/desktop/`; cache in `~/.cache`.
+- **Hold-to-Confirm & Power**: Never bypass hold-to-confirm or add instant tap/click triggers on hold widgets (network orbit cards, central core disconnect, power/logoff capsules); never execute session exits during tests.
 - **Visuals & Motion**: Tokens only (Wallust palette, `Motion.qml`; no literal hex/radius/fonts). Contrast >= 4.5:1. Strict minimalism system-wide: never add shadows, borders, pills, media widgets, or alter font size/geometry without explicit instruction.
-- **Audio & Media**: Maintain A2DP stereo (never HSP/HFP) and speaker keep-awake (`session.suspend-timeout-seconds=0`).
+- **Audio & Media**: Maintain A2DP stereo (never HSP/HFP); enable automatic audio power-gating on idle (`suspendTimeout=5`) to eliminate analog amplifier floor noise.
 - **Wallpaper**: Picker MUST center on and show active wallpaper on open. Fav toggle is strictly `\`.
 - **Notifications & Keys**: 1–3 words via `notify-send -a "<App>"`. Keybinds: web `SUPER+ALT`, daily `SUPER+<k>`, secondary `SUPER+SHIFT+<k>`, service `SUPER+F<n>`.
 - **Licensing & Git**: Copyleft (`GPL-3.0-or-later` desktop/dotfiles, `AGPL-3.0-or-later` web). Push ONLY when told. When user states a rule, add one concise line here immediately, deduplicate, and keep under ~40 lines.
