@@ -248,6 +248,21 @@ Here is the unvarnished record of the actual engineering obstacles encountered o
   1. **Native Viewport Alignment (`fit tobeg`)**: Replaced destructive `move col 0` calls with native camera viewport commands (`layoutmsg fit tobeg`, `fit toend`, `fit active`). Origin snapping is now strictly restricted to 2-window workspaces or when 3+ windows drift into the rightward void (`first_x > left_margin`). Added focused window fallback for mouse wheel events and emergency recovery shortcuts (`SUPER + Home`, `SUPER + End`, `SUPER + BackSpace`).
   2. **Dynamic Subtle Hairline Borders**: Implemented `Config.effectiveBorderWidth` (1px in solid mode) and `Config.effectiveBorderColor` (`Theme.surface1` @ 0.40 alpha in solid mode) in `Config.qml` and wired them across `Floating.qml`, `SideBar.qml`, `TopBar.qml`, and all 8 main popup delegate cards.
 
+### Battle 15: CEF GPU Sandboxing, Steam Container Locale Compilations, and Zero-Stall Gaming Architecture
+* **Date**: November 2026
+* **The Symptom**:
+  1. Spotify took 20–30 seconds to open, freezing desktop startup and frequently dumping core before falling back.
+  2. Wine games launched via Lutris (such as GTA:SA, NFS:MW, Silksong, Wispr Flow) stalled for 30–70 seconds on launch during the "Launching" state, and new prefixes froze for over a minute.
+* **The Root Cause**:
+  1. **Nixpkgs Wayland DISPLAY Unset & CEF GPU Sandbox Failure**: In Nixpkgs, setting `NIXOS_OZONE_WL=1` unsets `DISPLAY` in the Spotify launcher. However, Spotify's CEF engine requires explicit Ozone flags (`--enable-features=UseOzonePlatform --ozone-platform=wayland`) and fails to initialize its GPU sandbox within the Nix store environment, throwing `[FATAL:content/browser/gpu/gpu_data_manager_impl_private.cc:417] GPU process isn't usable. Goodbye.` and crashing into Crashpad core dumps repeatedly.
+  2. **Dynamic Locale Generation in Valve's Pressure-Vessel**: When Proton is invoked via `umu-run`, Valve's `pressure-vessel` container runtime checks for host locales. Because `LANG=en_US.UTF-8` is passed in from the host, but the minimal container rootfs only includes `C.UTF-8`, `pv-adverb` invoked `pressure-vessel-locale-gen` / `localedef` dynamically on every single launch, burning CPU and freezing startup for 10–20 seconds.
+  3. **Windows Menu Builder & Remote Polling**: Wine default prefix boots ran `winemenubuilder.exe`, traversing file associations and writing desktop shortcuts to host directories. Concurrently, `umu-run` polled remote GitHub/Steam APIs on startup for runtime updates.
+  4. **Missing Vulkan Probe in FHS**: Upstream Lutris 0.5.22 hardcodes `/usr/bin/vulkaninfo --summary` in `gpu.py`. Without `vulkan-tools` inside Lutris's bubblewrap FHS environment, the probe threw `ENOENT`, forcing slow fallbacks to `lspci` and sysfs.
+* **The Fix**:
+  1. **Native Wayland CEF Injection**: In `modules/home/spicetify.nix`, wrapped Spotify execution and sync scripts with `--enable-features=UseOzonePlatform --ozone-platform=wayland --disable-gpu-sandbox "$@"`, eliminating sandbox crash loops and launching Spotify in <1s with hardware acceleration.
+  2. **Declarative Universal System Configuration**: In `modules/home/desktop.nix`, declaratively deployed `xdg.dataFile."lutris/system.yml"` containing `LANG=C.UTF-8` (bypassing container locale compilation), `UMU_RUNTIME_UPDATE=0` (disabling network checks), `WINEDLLOVERRIDES=winemenubuilder.exe=d` (disabling menu builder), `DXVK_ASYNC=1` (asynchronous shader compiling), and `WINE_LARGE_ADDRESS_AWARE=1` (4GB space for 32-bit titles).
+  3. **FHS Vulkan Tooling**: Overrode `lutris` with `extraPkgs = pkgs: [ pkgs.vulkan-tools ];` in `modules/system/gaming.nix`, providing `/usr/bin/vulkaninfo` for instant hardware detection.
+
 ---
 
 ## 3. The Power Strategy: Race-to-Sleep vs. Artificial Throttling

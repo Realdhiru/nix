@@ -75,6 +75,28 @@
     MimeType=image/x-adobe-dng;image/x-canon-cr2;image/x-canon-cr3;image/x-canon-crw;image/x-nikon-nef;image/x-sony-arw;image/x-panasonic-rw2;image/x-olympus-orf;image/x-fuji-raf;image/x-raw;image/dng;image/x-sigma-x3f;image/x-sony-sr2;image/x-sony-srf;image/x-pentax-pef;image/x-olympus-raw;
   '';
 
+  # Declarative High-Performance System Defaults for Lutris & Wine:
+  # Universal across all hardware (Intel/AMD/Nvidia). Bypasses Pressure-Vessel container
+  # locale generation stalls, disables startup network checks, mutes winemenubuilder I/O overhead,
+  # enables asynchronous shader compiling, and extends memory addressing for 32-bit titles.
+  xdg.dataFile."lutris/system.yml".text = ''
+    system:
+      gamemode: false
+      gamescope: false
+      gamescope_game_res: ""
+      gamescope_output_res: ""
+      gamescope_window_mode: ""
+      env:
+        LANG: C.UTF-8
+        UMU_RUNTIME_UPDATE: "0"
+        WINEDLLOVERRIDES: winemenubuilder.exe=d
+        WINEDEBUG: -all
+        DXVK_LOG_LEVEL: error
+        DXVK_ASYNC: "1"
+        WINE_LARGE_ADDRESS_AWARE: "1"
+        __GL_SHADER_DISK_CACHE: "1"
+  '';
+
   xdg.configFile."hypr" = {
     source = config.lib.file.mkOutOfStoreSymlink
       "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}/dotfiles/hypr";

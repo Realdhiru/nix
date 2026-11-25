@@ -290,10 +290,7 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
                 if (psi < 0.0f) psi = 0.0f;
                 if (psi > 1.0f) psi = 1.0f;
 
-                // Sharpened center-cut cone (psi^8):
-                // Narrow spatial focus targets dead-center lead vocals while sparing
-                // slightly panned instruments, stereo synths, and chorus-widened guitars.
-                m_raw[k] = powf(psi, 8.0f);
+                m_raw[k] = powf(psi, 4.0f);
 
                 float mr = 0.5f * (l_real[k] + r_real[k]);
                 float mi = 0.5f * (l_imag[k] + r_imag[k]);
@@ -312,7 +309,7 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
             }
             m_corr[NUM_BINS - 1] = 0.75f * m_raw[NUM_BINS - 1] + 0.25f * m_raw[NUM_BINS - 2];
 
-            // Pass 3: Formant-contoured suppression and localized side ducking
+            // Pass 3: Center-Channel Extraction & Subtraction (Preserves panned stereo instruments)
             for (int k = 0; k < NUM_BINS; k++) {
                 float freq = (float)k * df;
 
@@ -355,13 +352,13 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
                 float sr = 0.5f * (l_real[k] - r_real[k]);
                 float si = 0.5f * (l_imag[k] - r_imag[k]);
 
-                // Attenuate center Mid channel
+                // Attenuate center Mid channel proportionally
                 mr *= (1.0f - g);
                 mi *= (1.0f - g);
 
                 // Localized per-bin diffuse bleed (reverb) attenuation in 400 - 4500 Hz.
                 // Duck Side ONLY when Mid power significantly dominates Side power (center vocal).
-                // Wide stereo instruments (Side >= Mid) are 100% immune, eliminating side-suck.
+                // Wide stereo instruments and ambient textures (Side >= Mid) are 100% immune, eliminating side-suck.
                 if (plugin->duck_db_cur > 0.01f && freq >= 400.0f && freq <= 4500.0f) {
                     float coherence = mid_pwr[k] / (mid_pwr[k] + side_pwr[k] + 1e-9f);
                     if (coherence > 0.5f) {

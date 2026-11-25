@@ -750,7 +750,7 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 - **Decision:**
   1. **Spotify Wayland & Sandbox Flags**: In [`modules/home/spicetify.nix`](file:///home/realdhiru/nix/modules/home/spicetify.nix), wrap Spotify with `--enable-features=UseOzonePlatform --ozone-platform=wayland --disable-gpu-sandbox "$@"`. Bypasses the broken GPU sandbox crash loop, connects natively to Wayland with EGL/VA-API acceleration, and launches instantaneously.
   2. **Lutris FHS `vulkan-tools` Integration**: In [`modules/system/gaming.nix`](file:///home/realdhiru/nix/modules/system/gaming.nix), override `lutris` with `extraPkgs = pkgs: [ pkgs.vulkan-tools ];`, ensuring `/usr/bin/vulkaninfo` exists inside the bubblewrap FHS container for sub-millisecond hardware detection.
-  3. **Global Wine & UMU Performance Invariants**: In `~/.local/share/lutris/system.yml`, configure system-wide gaming environment variables:
+  3. **Global Wine & UMU Performance Invariants**: Declaratively configured via `xdg.dataFile."lutris/system.yml"` in [`modules/home/desktop.nix`](file:///home/realdhiru/nix/modules/home/desktop.nix) to guarantee 100% universal reproducibility across all machines and GPUs:
      - `LANG: "C.UTF-8"`: Prevents `pressure-vessel-locale-gen` from compiling locales on launch.
      - `UMU_RUNTIME_UPDATE: "0"`: Disables startup network checks.
      - `WINEDLLOVERRIDES: "winemenubuilder.exe=d"`: Eliminates slow Windows-to-Linux desktop menu registration.

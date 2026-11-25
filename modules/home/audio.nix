@@ -216,12 +216,12 @@ in
                 plugin = "${pkgs.ladspa-spectral-karaoke}/lib/ladspa/spectral_karaoke.so"
                 label = spectral_karaoke
                 control = {
-                  "Depth"                = 0.90
-                  "Low Cutoff (Hz)"      = 100.0
-                  "Air Depth"            = 0.05
+                  "Depth"                = 0.94
+                  "Low Cutoff (Hz)"      = 140.0
+                  "Air Depth"            = 0.15
                   "Transient Protection" = 0.0
                   "Release (ms)"         = 40.0
-                  "Reverb Duck (dB)"     = 1.0
+                  "Reverb Duck (dB)"     = 0.0
                 }
               }
 
