@@ -9,6 +9,7 @@
   4. Terminal Contrast & Transparent Theme Parity: Banished invisible `Color::DarkGray` text in favor of `Color::Reset` with `Modifier::DIM`, guaranteeing high contrast ($\ge 4.5:1$) against Wallust dynamic backgrounds and transparent Hyprland terminals. Standardized on rounded borders (`BorderType::Rounded`).
   5. 50ms Dynamic Animation Engine: Introduced an event-driven 50ms animation tick loop powering cyclic 13-character equalizer bars (`♫ [ ▂▃▅▆▇█▇▆▅▃▂ ]`), 10-phase braille spinners (`⠋ ⠙ ⠹ ...`), and a pulsing cursor.
   6. Dynamic ONNX Runtime Provider Loader: Integrated safe dynamic library discovery for ONNX Runtime (`libonnxruntime.so`) via `init_ort_env` with `catch_unwind`, enabling OpenVINO acceleration with seamless zero-crash CPU fallback.
+  7. Universal Output Directory Standard: Configured default stem export directory universally to `~/Downloads/fray/` across CLI and TUI Save and Settings screens.
 
 - **Instant Spotify Launch & Native Wayland CEF Acceleration ([`spicetify.nix`](modules/home/spicetify.nix), [`decisions.md`](docs/decisions.md), [`tacit_knowledge.md`](docs/tacit_knowledge.md))**:
   1. Banished CEF Wayland Display Stalls with Secure Sandboxing: In Nixpkgs, `NIXOS_OZONE_WL=1` executes `unset DISPLAY`. When launched without Ozone Wayland flags, Spotify's bundled CEF runtime attempts to bind to X11, hanging for 20–30s or failing to acquire a display. Discarded unnecessary `--disable-gpu-sandbox` workarounds.
