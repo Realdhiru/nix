@@ -11,9 +11,10 @@ get_node_id() {
 
 save_preset() {
     local tmp="${STATE_FILE}.tmp.$$"
+    local kl="${12:-1}"
     jq -n -c --arg b1 "$1" --arg b2 "$2" --arg b3 "$3" --arg b4 "$4" --arg b5 "$5" \
-          --arg b6 "$6" --arg b7 "$7" --arg b8 "$8" --arg b9 "$9" --arg b10 "${10}" --arg p "${11}" \
-       '{"b1": ($b1|tonumber), "b2": ($b2|tonumber), "b3": ($b3|tonumber), "b4": ($b4|tonumber), "b5": ($b5|tonumber), "b6": ($b6|tonumber), "b7": ($b7|tonumber), "b8": ($b8|tonumber), "b9": ($b9|tonumber), "b10": ($b10|tonumber), "preset": $p, "pending": false}' > "$tmp"
+          --arg b6 "$6" --arg b7 "$7" --arg b8 "$8" --arg b9 "$9" --arg b10 "${10}" --arg p "${11}" --argjson kl "$kl" \
+       '{"b1": ($b1|tonumber), "b2": ($b2|tonumber), "b3": ($b3|tonumber), "b4": ($b4|tonumber), "b5": ($b5|tonumber), "b6": ($b6|tonumber), "b7": ($b7|tonumber), "b8": ($b8|tonumber), "b9": ($b9|tonumber), "b10": ($b10|tonumber), "preset": $p, "karaoke_level": $kl, "pending": false}' > "$tmp"
     mv -f "$tmp" "$STATE_FILE"
 }
 
@@ -73,14 +74,14 @@ case $cmd in
     ;;
 "get")
     if [ -f "$STATE_FILE" ]; then
-        cat "$STATE_FILE" 2>/dev/null || echo '{"b1":0,"b2":0,"b3":0,"b4":0,"b5":0,"b6":0,"b7":0,"b8":0,"b9":0,"b10":0,"preset":"Off","pending":false}'
+        cat "$STATE_FILE" 2>/dev/null || echo '{"b1":0,"b2":0,"b3":0,"b4":0,"b5":0,"b6":0,"b7":0,"b8":0,"b9":0,"b10":0,"preset":"Off","karaoke_level":1,"pending":false}'
     else
-        echo '{"b1":0,"b2":0,"b3":0,"b4":0,"b5":0,"b6":0,"b7":0,"b8":0,"b9":0,"b10":0,"preset":"Off","pending":false}'
+        echo '{"b1":0,"b2":0,"b3":0,"b4":0,"b5":0,"b6":0,"b7":0,"b8":0,"b9":0,"b10":0,"preset":"Off","karaoke_level":1,"pending":false}'
     fi
     ;;
 "set_band")
     tmp=$(cat "$STATE_FILE" 2>/dev/null)
-    [ -z "$tmp" ] && tmp='{"b1":0,"b2":0,"b3":0,"b4":0,"b5":0,"b6":0,"b7":0,"b8":0,"b9":0,"b10":0,"preset":"Off","pending":false}'
+    [ -z "$tmp" ] && tmp='{"b1":0,"b2":0,"b3":0,"b4":0,"b5":0,"b6":0,"b7":0,"b8":0,"b9":0,"b10":0,"preset":"Off","karaoke_level":1,"pending":false}'
     updated=$(echo "$tmp" | jq -c --argjson val "$arg2" ".b$arg1 = \$val | .preset = \"Custom\" | .pending = false")
     echo "$updated" > "$STATE_FILE"
     EQ_NODE_ID=$(get_node_id)
@@ -97,15 +98,21 @@ case $cmd in
     ;;
 "preset")
     case $arg1 in
-        "Off"|"Flat") save_preset 0 0 0 0 0 0 0 0 0 0 "Off" ;;
-        "Bass")    save_preset 5 7 4 0 0 1 2 2 2 1 "Bass" ;;
-        "Karaoke") save_preset 2 2 2 1 0 0 1 2 2 2 "Karaoke" ;;
-        "Vocal")   save_preset -1 0 1 3 5 4 3 2 2 1 "Vocal" ;;
-        "Pop")     save_preset 3 4 3 -1 -1 1 3 4 3 2 "Pop" ;;
-        "Rock")    save_preset 4 4 3 0 -1 1 3 4 4 3 "Rock" ;;
-        "Jazz")    save_preset 2 3 3 2 2 2 1 2 3 2 "Jazz" ;;
-        "Classic") save_preset 3 3 2 0 0 1 2 3 4 3 "Classic" ;;
-        "Treble")  save_preset -3 -2 -1 0 1 2 4 5 6 5 "Treble" ;;
+        "Off"|"Flat")   save_preset 0 0 0 0 0 0 0 0 0 0 "Off" ;;
+        "Stage")        save_preset 3 4 2 0 1 2 3 4 3 2 "Stage" ;;
+        "Bass")         save_preset 7 6 3 0 0 1 2 3 2 1 "Bass" ;;
+        "Karaoke")
+            kl_file="${XDG_STATE_HOME:-$HOME/.local/state}/desktop/audio/karaoke_level.txt"
+            kl=1
+            if [ -f "$kl_file" ]; then
+                kl=$(cat "$kl_file" 2>/dev/null || echo "1")
+            fi
+            case "$kl" in
+                2) save_preset 3 3 2 1 0 0 1 2 2 2 "Karaoke" 2 ;;
+                3) save_preset 3 3 2 0 -2 -2 0 2 3 3 "Karaoke" 3 ;;
+                *) save_preset 2 2 1 0 0 1 3 4 3 3 "Karaoke" 1 ;;
+            esac
+            ;;
     esac
     apply_eq
     case "$arg1" in

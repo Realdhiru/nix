@@ -96,6 +96,7 @@ Generic technical facts, architecture invariants, and subsystem designs. Machine
     - `quickactions/Timer.qml`: Purged circular out-of-process `quickshell ipc` triggers; uses direct in-process `floatingWidget` calls.
     - `SysData.qml`: Purged redundant `initProfileReader` bash subprocess; leverages native `FileView` passive caching.
   - **Universal Standalone Projects Boundary**:
+    - `fray` (`~/Projects/fray`): Standalone terminal app & CLI for local AI music stem separation (Rust, Ratatui, ONNX Runtime with OpenVINO / CPU execution providers, Symphonia, pure Rust STFT/iSTFT DSP). Dynamic responsive layout (104-col clamping), 50ms smooth braille and audio-equalizer animations, full ANSI contrast parity with dark/transparent terminals, and zero cloud dependency. Installed declaratively via flake wrapper providing `pkgs.onnxruntime`.
     - `acapellaminus` (`~/Projects/acapellaminus`): Standard LADSPA API adherence (`LADSPA_Descriptor`), zero dynamic heap allocations in hard real-time `run_spectral_karaoke()`, zero runtime dependencies beyond `libc` and `libm`.
     - `findmy-linux` (`~/Projects/findmy-linux`): Clean binary separation between `findmy-beacon` (C99 raw HCI socket broadcast, zero crypto dependencies) and `findmy-keygen` (cryptography via OpenSSL libcrypto).
     - `pulse` (`~/Projects/pulse`): Serverless rate limiter retaining strict isolation between Lambda logic (`handler.py`), DynamoDB optimistic locking (`ConditionExpression="last_refill = :prev_last_refill AND tokens = :prev_tokens"`), and client telemetry.

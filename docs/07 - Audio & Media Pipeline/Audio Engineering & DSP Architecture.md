@@ -118,28 +118,52 @@ The desktop audio architecture routes all client audio through a unified virtual
 
 All system presets are engineered with precise decibel targets across the 10-band biquad peaking equalizer ($Q = 1.414$) to achieve their specific sonic targets:
 
-| Band | Frequency | **Bass** (Concert) | **Karaoke** (Detail) | **Vocal** (Live Stage) | **Rock** (Punch) | **Pop** (Vibrant) | **Jazz** (Warm) | **Classic** (Hall) | **Treble** (Air) |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **B1** | 31 Hz | **+5 dB** | **+3 dB** | **-1 dB** | **+4 dB** | **+3 dB** | **+2 dB** | **+3 dB** | **-3 dB** |
-| **B2** | 63 Hz | **+7 dB** | **+3 dB** | **0 dB** | **+4 dB** | **+4 dB** | **+3 dB** | **+3 dB** | **-2 dB** |
-| **B3** | 125 Hz | **+4 dB** | **+2 dB** | **+1 dB** | **+3 dB** | **+3 dB** | **+3 dB** | **+2 dB** | **-1 dB** |
-| **B4** | 250 Hz | **0 dB** | **+1 dB** | **+3 dB** | **0 dB** | **-1 dB** | **+2 dB** | **0 dB** | **0 dB** |
-| **B5** | 500 Hz | **0 dB** | **-1 dB** | **+5 dB** | **-1 dB** | **-1 dB** | **+2 dB** | **0 dB** | **+1 dB** |
-| **B6** | 1 kHz | **+1 dB** | **-2 dB** | **+4 dB** | **+1 dB** | **+1 dB** | **+2 dB** | **+1 dB** | **+2 dB** |
-| **B7** | 2 kHz | **+2 dB** | **0 dB** | **+3 dB** | **+3 dB** | **+3 dB** | **+1 dB** | **+2 dB** | **+4 dB** |
-| **B8** | 4 kHz | **+2 dB** | **+2 dB** | **+2 dB** | **+4 dB** | **+4 dB** | **+2 dB** | **+3 dB** | **+5 dB** |
-| **B9** | 8 kHz | **+2 dB** | **+3 dB** | **+2 dB** | **+4 dB** | **+3 dB** | **+3 dB** | **+4 dB** | **+6 dB** |
-| **B10** | 16 kHz | **+1 dB** | **+3 dB** | **+1 dB** | **+3 dB** | **+2 dB** | **+2 dB** | **+3 dB** | **+5 dB** |
+| Band | Frequency | **Off** | **Stage** (Daily Driver) | **Bass** (Sub-Rumble) | **Karaoke** (L1 Detail) | **Karaoke** (L2 Stage) | **Karaoke** (L3 Kill) |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **B1** | 31 Hz | **0 dB** | **+3 dB** | **+7 dB** | **+2 dB** | **+3 dB** | **+3 dB** |
+| **B2** | 63 Hz | **0 dB** | **+4 dB** | **+6 dB** | **+2 dB** | **+3 dB** | **+3 dB** |
+| **B3** | 125 Hz | **0 dB** | **+2 dB** | **+3 dB** | **+1 dB** | **+2 dB** | **+2 dB** |
+| **B4** | 250 Hz | **0 dB** | **0 dB** | **0 dB** | **0 dB** | **+1 dB** | **0 dB** |
+| **B5** | 500 Hz | **0 dB** | **+1 dB** | **0 dB** | **0 dB** | **0 dB** | **-2 dB** |
+| **B6** | 1 kHz | **0 dB** | **+2 dB** | **+1 dB** | **+1 dB** | **0 dB** | **-2 dB** |
+| **B7** | 2 kHz | **0 dB** | **+3 dB** | **+2 dB** | **+3 dB** | **+1 dB** | **0 dB** |
+| **B8** | 4 kHz | **0 dB** | **+4 dB** | **+3 dB** | **+4 dB** | **+2 dB** | **+2 dB** |
+| **B9** | 8 kHz | **0 dB** | **+3 dB** | **+2 dB** | **+3 dB** | **+2 dB** | **+3 dB** |
+| **B10** | 16 kHz | **0 dB** | **+2 dB** | **+1 dB** | **+3 dB** | **+2 dB** | **+3 dB** |
 
 ### Preset Acoustic Signatures:
-1. **Bass Mode**: Designed for massive live concert feel without muddiness. Delivers deep sub-bass impact (+7 dB @ 63 Hz, +5 dB @ 31 Hz) while leaving mid frequencies clean (0 dB @ 250–500 Hz) and opening the top end (+2 dB @ 2–8 kHz) for venue ambiance.
-2. **Karaoke Mode**: Designed for musicians learning instrumental parts and sing-alongs. Center vocals are cancelled via the LADSPA wet filter while hidden backing instruments, subtle arpeggios, and high-frequency textures are boosted (+2 to +3 dB from 4–16 kHz).
-3. **Vocal Mode**: An open, raw, intimate stage performance curve. Cuts sub-bass (-1 dB @ 31 Hz) to prevent masking, while boosting chest warmth (+3 dB @ 250 Hz) and vocal presence (+5 dB @ 500 Hz, +4 dB @ 1 kHz).
-4. **Rock Mode**: Aggressive V-curve with heavy kick/bass punch (+4 dB @ 31–63 Hz), tight mid scoop (-1 dB @ 500 Hz), and sharp electric guitar/cymbal crunch (+4 dB @ 4–8 kHz).
-5. **Pop Mode**: Bright and radio-ready with lifted bass (+4 dB @ 63 Hz) and crisp, airy vocals (+4 dB @ 4 kHz).
-6. **Jazz Mode**: Warm, velvety, rounded response with full lower mids (+2 to +3 dB across 125–1000 Hz) and rolled-off extremes.
-7. **Classic Mode**: Simulates a symphonic concert hall with spacious lower octave warmth and high string sparkle (+4 dB @ 8 kHz).
-8. **Treble Mode**: Analytical, ultra-bright presentation for speech intelligibility and high cymbal detail (+6 dB @ 8 kHz).
+1. **Off**: Bit-perfect flat reference curve ($0\text{ dB}$ across all 10 bands).
+2. **Stage Mode (Daily Driver)**: Natural live concert acoustics, clear forward vocals, open room reverb, and unmasked subtle details (flutes, acoustic string textures, synth pads, guitar plucks) with uncompressed dynamic headroom. Mud is controlled at 250 Hz ($0\text{ dB}$) while presence and sparkle are elevated (+3 to +4 dB @ 2–4 kHz).
+3. **Bass Mode**: Deep sub-bass chest rumble (+7 dB @ 31 Hz, +6 dB @ 63 Hz) without muddy 250–500 Hz clutter ($0\text{ dB}$ flat) or squashed dynamics, balanced with open stage sparkle (+3 dB @ 4 kHz).
+4. **Karaoke Mode**: Consolidated 3-level vocal suppression and micro-detail isolator:
+   - **Level 1 (Detail)**: Micro-detail revealer (Depth 0.94, Cutoff 150 Hz, Air Depth 0.20, $\psi^{6.0}$ narrow cone, 0.0 dB ducking). 100% instrument immunity; unmasks subtle melodies, ambient ear candy, and flutes with +4 dB presence.
+   - **Level 2 (Stage)**: Balanced sing-along (Depth 0.96, Cutoff 110 Hz, Air Depth 0.08, $\psi^{3.0}$ cone, 2.0 dB ducking).
+   - **Level 3 (Kill)**: Nuclear vocal obliteration (Depth 0.995, Cutoff 70 Hz, Air Depth 0.02, $\psi^{1.2}$ wide cone, 6.0 dB vocal reverb ducking, -2 dB vocal notch @ 500–1000 Hz).
+
+---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **B1** | 31 Hz | **0 dB** | **+2 dB** | **+7 dB** | **+2 dB** | **+6 dB** | **+3 dB** | **+2 dB** | **+2 dB** | **+3 dB** | **+3 dB** |
+| **B2** | 63 Hz | **0 dB** | **+2 dB** | **+6 dB** | **+3 dB** | **+5 dB** | **+4 dB** | **+3 dB** | **+2 dB** | **+3 dB** | **+3 dB** |
+| **B3** | 125 Hz | **0 dB** | **+1 dB** | **+3 dB** | **+2 dB** | **+2 dB** | **+3 dB** | **+3 dB** | **+2 dB** | **+2 dB** | **+2 dB** |
+| **B4** | 250 Hz | **0 dB** | **0 dB** | **0 dB** | **+1 dB** | **-1 dB** | **+1 dB** | **+2 dB** | **+1 dB** | **+1 dB** | **+1 dB** |
+| **B5** | 500 Hz | **0 dB** | **+2 dB** | **0 dB** | **0 dB** | **0 dB** | **+1 dB** | **+1 dB** | **0 dB** | **0 dB** | **-1 dB** |
+| **B6** | 1 kHz | **0 dB** | **+3 dB** | **+1 dB** | **+2 dB** | **+3 dB** | **+1 dB** | **+1 dB** | **+1 dB** | **0 dB** | **-1 dB** |
+| **B7** | 2 kHz | **0 dB** | **+4 dB** | **+2 dB** | **+4 dB** | **+3 dB** | **+1 dB** | **+2 dB** | **+3 dB** | **+1 dB** | **0 dB** |
+| **B8** | 4 kHz | **0 dB** | **+3 dB** | **+3 dB** | **+4 dB** | **+2 dB** | **0 dB** | **+3 dB** | **+4 dB** | **+2 dB** | **+2 dB** |
+| **B9** | 8 kHz | **0 dB** | **+2 dB** | **+3 dB** | **+3 dB** | **+3 dB** | **-1 dB** | **+4 dB** | **+3 dB** | **+2 dB** | **+3 dB** |
+| **B10** | 16 kHz | **0 dB** | **+1 dB** | **+2 dB** | **+2 dB** | **+3 dB** | **-2 dB** | **+3 dB** | **+3 dB** | **+2 dB** | **+3 dB** |
+
+### Preset Acoustic Signatures:
+1. **Off**: Bit-perfect flat reference curve ($0	ext{ dB}$ across all 10 bands).
+2. **Vocal Mode**: An immersive, raw live-stage performance curve. Natural chest resonance (+2 dB @ 31–63 Hz) to provide ambient stage breathing room, combined with forward vocal presence and micro-texture clarity (+2 dB @ 500 Hz, +3 dB @ 1 kHz, +4 dB @ 2 kHz, +3 dB @ 4 kHz) without compressed muddiness.
+3. **Bass Mode**: Deep uncompressed sub-bass chest impact (+7 dB @ 31 Hz, +6 dB @ 63 Hz, +3 dB @ 125 Hz) with transparent mid clarity (0 dB @ 250–500 Hz) and airy concert sparkle (+3 dB @ 4–8 kHz).
+4. **Acoustic Mode**: Airy wooden body resonance, string pluck attack, and room decay (+4 dB @ 2–4 kHz).
+5. **Cinema Mode**: Deep sub rumble (+6 dB @ 31 Hz) and enhanced dialogue intelligibility (+3 dB @ 1–2 kHz) for immersive theatrical staging.
+6. **Night Mode**: Smooth, fatigue-free listening curve with rolled-off upper treble (-1 dB @ 8 kHz, -2 dB @ 16 kHz) and soft mid warmth for low-volume sessions.
+7. **Ambient Mode**: Wide 3D holographic soundstage with gentle mid lift and boosted shimmer (+4 dB @ 8 kHz, +3 dB @ 16 kHz) for lush synthesizer pads and instrumental decay.
+8. **Karaoke Mode**: Consolidated 3-level vocal suppression and micro-detail engine:
+   - **Level 1 (Detail)**: Micro-detail revealer (Depth 0.94, +3dB to +4dB treble sparkle @ 2–8 kHz) designed specifically to unmask quiet background melodies, subtle flutes, ambient ear candy, and guitar textures.
+   - **Level 2 (Stage)**: Balanced sing-along (Depth 0.96, neutral mid body, 0.8dB reverb ducking).
+   - **Level 3 (Kill)**: Full vocal obliteration (Depth 0.99, 2.0dB ducking) for maximum suppression.
 
 ---
 

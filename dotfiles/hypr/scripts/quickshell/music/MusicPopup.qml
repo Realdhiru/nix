@@ -31,7 +31,7 @@ FocusScope {
         }
     }
 
-    property var presetList: ["Off", "Bass", "Karaoke", "Vocal", "Pop", "Rock", "Jazz", "Classic"]
+    property var presetList: ["Off", "Stage", "Bass", "Karaoke"]
 
     Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
@@ -256,14 +256,9 @@ FocusScope {
         var presets = {
             "Off": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "Flat": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            "Bass": [5, 7, 4, 0, 0, 1, 2, 2, 2, 1],
-            "Karaoke": [3, 3, 2, 1, -1, -2, 0, 2, 3, 3],
-            "Treble": [-3, -2, -1, 0, 1, 2, 4, 5, 6, 5],
-            "Vocal": [-1, 0, 1, 3, 5, 4, 3, 2, 2, 1],
-            "Pop": [3, 4, 3, -1, -1, 1, 3, 4, 3, 2],
-            "Rock": [4, 4, 3, 0, -1, 1, 3, 4, 4, 3],
-            "Jazz": [2, 3, 3, 2, 2, 2, 1, 2, 3, 2],
-            "Classic": [3, 3, 2, 0, 0, 1, 2, 3, 4, 3]
+            "Stage": [3, 4, 2, 0, 1, 2, 3, 4, 3, 2],
+            "Bass": [7, 6, 3, 0, 0, 1, 2, 3, 2, 1],
+            "Karaoke": (root.eqData && root.eqData.karaoke_level === 2) ? [3, 3, 2, 1, 0, 0, 1, 2, 2, 2] : ((root.eqData && root.eqData.karaoke_level === 3) ? [3, 3, 2, 0, -2, -2, 0, 2, 3, 3] : [2, 2, 1, 0, 0, 1, 3, 4, 3, 3])
         };
         if (presets[presetName]) {
             var temp = Object.assign({}, root.eqData);
@@ -1308,28 +1303,16 @@ FocusScope {
                         }
                     }
 
-                    ColumnLayout {
+                    RowLayout {
                         Layout.fillWidth: true
-                        spacing: root.s(8)
+                        spacing: root.s(10)
 
                         opacity: root.introPresets
                         transform: Translate { y: root.s(20) * (1 - root.introPresets) }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: root.s(10)
-                            Repeater {
-                                model: ["Off", "Bass", "Karaoke", "Vocal"]
-                                delegate: PresetButton { name: modelData }
-                            }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: root.s(10)
-                            Repeater {
-                                model: ["Pop", "Rock", "Jazz", "Classic"]
-                                delegate: PresetButton { name: modelData }
-                            }
+                        Repeater {
+                            model: ["Off", "Stage", "Bass", "Karaoke"]
+                            delegate: PresetButton { name: modelData }
                         }
                     }
                 }
@@ -1373,6 +1356,23 @@ FocusScope {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: (mouse) => {
                 if (mouse.button === Qt.RightButton && parent.name === "Karaoke") {
+                    var curLvl = (root.eqData && root.eqData.karaoke_level) ? root.eqData.karaoke_level : 1;
+                    var nextLvl = (curLvl % 3) + 1;
+                    var temp = Object.assign({}, root.eqData);
+                    temp.karaoke_level = nextLvl;
+                    temp.preset = "Karaoke";
+                    var kPresets = {
+                        1: [2, 2, 1, 0, 0, 1, 3, 4, 3, 3],
+                        2: [3, 3, 2, 1, 0, 0, 1, 2, 2, 2],
+                        3: [3, 3, 2, 0, -2, -2, 0, 2, 3, 3]
+                    };
+                    var kCurve = kPresets[nextLvl] || kPresets[1];
+                    for (var i = 0; i < 10; i++) {
+                        temp["b" + (i + 1)] = kCurve[i];
+                    }
+                    temp.pending = false;
+                    root.eqData = temp;
+                    root.lastEqUpdate = Date.now();
                     root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/karaoke.sh cycle_profile");
                     root.triggerEqLightning();
                     eqPollTimer.restart();

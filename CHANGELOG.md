@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Fray Universal AI Music Stem Separation Engine & Responsive TUI Integration ([`docs/system.md`](docs/system.md), [`Projects/fray`](/home/realdhiru/Projects/fray))**:
+  1. Standalone Universal Binary Packaging: Packaged `fray` via its root Nix flake with `makeWrapper` wrapping `pkgs.onnxruntime`, `pkgs.alsa-lib`, and `pkgs.openssl`, installed into the system via `nix profile` as a first-class NixOS CLI (`which fray` -> `/home/realdhiru/.nix-profile/bin/fray`).
+  2. Fixed Probe Screen Out-of-Bounds Layout Panic: Resolved a hard panic in `crates/tui/src/screens/probe.rs:148:25` where layout constraints produced 3 chunks but code accessed `chunks[3]`. Synchronized chunk references across `probe.rs`, `options.rs`, `run.rs`, and `save.rs`.
+  3. Responsive Terminal Geometry & Wide-Screen Clamping: Implemented horizontal clamping (`content_width = 104`) on wide/ultrawide displays across all TUI screens (`home`, `probe`, `options`, `run`, `preview`, `save`, `doctor`, `models`, `settings`, `queue`), centering the UI and eliminating awkward void gaps and oversized input boxes.
+  4. Terminal Contrast & Transparent Theme Parity: Banished invisible `Color::DarkGray` text in favor of `Color::Reset` with `Modifier::DIM`, guaranteeing high contrast ($\ge 4.5:1$) against Wallust dynamic backgrounds and transparent Hyprland terminals. Standardized on rounded borders (`BorderType::Rounded`).
+  5. 50ms Dynamic Animation Engine: Introduced an event-driven 50ms animation tick loop powering cyclic 13-character equalizer bars (`♫ [ ▂▃▅▆▇█▇▆▅▃▂ ]`), 10-phase braille spinners (`⠋ ⠙ ⠹ ...`), and a pulsing cursor.
+  6. Dynamic ONNX Runtime Provider Loader: Integrated safe dynamic library discovery for ONNX Runtime (`libonnxruntime.so`) via `init_ort_env` with `catch_unwind`, enabling OpenVINO acceleration with seamless zero-crash CPU fallback.
+
 - **Instant Spotify Launch & Native Wayland CEF Acceleration ([`spicetify.nix`](modules/home/spicetify.nix), [`decisions.md`](docs/decisions.md), [`tacit_knowledge.md`](docs/tacit_knowledge.md))**:
   1. Banished CEF Wayland Display Stalls with Secure Sandboxing: In Nixpkgs, `NIXOS_OZONE_WL=1` executes `unset DISPLAY`. When launched without Ozone Wayland flags, Spotify's bundled CEF runtime attempts to bind to X11, hanging for 20–30s or failing to acquire a display. Discarded unnecessary `--disable-gpu-sandbox` workarounds.
   2. Native Ozone Wayland Flags: Passed `--enable-features=UseOzonePlatform --ozone-platform=wayland "$@"` directly to the client wrapper. Spotify connects natively to Wayland in ~0.6s with full Chromium seccomp GPU sandbox isolation intact.
@@ -20,13 +28,23 @@
   2. Analog Floor Noise (Brown Noise) Extinguished: When media playback finishes or is paused, WirePlumber cleanly suspends the ALSA sinks after 5 seconds of silence, dropping Realtek ALC294 amplifier stages into hardware power-save D3 state. Users can keep their volume wherever they want without hearing electrical thermal hiss / brown noise during silence.
   3. Buffer Burst Prevention: Maintained `node.drain-on-empty = false` on internal speaker outputs, preventing popping or delayed buffer bursts upon jack disconnection.
 
-- **Acoustic Fullness Restoration & 4-Profile Live DSP Engine in Karaoke Mode ([`spectral_karaoke.c`](pkgs/ladspa-karaoke/spectral_karaoke.c), [`audio.nix`](modules/home/audio.nix), [`karaoke.sh`](dotfiles/hypr/scripts/quickshell/music/karaoke.sh), [`MusicPopup.qml`](dotfiles/hypr/scripts/quickshell/music/MusicPopup.qml), [`Audio Engineering & DSP Architecture.md`](docs/07%20-%20Audio%20%26%20Media%20Pipeline/Audio%20Engineering%20%26%20DSP%20Architecture.md))**:
-  1. Restored Natural Acoustic Fullness: Replaced raw magnitude center cancellation with smooth proportional Mid-attenuation and 3-tap cross-bin smoothing, eliminating the hollow/disjointed feeling and preserving ambient synthesizer pads and spatial room acoustics.
-  2. Right-Click Profile Cycling in Music Widget (`MusicPopup.qml`): Right-clicking the "Karaoke" preset button in the Music drawer cycles through all 4 audio profiles on the fly with live EQ slider animation and native toast notifications:
-     - Profile 1 (`detail`): Niche Detail Revealer (Depth 0.94, +3dB to +4dB treble sparkle @ 2–8 kHz) designed specifically to unmask quiet background melodies, ambient ear candy, and subtle flutes/guitars drowned out by lead vocals.
-     - Profile 2 (`balanced`): Warm Stage Balance (Depth 0.96, full neutral mid body @ 500–1000 Hz, 0.8dB reverb ducking).
-     - Profile 3 (`deep`): Deep Vocal Kill (Depth 0.99, 2.0dB ducking) for maximum vocal elimination during loud sing-along.
-     - Profile 4 (`ambient`): Ambient Spatializer (Depth 0.50, 0dB ducking, wide surround EQ curve) providing expansive stereo listening on non-vocal/ambient tracks without eating synthesizer pads.
+- **Windows Electron Apps & Squirrel Installers under Lutris / Wine Architecture ([`tacit_knowledge.md`](docs/tacit_knowledge.md))**:
+  - Documented exhaustive troubleshooting guide for running packaged Windows Electron applications under Lutris and Wine on NixOS/Hyprland.
+  - Covers Squirrel `.nupkg` unpack workflows, dual-path native node addon (`node_sqlite3.node`) resolution, binary patching of missing Win32 DelayLoad imports (`IsWindowArranged` -> `IsIconic`), background accessibility daemon CPU spin suppression, and Xlib `.Xdefaults` stat-storm mitigation.
+
+- **Refactored 4-Core Audio Modes & High-Precision Karaoke Engine ([`MusicPopup.qml`](dotfiles/hypr/scripts/quickshell/music/MusicPopup.qml), [`equalizer.sh`](dotfiles/hypr/scripts/quickshell/music/equalizer.sh), [`karaoke.sh`](dotfiles/hypr/scripts/quickshell/music/karaoke.sh), [`spectral_karaoke.c`](pkgs/ladspa-karaoke/spectral_karaoke.c), [`audio.nix`](modules/home/audio.nix), [`Audio Engineering & DSP Architecture.md`](docs/07%20-%20Audio%20%26%20Media%20Pipeline/Audio%20Engineering%20%26%20DSP%20Architecture.md))**:
+  1. Purged Redundant Presets Down to 4 Acoustically Grounded Modes: Eliminated preset clutter and decision fatigue by replacing 8 overlapping curves with 4 definitive, functional modes:
+     - `Off`: Bit-perfect flat reference curve (`[0, 0, 0, 0, 0, 0, 0, 0, 0, 0]`).
+     - `Stage`: Default set-and-forget daily driver (`[3, 4, 2, 0, 1, 2, 3, 4, 3, 2]`) tuned for immersive live concert presence, forward vocal intimacy, wide soundstage, and unmasked micro-details (flutes, acoustic strings, synth textures, room decay).
+     - `Bass`: Deep sub-bass chest rumble (`[7, 6, 3, 0, 0, 1, 2, 3, 2, 1]`) with clean 250–500 Hz mud control and open stage sparkle.
+     - `Karaoke`: 3-level vocal suppression and micro-detail isolator.
+  2. High-Precision C Spectral Karaoke DSP Engine:
+     - Dynamic Correlation Cone: Dynamically scales the phase correlation power exponent based on depth ($\psi^{6.0}$ in Level 1 for 100% stereo instrument immunity; $\psi^{1.2}$ in Level 3 to aggressively capture chorused and panned vocal bleed).
+     - Vocal-Formant Stereo Reverb Ducking: In Level 3 (Kill), ducks the 300–4500 Hz vocal reverb band by $6.0\text{ dB}$, eliminating stereo reverb vocal ghosting.
+     - Level 1 (`Detail`): Depth 0.94, Cutoff 150 Hz, Air Depth 0.20, Reverb Duck 0.0 dB (`[2, 2, 1, 0, 0, 1, 3, 4, 3, 3]`).
+     - Level 2 (`Stage`): Depth 0.96, Cutoff 110 Hz, Air Depth 0.08, Reverb Duck 2.0 dB (`[3, 3, 2, 1, 0, 0, 1, 2, 2, 2]`).
+     - Level 3 (`Kill`): Depth 0.995, Cutoff 70 Hz, Air Depth 0.02, Reverb Duck 6.0 dB (`[3, 3, 2, 0, -2, -2, 0, 2, 3, 3]`).
+  3. Clean Balanced Single-Row UI (`MusicPopup.qml`): Replaced two-row button grid with a single, perfectly balanced row of 4 equal-width buttons (`Off`, `Stage`, `Bass`, `Karaoke`). Removed uneven dot overlays in favor of clean, centered typography with native 2-word low-priority notifications upon right-click cycling.
 
 
 - Restored strict dark mode for QuickShell widgets while enforcing button, slider, and divider boundaries ([`generate.sh`](dotfiles/wallust/generate.sh), [`gtk.css`](dotfiles/wallust/templates/gtk.css), [`Theme.qml`](dotfiles/hypr/scripts/quickshell/Theme.qml), [`BatteryPopup.qml`](dotfiles/hypr/scripts/quickshell/battery/BatteryPopup.qml), [`SideBar.qml`](dotfiles/hypr/scripts/quickshell/SideBar.qml), [`TopBar.qml`](dotfiles/hypr/scripts/quickshell/TopBar.qml), [`settings.json`](dotfiles/hypr/settings.json), [`docs/tacit_knowledge.md`](docs/tacit_knowledge.md)):

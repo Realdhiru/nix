@@ -47,7 +47,7 @@ set_mix() {
 # - Coherence-gated localized reverb ducking (1.0 dB) cleans diffuse vocal tails while keeping stereo instruments 100% immune.
 # - Neutral mid presence (0 dB @ 500-1000 Hz) preserves acoustic instrument warmth and body.
 apply_profile() {
-  local prof="${1:-detail}"
+  local prof="${1:-1}"
   local nid
   nid=$(get_eq_node_id)
   set_mix 0.0 1.0
@@ -58,15 +58,15 @@ apply_profile() {
     1|detail|micro)
       timeout 2 pw-cli s "$nid" Props "{ params = [ \
         \"spectral_karaoke:Depth\" 0.94 \
-        \"spectral_karaoke:Low Cutoff (Hz)\" 140.0 \
-        \"spectral_karaoke:Air Depth\" 0.15 \
+        \"spectral_karaoke:Low Cutoff (Hz)\" 150.0 \
+        \"spectral_karaoke:Air Depth\" 0.20 \
         \"spectral_karaoke:Transient Protection\" 0.0 \
         \"spectral_karaoke:Release (ms)\" 40.0 \
         \"spectral_karaoke:Reverb Duck (dB)\" 0.0 \
         \"eq_band_1_l:Gain\" 2 \"eq_band_1_r:Gain\" 2 \
         \"eq_band_2_l:Gain\" 2 \"eq_band_2_r:Gain\" 2 \
-        \"eq_band_3_l:Gain\" 2 \"eq_band_3_r:Gain\" 2 \
-        \"eq_band_4_l:Gain\" 1 \"eq_band_4_r:Gain\" 1 \
+        \"eq_band_3_l:Gain\" 1 \"eq_band_3_r:Gain\" 1 \
+        \"eq_band_4_l:Gain\" 0 \"eq_band_4_r:Gain\" 0 \
         \"eq_band_5_l:Gain\" 0 \"eq_band_5_r:Gain\" 0 \
         \"eq_band_6_l:Gain\" 1 \"eq_band_6_r:Gain\" 1 \
         \"eq_band_7_l:Gain\" 3 \"eq_band_7_r:Gain\" 3 \
@@ -74,20 +74,20 @@ apply_profile() {
         \"eq_band_9_l:Gain\" 3 \"eq_band_9_r:Gain\" 3 \
         \"eq_band_10_l:Gain\" 3 \"eq_band_10_r:Gain\" 3 \
       ] }" >/dev/null 2>&1 || true
-      [ -f "$EQ_STATE" ] && jq -c '.b1=2 | .b2=2 | .b3=2 | .b4=1 | .b5=0 | .b6=1 | .b7=3 | .b8=4 | .b9=3 | .b10=3 | .preset="Karaoke" | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
-      echo "detail" > "${STATE_DIR}/karaoke_profile.txt"
-      notify-send -a "Karaoke" -u low "Karaoke: 1/4 Niche Detail" "Subtle melodies & ambient sparkle" 2>/dev/null || true
-      echo "Profile 1: Niche Detail Revealer"
+      [ -f "$EQ_STATE" ] && jq -c '.b1=2 | .b2=2 | .b3=1 | .b4=0 | .b5=0 | .b6=1 | .b7=3 | .b8=4 | .b9=3 | .b10=3 | .preset="Karaoke" | .karaoke_level=1 | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
+      echo "1" > "${STATE_DIR}/karaoke_level.txt"
+      notify-send -a "Karaoke" -u low "Karaoke: 1/3 (Mild)" 2>/dev/null || true
+      echo "Karaoke Level 1: Mild"
       ;;
 
-    2|balanced|stage)
+    2|stage|balanced)
       timeout 2 pw-cli s "$nid" Props "{ params = [ \
         \"spectral_karaoke:Depth\" 0.96 \
-        \"spectral_karaoke:Low Cutoff (Hz)\" 100.0 \
+        \"spectral_karaoke:Low Cutoff (Hz)\" 110.0 \
         \"spectral_karaoke:Air Depth\" 0.08 \
         \"spectral_karaoke:Transient Protection\" 0.0 \
         \"spectral_karaoke:Release (ms)\" 40.0 \
-        \"spectral_karaoke:Reverb Duck (dB)\" 0.8 \
+        \"spectral_karaoke:Reverb Duck (dB)\" 2.0 \
         \"eq_band_1_l:Gain\" 3 \"eq_band_1_r:Gain\" 3 \
         \"eq_band_2_l:Gain\" 3 \"eq_band_2_r:Gain\" 3 \
         \"eq_band_3_l:Gain\" 2 \"eq_band_3_r:Gain\" 2 \
@@ -99,90 +99,64 @@ apply_profile() {
         \"eq_band_9_l:Gain\" 2 \"eq_band_9_r:Gain\" 2 \
         \"eq_band_10_l:Gain\" 2 \"eq_band_10_r:Gain\" 2 \
       ] }" >/dev/null 2>&1 || true
-      [ -f "$EQ_STATE" ] && jq -c '.b1=3 | .b2=3 | .b3=2 | .b4=1 | .b5=0 | .b6=0 | .b7=1 | .b8=2 | .b9=2 | .b10=2 | .preset="Karaoke" | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
-      echo "balanced" > "${STATE_DIR}/karaoke_profile.txt"
-      notify-send -a "Karaoke" -u low "Karaoke: 2/4 Stage Balance" "Full acoustic body & vocal cut" 2>/dev/null || true
-      echo "Profile 2: Stage Balance"
+      [ -f "$EQ_STATE" ] && jq -c '.b1=3 | .b2=3 | .b3=2 | .b4=1 | .b5=0 | .b6=0 | .b7=1 | .b8=2 | .b9=2 | .b10=2 | .preset="Karaoke" | .karaoke_level=2 | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
+      echo "2" > "${STATE_DIR}/karaoke_level.txt"
+      notify-send -a "Karaoke" -u low "Karaoke: 2/3 (Balanced)" 2>/dev/null || true
+      echo "Karaoke Level 2: Balanced"
       ;;
 
-    3|deep|kill)
+    3|kill|deep)
       timeout 2 pw-cli s "$nid" Props "{ params = [ \
-        \"spectral_karaoke:Depth\" 0.99 \
-        \"spectral_karaoke:Low Cutoff (Hz)\" 90.0 \
-        \"spectral_karaoke:Air Depth\" 0.03 \
+        \"spectral_karaoke:Depth\" 0.995 \
+        \"spectral_karaoke:Low Cutoff (Hz)\" 70.0 \
+        \"spectral_karaoke:Air Depth\" 0.02 \
         \"spectral_karaoke:Transient Protection\" 0.0 \
         \"spectral_karaoke:Release (ms)\" 40.0 \
-        \"spectral_karaoke:Reverb Duck (dB)\" 2.0 \
+        \"spectral_karaoke:Reverb Duck (dB)\" 6.0 \
         \"eq_band_1_l:Gain\" 3 \"eq_band_1_r:Gain\" 3 \
         \"eq_band_2_l:Gain\" 3 \"eq_band_2_r:Gain\" 3 \
         \"eq_band_3_l:Gain\" 2 \"eq_band_3_r:Gain\" 2 \
-        \"eq_band_4_l:Gain\" 1 \"eq_band_4_r:Gain\" 1 \
-        \"eq_band_5_l:Gain\" -1 \"eq_band_5_r:Gain\" -1 \
-        \"eq_band_6_l:Gain\" -1 \"eq_band_6_r:Gain\" -1 \
+        \"eq_band_4_l:Gain\" 0 \"eq_band_4_r:Gain\" 0 \
+        \"eq_band_5_l:Gain\" -2 \"eq_band_5_r:Gain\" -2 \
+        \"eq_band_6_l:Gain\" -2 \"eq_band_6_r:Gain\" -2 \
         \"eq_band_7_l:Gain\" 0 \"eq_band_7_r:Gain\" 0 \
         \"eq_band_8_l:Gain\" 2 \"eq_band_8_r:Gain\" 2 \
         \"eq_band_9_l:Gain\" 3 \"eq_band_9_r:Gain\" 3 \
         \"eq_band_10_l:Gain\" 3 \"eq_band_10_r:Gain\" 3 \
       ] }" >/dev/null 2>&1 || true
-      [ -f "$EQ_STATE" ] && jq -c '.b1=3 | .b2=3 | .b3=2 | .b4=1 | .b5=-1 | .b6=-1 | .b7=0 | .b8=2 | .b9=3 | .b10=3 | .preset="Karaoke" | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
-      echo "deep" > "${STATE_DIR}/karaoke_profile.txt"
-      notify-send -a "Karaoke" -u low "Karaoke: 3/4 Deep Vocal Kill" "Maximum suppression for singing" 2>/dev/null || true
-      echo "Profile 3: Deep Vocal Kill"
-      ;;
-
-    4|ambient|spatial)
-      timeout 2 pw-cli s "$nid" Props "{ params = [ \
-        \"spectral_karaoke:Depth\" 0.50 \
-        \"spectral_karaoke:Low Cutoff (Hz)\" 150.0 \
-        \"spectral_karaoke:Air Depth\" 0.50 \
-        \"spectral_karaoke:Transient Protection\" 0.0 \
-        \"spectral_karaoke:Release (ms)\" 60.0 \
-        \"spectral_karaoke:Reverb Duck (dB)\" 0.0 \
-        \"eq_band_1_l:Gain\" 2 \"eq_band_1_r:Gain\" 2 \
-        \"eq_band_2_l:Gain\" 3 \"eq_band_2_r:Gain\" 3 \
-        \"eq_band_3_l:Gain\" 3 \"eq_band_3_r:Gain\" 3 \
-        \"eq_band_4_l:Gain\" 2 \"eq_band_4_r:Gain\" 2 \
-        \"eq_band_5_l:Gain\" 1 \"eq_band_5_r:Gain\" 1 \
-        \"eq_band_6_l:Gain\" 1 \"eq_band_6_r:Gain\" 1 \
-        \"eq_band_7_l:Gain\" 2 \"eq_band_7_r:Gain\" 2 \
-        \"eq_band_8_l:Gain\" 3 \"eq_band_8_r:Gain\" 3 \
-        \"eq_band_9_l:Gain\" 4 \"eq_band_9_r:Gain\" 4 \
-        \"eq_band_10_l:Gain\" 3 \"eq_band_10_r:Gain\" 3 \
-      ] }" >/dev/null 2>&1 || true
-      [ -f "$EQ_STATE" ] && jq -c '.b1=2 | .b2=3 | .b3=3 | .b4=2 | .b5=1 | .b6=1 | .b7=2 | .b8=3 | .b9=4 | .b10=3 | .preset="Karaoke" | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
-      echo "ambient" > "${STATE_DIR}/karaoke_profile.txt"
-      notify-send -a "Karaoke" -u low "Karaoke: 4/4 Ambient Spatializer" "Lush surround, zero pad loss" 2>/dev/null || true
-      echo "Profile 4: Ambient Spatializer"
+      [ -f "$EQ_STATE" ] && jq -c '.b1=3 | .b2=3 | .b3=2 | .b4=0 | .b5=-2 | .b6=-2 | .b7=0 | .b8=2 | .b9=3 | .b10=3 | .preset="Karaoke" | .karaoke_level=3 | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
+      echo "3" > "${STATE_DIR}/karaoke_level.txt"
+      notify-send -a "Karaoke" -u low "Karaoke: 3/3 (Max)" 2>/dev/null || true
+      echo "Karaoke Level 3: Max"
       ;;
 
     *)
-      echo "Usage: karaoke profile [1|detail|2|balanced|3|deep|4|ambient]"
+      echo "Usage: karaoke profile [1|detail|2|stage|3|kill]"
       ;;
   esac
 }
 
 cycle_profile() {
-  local cur_prof="detail"
-  if [ -f "${STATE_DIR}/karaoke_profile.txt" ]; then
-    cur_prof=$(cat "${STATE_DIR}/karaoke_profile.txt" 2>/dev/null || echo "detail")
+  local cur_lvl=1
+  if [ -f "${STATE_DIR}/karaoke_level.txt" ]; then
+    cur_lvl=$(cat "${STATE_DIR}/karaoke_level.txt" 2>/dev/null || echo "1")
   fi
-  local next_prof="detail"
-  case "$cur_prof" in
-    detail|1)   next_prof="balanced" ;;
-    balanced|2) next_prof="deep" ;;
-    deep|3)     next_prof="ambient" ;;
-    ambient|4)  next_prof="detail" ;;
-    *)          next_prof="detail" ;;
+  local next_lvl=1
+  case "$cur_lvl" in
+    1) next_lvl=2 ;;
+    2) next_lvl=3 ;;
+    3) next_lvl=1 ;;
+    *) next_lvl=1 ;;
   esac
-  apply_profile "$next_prof"
+  apply_profile "$next_lvl"
 }
 
 apply_preset_params() {
-  local cur_prof="detail"
-  if [ -f "${STATE_DIR}/karaoke_profile.txt" ]; then
-    cur_prof=$(cat "${STATE_DIR}/karaoke_profile.txt" 2>/dev/null || echo "detail")
+  local cur_lvl=1
+  if [ -f "${STATE_DIR}/karaoke_level.txt" ]; then
+    cur_lvl=$(cat "${STATE_DIR}/karaoke_level.txt" 2>/dev/null || echo "1")
   fi
-  apply_profile "$cur_prof"
+  apply_profile "$cur_lvl"
 }
 
 update_eq_preset() {
@@ -191,23 +165,15 @@ update_eq_preset() {
   if [ -f "$EQ_STATE" ]; then
     local tmp="${EQ_STATE}.tmp.$$"
     if [ "$p" = "Karaoke" ]; then
-      jq -c '.b1=2 | .b2=2 | .b3=2 | .b4=1 | .b5=0 | .b6=0 | .b7=1 | .b8=2 | .b9=2 | .b10=2 | .preset="Karaoke" | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE"
-      local nid
-      nid=$(get_eq_node_id 2>/dev/null || true)
-      if [ -n "$nid" ]; then
-        pw-cli s "$nid" Props "{ params = [ \
-          \"eq_band_1_l:Gain\" 2 \"eq_band_1_r:Gain\" 2 \
-          \"eq_band_2_l:Gain\" 2 \"eq_band_2_r:Gain\" 2 \
-          \"eq_band_3_l:Gain\" 2 \"eq_band_3_r:Gain\" 2 \
-          \"eq_band_4_l:Gain\" 1 \"eq_band_4_r:Gain\" 1 \
-          \"eq_band_5_l:Gain\" 0 \"eq_band_5_r:Gain\" 0 \
-          \"eq_band_6_l:Gain\" 0 \"eq_band_6_r:Gain\" 0 \
-          \"eq_band_7_l:Gain\" 1 \"eq_band_7_r:Gain\" 1 \
-          \"eq_band_8_l:Gain\" 2 \"eq_band_8_r:Gain\" 2 \
-          \"eq_band_9_l:Gain\" 2 \"eq_band_9_r:Gain\" 2 \
-          \"eq_band_10_l:Gain\" 2 \"eq_band_10_r:Gain\" 2 \
-        ] }" >/dev/null 2>&1 || true
+      local cur_lvl=1
+      if [ -f "${STATE_DIR}/karaoke_level.txt" ]; then
+        cur_lvl=$(cat "${STATE_DIR}/karaoke_level.txt" 2>/dev/null || echo "1")
       fi
+      case "$cur_lvl" in
+        2) jq -c '.b1=3 | .b2=3 | .b3=2 | .b4=1 | .b5=0 | .b6=0 | .b7=1 | .b8=2 | .b9=2 | .b10=2 | .preset="Karaoke" | .karaoke_level=2 | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE" ;;
+        3) jq -c '.b1=3 | .b2=3 | .b3=2 | .b4=0 | .b5=-2 | .b6=-2 | .b7=0 | .b8=2 | .b9=3 | .b10=3 | .preset="Karaoke" | .karaoke_level=3 | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE" ;;
+        *) jq -c '.b1=2 | .b2=2 | .b3=1 | .b4=0 | .b5=0 | .b6=1 | .b7=3 | .b8=4 | .b9=3 | .b10=3 | .preset="Karaoke" | .karaoke_level=1 | .pending=false' "$EQ_STATE" > "$tmp" 2>/dev/null && mv "$tmp" "$EQ_STATE" ;;
+      esac
     elif [ "$p" = "Off" ]; then
       local cur_p
       cur_p=$(jq -r '.preset // "Off"' "$EQ_STATE" 2>/dev/null || echo "Off")

@@ -217,8 +217,8 @@ in
                 label = spectral_karaoke
                 control = {
                   "Depth"                = 0.94
-                  "Low Cutoff (Hz)"      = 140.0
-                  "Air Depth"            = 0.15
+                  "Low Cutoff (Hz)"      = 150.0
+                  "Air Depth"            = 0.20
                   "Transient Protection" = 0.0
                   "Release (ms)"         = 40.0
                   "Reverb Duck (dB)"     = 0.0

@@ -280,6 +280,17 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
             float mid_pwr[NUM_BINS];
             float side_pwr[NUM_BINS];
 
+            // Adaptive correlation cone:
+            // - Level 1 (Detail, depth <= 0.95): psi^6 narrow cone for 100% instrument immunity
+            // - Level 2 (Stage, depth ~ 0.96): psi^3 balanced
+            // - Level 3 (Kill, depth >= 0.98): psi^1.2 wide cone to capture chorused/panned vocal bleed
+            float psi_exp = 3.0f;
+            if (plugin->depth_cur >= 0.98f) {
+                psi_exp = 1.2f;
+            } else if (plugin->depth_cur <= 0.95f) {
+                psi_exp = 6.0f;
+            }
+
             for (int k = 0; k < NUM_BINS; k++) {
                 float lr_dot = l_real[k] * r_real[k] + l_imag[k] * r_imag[k];
                 float l_pwr = l_real[k] * l_real[k] + l_imag[k] * l_imag[k];
@@ -290,7 +301,7 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
                 if (psi < 0.0f) psi = 0.0f;
                 if (psi > 1.0f) psi = 1.0f;
 
-                m_raw[k] = powf(psi, 4.0f);
+                m_raw[k] = powf(psi, psi_exp);
 
                 float mr = 0.5f * (l_real[k] + r_real[k]);
                 float mi = 0.5f * (l_imag[k] + r_imag[k]);
@@ -315,8 +326,7 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
 
                 // Formant-aware shape envelope:
                 // - Deep bass (< f_lo * 0.8): 0% attenuation (100% immunity for bass/kick sub)
-                // - Snare body / punch (f_lo * 1.2 to 240 Hz): gentle rise to preserve drum punch
-                // - Vocal core (240 Hz to 4500 Hz): 100% full suppression depth
+                // - Vocal core: 100% suppression depth across vocal register
                 // - High air / sparkle (> 4500 Hz): smoothly tapers down to air_depth
                 float shape = 1.0f;
                 float lo_bound = plugin->f_lo_cur * 0.8f;
@@ -326,8 +336,8 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
                     shape = 0.0f;
                 } else if (freq < lo_mid) {
                     float t = (freq - lo_bound) / (lo_mid - lo_bound + 1e-6f);
-                    shape = 0.5f * (1.0f - cosf(PI * t)) * 0.65f;
-                } else if (freq < 240.0f) {
+                    shape = 0.5f * (1.0f - cosf(PI * t));
+                } else if (freq < 240.0f && plugin->depth_cur < 0.98f) {
                     float t = (freq - lo_mid) / (240.0f - lo_mid + 1e-6f);
                     shape = 0.65f + 0.35f * 0.5f * (1.0f - cosf(PI * t));
                 } else if (freq > 4500.0f && freq < 9000.0f) {
@@ -345,7 +355,7 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
                 }
 
                 float g = plugin->g_smooth[k];
-                if (g > 0.99f) g = 0.99f;
+                if (g > 0.999f) g = 0.999f;
 
                 float mr = 0.5f * (l_real[k] + r_real[k]);
                 float mi = 0.5f * (l_imag[k] + r_imag[k]);
@@ -356,18 +366,21 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
                 mr *= (1.0f - g);
                 mi *= (1.0f - g);
 
-                // Localized per-bin diffuse bleed (reverb) attenuation in 400 - 4500 Hz.
-                // Duck Side ONLY when Mid power significantly dominates Side power (center vocal).
-                // Wide stereo instruments and ambient textures (Side >= Mid) are 100% immune, eliminating side-suck.
-                if (plugin->duck_db_cur > 0.01f && freq >= 400.0f && freq <= 4500.0f) {
-                    float coherence = mid_pwr[k] / (mid_pwr[k] + side_pwr[k] + 1e-9f);
-                    if (coherence > 0.5f) {
-                        float side_weight = (coherence - 0.5f) * 2.0f;
-                        float max_duck = 1.0f - powf(10.0f, -plugin->duck_db_cur / 20.0f);
-                        float duck_lin = max_duck * m_corr[k] * side_weight;
-                        sr *= (1.0f - duck_lin);
-                        si *= (1.0f - duck_lin);
+                // Side reverb ducking in 300 - 4500 Hz:
+                // - Kill mode (depth >= 0.98): aggressively ducks stereo vocal reverb tails
+                // - Balanced mode: ducks only when Mid dominates Side
+                if (plugin->duck_db_cur > 0.01f && freq >= 300.0f && freq <= 4500.0f) {
+                    float max_duck = 1.0f - powf(10.0f, -plugin->duck_db_cur / 20.0f);
+                    float duck_factor;
+                    if (plugin->depth_cur >= 0.98f) {
+                        duck_factor = max_duck * m_corr[k];
+                    } else {
+                        float coherence = mid_pwr[k] / (mid_pwr[k] + side_pwr[k] + 1e-9f);
+                        float side_weight = (coherence > 0.4f) ? (coherence - 0.4f) * 1.66f : 0.0f;
+                        duck_factor = max_duck * m_corr[k] * side_weight;
                     }
+                    sr *= (1.0f - duck_factor);
+                    si *= (1.0f - duck_factor);
                 }
 
                 l_real[k] = mr + sr;
