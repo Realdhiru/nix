@@ -23,28 +23,30 @@ if ! flock -n 9; then
 fi
 
 
+# Shared jq definitions for canonical sort order (Videos -> GIFs -> Static, Band 1 -> Band 0, colorKey, name)
+JQ_SORT_PREAMBLE='
+  def clean_name:
+    if startswith("000_") then .[4:]
+    elif (length > 33 and .[32:33] == "_") then .[33:]
+    else . end;
+  def type_rank:
+    ((.cleanName // (.fileName | clean_name)) | ascii_downcase) as $fn |
+    if (.isVideo == true or ($fn | test("\\.(mp4|mkv|mov|webm)$"))) then 0
+    elif ($fn | endswith(".gif")) then 1
+    else 2 end;
+  def sorted_items:
+    .items | sort_by(
+      type_rank,
+      -(.band // 0),
+      (.colorKey // 0),
+      ((.cleanName // (.fileName | clean_name)) | ascii_downcase)
+    );
+'
+
 # Ensure pre-sorted paths cache exists and is fresh
 if [ -f "$INDEX_FILE" ] && { [ ! -s "$PATHS_FILE" ] || [ "$INDEX_FILE" -nt "$PATHS_FILE" ]; }; then
-    jq -r '
-      def clean_name:
-        if startswith("000_") then .[4:]
-        elif (length > 33 and .[32:33] == "_") then .[33:]
-        else . end;
-      def type_rank:
-        ((.cleanName // (.fileName | clean_name)) | ascii_downcase) as $fn |
-        if (.isVideo == true or ($fn | test("\\.(mp4|mkv|mov|webm)$"))) then 0
-        elif ($fn | endswith(".gif")) then 1
-        else 2 end;
-      .items
-      | sort_by(
-          type_rank,
-          -(.band // 0),
-          (.colorKey // 0),
-          ((.cleanName // (.fileName | clean_name)) | ascii_downcase)
-        )
-      | .[].filePath
-    ' "$INDEX_FILE" > "$PATHS_FILE.tmp" 2>/dev/null && mv -f "$PATHS_FILE.tmp" "$PATHS_FILE" 2>/dev/null || true
-
+    jq -r "$JQ_SORT_PREAMBLE sorted_items | .[].filePath" "$INDEX_FILE" > "$PATHS_FILE.tmp" 2>/dev/null \
+        && mv -f "$PATHS_FILE.tmp" "$PATHS_FILE" 2>/dev/null || true
 fi
 
 CUR_PATH=""
@@ -120,30 +122,10 @@ fi
 
 # Fallback to jq index if paths file is unavailable
 if [ -z "$TARGET_PATH" ] && [ -f "$INDEX_FILE" ]; then
-    TARGET_PATH=$(jq -r --arg cur_path "$CUR_PATH" --arg cur_name "$CUR_NAME" --arg dir "$DIR" '
-      def clean_name:
-        if startswith("000_") then .[4:]
-        elif (length > 33 and .[32:33] == "_") then
-          .[33:]
-        else . end;
-      def type_rank:
-        ((.cleanName // (.fileName | clean_name)) | ascii_downcase) as $fn |
-        if (.isVideo == true or ($fn | test("\\.(mp4|mkv|mov|webm)$"))) then 0
-        elif ($fn | endswith(".gif")) then 1
-        else 2 end;
-
-
+    TARGET_PATH=$(jq -r --arg cur_path "$CUR_PATH" --arg cur_name "$CUR_NAME" --arg dir "$DIR" "
+      $JQ_SORT_PREAMBLE"'
       ($cur_name | clean_name | ascii_downcase) as $clean_cur_name |
-
-      .items
-      | sort_by(
-          type_rank,
-          -(.band // 0),
-          (.colorKey // 0),
-          ((.cleanName // (.fileName | clean_name)) | ascii_downcase)
-        )
-
-      | . as $sorted
+      sorted_items as $sorted
       | ($sorted | length) as $len
       | if $len == 0 then empty else
           ([range($len)] | map(select(

@@ -14,38 +14,16 @@ set -uo pipefail
 hyprctl() { timeout 3 env hyprctl "$@"; }
 
 STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}/power/battery_audit"
-mkdir -p "$STATE_DIR" "$STATE_DIR/history"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+mkdir -p "$STATE_DIR" "$STATE_DIR/history" "$RUNTIME_DIR"
 
 SESSION_FILE="$STATE_DIR/session.json"
 PREV_TICKS_FILE="$STATE_DIR/prev_ticks.tmp"
-LOCK_FILE="/tmp/battery_audit.lock"
+LOCK_FILE="$RUNTIME_DIR/battery_audit.lock"
 PID_FILE="$STATE_DIR/daemon.pid"
 
 SAMPLE_INTERVAL=60 # seconds between samples while discharging; elapsed-time totals use actual timestamps
 IDLE_BASELINE_W=4.5 # estimated static baseline (OLED panel, motherboard, RAM)
-
-# Helper: Map comm/executable to a clean canonical app name
-canonical_app_name() {
-    local comm="$1"
-    case "$comm" in
-        brave*|chrome*|chromium*) echo "Brave Browser" ;;
-        zen*|firefox*)            echo "Zen Browser" ;;
-        antigravity*)             echo "Antigravity IDE" ;;
-        language_server*|rust-analyzer*|gopls*|pyright*) echo "IDE Language Servers" ;;
-        pipewire*|wireplumber*)   echo "PipeWire Audio System" ;;
-        cava)                     echo "Cava Visualizer" ;;
-        *Hyprland*|hyprland*)     echo "Hyprland Compositor" ;;
-        *quickshell*|qs*)         echo "QuickShell Desktop UI" ;;
-        hyprpaper*|hyprsunset*|hypridle*|hyprlock*) echo "Hyprland Utilities" ;;
-        xdg-desktop-portal*)      echo "XDG Desktop Portal" ;;
-        alacritty*|kitty*|foot*)  echo "Terminal" ;;
-        zsh|bash|sh)              echo "Shell" ;;
-        systemd*|dbus*|udevd*)    echo "System Daemons" ;;
-        tlp*|asusd*)              echo "Power Management Daemons" ;;
-        kworker*|ksoftirqd*)      echo "Kernel Workers" ;;
-        *)                        echo "$comm" ;;
-    esac
-}
 
 # Read current battery status, power draw in Watts, capacity, energy in Wh
 find_battery_path() {
@@ -124,7 +102,8 @@ sample_step() {
 
     # Initialize session state if missing
     if [ ! -f "$SESSION_FILE" ] || [ ! -s "$SESSION_FILE" ]; then
-        cat <<EOF > "$SESSION_FILE"
+        local session_tmp="${SESSION_FILE}.tmp.$$"
+        cat <<EOF > "$session_tmp"
 {
   "start_epoch": $now_epoch,
   "last_epoch": $now_epoch,
@@ -140,10 +119,11 @@ sample_step() {
   "spikes": []
 }
 EOF
+        mv -f "$session_tmp" "$SESSION_FILE"
     fi
 
     # Measure CPU ticks per process: collect comm and total user+system time in seconds
-    local current_ticks_tmp="/tmp/bat_audit_cur_$$.tmp"
+    local current_ticks_tmp="${RUNTIME_DIR}/bat_audit_cur_$$.tmp"
     ps -eo comm=,time= | awk '
     {
         comm = $1
@@ -375,7 +355,7 @@ generate_report() {
 
     # Calculate estimated runtime on full battery (57.7 Wh design full)
     local est_runtime_hrs="N/A"
-    if (( $(echo "$avg_p > 1.0" | bc -l 2>/dev/null || echo 0) )); then
+    if awk -v avg="$avg_p" 'BEGIN { exit !(avg > 1.0) }' 2>/dev/null; then
         est_runtime_hrs=$(awk -v avg="$avg_p" 'BEGIN { printf "%.1f", 57.7 / avg }')
     fi
 
@@ -409,9 +389,9 @@ generate_report() {
     | @tsv
     ' | while IFS=$'\t' read -r name e pct cpu; do
         local color="\e[0m"
-        if (( $(echo "$pct >= 25.0" | bc -l 2>/dev/null || echo 0) )); then
+        if awk -v p="$pct" 'BEGIN { exit !(p >= 25.0) }' 2>/dev/null; then
             color="\e[1;31m" # Red for heavy drainers
-        elif (( $(echo "$pct >= 10.0" | bc -l 2>/dev/null || echo 0) )); then
+        elif awk -v p="$pct" 'BEGIN { exit !(p >= 10.0) }' 2>/dev/null; then
             color="\e[1;33m" # Yellow for moderate
         fi
         printf "  ${color}%-28s %10.3f Wh %11.1f%% %12.1fs\e[0m\n" "$name" "$e" "$pct" "$cpu"
@@ -447,7 +427,7 @@ generate_report() {
     # 3. Check Display Refresh Rate
     local cur_rate
     cur_rate=$(hyprctl monitors -j 2>/dev/null | jq -r '.[0].refreshRate // 120')
-    if (( $(echo "$cur_rate > 90" | bc -l 2>/dev/null || echo 0) )) && [ "$status" = "Discharging" ]; then
+    if awk -v r="$cur_rate" 'BEGIN { exit !(r > 90) }' 2>/dev/null && [ "$status" = "Discharging" ]; then
         echo -e "  \e[1;33m[!]\e[0m \e[1mDisplay at ${cur_rate}Hz on Battery:\e[0m Dropping to 60Hz saves ~1.2W on 2.8K OLED."
     fi
 

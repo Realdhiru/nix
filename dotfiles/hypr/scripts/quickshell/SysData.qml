@@ -411,8 +411,6 @@ Item {
     property string powerProfile: "balanced"
     property string requestedProfile: "balanced"
     property string saverVisualState: "normal" // "normal" | "applying-saver" | "saver-applied" | "restoring"
-    readonly property int displayRefreshRate: _displayRefreshRate
-    property int _displayRefreshRate: 60
     readonly property int displayTransform: _displayTransform
     property int _displayTransform: 0
     readonly property bool isRotated: _displayTransform === 2
@@ -503,28 +501,18 @@ Item {
             root._manualOverride = (cached === "power-saver");
             root.requestedProfile = cached;
             root.powerProfile = cached;
-            Quickshell.execDetached(["sh", "-c", "echo '" + cached + "' > " + Caching.powerProfileFile + ".tmp && mv -f " + Caching.powerProfileFile + ".tmp " + Caching.powerProfileFile + "; bash $HOME/.config/hypr/scripts/quickshell/state_ctl.sh set power.profile '" + cached + "'"]);
             root._applyVisualOverrides(cached);
             let tlpCmd = (cached === "performance") ? "performance" : (cached === "power-saver") ? "power-saver" : "balanced";
-            Quickshell.execDetached(["bash", "-c", "$HOME/.config/hypr/scripts/power.sh profile " + tlpCmd]);
+            Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh", "profile", tlpCmd]);
             return;
         }
 
-        if (isOnline) {
-            root._manualOverride = false;
-            root.requestedProfile = "performance";
-            root.powerProfile = "performance";
-            Quickshell.execDetached(["sh", "-c", "echo 'performance' > " + Caching.powerProfileFile + ".tmp && mv -f " + Caching.powerProfileFile + ".tmp " + Caching.powerProfileFile + "; bash $HOME/.config/hypr/scripts/quickshell/state_ctl.sh set power.profile 'performance'"]);
-            root._applyVisualOverrides("performance");
-            Quickshell.execDetached(["bash", "-c", "$HOME/.config/hypr/scripts/power.sh profile performance"]);
-        } else {
-            root._manualOverride = false;
-            root.requestedProfile = "balanced";
-            root.powerProfile = "balanced";
-            Quickshell.execDetached(["sh", "-c", "echo 'balanced' > " + Caching.powerProfileFile + ".tmp && mv -f " + Caching.powerProfileFile + ".tmp " + Caching.powerProfileFile + "; bash $HOME/.config/hypr/scripts/quickshell/state_ctl.sh set power.profile 'balanced'"]);
-            root._applyVisualOverrides("balanced");
-            Quickshell.execDetached(["bash", "-c", "$HOME/.config/hypr/scripts/power.sh profile balanced"]);
-        }
+        let defaultProf = isOnline ? "performance" : "balanced";
+        root._manualOverride = false;
+        root.requestedProfile = defaultProf;
+        root.powerProfile = defaultProf;
+        root._applyVisualOverrides(defaultProf);
+        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh", "profile", defaultProf]);
     }
 
     function _handleAcTransition(wasOnline, isOnline) {
@@ -560,12 +548,10 @@ Item {
 
         root.requestedProfile = name;
         root.powerProfile = name;
-        Quickshell.execDetached(["sh", "-c", "echo '" + name + "' > " + Caching.powerProfileFile + ".tmp && mv -f " + Caching.powerProfileFile + ".tmp " + Caching.powerProfileFile + "; bash $HOME/.config/hypr/scripts/quickshell/state_ctl.sh set power.profile '" + name + "'"]);
-
         root._applyVisualOverrides(name);
 
         let tlpCmd = (name === "performance") ? "performance" : (name === "power-saver") ? "power-saver" : "balanced";
-        Quickshell.execDetached(["bash", "-c", "$HOME/.config/hypr/scripts/power.sh profile " + tlpCmd]);
+        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh", "profile", tlpCmd]);
         profileRefreshTimer.restart();
     }
 }

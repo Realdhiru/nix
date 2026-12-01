@@ -1,6 +1,5 @@
 local home = os.getenv("HOME") or ""
 local desktop_state = os.getenv("DESKTOP_STATE_DIR") or ((os.getenv("XDG_STATE_HOME") or (home .. "/.local/state")) .. "/desktop")
-local is_opaque = false
 
 local function is_solid_mode()
     local f = io.open(desktop_state .. "/modes/modes.json", "r")
@@ -22,11 +21,6 @@ local function is_solid_mode()
     end
     return false
 end
-
-if is_solid_mode() then
-    is_opaque = true
-end
-
 
 -- Opacity options: "0.0" (transparent) to "1.0" (opaque). Glass range: "0.50" to "0.70"
 hl.window_rule({ match = { class = "^app.liten.Gram$" }, opacity = "0.76" })

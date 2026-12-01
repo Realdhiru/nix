@@ -11,7 +11,7 @@ PLACEHOLDER="$TMP_DIR/placeholder_blank.png"
 PT="timeout 1.5 playerctl"
 
 if [ ! -f "$PLACEHOLDER" ]; then
-    convert -size 500x500 xc:"#313244" "$PLACEHOLDER"
+    magick -size 500x500 xc:"#313244" "$PLACEHOLDER" 2>/dev/null || convert -size 500x500 xc:"#313244" "$PLACEHOLDER"
 fi
 
 # Detect active/current player name and status (prioritize playing > paused > any)
@@ -158,15 +158,23 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
                 if [ -s "$tempArt" ]; then
                     # Check if extracted artwork is actually just a browser/app icon
                     is_app_icon=false
-                    for icon_cand in /run/current-system/sw/share/icons/hicolor/256x256/apps/brave-browser.png /run/current-system/sw/share/icons/hicolor/128x128/apps/zen.png; do
-                        if [ -f "$icon_cand" ]; then
-                            ae_diff=$(magick compare -metric AE -fuzz 5% "$tempArt" "$icon_cand" null: 2>&1 || true)
-                            if [ "${ae_diff%% *}" = "0" ]; then
-                                is_app_icon=true
-                                break
+                    _data_dirs="${XDG_DATA_DIRS:-/run/current-system/sw/share:/usr/share}"
+                    _icon_cand=""
+                    _old_ifs="$IFS"
+                    IFS=':'
+                    for _d in $_data_dirs; do
+                        for _rel in icons/hicolor/256x256/apps/brave-browser.png icons/hicolor/128x128/apps/zen.png; do
+                            _icon_cand="$_d/$_rel"
+                            if [ -f "$_icon_cand" ]; then
+                                ae_diff=$(magick compare -metric AE -fuzz 5% "$tempArt" "$_icon_cand" null: 2>&1 || true)
+                                if [ "${ae_diff%% *}" = "0" ]; then
+                                    is_app_icon=true
+                                    break 2
+                                fi
                             fi
-                        fi
+                        done
                     done
+                    IFS="$_old_ifs"
 
                     if [ "$is_app_icon" = true ]; then
                         rm -f "$tempArt"
@@ -185,10 +193,8 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
                 fi
 
                 rm -f "$lockFile"
-                (cd "$TMP_DIR" && ls -1t | tail -n +21 | xargs -r rm -f 2>/dev/null)
+                (cd "$TMP_DIR" && ls -1t | grep -vE '^(placeholder_blank\.png|.*\.lock)$' | tail -n +21 | xargs -r rm -f 2>/dev/null)
             ) </dev/null >/dev/null 2>&1 &
-
-            ( sleep 0.1 && [ -n "${QS_RUN_WORKSPACES:-}" ] && touch "$QS_RUN_WORKSPACES/workspaces.json" ) 2>/dev/null &
         fi
     fi
 
@@ -212,11 +218,12 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
         fi
         if [ -z "$pos_sec" ] || [ "$pos_sec" = "null" ]; then pos_sec=0; fi
 
+        local_state_tmp="${STATE_FILE}.tmp.$$"
         jq -n -c \
             --argjson pos_sec "$pos_sec" \
             --argjson len_sec "$len_sec" \
             '{pos_sec: $pos_sec, len_sec: $len_sec}' \
-            > "$STATE_FILE"
+            > "$local_state_tmp" && mv -f "$local_state_tmp" "$STATE_FILE"
     else
         pos_sec=0
         if [ -f "$STATE_FILE" ]; then

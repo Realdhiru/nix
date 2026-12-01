@@ -112,15 +112,24 @@ cleanup_residue() {
         done
     fi
 
+    is_wallpaper_killed() {
+        local modes_json="$STATE_MODES_DIR/modes.json"
+        if [ -f "$modes_json" ]; then
+            [ "$(jq -r '.computed.wallpaper_active // true' "$modes_json" 2>/dev/null || true)" = "false" ]
+            return $?
+        fi
+        [ -f "$STATE_MODES_DIR/wallpaper_killed" ]
+    }
+
     # 5. Check if currently active wallpaper was deleted or points to previews
-    if [ ! -f "$STATE_MODES_DIR/wallpaper_killed" ] && [ -f "$CURRENT_TXT" ]; then
+    if ! is_wallpaper_killed && [ -f "$CURRENT_TXT" ]; then
         local cur_path
         cur_path="$(cat "$CURRENT_TXT" 2>/dev/null || echo "")"
         if [ -n "$cur_path" ] && [ ! -f "$cur_path" ] && [[ "$cur_path" != *"/previews/"* ]]; then
             # Debounce check to avoid racing against active wallpaper switchers
             sleep 0.8
             cur_path="$(cat "$CURRENT_TXT" 2>/dev/null || echo "")"
-            if [ -n "$cur_path" ] && [ ! -f "$cur_path" ] && [ ! -f "$STATE_MODES_DIR/wallpaper_killed" ]; then
+            if [ -n "$cur_path" ] && [ ! -f "$cur_path" ] && ! is_wallpaper_killed; then
                 "$SCRIPT_DIR/../wallpaper.sh" boot &
             fi
         fi

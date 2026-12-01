@@ -42,10 +42,17 @@ else
     # Currently OFF -> Restore state and turn ON
     RESTORED=0
     if [ -s "$SAVED_FILE" ] && [ -f "$STATE_FILE" ]; then
-        if jq --slurpfile s "$SAVED_FILE" '.sunset = ($s[0] + {active: true})' "$STATE_FILE" > "$STATE_FILE.tmp" 2>/dev/null; then
-            mv "$STATE_FILE.tmp" "$STATE_FILE"
-            RESTORED=1
+        exec 201>"$STATE_DIR/.state.lock"
+        if flock -w 5 201; then
+            if jq --slurpfile s "$SAVED_FILE" '.sunset = ($s[0] + {active: true})' "$STATE_FILE" > "$STATE_FILE.tmp.$$" 2>/dev/null && jq empty "$STATE_FILE.tmp.$$" 2>/dev/null; then
+                mv -f "$STATE_FILE.tmp.$$" "$STATE_FILE"
+                RESTORED=1
+            else
+                rm -f "$STATE_FILE.tmp.$$"
+            fi
+            flock -u 201 2>/dev/null || true
         fi
+        exec 201>&- 2>/dev/null || true
     fi
 
     if [ "$RESTORED" -eq 0 ]; then
@@ -53,6 +60,6 @@ else
         bash "$HOME/.config/hypr/scripts/quickshell/state_ctl.sh" sunset 4500 100 100 0 0 true
     fi
 
-    bash "$HOME/.config/hypr/scripts/quickshell/restore_state.sh"
+    bash "$HOME/.config/hypr/scripts/quickshell/restore_state.sh" --sunset-only
     notify-send -a "Night Light" -u low "ON"
 fi

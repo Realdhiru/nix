@@ -29,10 +29,16 @@ case "${1:-}" in
   --stop)    STOP=1 ;;
 esac
 
-# If wallpaper is killed, do not spawn or restore awww-daemon unless explicitly stopping
+# If wallpaper is killed (modes.json SSOT, legacy marker fallback if absent), do not spawn awww-daemon unless --stop
 DESKTOP_STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
-if [ "$STOP" -eq 0 ] && [ -f "$DESKTOP_STATE_DIR/modes/wallpaper_killed" ]; then
-  exit 0
+if [ "$STOP" -eq 0 ]; then
+  if [ -f "$DESKTOP_STATE_DIR/modes/modes.json" ]; then
+    if [ "$(jq -r '.computed.wallpaper_active // true' "$DESKTOP_STATE_DIR/modes/modes.json" 2>/dev/null || true)" = "false" ]; then
+      exit 0
+    fi
+  elif [ -f "$DESKTOP_STATE_DIR/modes/wallpaper_killed" ]; then
+    exit 0
+  fi
 fi
 
 # The daemon is a Nix-wrapped binary. Its `comm` is truncated to

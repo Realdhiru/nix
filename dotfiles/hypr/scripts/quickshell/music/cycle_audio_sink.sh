@@ -8,7 +8,7 @@ pw-link() { timeout 5 env pw-link "$@"; }
 pw-metadata() { timeout 5 env pw-metadata "$@"; }
 wpctl() { timeout 5 env wpctl "$@"; }
 
-runtime_dir="${XDG_RUNTIME_DIR:-/tmp}"
+runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 exec 9>"$runtime_dir/cycle-audio-sink.lock"
 if ! flock -w 2 9; then
     exit 0
@@ -20,7 +20,8 @@ if [ -z "$EQ_OUT_ID" ]; then
     exit 0
 fi
 
-ALSA_CARD_ID=$(pw-cli ls Device 2>/dev/null | awk '/id [0-9]+/ {id=$2} /device.name = "alsa_card.*platform-skl_hda_dsp/ {gsub(/,/, "", id); print id; exit}' || echo "")
+# Discover primary onboard ALSA card dynamically (without hardcoded PCI slot)
+ALSA_CARD_ID=$(pw-dump Device 2>/dev/null | jq -r '[.[] | select(.info.props["media.class"] == "Audio/Device" and ((.info.props["device.name"] // "") | test("^alsa_card\\.pci-")))][0].id // empty' 2>/dev/null || echo "")
 
 has_hdmi=false
 if grep -q "^connected" /sys/class/drm/card*-HDMI*/status 2>/dev/null; then
@@ -60,26 +61,19 @@ cur_target_name=$(pw-link -l 2>/dev/null | awk '/effect_output.eq10:output_FL/ {
 
 num_ext=$(echo "$ext_sinks" | jq 'length')
 
-switch_to_profile() {
-    local prof_idx="$1"
-    local prof_name="$2"
+link_eq_to_sink() {
+    local target_id="$1"
+    local target_node="$2"
     local desc="$3"
 
     local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/desktop/audio"
     mkdir -p "$state_dir"
-    date +%s > "$state_dir/manual_cycle_ts"
+    local ts_tmp="$state_dir/manual_cycle_ts.tmp.$$"
+    date +%s > "$ts_tmp" && mv -f "$ts_tmp" "$state_dir/manual_cycle_ts"
 
-    if [ -n "$ALSA_CARD_ID" ]; then
-        wpctl set-profile "$ALSA_CARD_ID" "$prof_idx" 2>/dev/null || true
-    fi
-
-    local target_node="alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__${prof_name}__sink"
-    local new_sink
-    new_sink=$(pw-cli ls Node 2>/dev/null | awk -v pat="node.name = \"${target_node}\"" '/id [0-9]+/ {id=$2} $0 ~ pat {gsub(/,/, "", id); print id; exit}' || echo "")
-
-    if [ -n "$new_sink" ]; then
-        wpctl set-mute "$new_sink" 0 2>/dev/null || true
-        pw-metadata -n default "$EQ_OUT_ID" target.node "$new_sink" 2>/dev/null || true
+    if [ -n "$target_id" ]; then
+        wpctl set-mute "$target_id" 0 2>/dev/null || true
+        pw-metadata -n default "$EQ_OUT_ID" target.node "$target_id" 2>/dev/null || true
     fi
 
     if [ -n "$cur_target_name" ] && [ "$cur_target_name" != "$target_node" ]; then
@@ -91,6 +85,26 @@ switch_to_profile() {
     pw-link effect_output.eq10:output_FR "${target_node}:playback_FR" 2>/dev/null || true
 
     notify-send -a "Audio" -t 1500 -u low "$desc" 2>/dev/null || true
+}
+
+switch_to_profile() {
+    local prof_idx="$1"
+    local prof_name="$2"
+    local desc="$3"
+
+    if [ -n "$ALSA_CARD_ID" ]; then
+        wpctl set-profile "$ALSA_CARD_ID" "$prof_idx" 2>/dev/null || true
+    fi
+
+    local sink_info target_node new_sink
+    sink_info=$(pw-dump Node 2>/dev/null | jq -r --arg suf "HiFi__${prof_name}__sink" '[.[] | select(.info.props["media.class"] == "Audio/Sink" and ((.info.props["node.name"] // "") | test("^alsa_output\\.pci-.*" + $suf + "$")))][0] | "\(.id)\t\(.info.props["node.name"])"' 2>/dev/null || echo "")
+    new_sink="${sink_info%%$'\t'*}"
+    target_node="${sink_info#*$'\t'}"
+    if [ -z "$target_node" ] || [ "$target_node" = "$sink_info" ]; then
+        return 0
+    fi
+
+    link_eq_to_sink "$new_sink" "$target_node" "$desc"
 }
 
 # Check if 3.5mm wired headphones are physically plugged in via ALSA kernel jack switch
@@ -111,35 +125,10 @@ if [ "$num_ext" -gt 0 ]; then
         if [ "$jack_connected" = "true" ]; then
             switch_to_profile 1 "Headphones" "Headphones"
         else
-            # Directly switch to external bluetooth/usb device
-            state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/desktop/audio"
-            mkdir -p "$state_dir"
-            date +%s > "$state_dir/manual_cycle_ts"
-
-            wpctl set-mute "$ext_id" 0 2>/dev/null || true
-            pw-metadata -n default "$EQ_OUT_ID" target.node "$ext_id" 2>/dev/null || true
-            if [ -n "$cur_target_name" ] && [ "$cur_target_name" != "$ext_name" ]; then
-                pw-link -d effect_output.eq10:output_FL "${cur_target_name}:playback_FL" 2>/dev/null || true
-                pw-link -d effect_output.eq10:output_FR "${cur_target_name}:playback_FR" 2>/dev/null || true
-            fi
-            pw-link effect_output.eq10:output_FL "${ext_name}:playback_FL" 2>/dev/null || true
-            pw-link effect_output.eq10:output_FR "${ext_name}:playback_FR" 2>/dev/null || true
-            notify-send -a "Audio" -t 1500 -u low "$ext_desc" 2>/dev/null || true
+            link_eq_to_sink "$ext_id" "$ext_name" "$ext_desc"
         fi
     elif [[ "$cur_target_name" == *"Headphone"* ]]; then
-        state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/desktop/audio"
-        mkdir -p "$state_dir"
-        date +%s > "$state_dir/manual_cycle_ts"
-
-        wpctl set-mute "$ext_id" 0 2>/dev/null || true
-        pw-metadata -n default "$EQ_OUT_ID" target.node "$ext_id" 2>/dev/null || true
-        if [ -n "$cur_target_name" ] && [ "$cur_target_name" != "$ext_name" ]; then
-            pw-link -d effect_output.eq10:output_FL "${cur_target_name}:playback_FL" 2>/dev/null || true
-            pw-link -d effect_output.eq10:output_FR "${cur_target_name}:playback_FR" 2>/dev/null || true
-        fi
-        pw-link effect_output.eq10:output_FL "${ext_name}:playback_FL" 2>/dev/null || true
-        pw-link effect_output.eq10:output_FR "${ext_name}:playback_FR" 2>/dev/null || true
-        notify-send -a "Audio" -t 1500 -u low "$ext_desc" 2>/dev/null || true
+        link_eq_to_sink "$ext_id" "$ext_name" "$ext_desc"
     else
         switch_to_profile 2 "Speaker" "Laptop Speaker"
     fi

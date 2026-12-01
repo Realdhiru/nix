@@ -94,7 +94,12 @@ Item {
                 let oldData = root.musicData || {};
                 let posDiff = Math.abs(newData.position - (oldData.position || 0));
 
-                if (oldData.title !== newData.title || oldData.status !== newData.status || oldData.artUrl !== newData.artUrl || posDiff > 3) {
+                if (oldData.title !== newData.title || oldData.status !== newData.status ||
+                    oldData.artUrl !== newData.artUrl || oldData.blur !== newData.blur ||
+                    oldData.artReady !== newData.artReady || oldData.artist !== newData.artist ||
+                    oldData.deviceName !== newData.deviceName || oldData.deviceIcon !== newData.deviceIcon ||
+                    oldData.grad !== newData.grad || oldData.textColor !== newData.textColor ||
+                    posDiff > 3) {
                     root.musicData = newData;
                 }
             } catch(e) {}

@@ -29,14 +29,21 @@ fi
 printf '%s\n' "$MODE" > "$MODE_FILE"
 flock -u 9
 
-# Detect power & compositor state for solid background fallback
+# Detect power & compositor state via modes.json SSOT (fallback only if absent)
 DESKTOP_STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
-CURRENT_PROFILE="$(cat "$DESKTOP_STATE_DIR/power/profile" 2>/dev/null || echo "")"
+MODES_JSON="$DESKTOP_STATE_DIR/modes/modes.json"
 SOLID_BG=false
-if [ -f "$DESKTOP_STATE_DIR/modes/wallpaper_killed" ] || \
-   [ -f "$DESKTOP_STATE_DIR/modes/gaming_mode" ] || \
-   [ "$CURRENT_PROFILE" = "power-saver" ]; then
-    SOLID_BG=true
+if [ -f "$MODES_JSON" ]; then
+    if [ "$(jq -r '.computed.opacity_solid // false' "$MODES_JSON" 2>/dev/null || true)" = "true" ]; then
+        SOLID_BG=true
+    fi
+else
+    CURRENT_PROFILE="$(cat "$DESKTOP_STATE_DIR/power/profile" 2>/dev/null || echo "")"
+    if [ -f "$DESKTOP_STATE_DIR/modes/wallpaper_killed" ] || \
+       [ -f "$DESKTOP_STATE_DIR/modes/gaming_mode" ] || \
+       [ "$CURRENT_PROFILE" = "power-saver" ]; then
+        SOLID_BG=true
+    fi
 fi
 
 THEME_ARGS=()

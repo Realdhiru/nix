@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # QuickShell System-Wide State Restoration Script
+# Supports `--sunset-only` when invoked by sunset toggle/reset flows so
+# mode_ctl, Bluetooth, and power-key inhibition are not needlessly re-applied.
 hyprctl() { timeout 3 env hyprctl "$@"; }
+SUNSET_ONLY=0
+[ "${1:-}" = "--sunset-only" ] && SUNSET_ONLY=1
 DESKTOP_STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE_DIR="$DESKTOP_STATE_DIR/quickshell"
@@ -148,6 +152,10 @@ void main(){
 }
 EOF
     hyprctl eval "hl.config({ decoration = { screen_shader = '${SHADER_FILE}' } })" >/dev/null 2>&1 || true
+fi
+
+if [ "$SUNSET_ONLY" -eq 1 ]; then
+    exit 0
 fi
 
 # 3. Synchronize modes via mode_ctl.sh (Single Source of Truth)

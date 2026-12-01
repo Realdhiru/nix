@@ -199,235 +199,9 @@ Item {
     property string language: ""
     property string kbOptions: Quickshell.env("HYPR_KEYBOARD_OPTIONS") || "grp:alt_shift_toggle"
 
-    // =========================================================================
-    // Settings Save Functions
-    // =========================================================================
-    function saveAppSettings() {
-        let configObj = {
-            "uiScale": config.uiScale,
-            "topbarHelpIcon": config.topbarHelpIcon,
-            "wallpaperDir": config.wallpaperDir,
-            "language": config.language,
-            "kbOptions": config.kbOptions,
-            "workspaceCount": config.workspaceCount
-        };
-
-        config.updateJsonBulk(configObj);
-        
-        // Notification intentionally removed for silence
-
-        if (config.workspaceCount !== config.initialWorkspaceCount) {
-            let reloadCmd = `if command -v qs >/dev/null 2>&1; then QS_BIN="qs"; else QS_BIN="quickshell"; fi; timeout 5 $QS_BIN -p "${qsScriptsDir}/TopBar.qml" ipc call topbar queueReload`;
-            sh(reloadCmd);
-            config.initialWorkspaceCount = config.workspaceCount;
-        }
-    }
-
-    // =========================================================================
-    // Monitor Management
-    // =========================================================================
-    property alias monitorsModel: _monitorsModel
-    ListModel { id: _monitorsModel }
-
     // Unified Master Window Size (to fix widget clipping/scaling mismatch)
     property real masterWidth: Screen.width
     property real masterHeight: Screen.height
-
-    property int monActiveEditIndex: 0
-    property real monUiScale: 0.10
-    property int monOriginalOriginX: 0
-    property int monOriginalOriginY: 0
-
-    function monIsOverlapping(ax, ay, aw, ah, bx, by, bw, bh) {
-        return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
-    }
-
-    function monIsOverlappingAny(x, y, w, h, skipIdx) {
-        for (let i = 0; i < monitorsModel.count; i++) {
-            if (i === skipIdx) continue;
-            let m = monitorsModel.get(i);
-            let isP = m.transform === 1 || m.transform === 3;
-            let mW = ((isP ? m.resH : m.resW) / m.sysScale) * config.monUiScale;
-            let mH = ((isP ? m.resW : m.resH) / m.sysScale) * config.monUiScale;
-            if (config.monIsOverlapping(x, y, w, h, m.uiX, m.uiY, mW, mH)) return true;
-        }
-        return false;
-    }
-
-    function monGetPerimeterSnap(pX, pY, sX, sY, sW, sH, mW, mH, snapT) {
-        let edges = [
-            { x1: sX - mW, x2: sX + sW, y1: sY - mH, y2: sY - mH },
-            { x1: sX - mW, x2: sX + sW, y1: sY + sH, y2: sY + sH },
-            { x1: sX - mW, x2: sX - mW, y1: sY - mH, y2: sY + sH },
-            { x1: sX + sW, x2: sX + sW, y1: sY - mH, y2: sY + sH }
-        ];
-        let bestX = pX, bestY = pY, minDist = 999999;
-        for (let i = 0; i < 4; i++) {
-            let e = edges[i];
-            let cx = Math.max(e.x1, Math.min(pX, e.x2));
-            let cy = Math.max(e.y1, Math.min(pY, e.y2));
-            if (Math.abs(cx - sX) < snapT) cx = sX;
-            if (Math.abs(cx - (sX + sW - mW)) < snapT) cx = sX + sW - mW;
-            if (Math.abs(cx - (sX + sW/2 - mW/2)) < snapT) cx = sX + sW/2 - mW/2;
-            if (Math.abs(cy - sY) < snapT) cy = sY;
-            if (Math.abs(cy - (sY + sH - mH)) < snapT) cy = sY + sH - mH;
-            if (Math.abs(cy - (sY + sH/2 - mH/2)) < snapT) cy = sY + sH/2 - mH/2;
-            let dist = Math.hypot(pX - cx, pY - cy);
-            if (dist < minDist) { minDist = dist; bestX = cx; bestY = cy; }
-        }
-        return { x: bestX, y: bestY };
-    }
-
-    function monForceLayoutUpdate() {
-        if (monitorsModel.count < 2) return;
-        let mIdx = config.monActiveEditIndex;
-        let mModel = monitorsModel.get(mIdx);
-        let isP = mModel.transform === 1 || mModel.transform === 3;
-        let mW = ((isP ? mModel.resH : mModel.resW) / mModel.sysScale) * config.monUiScale;
-        let mH = ((isP ? mModel.resW : mModel.resH) / mModel.sysScale) * config.monUiScale;
-        let bestX = mModel.uiX, bestY = mModel.uiY, bestDist = 999999;
-        for (let i = 0; i < monitorsModel.count; i++) {
-            if (i === mIdx) continue;
-            let sModel = monitorsModel.get(i);
-            let sIsP = sModel.transform === 1 || sModel.transform === 3;
-            let sW = ((sIsP ? sModel.resH : sModel.resW) / sModel.sysScale) * config.monUiScale;
-            let sH = ((sIsP ? sModel.resW : sModel.resH) / sModel.sysScale) * config.monUiScale;
-            let snapped = config.monGetPerimeterSnap(mModel.uiX, mModel.uiY, sModel.uiX, sModel.uiY, sW, sH, mW, mH, 20);
-            let dist = Math.hypot(snapped.x - mModel.uiX, snapped.y - mModel.uiY);
-            if (dist < bestDist) { bestDist = dist; bestX = snapped.x; bestY = snapped.y; }
-        }
-        monitorsModel.setProperty(mIdx, "uiX", bestX);
-        monitorsModel.setProperty(mIdx, "uiY", bestY);
-    }
-
-    function monitorIntentWriteCommand(displayUpdates) {
-        let monitorsDir = Caching.desktopStateDir + "/monitors";
-        let intentFile = monitorsDir + "/intent.json";
-        let tmpFile = intentFile + ".tmp";
-        let lockFile = intentFile + ".lock";
-        let safeJson = JSON.stringify(displayUpdates).replace(/'/g, "'\\''");
-        let mergeDisplays = '.layout = (.layout // "extend") | .displays = ((.displays // {}) * $displays)';
-        return `mkdir -p '${monitorsDir}' && (flock -w 5 9 || exit 1; ` +
-               `if [ -s '${intentFile}' ]; then ` +
-               `jq --argjson displays '${safeJson}' '${mergeDisplays}' '${intentFile}' > '${tmpFile}'; ` +
-               `else jq -n --argjson displays '${safeJson}' '{layout: "extend", displays: $displays}' > '${tmpFile}'; fi && ` +
-               `mv -f '${tmpFile}' '${intentFile}') 9>'${lockFile}'`;
-    }
-
-    function applyMonitors() {
-        if (monitorsModel.count === 0) return;
-        if (monitorsModel.count === 1) {
-            let m = monitorsModel.get(0);
-            let description = m.description || "";
-            let key = description.length > 0 ? "desc:" + description : m.name;
-            let displayUpdates = {};
-            displayUpdates[key] = {
-                name: m.name, description: description,
-                mode: m.resW + "x" + m.resH + "@" + m.rate,
-                scale: m.sysScale, transform: m.transform, placement: "0x0"
-            };
-            let evalCmd = "timeout 3 hyprctl eval \"hl.monitor({output='" + m.name + "',mode='" + m.resW + "x" + m.resH + "@" + m.rate + "',position='0x0',scale='" + m.sysScale + "'" + (m.transform !== 0 ? ",transform=" + m.transform : "") + ",bitdepth=10,cm='srgb'})\"";
-            config.sh(config.monitorIntentWriteCommand(displayUpdates) + " && " + evalCmd + " && ~/.config/wallpaper/wallpaper.sh ensure --restart");
-            Quickshell.execDetached(["notify-send", "-a", "Display", "-u", "low", "Applied", m.resW + "x" + m.resH]);
-        } else {
-            let rects = [];
-            for (let i = 0; i < monitorsModel.count; i++) {
-                let m = monitorsModel.get(i);
-                let isP = m.transform === 1 || m.transform === 3;
-                let physW = Math.round((isP ? m.resH : m.resW) / m.sysScale);
-                let physH = Math.round((isP ? m.resW : m.resH) / m.sysScale);
-                rects.push({ x: m.uiX / config.monUiScale, y: m.uiY / config.monUiScale, w: physW, h: physH, resW: m.resW, resH: m.resH, name: m.name, description: m.description || "", rate: m.rate, sysScale: m.sysScale, transform: m.transform });
-            }
-            function getTightSnap(pX, pY, sX, sY, sW, sH, mW, mH, t) {
-                let cx = pX; let cy = pY;
-                if (Math.abs(cx - (sX - mW)) < t) cx = sX - mW;
-                else if (Math.abs(cx - (sX + sW)) < t) cx = sX + sW;
-                else if (Math.abs(cx - sX) < t) cx = sX;
-                else if (Math.abs(cx - (sX + sW - mW)) < t) cx = sX + sW - mW;
-                if (Math.abs(cy - (sY - mH)) < t) cy = sY - mH;
-                else if (Math.abs(cy - (sY + sH)) < t) cy = sY + sH;
-                else if (Math.abs(cy - sY) < t) cy = sY;
-                else if (Math.abs(cy - (sY + sH - mH)) < t) cy = sY + sH - mH;
-                return {x: cx, y: cy};
-            }
-            for (let i = 1; i < rects.length; i++) {
-                let bestX = rects[i].x, bestY = rects[i].y, bestDist = 999999;
-                for (let j = 0; j < i; j++) {
-                    let r0 = rects[j];
-                    let snapped = getTightSnap(rects[i].x, rects[i].y, r0.x, r0.y, r0.w, r0.h, rects[i].w, rects[i].h, 25);
-                    let dist = Math.hypot(rects[i].x - snapped.x, rects[i].y - snapped.y);
-                    if (dist < bestDist) { bestDist = dist; bestX = Math.round(snapped.x); bestY = Math.round(snapped.y); }
-                }
-                rects[i].x = bestX; rects[i].y = bestY;
-            }
-            let finalMinX = 999999, finalMinY = 999999;
-            for (let i = 0; i < rects.length; i++) {
-                if (rects[i].x < finalMinX) finalMinX = rects[i].x;
-                if (rects[i].y < finalMinY) finalMinY = rects[i].y;
-            }
-            let batchCmds = [], displayUpdates = {};
-            for (let i = 0; i < rects.length; i++) {
-                let r = rects[i];
-                r.x = Math.round(r.x - finalMinX);
-                r.y = Math.round(r.y - finalMinY);
-                batchCmds.push("keyword monitor " + r.name + "," + r.resW + "x" + r.resH + "@" + r.rate + "," + r.x + "x" + r.y + "," + r.sysScale + (r.transform !== 0 ? ",transform," + r.transform : ""));
-                let key = r.description.length > 0 ? "desc:" + r.description : r.name;
-                displayUpdates[key] = {
-                    name: r.name, description: r.description,
-                    mode: r.resW + "x" + r.resH + "@" + r.rate,
-                    scale: r.sysScale, transform: r.transform, placement: r.x + "x" + r.y
-                };
-            }
-            config.sh(config.monitorIntentWriteCommand(displayUpdates) + " && timeout 3 hyprctl --batch '" + batchCmds.join(" ; ") + "' && ~/.config/wallpaper/wallpaper.sh ensure --restart");
-            Quickshell.execDetached(["notify-send", "-a", "Display", "-u", "low", "Layout Applied"]);
-        }
-    }
-
-    property alias monDelayedLayoutUpdate: _monDelayedLayoutUpdate
-    Timer {
-        id: _monDelayedLayoutUpdate
-        interval: 10; running: false; repeat: false
-        onTriggered: config.monForceLayoutUpdate()
-    }
-
-    property alias displayPoller: _displayPoller
-    Process {
-        id: _displayPoller
-        command: ["timeout", "3", "hyprctl", "monitors", "-j"]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    let data = JSON.parse(this.text.trim());
-                    config.monitorsModel.clear();
-                    let minX = 999999, minY = 999999;
-                    for (let i = 0; i < data.length; i++) {
-                        if (data[i].x < minX) minX = data[i].x;
-                        if (data[i].y < minY) minY = data[i].y;
-                    }
-                    config.monOriginalOriginX = minX !== 999999 ? minX : 0;
-                    config.monOriginalOriginY = minY !== 999999 ? minY : 0;
-                    
-                    let batch = [];
-                    for (let i = 0; i < data.length; i++) {
-                        let scl = data[i].scale !== undefined ? data[i].scale : 1.0;
-                        let tf = data[i].transform !== undefined ? data[i].transform : 0;
-                        let normalizedX = (data[i].x - minX) * config.monUiScale;
-                        let normalizedY = (data[i].y - minY) * config.monUiScale;
-                        batch.push({
-                            name: data[i].name, description: data[i].description || "", resW: data[i].width, resH: data[i].height,
-                            sysScale: scl, rate: Math.round(data[i].refreshRate).toString(),
-                            uiX: normalizedX, uiY: normalizedY, transform: tf,
-                            availableModes: JSON.stringify(data[i].availableModes || [])
-                        });
-                        if (data[i].focused) config.monActiveEditIndex = i;
-                    }
-                    if (batch.length > 0) config.monitorsModel.append(batch);
-                    config.monForceLayoutUpdate();
-                } catch(e) {}
-            }
-        }
-    }
 
     // =========================================================================
     // Boot Initialization (Runs once on start)
@@ -464,22 +238,31 @@ Item {
 
     function updateSolidMode() {
         if (modesJsonWatcher.loaded) {
-            let txt = modesJsonWatcher.text() || "";
-            if (txt.indexOf('"opacity_solid": true') !== -1 || txt.indexOf('"opacity_solid":true') !== -1) {
-                config.isSolidMode = true;
-                return;
-            } else if (txt.indexOf('"opacity_solid": false') !== -1 || txt.indexOf('"opacity_solid":false') !== -1) {
-                config.isSolidMode = false;
-                return;
+            let txt = (modesJsonWatcher.text() || "").trim();
+            if (txt !== "") {
+                try {
+                    let parsed = JSON.parse(txt);
+                    if (parsed && parsed.computed && typeof parsed.computed.opacity_solid === "boolean") {
+                        config.isSolidMode = parsed.computed.opacity_solid;
+                        return;
+                    }
+                } catch (e) {}
             }
         }
         if (stateJsonWatcher.loaded) {
-            let stateText = stateJsonWatcher.text() || "";
-            if (stateText.indexOf('"wallpaperKilled": true') !== -1 || stateText.indexOf('"wallpaperKilled":true') !== -1 ||
-                stateText.indexOf('"gaming": true') !== -1 || stateText.indexOf('"gaming":true') !== -1 ||
-                stateText.indexOf('"profile": "power-saver"') !== -1) {
-                config.isSolidMode = true;
-                return;
+            let stateText = (stateJsonWatcher.text() || "").trim();
+            if (stateText !== "") {
+                try {
+                    let st = JSON.parse(stateText);
+                    if (st) {
+                        let modes = st.modes || {};
+                        let pwr = st.power || {};
+                        if (modes.wallpaperKilled === true || modes.gaming === true || pwr.profile === "power-saver") {
+                            config.isSolidMode = true;
+                            return;
+                        }
+                    }
+                } catch (e) {}
             }
         }
         config.isSolidMode = false;
@@ -519,35 +302,6 @@ Item {
             config.workspaceCount = config.rawSettings.workspaceCount;
             config.initialWorkspaceCount = config.rawSettings.workspaceCount;
         }
-        if (config.rawSettings.keybinds !== undefined && Array.isArray(config.rawSettings.keybinds)) {
-            let tempBinds = [];
-            for (let k of config.rawSettings.keybinds) {
-                tempBinds.push({
-                    type: k.type || "bind",
-                    mods: k.mods || "",
-                    key: k.key || "",
-                    dispatcher: k.dispatcher || "exec",
-                    command: k.command || "",
-                    isEditing: false
-                });
-            }
-            config.keybindsData = tempBinds;
-        } else {
-            config.keybindsData = [];
-        }
-
-        if (config.rawSettings.startup !== undefined && Array.isArray(config.rawSettings.startup)) {
-            let tempStartup = [];
-            for (let s of config.rawSettings.startup) {
-                tempStartup.push({ command: s.command || "" });
-            }
-            config.startupData = tempStartup;
-        } else {
-            config.startupData = [];
-        }
-
-        config.keybindsLoaded();
-        config.startupLoaded();
         config.dataReady = true;
     }
 

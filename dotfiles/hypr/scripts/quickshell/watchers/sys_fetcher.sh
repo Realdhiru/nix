@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 
-CACHE_FILE="/tmp/qs_sys_fetcher_cache.txt"
+SYS_RUN_DIR="${QS_RUN_DIR:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/quickshell}"
+mkdir -p "$SYS_RUN_DIR"
+CACHE_FILE="$SYS_RUN_DIR/sys_fetcher_cache.txt"
 
 # 1. Read instantaneous current values directly from /proc/stat
 read -r _ u n s i io ir so st < /proc/stat
@@ -39,8 +41,9 @@ else
     p_u=0; p_n=0; p_s=0; p_i=0; p_io=0; p_ir=0; p_so=0; p_st=0; p_rx=0; p_tx=0; p_now=0
 fi
 
-# 3. Write new state instantly
-echo "$u $n $s $i $io $ir $so $st $rx $tx $NOW" > "$CACHE_FILE"
+# 3. Write new state atomically
+_cache_tmp="${CACHE_FILE}.tmp.$$"
+echo "$u $n $s $i $io $ir $so $st $rx $tx $NOW" > "$_cache_tmp" && mv -f "$_cache_tmp" "$CACHE_FILE"
 
 # 4. Calculate Deltas
 if [ "$p_now" -eq 0 ]; then
@@ -89,7 +92,7 @@ RAM_GB_INT=$(( USED_MEM * 10 / 1048576 ))
 RAM_GB="$(( RAM_GB_INT / 10 )).$(( RAM_GB_INT % 10 ))"
 
 # --- Temperature Calculation (Snapshot) ---
-TEMP_NODE="/tmp/qs_hwmon_temp_path.txt"
+TEMP_NODE="$SYS_RUN_DIR/hwmon_temp_path.txt"
 TEMP_RAW=""
 
 # 1. Fast path: read directly from cached valid sensor node

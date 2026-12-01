@@ -80,18 +80,18 @@ get_status() {
                 
                 CACHE_NAME="$name"
                 CACHE_ICON="$icon"
-                declare -p CACHE_NAME CACHE_ICON > "$CACHE_FILE"
+                declare -p CACHE_NAME CACHE_ICON > "${CACHE_FILE}.tmp.$$" && mv -f "${CACHE_FILE}.tmp.$$" "$CACHE_FILE"
             fi
             
             profile=$(get_audio_profile "$mac")
             bat=$(timeout 0.5 bluetoothctl info "$mac" 2>/dev/null | sed -r 's/\x1B\[([0-9]{1,3}(;[0-9]{1,2})?)?[mGK]//g' | awk -F'[(|)]' '/Battery Percentage:/ {print $2}')
             [ -z "$bat" ] && bat="0"
 
-            connected_list_objs+=("{\"id\":\"$mac\",\"name\":\"$CACHE_NAME\",\"mac\":\"$mac\",\"icon\":\"$CACHE_ICON\",\"battery\":\"$bat\",\"profile\":\"$profile\"}")
+            connected_list_objs+=("$(jq -nc --arg mac "$mac" --arg name "$CACHE_NAME" --arg icon "$CACHE_ICON" --arg bat "$bat" --arg prof "$profile" '{id:$mac, name:$name, mac:$mac, icon:$icon, battery:$bat, profile:$prof}')")
         done
 
         if [ ${#connected_list_objs[@]} -gt 0 ]; then
-            connected_json="[$(IFS=,; echo "${connected_list_objs[*]}")]"
+            connected_json=$(printf '%s\n' "${connected_list_objs[@]}" | jq -sc '.')
         fi
 
         # 2. PROCESS IN-RANGE PAIRED & SCANNED DEVICES INSTANTLY (Batched D-Bus in <15ms)
@@ -104,11 +104,8 @@ get_status() {
                 continue
             fi
 
-            name_esc="${name//\"/\\\"}"
             icon=$(get_icon "$icon_type" "$name")
-            icon_esc="${icon//\"/\\\"}"
-
-            devices_list_objs+=("{\"id\":\"$mac\",\"name\":\"$name_esc\",\"mac\":\"$mac\",\"icon\":\"$icon_esc\",\"action\":\"$action\"}")
+            devices_list_objs+=("$(jq -nc --arg mac "$mac" --arg name "$name" --arg icon "$icon" --arg act "$action" '{id:$mac, name:$name, mac:$mac, icon:$icon, action:$act}')")
         done < <(busctl --system call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects --json=short 2>/dev/null | jq -r '
             .data[0] 
             | to_entries[] 
@@ -128,13 +125,14 @@ get_status() {
         ' 2>/dev/null)
 
         if [ ${#devices_list_objs[@]} -gt 0 ]; then
-            devices_json="[$(IFS=,; echo "${devices_list_objs[*]}")]"
+            devices_json=$(printf '%s\n' "${devices_list_objs[@]}" | jq -sc '.')
         fi
     fi
 
-    local final_bt_out="{\"present\":true,\"power\":\"$power\",\"connected\":$connected_json,\"devices\":$devices_json}"
-    echo "$final_bt_out" > "$QS_CACHE_NETWORK/last_bt.json.tmp" && mv -f "$QS_CACHE_NETWORK/last_bt.json.tmp" "$QS_CACHE_NETWORK/last_bt.json"
-    echo "$final_bt_out"
+    local final_bt_out
+    final_bt_out=$(jq -nc --arg power "$power" --argjson connected "$connected_json" --argjson devices "$devices_json" '{present: true, power: $power, connected: $connected, devices: $devices}')
+    printf '%s\n' "$final_bt_out" > "$QS_CACHE_NETWORK/last_bt.json.tmp.$$" && mv -f "$QS_CACHE_NETWORK/last_bt.json.tmp.$$" "$QS_CACHE_NETWORK/last_bt.json"
+    printf '%s\n' "$final_bt_out"
 }
 
 toggle_power() {

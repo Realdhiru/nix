@@ -128,22 +128,26 @@ fi
 
 if [[ "$ACTION" == "open" || "$ACTION" == "toggle" || "$ACTION" == "close" ]]; then
     if [[ "$TARGET" == "wallpaper" && -z "$SUBTARGET" ]]; then
-        _wall_file="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}/wallpaper/current_wallpaper.txt"
+        _wall_state_dir="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}/wallpaper"
+        _wall_file="$_wall_state_dir/current_wallpaper.txt"
+        _last_file="$_wall_state_dir/last_wallpaper.txt"
+        _cur_src=""
         if [ -s "$_wall_file" ]; then
             read -r _cur_src < "$_wall_file" 2>/dev/null || _cur_src=""
-            if [ -n "$_cur_src" ]; then
-                _base=$(basename "$_cur_src")
-                _ext="${_base##*.}"
-                [[ "${_ext,,}" =~ ^(mp4|mkv|mov|webm)$ ]] && SUBTARGET="000_$_base" || SUBTARGET="$_base"
-            fi
+        elif [ -s "$_last_file" ]; then
+            read -r _cur_src < "$_last_file" 2>/dev/null || _cur_src=""
+        fi
+        if [ -n "$_cur_src" ]; then
+            _base=$(basename "$_cur_src")
+            _ext="${_base##*.}"
+            [[ "${_ext,,}" =~ ^(mp4|mkv|mov|webm)$ ]] && SUBTARGET="000_$_base" || SUBTARGET="$_base"
         fi
     fi
     qs_ipc -p "$SHELL_QML_PATH" call main handleCommand "$ACTION" "$TARGET" "$SUBTARGET" >/dev/null 2>&1
     exit 0
 fi
 
-
-if [[ "$ACTION" != "close" && "$ACTION" != "open" && "$ACTION" != "toggle" && "$ACTION" =~ ^[0-9a-zA-Z:-]+$ ]]; then
+if [[ -n "$ACTION" && "$ACTION" != "close" && "$ACTION" != "open" && "$ACTION" != "toggle" && "$ACTION" =~ ^[0-9a-zA-Z:-]+$ ]]; then
     # Send IPC command directly to Main.qml via Quickshell's native IPC handler
     qs_ipc -p "$SHELL_QML_PATH" call main handleCommand "close" "" "" >/dev/null 2>&1
 
@@ -161,153 +165,5 @@ if [[ "$ACTION" != "close" && "$ACTION" != "open" && "$ACTION" != "toggle" && "$
     exit 0
 fi
 
-# -----------------------------------------------------------------------------
-# SLOW PATH: Everything below only runs for non-workspace actions
-# -----------------------------------------------------------------------------
-
-source "$(dirname "${BASH_SOURCE[0]}")/caching.sh"
-
-qs_ensure_cache "workspaces"
-qs_ensure_cache "network"
-qs_ensure_cache "wallpaper_picker"
-qs_ensure_cache "music"
-
-BT_PID_FILE="$QS_RUN_DIR/bt_scan_pid"
-BT_SCAN_LOG="$QS_LOG_DIR/bt_scan.log"
-SRC_DIR="${WALLPAPER_DIR:-${srcdir:-$HOME/Pictures/Wallpapers}}"
-THUMB_DIR="$QS_CACHE_WALLPAPER_PICKER/thumbs"
-PREP_LOCK="$QS_RUN_DIR/wallpaper_prep.lock"
-
-export MAGICK_THREAD_LIMIT=1
-
-QS_NETWORK_CACHE="$QS_CACHE_NETWORK"
-mkdir -p "$QS_NETWORK_CACHE" "$THUMB_DIR"
-
-NETWORK_MODE_FILE="$QS_NETWORK_CACHE/mode"
-
-MANIFEST="$THUMB_DIR/.manifest"
-
-# -----------------------------------------------------------------------------
-# ZOMBIE WATCHDOG
-# -----------------------------------------------------------------------------
-
-# Safely catch wrapped NixOS binaries without regex misses, with a lock to prevent race conditions
-(
-    flock -n 200 || exit 0
-    if ! pgrep -f "Shell.qml" >/dev/null; then
-        pkill -9 quickshell 2>/dev/null || true
-        pkill -9 -f "\.quickshell-wra" 2>/dev/null || true
-        "$QS_BIN" -p "$SHELL_QML_PATH" >/dev/null 2>&1 &
-        disown
-    fi
-) 200>"/tmp/qs_watchdog.lock"
-
-# -----------------------------------------------------------------------------
-# HELPERS
-# -----------------------------------------------------------------------------
-build_manifest() {
-    find "$THUMB_DIR" -maxdepth 1 -type f ! -name '.source_dir' ! -name '.manifest' \
-        -printf "%f\n" | sort > "$MANIFEST"
-}
-
-handle_wallpaper_prep() {
-    # If the index and thumbnails already exist, avoid running an expensive batch job on toggle
-    local index_file="$HOME/.cache/quickshell/wallpaper_index.json"
-    if [ -s "$index_file" ] && [ -d "$THUMB_DIR" ] && [ "$(ls -A "$THUMB_DIR" 2>/dev/null)" ]; then
-        return 0
-    fi
-
-    mkdir -p "$THUMB_DIR"
-
-    (
-        if [ -f "$PREP_LOCK" ]; then
-            if kill -0 "$(cat "$PREP_LOCK")" 2>/dev/null; then
-                exit 0
-            fi
-        fi
-        echo $BASHPID > "$PREP_LOCK"
-
-        if [ -x "$HOME/.config/wallpaper/wallpaper.sh" ]; then
-            bash "$HOME/.config/wallpaper/wallpaper.sh" thumb >/dev/null 2>&1
-        elif command -v wallpaper >/dev/null 2>&1; then
-            wallpaper thumb >/dev/null 2>&1
-        fi
-
-        rm -f "$PREP_LOCK"
-    ) </dev/null >/dev/null 2>&1 &
-}
-
-# Controlled scan initialization relying on internal daemons rather than an infinite shell lock
-handle_network_prep() {
-    echo "" > "$BT_SCAN_LOG"
-    if timeout 0.5 bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
-        timeout 30 bluetoothctl scan on > "$BT_SCAN_LOG" 2>&1 &
-        echo $! > "$BT_PID_FILE"
-    fi
-    nmcli device wifi rescan >/dev/null 2>&1 &
-}
-
-# -----------------------------------------------------------------------------
-# IPC ROUTING
-# -----------------------------------------------------------------------------
-if [[ "$ACTION" == "close" ]]; then
-    qs_ipc -p "$SHELL_QML_PATH" call main handleCommand "close" "" "" >/dev/null 2>&1
-
-    if [[ "$TARGET" == "network" || "$TARGET" == "all" || -z "$TARGET" ]]; then
-        if [ -f "$BT_PID_FILE" ]; then
-            kill "$(cat "$BT_PID_FILE")" 2>/dev/null
-            rm -f "$BT_PID_FILE"
-        fi
-    fi
-    exit 0
-fi
-
-if [[ "$ACTION" == "open" || "$ACTION" == "toggle" ]]; then
-
-
-
-    if [[ "$TARGET" == "network" ]]; then
-        handle_network_prep
-        [[ -n "$SUBTARGET" ]] && echo "$SUBTARGET" > "$NETWORK_MODE_FILE"
-        qs_ipc -p "$SHELL_QML_PATH" call main handleCommand "$ACTION" "$TARGET" "$SUBTARGET" >/dev/null 2>&1
-        exit 0
-    fi
-
-    if [[ "$TARGET" == "wallpaper" ]]; then
-        handle_wallpaper_prep
-        CURRENT_SRC=""
-        # Authoritative source: state file written by set_wallpaper.sh on every
-        # apply. Missing/empty file falls through to the process-query fallback.
-        STATE_WALL_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}/wallpaper"
-        STATE_FILE="$STATE_WALL_DIR/current_wallpaper.txt"
-        if [ -s "$STATE_FILE" ]; then
-            read -r CURRENT_SRC < "$STATE_FILE" 2>/dev/null || CURRENT_SRC=""
-        fi
-        if [ -z "$CURRENT_SRC" ]; then
-            if pgrep -a "mpvpaper" > /dev/null; then
-                CURRENT_SRC=$(pgrep -a mpvpaper | grep -o "$SRC_DIR/[^' ]*" | head -n1)
-            elif command -v awww >/dev/null; then
-                CURRENT_SRC=$(awww query 2>/dev/null | grep -o "$SRC_DIR/[^ ]*" | head -n1)
-            fi
-        fi
-        # Fallback to last applied wallpaper if wallpaper is disabled/killed
-        if [ -z "$CURRENT_SRC" ]; then
-            LAST_FILE="$STATE_WALL_DIR/last_wallpaper.txt"
-            if [ -s "$LAST_FILE" ]; then
-                read -r CURRENT_SRC < "$LAST_FILE" 2>/dev/null || CURRENT_SRC=""
-            fi
-        fi
-
-        TARGET_THUMB=""
-        if [ -n "$CURRENT_SRC" ]; then
-            BASE=$(basename "$CURRENT_SRC")
-            EXT="${BASE##*.}"
-            [[ "${EXT,,}" =~ ^(mp4|mkv|mov|webm)$ ]] && TARGET_THUMB="000_$BASE" || TARGET_THUMB="$BASE"
-        fi
-
-        qs_ipc -p "$SHELL_QML_PATH" call main handleCommand "$ACTION" "$TARGET" "$TARGET_THUMB" >/dev/null 2>&1
-    else
-        qs_ipc -p "$SHELL_QML_PATH" call main handleCommand "$ACTION" "$TARGET" "$SUBTARGET" >/dev/null 2>&1
-    fi
-    exit 0
-fi
+echo "Usage: $0 {start|stop|toggle|reload|open|close|position|<workspace>} [target] [subtarget]" >&2
+exit 1

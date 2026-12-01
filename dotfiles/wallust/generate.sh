@@ -149,6 +149,47 @@ DecorationHover=$rgb_accent
 EOF
 }
 
+render_ui_templates() {
+    local c4="$1" c2="$2" c3="$3" bg="$4" fg="$5" c0="$6" c8="$7"
+    local tpl
+    for tpl in gtk.css qtct.conf qt-style.qss; do
+        [ -f "$SCRIPT_DIR/templates/$tpl" ] || continue
+        sed -e "s/{{color4}}/${c4}/g" \
+            -e "s/{{color2}}/${c2}/g" \
+            -e "s/{{color3}}/${c3}/g" \
+            -e "s/{{background}}/${bg}/g" \
+            -e "s/{{foreground}}/${fg}/g" \
+            -e "s/{{color0}}/${c0}/g" \
+            -e "s/{{color8}}/${c8}/g" \
+            "$SCRIPT_DIR/templates/$tpl" > "$TARGET_CACHE/$tpl"
+    done
+}
+
+sync_obsidian_snippet() {
+    local obsidian_dir="${NIX_CONFIG_DIR:-$HOME/nix}/docs/.obsidian"
+    local obsidian_snippet="$obsidian_dir/snippets/theme.css"
+    if [ -f "$SCRIPT_DIR/templates/obsidian.css" ] && [ -d "$obsidian_dir" ]; then
+        mkdir -p "$obsidian_dir/snippets"
+        awk -v cjson="$TARGET_CACHE/colors.json" '
+            BEGIN {
+                while ((getline line < cjson) > 0) {
+                    if (match(line, /"([^"]+)":\s*"([^"]+)"/, m)) {
+                        colors[m[1]] = m[2]
+                    }
+                }
+                close(cjson)
+            }
+            {
+                line = $0
+                for (k in colors) {
+                    gsub("{{" k "}}", colors[k], line)
+                }
+                print line
+            }
+        ' "$SCRIPT_DIR/templates/obsidian.css" > "$obsidian_snippet" 2>/dev/null || true
+    fi
+}
+
 if [ $# -lt 1 ]; then
     echo "Usage: $0 <path-to-wallpaper|--neutral> [dark|light]"
     exit 1
@@ -237,13 +278,8 @@ gradient_color_7 = '#d4cec5'
 gradient_color_8 = '#f5f5f5'
 EOF
 
-    sed 's/{{color4}}/#F5F5F5/g' "$SCRIPT_DIR/templates/gtk.css" > "$TARGET_CACHE/gtk.css"
-    # Substitute EVERY placeholder the templates declare. Leaving any
-    # {{background}}/{{foreground}}/{{color0}}/{{color8}} raw writes literal
-    # braces into live Qt config (unreadable black-on-dark file manager).
-    # Values mirror emit_neutral_theme's colors.json (base/text/surfaces).
-    sed -e 's/{{color4}}/#F5F5F5/g' -e 's/{{color2}}/#5E5E60/g' -e 's/{{color3}}/#747576/g' -e 's/{{background}}/#000000/g' -e 's/{{foreground}}/#F5F5F5/g' -e 's/{{color0}}/#111116/g' -e 's/{{color8}}/#22222a/g' "$SCRIPT_DIR/templates/qtct.conf" > "$TARGET_CACHE/qtct.conf"
-    sed -e 's/{{color4}}/#F5F5F5/g' -e 's/{{background}}/#000000/g' -e 's/{{foreground}}/#F5F5F5/g' -e 's/{{color0}}/#111116/g' -e 's/{{color8}}/#22222a/g' "$SCRIPT_DIR/templates/qt-style.qss" > "$TARGET_CACHE/qt-style.qss"
+    # Substitute EVERY placeholder the templates declare cleanly.
+    render_ui_templates "#F5F5F5" "#5E5E60" "#747576" "#000000" "#F5F5F5" "#111116" "#22222a"
     emit_kdeglobals "#000000" "#F5F5F5" "#111116" "#22222a" "#F5F5F5" "#5E5E60" "$TARGET_CACHE/kdeglobals"
     cat <<'EOF' > "$TARGET_CACHE/hyprland-colors.conf"
 $active_border_col_1 = rgb(F5F5F5)
@@ -293,26 +329,7 @@ opacity = 0.30
 EOF
 
     # Generate Obsidian theme snippet if vault exists
-    OBSIDIAN_SNIPPET="$HOME/nix/docs/.obsidian/snippets/theme.css"
-    if [ -f "$SCRIPT_DIR/templates/obsidian.css" ] && [ -d "$HOME/nix/docs/.obsidian" ]; then
-        mkdir -p "$HOME/nix/docs/.obsidian/snippets"
-        awk '
-            BEGIN {
-                while ((getline line < "'"$TARGET_CACHE"'/colors.json") > 0) {
-                    if (match(line, /"([^"]+)":\s*"([^"]+)"/, m)) {
-                        colors[m[1]] = m[2]
-                    }
-                }
-            }
-            {
-                line = $0
-                for (k in colors) {
-                    gsub("{{" k "}}", colors[k], line)
-                }
-                print line
-            }
-        ' "$SCRIPT_DIR/templates/obsidian.css" > "$OBSIDIAN_SNIPPET" 2>/dev/null || true
-    fi
+    sync_obsidian_snippet
 
     apply_terminal_opacity --reload
 }
@@ -623,32 +640,7 @@ if [ -n "$ACCENT" ]; then
     SURF0=$(jq -r '.surface0 // "#16171f"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#16171f")
     SURF1=$(jq -r '.surface1 // "#2b2d3a"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#2b2d3a")
 
-    sed -e "s/{{color4}}/$ACCENT/g" \
-        -e "s/{{color2}}/${SUBTEXT0:-#5E5E60}/g" \
-        -e "s/{{color3}}/${SUBTEXT1:-#747576}/g" \
-        -e "s/{{background}}/${BG}/g" \
-        -e "s/{{foreground}}/${FG}/g" \
-        -e "s/{{color0}}/${SURF0}/g" \
-        -e "s/{{color8}}/${SURF1}/g" \
-        "$SCRIPT_DIR/templates/gtk.css" > "$TARGET_CACHE/gtk.css"
-
-    sed -e "s/{{color4}}/$ACCENT/g" \
-        -e "s/{{color2}}/${SUBTEXT0:-#5E5E60}/g" \
-        -e "s/{{color3}}/${SUBTEXT1:-#747576}/g" \
-        -e "s/{{background}}/${BG}/g" \
-        -e "s/{{foreground}}/${FG}/g" \
-        -e "s/{{color0}}/${SURF0}/g" \
-        -e "s/{{color8}}/${SURF1}/g" \
-        "$SCRIPT_DIR/templates/qtct.conf" > "$TARGET_CACHE/qtct.conf"
-
-    sed -e "s/{{color4}}/$ACCENT/g" \
-        -e "s/{{color2}}/${SUBTEXT0:-#5E5E60}/g" \
-        -e "s/{{color3}}/${SUBTEXT1:-#747576}/g" \
-        -e "s/{{background}}/${BG}/g" \
-        -e "s/{{foreground}}/${FG}/g" \
-        -e "s/{{color0}}/${SURF0}/g" \
-        -e "s/{{color8}}/${SURF1}/g" \
-        "$SCRIPT_DIR/templates/qt-style.qss" > "$TARGET_CACHE/qt-style.qss"
+    render_ui_templates "$ACCENT" "${SUBTEXT0:-#5E5E60}" "${SUBTEXT1:-#747576}" "$BG" "$FG" "$SURF0" "$SURF1"
 
     emit_kdeglobals "$BG" "$FG" "$SURF0" "$SURF1" "$ACCENT" "${SUBTEXT0:-#8B8C8E}" "$TARGET_CACHE/kdeglobals" "$MODE"
 
@@ -684,26 +676,7 @@ BEGIN {
     fi
 
     # Generate Obsidian theme snippet if vault exists
-    OBSIDIAN_SNIPPET="$HOME/nix/docs/.obsidian/snippets/theme.css"
-    if [ -f "$SCRIPT_DIR/templates/obsidian.css" ] && [ -d "$HOME/nix/docs/.obsidian" ]; then
-        mkdir -p "$HOME/nix/docs/.obsidian/snippets"
-        awk '
-            BEGIN {
-                while ((getline line < "'"$TARGET_CACHE"'/colors.json") > 0) {
-                    if (match(line, /"([^"]+)":\s*"([^"]+)"/, m)) {
-                        colors[m[1]] = m[2]
-                    }
-                }
-            }
-            {
-                line = $0
-                for (k in colors) {
-                    gsub("{{" k "}}", colors[k], line)
-                }
-                print line
-            }
-        ' "$SCRIPT_DIR/templates/obsidian.css" > "$OBSIDIAN_SNIPPET" 2>/dev/null || true
-    fi
+    sync_obsidian_snippet
 fi
 
 # Notify client applications if running

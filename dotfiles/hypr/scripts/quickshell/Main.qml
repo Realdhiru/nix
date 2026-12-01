@@ -199,7 +199,6 @@ PanelWindow {
     Component.onCompleted: {
         Config.masterWidth = masterWindow.width;
         Config.masterHeight = masterWindow.height;
-        masterWindow.applySettings(settingsFileView.text());
     }
 
     property string currentActive: "hidden"
@@ -235,7 +234,7 @@ PanelWindow {
     property real targetW: 1
     property real targetH: 1
 
-    property real globalUiScale: 1.0
+    property real globalUiScale: Config.uiScale
 
     // Notification state/model now lives in the NotifTicker singleton, so
     // TopBar.qml's center clock box can read it directly too -- this window
@@ -250,27 +249,6 @@ PanelWindow {
         running: true
         onTriggered: masterWindow.isStartup = false
     }
-
-    FileView {
-        id: settingsFileView
-        path: Quickshell.env("HOME") + "/.config/hypr/settings.json"
-        watchChanges: true
-        onTextChanged: masterWindow.applySettings(text())
-        onFileChanged: masterWindow.applySettings(text())
-    }
-
-    function applySettings(txt) {
-        if (!txt || txt.trim().length === 0) return;
-        try {
-            let parsed = JSON.parse(txt);
-            if (parsed.uiScale !== undefined && masterWindow.globalUiScale !== parsed.uiScale) {
-                masterWindow.globalUiScale = parsed.uiScale;
-            }
-        } catch (e) {
-            console.log("Error parsing settings.json in Main.qml:", e);
-        }
-    }
-
 
     property var    _layoutCache:    ({})
     property string _layoutCacheKey: ""

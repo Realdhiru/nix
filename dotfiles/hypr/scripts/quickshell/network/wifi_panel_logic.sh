@@ -57,14 +57,14 @@ if [[ -n "$CURRENT_RAW" ]]; then
     FREQ=$(iw dev "$IFACE" link 2>/dev/null | awk '/freq:/ {print $2}')
     [ -n "$FREQ" ] && FREQ="${FREQ} MHz" || FREQ="Unknown"
 
-    # Native Bash JSON generation
-    ssid_esc="${ssid//\\/\\\\}"
-    ssid_esc="${ssid_esc//\"/\\\"}"
-    sec_esc="${security//\\/\\\\}"
-    sec_esc="${sec_esc//\"/\\\"}"
-    icon_esc="${icon//\\/\\\\}"
-    icon_esc="${icon_esc//\"/\\\"}"
-    CONNECTED_JSON="{\"id\":\"$ssid_esc\",\"ssid\":\"$ssid_esc\",\"icon\":\"$icon_esc\",\"signal\":\"$signal\",\"security\":\"$sec_esc\",\"ip\":\"$IP\",\"freq\":\"$FREQ\"}"
+    CONNECTED_JSON=$(jq -nc \
+        --arg ssid "$ssid" \
+        --arg icon "$icon" \
+        --arg signal "$signal" \
+        --arg sec "$security" \
+        --arg ip "$IP" \
+        --arg freq "$FREQ" \
+        '{id: $ssid, ssid: $ssid, icon: $icon, signal: $signal, security: $sec, ip: $ip, freq: $freq}')
 else
     ssid=""
     CONNECTED_JSON="null"
@@ -72,8 +72,7 @@ fi
 
 SAVED_WIFI=$(nmcli -t -f NAME,TYPE connection show 2>/dev/null | awk -F: '$2=="802-11-wireless"{print $1}')
 
-# AWK processes both active scanned networks and previously saved connections
-# Excludes both connected SSID and the active hotspot SSID
+# AWK filters & deduplicates scanned + saved SSIDs; jq safely builds valid JSON
 NETWORKS_JSON=$({
     echo "$NETWORKS_RAW"
     echo "---SAVED---"
@@ -84,35 +83,38 @@ NETWORKS_JSON=$({
     !in_saved {
         if ($2 == "Infra" && $3 != "" && $3 != conn && (hs == "" || $3 != hs) && ($4+0) >= 25 && !seen[$3]++) {
             sig = $4; sec = $5;
-            gsub(/\\/, "\\\\", $3); gsub(/\\/, "\\\\", sec);
-            gsub(/"/, "\\\"", $3); gsub(/"/, "\\\"", sec);
             if (sig >= 80) ico="󰤨";
             else if (sig >= 60) ico="󰤥";
             else if (sig >= 40) ico="󰤢";
             else if (sig >= 20) ico="󰤟";
             else ico="󰤯";
-            printf "{\"id\":\"%s\",\"ssid\":\"%s\",\"icon\":\"%s\",\"signal\":\"%s\",\"security\":\"%s\"}\n", $3, $3, ico, sig, sec;
+            printf "%s\t%s\t%s\t%s\n", $3, ico, sig, sec;
         }
         next
     }
     in_saved {
         sname = $0
         if (sname != "" && sname != conn && (hs == "" || sname != hs) && !seen[sname]++) {
-            esc_name = sname;
-            gsub(/\\/, "\\\\", esc_name);
-            gsub(/"/, "\\\"", esc_name);
-            printf "{\"id\":\"%s\",\"ssid\":\"%s\",\"icon\":\"󰤯\",\"signal\":\"0\",\"security\":\"Saved\"}\n", esc_name, esc_name;
+            printf "%s\t󰤯\t0\tSaved\n", sname;
         }
     }
-' | paste -sd, -)
+' | jq -Rsc '
+    split("\n")
+    | map(select(length > 0) | split("\t") | {
+        id: .[0],
+        ssid: .[0],
+        icon: (.[1] // "󰤯"),
+        signal: (.[2] // "0"),
+        security: (.[3] // "")
+      })
+')
 
-if [ -z "$NETWORKS_JSON" ]; then
-    NETWORKS_JSON="[]"
-else
-    NETWORKS_JSON="[$NETWORKS_JSON]"
-fi
+[ -z "$NETWORKS_JSON" ] && NETWORKS_JSON="[]"
 
-# Final JSON output & cache write
-FINAL_OUTPUT="{\"present\":true,\"power\":\"on\",\"connected\":$CONNECTED_JSON,\"networks\":$NETWORKS_JSON}"
-echo "$FINAL_OUTPUT" > "$CACHE_DIR/last_wifi.json.tmp" && mv -f "$CACHE_DIR/last_wifi.json.tmp" "$CACHE_DIR/last_wifi.json"
-echo "$FINAL_OUTPUT"
+# Final JSON output & atomic cache write
+FINAL_OUTPUT=$(jq -nc \
+    --argjson connected "$CONNECTED_JSON" \
+    --argjson networks "$NETWORKS_JSON" \
+    '{present: true, power: "on", connected: $connected, networks: $networks}')
+printf '%s\n' "$FINAL_OUTPUT" > "$CACHE_DIR/last_wifi.json.tmp.$$" && mv -f "$CACHE_DIR/last_wifi.json.tmp.$$" "$CACHE_DIR/last_wifi.json"
+printf '%s\n' "$FINAL_OUTPUT"

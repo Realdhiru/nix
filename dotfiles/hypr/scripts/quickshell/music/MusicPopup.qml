@@ -20,13 +20,14 @@ FocusScope {
     function showWidget() {
         root.forceActiveFocus();
         root.lastEqUpdate = 0;
-        if (!musicProc.running) musicProc.running = true;
-        eqProc.running = false;
-        eqProc.running = true;
+        root.syncFromMusicState();
+        MusicState.refreshMusic();
+        eqFileView.reload();
+        root.parseEqFile();
     }
 
     onVisibleChanged: {
-        if (visible && !musicProc.running) {
+        if (visible) {
             root.showWidget();
         }
     }
@@ -100,13 +101,13 @@ FocusScope {
     property real lastEqUpdate: 0
 
     Component.onCompleted: {
-        console.log("MUSICPOPUP_TOKEN_CHECK: root.base=" + root.base);
         root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh --init");
+        root.syncFromMusicState();
     }
 
     StackView.onActivated: {
-        eqProc.running = false;
-        eqProc.running = true;
+        eqFileView.reload();
+        root.parseEqFile();
     }
 
     property real catppuccinFlowOffset: 0
@@ -241,15 +242,7 @@ FocusScope {
     }
 
     function execCmd(cmdStr) {
-        var safeCmd = cmdStr.replace(/`/g, "\\`");
-        var p = Qt.createQmlObject(`
-            import Quickshell.Io
-            Process {
-                command: ["bash", "-c", \`${safeCmd}\`]
-                running: true
-                onExited: (exitCode) => destroy()
-            }
-        `, root);
+        Quickshell.execDetached(["bash", "-c", cmdStr]);
     }
 
     function applyPresetOptimistically(presetName) {
@@ -301,70 +294,65 @@ FocusScope {
         onTriggered: root.userToggledPlay = false
     }
 
-    Timer {
-        interval: 3000
-        running: root.visible
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!musicProc.running) musicProc.running = true;
-            if (!eqProc.running) eqProc.running = true;
+    function syncFromMusicState() {
+        let newData = MusicState.musicData;
+        if (!newData) return;
+        let merged = Object.assign({
+            "title": "Not Playing", "artist": "", "status": "Stopped", "percent": 0,
+            "length": 1, "position": 0,
+            "lengthStr": "00:00", "positionStr": "00:00", "timeStr": "00:00 / 00:00",
+            "source": "Offline", "playerName": "", "blur": "", "grad": "",
+            "textColor": _theme.text.toString(), "deviceIcon": "󰓃", "deviceName": "Speaker",
+            "artUrl": ""
+        }, newData);
+        if (root.userToggledPlay && root.musicData) {
+            merged.status = root.musicData.status;
+        }
+        if (root.userIsSeeking && root.musicData) {
+            merged.percent = root.musicData.percent;
+        }
+        root.musicData = merged;
+    }
+
+    Connections {
+        target: MusicState
+        function onMusicDataChanged() {
+            root.syncFromMusicState();
         }
     }
 
-    Process {
-        id: musicProc
-        running: true
-        command: ["bash", "-c", "$HOME/.config/hypr/scripts/quickshell/music/music_info.sh"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (this.text) {
-                    var outStr = this.text.trim();
-                    if (outStr.length > 0) {
-                        try {
-                            var newData = JSON.parse(outStr);
-                            if (root.userToggledPlay) {
-                                newData.status = root.musicData.status;
-                            }
-                            root.musicData = newData;
-                        } catch(e) {}
+    function parseEqFile() {
+        if (Date.now() - root.lastEqUpdate < 400) return;
+        let outStr = (eqFileView.text() || "").trim();
+        if (outStr.length === 0) return;
+        try {
+            var parsed = JSON.parse(outStr);
+            var changed = false;
+            if (root.eqData.preset !== parsed.preset || root.eqData.pending !== parsed.pending || root.eqData.karaoke_level !== parsed.karaoke_level) {
+                changed = true;
+            } else {
+                for (var b = 1; b <= 10; b++) {
+                    if (root.eqData["b" + b] !== parsed["b" + b]) {
+                        changed = true;
+                        break;
                     }
                 }
             }
-        }
+            if (changed) {
+                root.eqData = parsed;
+            }
+        } catch(e) {}
     }
 
-    Process {
-        id: eqProc
-        running: true
-        command: ["bash", "-c", "$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh get"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (this.text) {
-                    if (Date.now() - root.lastEqUpdate < 2500) return;
-
-                    var outStr = this.text.trim();
-                    if (outStr.length > 0) {
-                        try {
-                            var parsed = JSON.parse(outStr);
-                            var changed = false;
-                            if (root.eqData.preset !== parsed.preset || root.eqData.pending !== parsed.pending) {
-                                changed = true;
-                            } else {
-                                for (var b = 1; b <= 10; b++) {
-                                    if (root.eqData["b" + b] !== parsed["b" + b]) {
-                                        changed = true;
-                                        break;
-                                    }
-                                }
-                            }
-                            if (changed) {
-                                root.eqData = parsed;
-                            }
-                        } catch(e) {}
-                    }
-                }
-            }
+    FileView {
+        id: eqFileView
+        path: Caching.getStateDir("music") + "/eq_state.json"
+        watchChanges: true
+        onLoadedChanged: root.parseEqFile()
+        onTextChanged: root.parseEqFile()
+        onFileChanged: {
+            eqFileView.reload();
+            root.parseEqFile();
         }
     }
 
@@ -652,10 +640,7 @@ FocusScope {
                                     Timer {
                                         id: refreshDeviceTimer
                                         interval: 150
-                                        onTriggered: {
-                                            musicProc.running = false;
-                                            musicProc.running = true;
-                                        }
+                                        onTriggered: MusicState.refreshMusic()
                                     }
                                 }
                                 Text {
@@ -1375,7 +1360,6 @@ FocusScope {
                     root.lastEqUpdate = Date.now();
                     root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/karaoke.sh cycle_profile");
                     root.triggerEqLightning();
-                    eqPollTimer.restart();
                 } else if (mouse.button === Qt.LeftButton) {
                     root.applyPresetOptimistically(parent.name);
                 }

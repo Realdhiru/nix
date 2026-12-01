@@ -316,24 +316,35 @@ FocusScope {
         return bestIdx !== -1 ? bestIdx : 0;
     }
 
-    Process {
-        id: weatherPoller
-        command: ["bash", window.scriptsDir + "/weather.sh", "--json"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let txt = this.text.trim();
-                if (txt !== "") {
-                    try { window.weatherData = JSON.parse(txt); } catch(e) {}
-                }
-            }
+    FileView {
+        id: weatherFileView
+        path: Caching.getCacheDir("weather") + "/weather.json"
+        watchChanges: true
+        onLoaded: window.parseWeatherFile()
+        onTextChanged: window.parseWeatherFile()
+        onFileChanged: {
+            weatherFileView.reload();
+            window.parseWeatherFile();
         }
     }
 
-    Timer {
-        interval: 150000
-        running: window.visible; repeat: true
-        onTriggered: weatherPoller.running = true
+    function parseWeatherFile() {
+        let txt = (weatherFileView.text() || "").trim();
+        if (txt !== "") {
+            try { window.weatherData = JSON.parse(txt); } catch(e) {}
+        }
+    }
+
+    Process {
+        id: weatherRefreshProc
+        command: ["bash", window.scriptsDir + "/weather.sh", "--getdata"]
+        running: true
+    }
+
+    onVisibleChanged: {
+        if (visible && !weatherRefreshProc.running) {
+            weatherRefreshProc.running = true;
+        }
     }
 
     // -------------------------------------------------------------------------

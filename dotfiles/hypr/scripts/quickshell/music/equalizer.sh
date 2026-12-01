@@ -51,16 +51,19 @@ apply_eq() {
     fi
 }
 
-cmd=$1
-arg1=$2
-arg2=$3
+cmd="${1:-}"
+arg1="${2:-}"
+arg2="${3:-}"
 
 if [ "$cmd" != "get" ]; then
     exec 200>"${QS_RUN_MUSIC}/equalizer.lock"
     flock -w 5 200 || { echo "equalizer: operation lock timed out" >&2; exit 1; }
 fi
 
-case $cmd in
+export EQ_LOCK_HELD=1
+KARAOKE_SCRIPT="$(dirname "${BASH_SOURCE[0]}")/karaoke.sh"
+
+case "$cmd" in
 "--init")
     if [ ! -f "$STATE_FILE" ]; then
         save_preset 0 0 0 0 0 0 0 0 0 0 "Off"
@@ -68,8 +71,8 @@ case $cmd in
     apply_eq
     CUR_PRESET=$(jq -r '.preset // "Off"' "$STATE_FILE" 2>/dev/null || echo "Off")
     case "$CUR_PRESET" in
-        "Karaoke"*) "$(dirname "${BASH_SOURCE[0]}")/karaoke.sh" on 2>/dev/null || true ;;
-        *)          "$(dirname "${BASH_SOURCE[0]}")/karaoke.sh" off 2>/dev/null || true ;;
+        "Karaoke"*) "$KARAOKE_SCRIPT" on 2>/dev/null || true ;;
+        *)          "$KARAOKE_SCRIPT" off 2>/dev/null || true ;;
     esac
     ;;
 "get")
@@ -80,44 +83,44 @@ case $cmd in
     fi
     ;;
 "set_band")
-    tmp=$(cat "$STATE_FILE" 2>/dev/null)
-    [ -z "$tmp" ] && tmp='{"b1":0,"b2":0,"b3":0,"b4":0,"b5":0,"b6":0,"b7":0,"b8":0,"b9":0,"b10":0,"preset":"Off","karaoke_level":1,"pending":false}'
-    updated=$(echo "$tmp" | jq -c --argjson val "$arg2" ".b$arg1 = \$val | .preset = \"Custom\" | .pending = false")
-    echo "$updated" > "$STATE_FILE"
+    [ -z "$arg1" ] || [ -z "$arg2" ] && exit 1
+    tmp_json=$(cat "$STATE_FILE" 2>/dev/null || true)
+    [ -z "$tmp_json" ] && tmp_json='{"b1":0,"b2":0,"b3":0,"b4":0,"b5":0,"b6":0,"b7":0,"b8":0,"b9":0,"b10":0,"preset":"Off","karaoke_level":1,"pending":false}'
+    tmp_file="${STATE_FILE}.tmp.$$"
+    if echo "$tmp_json" | jq -c --argjson val "$arg2" ".b$arg1 = \$val | .preset = \"Custom\" | .pending = false" > "$tmp_file" && jq empty "$tmp_file" 2>/dev/null; then
+        mv -f "$tmp_file" "$STATE_FILE"
+    else
+        rm -f "$tmp_file"
+    fi
     EQ_NODE_ID=$(get_node_id)
     if [ -n "$EQ_NODE_ID" ]; then
         pw-cli s "$EQ_NODE_ID" Props "{ \"params\": [ \"eq_band_${arg1}_l:Gain\", $arg2, \"eq_band_${arg1}_r:Gain\", $arg2 ] }" >/dev/null 2>&1
     fi
-    "$(dirname "${BASH_SOURCE[0]}")/karaoke.sh" off 2>/dev/null || true
+    "$KARAOKE_SCRIPT" off 2>/dev/null || true
     ;;
 "apply")
-    tmp=$(cat "$STATE_FILE" 2>/dev/null)
-    [ -n "$tmp" ] && echo "$tmp" | jq -c ".pending = false" > "$STATE_FILE"
+    tmp_file="${STATE_FILE}.tmp.$$"
+    if [ -f "$STATE_FILE" ] && jq -c ".pending = false" "$STATE_FILE" > "$tmp_file" 2>/dev/null && jq empty "$tmp_file" 2>/dev/null; then
+        mv -f "$tmp_file" "$STATE_FILE"
+    else
+        rm -f "$tmp_file"
+    fi
     apply_eq
-    "$(dirname "${BASH_SOURCE[0]}")/karaoke.sh" off 2>/dev/null || true
+    "$KARAOKE_SCRIPT" off 2>/dev/null || true
     ;;
 "preset")
-    case $arg1 in
+    case "$arg1" in
         "Off"|"Flat")   save_preset 0 0 0 0 0 0 0 0 0 0 "Off" ;;
         "Stage")        save_preset 3 4 2 0 1 2 3 4 3 2 "Stage" ;;
         "Bass")         save_preset 7 6 3 0 0 1 2 3 2 1 "Bass" ;;
         "Karaoke")
-            kl_file="${XDG_STATE_HOME:-$HOME/.local/state}/desktop/audio/karaoke_level.txt"
-            kl=1
-            if [ -f "$kl_file" ]; then
-                kl=$(cat "$kl_file" 2>/dev/null || echo "1")
-            fi
-            case "$kl" in
-                2) save_preset 3 3 2 1 0 0 1 2 2 2 "Karaoke" 2 ;;
-                3) save_preset 3 3 2 0 -2 -2 0 2 3 3 "Karaoke" 3 ;;
-                *) save_preset 2 2 1 0 0 1 3 4 3 3 "Karaoke" 1 ;;
-            esac
+            "$KARAOKE_SCRIPT" sync-preset
             ;;
     esac
-    apply_eq
+    [ "$arg1" != "Karaoke" ] && apply_eq
     case "$arg1" in
-        "Karaoke") "$(dirname "${BASH_SOURCE[0]}")/karaoke.sh" on --no-eq 2>/dev/null || true ;;
-        *)         "$(dirname "${BASH_SOURCE[0]}")/karaoke.sh" off --no-eq 2>/dev/null || true ;;
+        "Karaoke") "$KARAOKE_SCRIPT" on --no-eq 2>/dev/null || true ;;
+        *)         "$KARAOKE_SCRIPT" off --no-eq 2>/dev/null || true ;;
     esac
     ;;
 esac

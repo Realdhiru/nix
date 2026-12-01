@@ -313,7 +313,7 @@ Variants {
                 barWindow.updateNativeWorkspaces();
                 barWindow.requestWsUpdate();
                 barWindow.checkRecording();
-                weatherPoller.running = true;
+                weatherRefreshProc.running = true;
                 MusicState.parseMusicFile();
             }
 
@@ -332,18 +332,29 @@ Variants {
             }
             readonly property color weatherHex: (weatherData && weatherData.current_hex) ? weatherData.current_hex : mocha.yellow
 
-            Process {
-                id: weatherPoller
-                command: ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/calendar/weather.sh", "--json"]
-                running: false
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        let txt = this.text.trim();
-                        if (txt !== "") {
-                            try { barWindow.weatherData = JSON.parse(txt); } catch(e) {}
-                        }
-                    }
+            FileView {
+                id: weatherFileView
+                path: Caching.getCacheDir("weather") + "/weather.json"
+                watchChanges: true
+                onLoaded: barWindow.parseWeatherFile()
+                onTextChanged: barWindow.parseWeatherFile()
+                onFileChanged: {
+                    weatherFileView.reload();
+                    barWindow.parseWeatherFile();
                 }
+            }
+
+            function parseWeatherFile() {
+                let txt = (weatherFileView.text() || "").trim();
+                if (txt !== "") {
+                    try { barWindow.weatherData = JSON.parse(txt); } catch(e) {}
+                }
+            }
+
+            Process {
+                id: weatherRefreshProc
+                command: ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/calendar/weather.sh", "--getdata"]
+                running: false
             }
 
             Timer {
@@ -351,28 +362,40 @@ Variants {
                 running: true
                 repeat: true
                 onTriggered: {
-                    weatherPoller.running = false;
-                    weatherPoller.running = true;
+                    weatherRefreshProc.running = false;
+                    weatherRefreshProc.running = true;
                 }
             }
 
             // Music/CAVA live in TopBar + MusicState singleton — this bar
             // shows no music UI by design (no aliases, no color helpers).
 
-            // ── Hardware Backlight Service (sysfs inotify, zero polling) ──
+            // ── Hardware Backlight Service (udevadm events, zero polling) ──
             FileView {
                 id: brightCurView
-                path: Config.backlightDevice ? Config.backlightDevice + "/brightness" : ""
-                watchChanges: true
+                path: Config.backlightDevice ? Config.backlightDevice + "/actual_brightness" : ""
                 onLoadedChanged: barWindow.updateBrightness()
                 onTextChanged: barWindow.updateBrightness()
-                onFileChanged: reload()
             }
 
             FileView {
                 id: brightMaxView
                 path: Config.backlightDevice ? Config.backlightDevice + "/max_brightness" : ""
                 onLoadedChanged: barWindow.updateBrightness()
+            }
+
+            Process {
+                id: udevBriWatcher
+                command: ["udevadm", "monitor", "--subsystem-match=backlight"]
+                running: barWindow.visible
+                stdout: SplitParser {
+                    splitMarker: "\n"
+                    onRead: (line) => {
+                        brightCurView.reload();
+                        brightMaxView.reload();
+                        barWindow.updateBrightness();
+                    }
+                }
             }
 
             property int sysBrightness: 50
@@ -397,7 +420,7 @@ Variants {
             // above 5, 1% steps from 5 down to 1, then 0.2% steps to 0
             // (5 → 4 → 3 → 2 → 1 → 0.8 → 0.6 → 0.4 → 0.2 → 0).
             // Absolute raw set (not relative) so rapid scrolls converge
-            // instead of racing; the sysfs FileView re-syncs the display.
+            // instead of racing; udevadm re-syncs the display.
             function nudgeBrightness(dir) {
                 let c = parseInt((brightCurView.text() || "").trim());
                 let m = parseInt((brightMaxView.text() || "").trim());

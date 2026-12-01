@@ -3,7 +3,7 @@
 # Single domain owner: battery widget action row & FindMy beacon state
 set -euo pipefail
 
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/desktop/tracker"
+STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}/tracker"
 STATUS_FILE="$STATE_DIR/status.json"
 KEY_FILE="$STATE_DIR/advertisement.key"
 LOCK_FILE="$STATE_DIR/.tracker.lock"

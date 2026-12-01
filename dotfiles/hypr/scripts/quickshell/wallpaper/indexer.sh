@@ -4,13 +4,12 @@ SRC_DIR="${1:-${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}}"
 OUTPUT_FILE="${2:-$HOME/.cache/quickshell/wallpaper_index.json}"
 CACHE_DIR="${QS_CACHE_WALLPAPER_PICKER:-$HOME/.cache/quickshell/wallpaper_picker}"
 COLOR_DIR="$CACHE_DIR/colors_markers"
+FLAT_DIR="$CACHE_DIR/flat"
 
 mkdir -p "$(dirname "$OUTPUT_FILE")"
 
-FLAT_DIR="$CACHE_DIR/flat"
-
-if [ -d "$FLAT_DIR" ] && [ -d "$COLOR_DIR" ]; then
-    gawk -v src="$SRC_DIR" '
+# Single shared HSL/Luminance scorer used by both flat-symlink and fallback color-marker scans
+read -r -d '' AWK_HEX2SCORE << 'EOF' || true
 function hex2score(hex, res,   r, g, b, max_c, min_c, d, l, s, h) {
     if (length(hex) < 6) { res["band"] = 0; res["key"] = 0; return; }
     r = strtonum("0x" substr(hex, 1, 2)) / 255.0;
@@ -41,8 +40,13 @@ function hex2score(hex, res,   r, g, b, max_c, min_c, d, l, s, h) {
         res["key"] = h;
     }
 }
+EOF
+
+if [ -d "$FLAT_DIR" ] && [ -d "$COLOR_DIR" ]; then
+    gawk -v src="$SRC_DIR" -v color_dir="$COLOR_DIR" -v flat_dir="$FLAT_DIR" "$AWK_HEX2SCORE"'
     BEGIN {
-        while (("ls " ENVIRON["HOME"] "/.cache/quickshell/wallpaper_picker/colors_markers 2>/dev/null" | getline m) > 0) {
+        ls_cmd = "ls \"" color_dir "\" 2>/dev/null";
+        while ((ls_cmd | getline m) > 0) {
             h = substr(m, 1, 32);
             hex = tolower(substr(m, length(m)-5));
             cat = "Dark";
@@ -56,11 +60,11 @@ function hex2score(hex, res,   r, g, b, max_c, min_c, d, l, s, h) {
             marker_hex[h] = hex;
             marker_cat[h] = cat;
         }
-        close("ls " ENVIRON["HOME"] "/.cache/quickshell/wallpaper_picker/colors_markers 2>/dev/null");
+        close(ls_cmd);
 
         now = systime();
         printf "{\"srcDir\":\"%s\",\"updatedAt\":%d,\"items\":[\n", src, now;
-        cmd = "find " ENVIRON["HOME"] "/.cache/quickshell/wallpaper_picker/flat -type l -printf \"%f\\t%l\\n\" 2>/dev/null";
+        cmd = "find \"" flat_dir "\" -type l -printf \"%f\\t%l\\n\" 2>/dev/null";
         count = 0;
         while ((cmd | getline l) > 0) {
             split(l, f_target, "\t");
@@ -73,18 +77,20 @@ function hex2score(hex, res,   r, g, b, max_c, min_c, d, l, s, h) {
             if (hex == "") hex = "1e1e2e";
             cat = marker_cat[h];
             if (cat == "") cat = "Dark";
-            is_vid = (fn ~ /\.(mp4|mkv|mov|webm)$/) ? "true" : "false";
+            is_vid = (tolower(fn) ~ /\.(mp4|mkv|mov|webm)$/) ? "true" : "false";
 
             hex2score(hex, sc);
 
-            # Multi-level sort: GIFs first (0), static images second (1), videos last (2)
-            type_rank = 1;
-            if (fn ~ /\.gif$/) type_rank = 0;
-            else if (fn ~ /\.(mp4|mkv|mov|webm)$/) type_rank = 2;
+            # Canonical sort order matching WallpaperPicker.qml:
+            # Videos first (0), GIFs second (1), static images third (2)
+            fn_low = tolower(fn);
+            type_rank = 2;
+            if (fn_low ~ /\.(mp4|mkv|mov|webm)$/) type_rank = 0;
+            else if (fn_low ~ /\.gif$/) type_rank = 1;
 
             # Band 1 (chromatic) before Band 0 (achromatic)
             inv_band = (sc["band"] == 1 ? 0 : 1);
-            s_key = sprintf("%d_%d_%08.2f_%s", type_rank, inv_band, sc["key"], tolower(fn));
+            s_key = sprintf("%d_%d_%08.2f_%s", type_rank, inv_band, sc["key"], fn_low);
 
             json_str = sprintf("{\"fileName\":\"%s\",\"cleanName\":\"%s\",\"filePath\":\"%s\",\"hex\":\"#%s\",\"band\":%d,\"colorKey\":%.2f,\"bucket\":\"%s\",\"theme\":\"%s\",\"isVideo\":%s}", fn_sym, fn, real_path, hex, sc["band"], sc["key"], cat, tolower(cat), is_vid);
 
@@ -102,40 +108,10 @@ function hex2score(hex, res,   r, g, b, max_c, min_c, d, l, s, h) {
         }
         print "\n]}";
     }
-    ' > "${OUTPUT_FILE}.tmp" && mv "${OUTPUT_FILE}.tmp" "$OUTPUT_FILE"
+    ' > "${OUTPUT_FILE}.tmp" && mv -f "${OUTPUT_FILE}.tmp" "$OUTPUT_FILE"
 
 elif [ -d "$COLOR_DIR" ]; then
-    ls "$COLOR_DIR" 2>/dev/null | gawk -F'_' -v src="$SRC_DIR" '
-    function hex2score(hex, res,   r, g, b, max_c, min_c, d, l, s, h) {
-        if (length(hex) < 6) { res["band"] = 0; res["key"] = 0; return; }
-        r = strtonum("0x" substr(hex, 1, 2)) / 255.0;
-        g = strtonum("0x" substr(hex, 3, 2)) / 255.0;
-        b = strtonum("0x" substr(hex, 5, 2)) / 255.0;
-        max_c = (r > g ? (r > b ? r : b) : (g > b ? g : b));
-        min_c = (r < g ? (r < b ? r : b) : (g < b ? g : b));
-        d = max_c - min_c;
-        l = (max_c + min_c) / 2.0;
-        s = 0.0;
-        h = 0.0;
-        if (d > 0.00001) {
-            s = (l > 0.5) ? d / (2.0 - max_c - min_c) : d / (max_c + min_c);
-            if (max_c == r) {
-                h = (g - b) / d + (g < b ? 6.0 : 0.0);
-            } else if (max_c == g) {
-                h = (b - r) / d + 2.0;
-            } else {
-                h = (r - g) / d + 4.0;
-            }
-            h *= 60.0;
-        }
-        if (s < 0.14 || l < 0.08 || l > 0.92) {
-            res["band"] = 0;
-            res["key"] = l * 100.0;
-        } else {
-            res["band"] = 1;
-            res["key"] = h;
-        }
-    }
+    ls "$COLOR_DIR" 2>/dev/null | gawk -F'_' -v src="$SRC_DIR" "$AWK_HEX2SCORE"'
     BEGIN {
         print "{\"srcDir\":\"" src "\",\"updatedAt\":" systime() ",\"items\":[" ;
         first=1;
@@ -163,7 +139,7 @@ elif [ -d "$COLOR_DIR" ]; then
     }
     END {
         print "\n]}"
-    }' > "${OUTPUT_FILE}.tmp" && mv "${OUTPUT_FILE}.tmp" "$OUTPUT_FILE"
+    }' > "${OUTPUT_FILE}.tmp" && mv -f "${OUTPUT_FILE}.tmp" "$OUTPUT_FILE"
 fi
 
 PATHS_FILE="${OUTPUT_FILE%/*}/wallpaper_paths.txt"
@@ -189,4 +165,3 @@ if [ -f "$OUTPUT_FILE" ]; then
 
     jq -r '.items[].filePath' "$OUTPUT_FILE" > "${PATHS_FILE}.tmp" 2>/dev/null && mv -f "${PATHS_FILE}.tmp" "$PATHS_FILE" 2>/dev/null || true
 fi
-

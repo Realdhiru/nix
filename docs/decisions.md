@@ -765,6 +765,23 @@ Concise, permanent architectural invariants and technical rationale. Do not dupl
 - **Rationale:**
   Root cause analysis over workarounds: CEF applications on Wayland require explicit Ozone platform flags when `DISPLAY` is unset, not sandbox de-isolation. Pinning Proton versions stops UMU's floating-tag release polling and 500MB foreground download trap. Container locale alignment and disabling winemenubuilder eliminate container I/O bottlenecks, delivering native zero-lag execution.
 
+---
+
+### ADR-107: Low-Coupling Unidirectional QML Data Flow, Atomic State Locking & Runtime `/tmp` Elimination
+- **Context:**
+  An architectural audit across QuickShell QML components and Hyprland/wallpaper/audio shell helpers identified residual temporal coupling, concurrent unlocked writes, dead code, and `/tmp` scratch leakage:
+  1. `MusicPopup.qml` ran a 3-second polling timer spawning `music_info.sh` and `equalizer.sh get`, invoked `Qt.createQmlObject` dynamically on every media/EQ click, and referenced an undeclared `eqPollTimer` in its Karaoke preset handler.
+  2. `SideBar.qml` relied on `FileView { watchChanges: true }` on `/sys/class/backlight/*/brightness` (which does not emit sysfs inotify events) and both `SideBar.qml` and `CalendarPopup.qml` independently polled `weather.sh --json` stdout while `WeatherSetupPopup.qml` gated keyless Open-Meteo city setup behind `apiKeyInput.text.length > 0` and a legacy `setup_weather.sh` shim.
+  3. `Config.qml` carried duplicate dead monitor management (`monitorsModel`, `applyMonitors`, `displayPoller`) alongside undeclared `keybindsData`/`startupData` calls, `Main.qml` duplicated a separate `settings.json` watcher for `globalUiScale`, and `SysData.qml` wrote `power/profile` and `state.json` concurrently with `power.sh profile`.
+  4. `karaoke.sh` mutated `eq_state.json` without `equalizer.lock` (while duplicating band tables 4 times), `toggle_sunset.sh` wrote `state.json` without `.state.lock` before re-running the entire boot `restore_state.sh`, `cycle_audio_sink.sh` hardcoded an Intel PCI ALSA node name, and `indexer.sh`'s `gawk` rank (`GIF=0, Image=1, Video=2`) disagreed with `WallpaperPicker.qml` / `indexer.sh`'s `jq` post-pass / `cycle_wallpaper.sh` (`Video=0, GIF=1, Image=2`).
+  5. `qs_manager.sh` carried 150 lines of unreachable slow-path/watchdog code (`/tmp/qs_watchdog.lock`), while `battery_audit.sh`, `sys_fetcher.sh`, and `set.sh` still placed runtime locks/caches under `/tmp`.
+- **Decision:**
+  1. **Passive QML Consumption**: Replaced `MusicPopup.qml` 3s polling with passive sync from `MusicState.musicData` and `FileView { watchChanges: true }` on `eq_state.json`, removed `eqPollTimer`, and replaced `Qt.createQmlObject` with `Quickshell.execDetached`. Switched `SideBar.qml` backlight tracking to `udevadm monitor --subsystem-match=backlight` and converted both `SideBar.qml` and `CalendarPopup.qml` to watch `$QS_CACHE_WEATHER/weather.json` via `FileView`, while updating `WeatherSetupPopup.qml` to call `set_city.sh` directly without requiring an API key and removing `setup_weather.sh`.
+  2. **Single-Owner State Writes & Scoped Restores**: Made `power.sh profile` the sole writer for power profile state (called directly from `SysData.qml`), unified `karaoke.sh` and `equalizer.sh` around `equalizer.lock` (`EQ_LOCK_HELD` handoff) with atomic `jq` + `mv -f` writes and a single `resolve_profile_spec` table, added `.state.lock` serialization in `toggle_sunset.sh`, and added `--sunset-only` to `restore_state.sh`.
+  3. **SSOT & Portability Cleanup**: Bound `Main.qml` `globalUiScale` directly to `Config.uiScale`, removed dead `Config.qml` monitor/keybind stubs and unreachable `qs_manager.sh` slow-path code, removed dead `is_opaque` from `rules.lua` and `canonical_app_name()`/`bc -l` from `battery_audit.sh`, aligned `indexer.sh` + `cycle_wallpaper.sh` + `WallpaperPicker.qml` on `Video -> GIF -> Image` (`jq_sort_paths`), standardized `modes.json` `.computed.*` checks across `fuzzel_menu.sh`/`ensure_awww.sh`/`watcher.sh`/`terminal-opacity.sh`, replaced hardcoded ALSA PCI strings in `cycle_audio_sink.sh` with dynamic `pw-dump` discovery, deduplicated template/Obsidian helpers in `wallust/generate.sh`, switched `wifi_panel_logic.sh`/`bluetooth_panel_logic.sh` to `jq` JSON construction, and migrated runtime locks/temps out of `/tmp` into `${XDG_RUNTIME_DIR:-/run/user/$(id -u)}` / `$XDG_CACHE_HOME`.
+- **Rationale:**
+  Eliminating redundant pollers, concurrent unlocked file writers, and hardcoded host/device paths enforces unidirectional data flow, prevents race conditions on shared JSON contracts, and preserves portability across Linux hosts.
+
 
 
 
