@@ -122,6 +122,11 @@ FocusScope {
 
     // Tracker state bound to $XDG_STATE_HOME/desktop/tracker/status.json
     property bool trackerActive: false
+    property string trackerMode: "generic"
+    property bool trackerAdapterOk: true
+    property bool trackerSuspendInhibit: false
+    property string trackerLastError: ""
+    property string trackerFmdnStatus: ""
 
     FileView {
         id: trackerStateWatcher
@@ -143,6 +148,11 @@ FocusScope {
             if (raw) {
                 let parsed = JSON.parse(raw.trim());
                 window.trackerActive = !!parsed.active;
+                window.trackerMode = parsed.mode || "generic";
+                window.trackerAdapterOk = parsed.adapter_ok !== false;
+                window.trackerSuspendInhibit = !!parsed.suspend_inhibit;
+                window.trackerLastError = parsed.last_error || "";
+                window.trackerFmdnStatus = parsed.fmdn_watch_status || "";
             }
         } catch(e) {}
     }
@@ -219,6 +229,7 @@ FocusScope {
         introActions = 1;
         introProfiles = 1;
         window.syncTrackerState();
+        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/battery/tracker_toggle.sh", "sync"]);
         for (var i = 0; i < actionRowRepeater.count; i++) {
             let cap = actionRowRepeater.itemAt(i);
             if (cap) {
@@ -1281,6 +1292,34 @@ FocusScope {
                                                 }
                                             }
                                         }
+                                    }
+                                }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                font.family: "JetBrains Mono"
+                                font.weight: Font.Bold
+                                font.pixelSize: window.s(10)
+                                opacity: introActions
+                                color: window.trackerLastError !== ""
+                                    ? window.red
+                                    : (window.trackerActive ? window.blue : window.subtext0)
+                                elide: Text.ElideRight
+                                text: window.trackerLastError !== ""
+                                    ? ("TRACKER ERR: " + window.trackerLastError.toUpperCase())
+                                    : ("TRACKER " + (window.trackerActive ? "ON" : "OFF")
+                                        + " · " + window.trackerMode.toUpperCase()
+                                        + " · " + (window.trackerAdapterOk ? "HCI OK" : "HCI DOWN")
+                                        + " · INHIBIT " + (window.trackerSuspendInhibit ? "ON" : "OFF")
+                                        + (window.trackerFmdnStatus !== "" ? (" · " + window.trackerFmdnStatus.toUpperCase()) : ""))
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/battery/tracker_toggle.sh", "inhibit-toggle"]);
                                     }
                                 }
                             }

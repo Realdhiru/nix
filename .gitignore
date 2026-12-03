@@ -1,5 +1,11 @@
 dotfiles/secrets/*
 !dotfiles/secrets/.gitkeep
+*.key
+*.pem
+eik
+device.id
+relay.env
+account.json
 
 
 result

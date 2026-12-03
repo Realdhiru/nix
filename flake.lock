@@ -68,11 +68,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796123776,
-        "narHash": "sha256-LXDRIiqHzxNDrw5XoaSDicRdRmB6VHu96742tKDeOsk=",
+        "lastModified": 1796332482,
+        "narHash": "sha256-GoR5xIEBP5N2Nx7Bka89UxnvkTW2DUHr9dCgFB/0i/c=",
         "owner": "Realdhiru",
         "repo": "findmy-linux",
-        "rev": "18a46307cc931ae1e0965b822017ed8a57fe1152",
+        "rev": "2868fe5348758019f6906ff68a4688f94dd65953",
         "type": "github"
       },
       "original": {

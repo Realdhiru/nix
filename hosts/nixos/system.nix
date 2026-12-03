@@ -1,4 +1,4 @@
-{ pkgs, user, ... }:
+{ pkgs, user, inputs, ... }:
 {
   imports = [
     ./hardware-configuration.nix
@@ -9,7 +9,17 @@
     ../../modules/system/fonts.nix
     ../../modules/system/power.nix
     ../../modules/system/gaming.nix
+    inputs.findmy-linux.nixosModules.default
   ];
+
+  # Pre-login offline BLE beacon + Wi-Fi phone-home locator (flag-gated by Battery widget toggle)
+  services.findmy-beacon = {
+    enable = true;
+    mode = "generic";
+    keyFile = "/var/lib/findmy/device.id";
+    enablePhoneHome = true;
+    relayEnvFile = "/var/lib/findmy/relay.env";
+  };
 
   # Host-specific Intel GPU Early KMS & fastboot
   boot.initrd.kernelModules = [ "i915" ];
@@ -127,6 +137,17 @@
               fi
             fi
           done
+        '';
+        type = "basic";
+      }
+      {
+        source = pkgs.writeShellScript "findmy-locate-on-online" ''
+          [ -f /var/lib/findmy-flags/enabled ] || exit 0
+          if [ "$2" = "connectivity-change" ] && [ "$CONNECTIVITY_STATE" = "FULL" ]; then
+            ${pkgs.systemd}/bin/systemctl start --no-block findmy-locate.service
+          elif [ "$2" = "up" ]; then
+            ${pkgs.systemd}/bin/systemctl start --no-block findmy-locate.service
+          fi
         '';
         type = "basic";
       }

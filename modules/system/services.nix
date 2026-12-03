@@ -161,7 +161,7 @@
   # Desktop settings.
   programs.dconf.enable = true;
 
-  # Authentication and mount permissions.
+  # Authentication, mount permissions, and scoped FindMy tracker unit control (zero sudo prompts)
   security.polkit = {
     enable = true;
 
@@ -177,6 +177,20 @@
           subject.isInGroup("wheel")
         ) {
           return polkit.Result.YES;
+        }
+        if (
+          action.id == "org.freedesktop.systemd1.manage-units" &&
+          subject.user == "${user.username}"
+        ) {
+          var unit = action.lookup("unit");
+          if (
+            unit == "findmy-beacon.service" ||
+            unit == "findmy-locate.service" ||
+            unit == "findmy-locate.timer" ||
+            unit == "findmy-inhibit.service"
+          ) {
+            return polkit.Result.YES;
+          }
         }
       });
     '';
