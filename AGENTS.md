@@ -1,30 +1,33 @@
-# Antigravity Persistent Rules
+# Agent Rules for ~/nix
 
-Behavior rules only. The single always-loaded file for this repository.
+Behavior rules for this repository; the single always-loaded file. Machine-wide rules: `~/.agent_instructions.md`.
+Token economy: read narrowly (`grep -n`, line ranges), act without narrating, reply in ≤ 10 lines, and write docs/comments as plain one-fact lines (full rules: `~/.agent_instructions.md` §2).
+Docs can lag the code: when they disagree, trust code + live state and fix the doc.
 
-## 1. Execution Lifecycle (Every Task)
-1. **Diagnosis**: Root causes over duct tape—inspect schemas/logs first; check `hyprctl configerrors` on compositor edits.
-2. **Implementation**: Change only what task names (low coupling, single domain owner, unidirectional state flow). No Python/Node in hot paths (Rust, C, bash, jq, awk, Bun only). No sleep/polling. Keep reloads minimal (QuickShell via IPC or `qs_manager.sh reload`). 1.5s GPU spacing between tests.
-3. **Verification**: Paste raw command output proving fix. Finish with `nix flake check`; state whether `rebuild` is required.
-4. **Docs Sync**: Proactively scan `docs/` (MOCs, system specs, ADRs, chronicle battle logs, tacit knowledge), `CHANGELOG.md`, and README to atomically update all affected docs without hardcoded file lists or reminders.
+## 1. Every Task
+1. **Diagnose**: Root cause before edits. Read logs, sysfs and existing usages; run `hyprctl configerrors` after compositor edits; check `hyprctl getoption` before using a Hyprland option.
+2. **Implement**: Change only what the task names (single owner per domain, unidirectional state). Rust, C, bash, jq, awk, Bun only; no Python/Node. No sleep/polling; event signals only. Reload QuickShell via `qs_manager.sh reload`, never `hyprctl reload` outside `reload.sh`. Leave 1.5 s between GPU-heavy tests.
+3. **Verify**: Paste raw output. Run `nix flake check`; for system changes also `nix build --no-link .#nixosConfigurations.nixos.config.system.build.toplevel`. Then tell the user to run `rebuild "message"` (sudo asks for their password; agents cannot switch generations).
+4. **Docs**: Fix only doc lines your change made false (`grep -rn` for the old fact), editing in place. Add one CHANGELOG line. No new doc files, sections or narratives.
 
-## 2. Hard Boundaries & Invariants
-- **Speed & Scope**: Fast in one go; no benchmark/step sessions unless requested. Proactively report all observed errors and runtime failures immediately (never leave them out); do not touch adjacent issues.
-- **Privacy & Safety**: Never inspect screen images, browser/chat/notes. Screenshots only if strictly vital (delete immediately). Never run/test lockscreen or delete in `~/Projects`.
-- **Modes & State**: Never toggle Coffee Mode or user modes during work. State lives in `$XDG_STATE_HOME/desktop/`; cache in `~/.cache`.
-- **Hold-to-Confirm & Power**: Never bypass hold-to-confirm or add instant tap/click triggers on hold widgets (network orbit cards, central core disconnect, power/logoff capsules); never execute session exits during tests.
-- **Visuals & Motion**: Tokens only (Wallust palette, `Motion.qml`; no literal hex/radius/fonts). Contrast >= 4.5:1. Strict minimalism system-wide: never add shadows, borders, pills, media widgets, or alter font size/geometry without explicit instruction.
-- **Audio & Media**: Maintain A2DP stereo (never HSP/HFP); enable automatic audio power-gating on idle (`suspendTimeout=5`) to eliminate analog amplifier floor noise.
-- **Wallpaper**: Picker MUST center on and show active wallpaper on open. Fav toggle is strictly `\`.
+## 2. Invariants
+- **Priorities**: Longest battery in Balanced/Power Saver, full speed in Performance, zero hangs/lag. TLP is the only power-profile writer (`modules/system/power.nix`, values in `user.nix`).
+- **Privacy & Safety**: Never read browser/chat/notes/screen images. Never run/test the lockscreen, toggle Coffee/user modes, run session exits, or bypass hold-to-confirm widgets.
+- **State**: Persistent state in `$DESKTOP_STATE_DIR` (`~/.local/state/desktop`); `~/.cache` only for regenerable data.
+- **Visuals**: Wallust palette + `Motion.qml` tokens only (no literal hex/durations/easings; no Back/Elastic/Bounce — flake check fails on them). Contrast ≥ 4.5:1. No new shadows, borders, pills or media widgets; don't change fonts/geometry unasked.
+- **Audio**: A2DP stereo only (never HSP/HFP); idle power-gating `suspendTimeout=5`.
+- **Wallpaper**: Picker opens centered on the active wallpaper; favorite toggle is `\`. Never auto-pause video wallpapers.
 - **Notifications & Keys**: 1–3 words via `notify-send -a "<App>"`. Keybinds: web `SUPER+ALT`, daily `SUPER+<k>`, secondary `SUPER+SHIFT+<k>`, service `SUPER+F<n>`.
-- **Licensing & Git**: Copyleft (`GPL-3.0-or-later` desktop/dotfiles, `AGPL-3.0-or-later` web). Push ONLY when told. When user states a rule, add one concise line here immediately, deduplicate, and keep under ~40 lines.
-- **Universal External Tools**: Standalone/extracted tools live in `~/Projects/<name>` as independent universal repos built for all Linux distros (POSIX C/Rust, standard `Makefile`, distro-agnostic install guides, `flake.nix`); import into NixOS strictly as external flake inputs (`github:Realdhiru/<name>`), never via local paths.
-- **Universal Portability**: Zero hardcoded user/host paths in desktop/app configs; all apps, CEF/Electron, and gaming runners must run with universal hardware-accelerated defaults reproducible across any Linux distro, user, and GPU (Intel/AMD/Nvidia).
+- **Git**: `rebuild "message"` stages everything, builds, switches, health-checks, and commits only on success. Never push unless asked.
+- **Licensing**: `GPL-3.0-or-later` (desktop/dotfiles), `AGPL-3.0-or-later` (web).
+- **External tools**: Standalone tools live in `~/Projects/<name>` as distro-agnostic repos (Makefile + `flake.nix`) and are imported here only as `github:Realdhiru/<name>` flake inputs, never local paths.
+- **Portability**: No hardcoded user/host paths; read `user.nix` values or env (`$TERMINAL`, `$BROWSER`, `$EDITOR`). Hardware acceleration must work on Intel/AMD/Nvidia.
+- **New rules**: When the user states a rule, add one concise line here, deduplicated, keeping this file short.
 
-## 3. Router: When to Read Other Docs
-- `docs/system.md`: Desktop architecture, QuickShell widgets, audio routing, wallpaper backend, power.
-- `docs/11 - Personal Distro Chronicle/`: Narrative context, engineering philosophy, and real-world battle logs.
-- `docs/tacit_knowledge.md`: Non-obvious bugs, crashes, udev/sysfs quirks, or Wayland/DRM edge cases.
-- `hosts/<host>/PERSONAL.md`: Machine hardware quirks, display modes, power profiles, or intentional settings.
-- `docs/decisions.md`: Historical architectural decision records (ADRs).
-- `docs/monitors_troubleshooting.md`: External displays, docks, mirroring, or output resolution.
+## 3. Where to Look (grep these; never read them whole — system.md alone is ~10k tokens)
+- `docs/system.md` — architecture, widgets, audio, wallpaper, power.
+- `docs/tacit_knowledge.md` — non-obvious bugs, rejected approaches, udev/sysfs/DRM quirks.
+- `hosts/<host>/PERSONAL.md` — this machine's hardware facts and intentional settings.
+- `docs/decisions.md` — historical ADRs (may reference removed files; history, not current state).
+- `docs/flow.md`, `docs/08 - Operational Flow & Recovery/` — rebuild, rollback, recovery.
+- `docs/monitors_troubleshooting.md` — external displays, mirroring, resolution.

@@ -14,7 +14,7 @@
         renice = 10;
         inhibit_screensaver = 1;
         softrealtime = "auto";
-        # TLP 1.9.1 is the sole hardware power authority — GameMode must not
+        # TLP is the sole hardware power authority — GameMode must not
         # touch governors, split-lock mitigation, or iGPU policy (each touch
         # re-prompts polkit: procsys-helper ×2 + governor-helper per launch).
         # Governor is already TLP's powersave, so these are no-ops, no prompts.
@@ -67,8 +67,7 @@
     gamescope
     vkbasalt
 
-    # Manual Wine prefix tooling (Lutris/raw wine, not Steam/Bottles —
-    # see note above on why standalone dxvk/vkd3d packages aren't here)
+    # Manual Wine prefix tooling (DXVK/VKD3D come bundled with GE-Proton).
     winetricks
 
     # Emulation / archive tooling: p7zip (with RAR codec) lives in packages.nix

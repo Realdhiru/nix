@@ -129,26 +129,26 @@ FocusScope {
         PauseAnimation { duration: 20 }
 
         ParallelAnimation {
-            NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: 800; easing.type: Easing.OutQuart }
+            NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
 
             SequentialAnimation {
                 PauseAnimation { duration: 150 }
-                NumberAnimation { target: window; property: "introAmbient"; from: 0; to: 1.0; duration: 1000; easing.type: Easing.OutSine }
+                NumberAnimation { target: window; property: "introAmbient"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
             }
 
             SequentialAnimation {
                 PauseAnimation { duration: 250 }
-                NumberAnimation { target: window; property: "introClock"; from: 0; to: 1.0; duration: 900; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
+                NumberAnimation { target: window; property: "introClock"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
             }
 
             SequentialAnimation {
                 PauseAnimation { duration: 350 }
-                NumberAnimation { target: window; property: "introCalendar"; from: 0; to: 1.0; duration: 850; easing.type: Easing.OutQuint }
+                NumberAnimation { target: window; property: "introCalendar"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
             }
 
             SequentialAnimation {
                 PauseAnimation { duration: 400 }
-                NumberAnimation { target: window; property: "introWeather"; from: 0; to: 1.0; duration: 850; easing.type: Easing.OutQuint }
+                NumberAnimation { target: window; property: "introWeather"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
             }
         }
         ScriptAction { script: window.startupComplete = true }
@@ -156,11 +156,11 @@ FocusScope {
 
     ParallelAnimation {
         id: exitAnim
-        NumberAnimation { target: window; property: "introMain"; to: 0; duration: 400; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introAmbient"; to: 0; duration: 250; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introClock"; to: 0; duration: 300; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introCalendar"; to: 0; duration: 350; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introWeather"; to: 0; duration: 350; easing.type: Easing.InQuart }
+        NumberAnimation { target: window; property: "introMain"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introAmbient"; to: 0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introClock"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introCalendar"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introWeather"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
     }
 
     property real globalOrbitAngle: 0
@@ -177,7 +177,7 @@ FocusScope {
     property real secondPulse: 1.0
     NumberAnimation on secondPulse { 
         id: pulseReset 
-        to: 1.0; duration: 600; easing.type: Easing.OutQuint; running: false 
+        to: 1.0; duration: Motion.heroMs; easing.type: Motion.heroEasing; running: false 
     }
 
     function showWidget() {
@@ -185,13 +185,13 @@ FocusScope {
         window.monthOffset = 0;
         window.targetMonthOffset = 0;
         updateCalendarGrid();
-        weatherPoller.running = true;
+        if (!weatherRefreshProc.running) weatherRefreshProc.running = true;
     }
 
     onVisibleChanged: {
-        if (visible && (!calendarModel || calendarModel.count === 0)) {
-            showWidget();
-        }
+        if (!visible) return;
+        if (!calendarModel || calendarModel.count === 0) showWidget();
+        else if (!weatherRefreshProc.running) weatherRefreshProc.running = true;
     }
 
     Timer {
@@ -246,8 +246,8 @@ FocusScope {
     Behavior on displayedTemp {
         NumberAnimation {
             id: tempAnim
-            duration: 800
-            easing.type: Easing.OutQuart
+            duration: Motion.introMs
+            easing.type: Motion.introEasing
         }
     }
 
@@ -262,10 +262,10 @@ FocusScope {
     SequentialAnimation {
         id: weatherTransitionAnim
         ParallelAnimation {
-            NumberAnimation { target: window; property: "weatherContentOpacity"; to: 0.0; duration: 250; easing.type: Easing.InSine }
-            NumberAnimation { target: window; property: "weatherContentOffset"; to: Math.round(-40 * window.sf) * weatherAnimDirection; duration: 250; easing.type: Easing.InSine }
-            NumberAnimation { target: window; property: "transitionSpin"; to: 180 * weatherAnimDirection; duration: 300; easing.type: Easing.InBack }
-            NumberAnimation { target: window; property: "transitionScale"; to: 0.8; duration: 300; easing.type: Easing.InCubic }
+            NumberAnimation { target: window; property: "weatherContentOpacity"; to: 0.0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
+            NumberAnimation { target: window; property: "weatherContentOffset"; to: Math.round(-40 * window.sf) * weatherAnimDirection; duration: Motion.moveMs; easing.type: Motion.exitEasing }
+            NumberAnimation { target: window; property: "transitionSpin"; to: 180 * weatherAnimDirection; duration: Motion.settleMs; easing.type: Motion.exitEasing }
+            NumberAnimation { target: window; property: "transitionScale"; to: 0.8; duration: Motion.settleMs; easing.type: Motion.exitEasing }
         }
         ScriptAction { 
             script: { 
@@ -275,10 +275,10 @@ FocusScope {
             } 
         }
         ParallelAnimation {
-            NumberAnimation { target: window; property: "weatherContentOpacity"; to: 1.0; duration: 450; easing.type: Easing.OutQuart }
-            NumberAnimation { target: window; property: "weatherContentOffset"; to: 0.0; duration: 450; easing.type: Easing.OutQuart }
-            NumberAnimation { target: window; property: "transitionSpin"; to: 0.0; duration: 600; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-            NumberAnimation { target: window; property: "transitionScale"; to: 1.0; duration: 500; easing.type: Easing.OutBack }
+            NumberAnimation { target: window; property: "weatherContentOpacity"; to: 1.0; duration: Motion.settleMs; easing.type: Motion.settleEasing }
+            NumberAnimation { target: window; property: "weatherContentOffset"; to: 0.0; duration: Motion.settleMs; easing.type: Motion.settleEasing }
+            NumberAnimation { target: window; property: "transitionSpin"; to: 0.0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
+            NumberAnimation { target: window; property: "transitionScale"; to: 1.0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
         }
     }
 
@@ -341,12 +341,6 @@ FocusScope {
         running: true
     }
 
-    onVisibleChanged: {
-        if (visible && !weatherRefreshProc.running) {
-            weatherRefreshProc.running = true;
-        }
-    }
-
     // -------------------------------------------------------------------------
     // CALENDAR GRID LOGIC & TRANSITIONS
     // -------------------------------------------------------------------------
@@ -362,8 +356,8 @@ FocusScope {
     SequentialAnimation {
         id: calendarTransitionAnim
         ParallelAnimation {
-            NumberAnimation { target: window; property: "calendarContentOpacity"; to: 0.0; duration: 200; easing.type: Easing.InSine }
-            NumberAnimation { target: window; property: "calendarContentOffset"; to: Math.round(-20 * window.sf) * calendarAnimDirection; duration: 200; easing.type: Easing.InSine }
+            NumberAnimation { target: window; property: "calendarContentOpacity"; to: 0.0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
+            NumberAnimation { target: window; property: "calendarContentOffset"; to: Math.round(-20 * window.sf) * calendarAnimDirection; duration: Motion.moveMs; easing.type: Motion.exitEasing }
         }
         ScriptAction {
             script: {
@@ -372,8 +366,8 @@ FocusScope {
             }
         }
         ParallelAnimation {
-            NumberAnimation { target: window; property: "calendarContentOpacity"; to: 1.0; duration: 350; easing.type: Easing.OutQuart }
-            NumberAnimation { target: window; property: "calendarContentOffset"; to: 0.0; duration: 350; easing.type: Easing.OutQuart }
+            NumberAnimation { target: window; property: "calendarContentOpacity"; to: 1.0; duration: Motion.settleMs; easing.type: Motion.settleEasing }
+            NumberAnimation { target: window; property: "calendarContentOffset"; to: 0.0; duration: Motion.settleMs; easing.type: Motion.settleEasing }
         }
     }
 
@@ -469,7 +463,7 @@ FocusScope {
                 y: (parent.height * 0.3 - height / 2) + Math.sin(window.globalOrbitAngle * 1.5) * Math.round(200 * window.sf)
                 opacity: 0.025 * window.introAmbient
                 color: window.activeWeatherHex
-                Behavior on color { ColorAnimation { duration: 1000 } }
+                Behavior on color { ColorAnimation { duration: Motion.introMs } }
             }
 
             Rectangle {
@@ -478,7 +472,7 @@ FocusScope {
                 y: (parent.height * 0.7 - height / 2) + Math.cos(window.globalOrbitAngle * 1.2) * Math.round(-250 * window.sf)
                 opacity: 0.02 * window.introAmbient
                 color: window.timeColor
-                Behavior on color { ColorAnimation { duration: 1000 } }
+                Behavior on color { ColorAnimation { duration: Motion.introMs } }
             }
 
             Rectangle {
@@ -487,7 +481,7 @@ FocusScope {
                 y: (parent.height * 0.5 - height / 2) + Math.sin(window.globalOrbitAngle * -1.8) * Math.round(-350 * window.sf)
                 opacity: 0.015 * window.introAmbient
                 color: window.timeAccent
-                Behavior on color { ColorAnimation { duration: 1000 } }
+                Behavior on color { ColorAnimation { duration: Motion.introMs } }
             }
 
             // Big Parallax Weather Icon
@@ -511,8 +505,8 @@ FocusScope {
                 SequentialAnimation on drift {
                     loops: Animation.Infinite
                     running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: Math.round(-20 * window.sf); duration: 6000; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 0; duration: 6000; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: Math.round(-20 * window.sf); duration: 6000; easing.type: Motion.ambientEasing }
+                    NumberAnimation { to: 0; duration: 6000; easing.type: Motion.ambientEasing }
                 }
                 
                 transform: [
@@ -537,37 +531,37 @@ FocusScope {
                 SequentialAnimation on levitation {
                     loops: Animation.Infinite
                     running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: Math.round(-15 * window.sf); duration: 4000; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 0; duration: 4000; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: Math.round(-15 * window.sf); duration: 4000; easing.type: Motion.ambientEasing }
+                    NumberAnimation { to: 0; duration: 4000; easing.type: Motion.ambientEasing }
                 }
 
                 property real orbitBreath: 1.0
                 SequentialAnimation on orbitBreath {
                     loops: Animation.Infinite
                     running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: 1.035; duration: 3500; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 1.0; duration: 3500; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 1.035; duration: 3500; easing.type: Motion.ambientEasing }
+                    NumberAnimation { to: 1.0; duration: 3500; easing.type: Motion.ambientEasing }
                 }
 
                 property real pitchBreath: 0
                 SequentialAnimation on pitchBreath {
                     loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: 3.5; duration: 4200; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: -3.5; duration: 4200; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 3.5; duration: 4200; easing.type: Motion.ambientEasing }
+                    NumberAnimation { to: -3.5; duration: 4200; easing.type: Motion.ambientEasing }
                 }
 
                 property real yawBreath: 0
                 SequentialAnimation on yawBreath {
                     loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: 2.5; duration: 5100; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: -2.5; duration: 5100; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 2.5; duration: 5100; easing.type: Motion.ambientEasing }
+                    NumberAnimation { to: -2.5; duration: 5100; easing.type: Motion.ambientEasing }
                 }
 
                 property real rollBreath: 0
                 SequentialAnimation on rollBreath {
                     loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: 1.5; duration: 5800; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: -1.5; duration: 5800; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 1.5; duration: 5800; easing.type: Motion.ambientEasing }
+                    NumberAnimation { to: -1.5; duration: 5800; easing.type: Motion.ambientEasing }
                 }
                 
                 transform: [
@@ -638,7 +632,7 @@ FocusScope {
                             Layout.bottomMargin: Math.round(15 * window.sf)
                             opacity: window.secondPulse > 1.02 ? 1.0 : 0.6 
                             style: Text.Outline; styleColor: Qt.alpha(window.crust, 0.4)
-                            Behavior on color { ColorAnimation { duration: 1000 } }
+                            Behavior on color { ColorAnimation { duration: Motion.introMs } }
                         }
                     }
 
@@ -702,7 +696,7 @@ FocusScope {
                                 border.color: isHighlighted ? "transparent" : (hrMa.containsMouse ? window.textAccent : Qt.alpha(window.surface1, 0.3))
                                 border.width: Config.borderWidth
                                 
-                                Behavior on color { ColorAnimation { duration: 200 } }
+                                Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                 
                                 ColumnLayout {
                                     anchors.centerIn: parent 
@@ -723,7 +717,7 @@ FocusScope {
                                         color: isHighlighted ? window.base : (modelData.hex || window.text)
                                         
                                         property real hoverLift: hrMa.containsMouse ? Math.round(-3 * window.sf) : 0
-                                        Behavior on hoverLift { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                                        Behavior on hoverLift { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
                                         transform: Translate { y: weatherIconText.hoverLift }
                                     }
                                     
@@ -797,7 +791,7 @@ FocusScope {
                                 height: parent.height
                                 radius: parent.radius
                                 color: window.textAccent
-                                Behavior on width { enabled: window.visible; NumberAnimation { duration: 1000; easing.type: Easing.OutQuart } }
+                                Behavior on width { enabled: window.visible; NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
                             }
                         }
                         
@@ -818,7 +812,7 @@ FocusScope {
                             color: homeMa.containsMouse ? window.surface1 : "transparent"
                             opacity: window.targetMonthOffset !== 0 ? 1.0 : 0.0
                             visible: opacity > 0
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
+                            Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
                             Text { anchors.centerIn: parent; text: "󰃭"; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(16 * window.sf) }
                             MouseArea { 
                                 id: homeMa; anchors.fill: parent; hoverEnabled: window.targetMonthOffset !== 0; 
@@ -895,8 +889,8 @@ FocusScope {
                                 border.color: isToday ? window.textAccent : (dayMa.containsMouse ? window.overlay0 : "transparent")
                                 border.width: dayMa.containsMouse ? Config.borderWidth : 0
                                 
-                                Behavior on color { ColorAnimation { duration: 150 } }
-                                Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
+                                Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
 
                                 Text {
                                     anchors.centerIn: parent
@@ -905,7 +899,7 @@ FocusScope {
                                     font.weight: isToday ? Font.Black : Font.Bold
                                     font.pixelSize: Math.round(14 * window.sf)
                                     color: isToday ? window.base : (isCurrentMonth ? window.text : Qt.alpha(window.text, 0.25))
-                                    Behavior on color { ColorAnimation { duration: 200 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                 }
 
                                 MouseArea { id: dayMa; anchors.fill: parent; hoverEnabled: true }
@@ -958,8 +952,8 @@ FocusScope {
                         command: ["bash", window.scriptsDir + "/set_city.sh", cityId]
                         running: false
                         onExited: {
-                            weatherPoller.running = false;
-                            weatherPoller.running = true;
+                            weatherRefreshProc.running = false;
+                            weatherRefreshProc.running = true;
                         }
                     }
 
@@ -1073,8 +1067,8 @@ FocusScope {
                             property real pulseOffset: 0
                             SequentialAnimation on pulseOffset {
                                 loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                                NumberAnimation { to: Math.round(-3 * window.sf); duration: 1000; easing.type: Easing.InOutSine }
-                                NumberAnimation { to: 0; duration: 1000; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: Math.round(-3 * window.sf); duration: Motion.introMs; easing.type: Motion.introEasing }
+                                NumberAnimation { to: 0; duration: Motion.introMs; easing.type: Motion.introEasing }
                             }
                             
                             Text { 
@@ -1082,7 +1076,7 @@ FocusScope {
                                 anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(18 * window.sf)
                                 color: wPrevMa.containsMouse ? window.textAccent : window.overlay1
                                 property real hoverShift: wPrevMa.containsMouse ? Math.round(-5 * window.sf) : wPrevMa.pulseOffset
-                                Behavior on hoverShift { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
+                                Behavior on hoverShift { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
                                 transform: Translate { x: prevArrowIcon.hoverShift }
                             }
                         }
@@ -1106,8 +1100,8 @@ FocusScope {
                             property real pulseOffset: 0
                             SequentialAnimation on pulseOffset {
                                 loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                                NumberAnimation { to: Math.round(3 * window.sf); duration: 1000; easing.type: Easing.InOutSine }
-                                NumberAnimation { to: 0; duration: 1000; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: Math.round(3 * window.sf); duration: Motion.introMs; easing.type: Motion.introEasing }
+                                NumberAnimation { to: 0; duration: Motion.introMs; easing.type: Motion.introEasing }
                             }
                             
                             Text { 
@@ -1115,7 +1109,7 @@ FocusScope {
                                 anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(18 * window.sf)
                                 color: wNextMa.containsMouse ? window.textAccent : window.overlay1
                                 property real hoverShift: wNextMa.containsMouse ? Math.round(5 * window.sf) : wNextMa.pulseOffset
-                                Behavior on hoverShift { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
+                                Behavior on hoverShift { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
                                 transform: Translate { x: nextArrowIcon.hoverShift }
                             }
                         }
@@ -1135,8 +1129,8 @@ FocusScope {
                             style: Text.Outline; 
                             styleColor: window.isTempAnimating ? Qt.alpha(window.tempGlowColor, 0.5) : Qt.alpha(window.crust, 0.4)
                             
-                            Behavior on color { ColorAnimation { duration: 300 } }
-                            Behavior on styleColor { ColorAnimation { duration: 300 } }
+                            Behavior on color { ColorAnimation { duration: Motion.settleMs } }
+                            Behavior on styleColor { ColorAnimation { duration: Motion.settleMs } }
                         }
                         
                         Text {
@@ -1149,7 +1143,7 @@ FocusScope {
                             font.pixelSize: Math.round(16 * window.sf)
                             wrapMode: Text.WordWrap
                             color: window.textAccent
-                            Behavior on color { ColorAnimation { duration: 1000 } }
+                            Behavior on color { ColorAnimation { duration: Motion.introMs } }
                             
                             opacity: window.weatherContentOpacity
                             transform: Translate { x: window.weatherContentOffset }
@@ -1172,7 +1166,7 @@ FocusScope {
                                 Layout.preferredHeight: Math.round(100 * window.sf) 
                                 
                                 scale: gaugeMa.containsMouse ? 1.15 : 1.0
-                                Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
+                                Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
 
                                 property var forecast: window.weatherData && window.weatherData.forecast[window.targetWeatherView] ? window.weatherData.forecast[window.targetWeatherView] : null
 
@@ -1207,7 +1201,7 @@ FocusScope {
                                             radius: width / 2
                                             color: window.textAccent
                                             opacity: gaugeMa.containsMouse ? 0.3 : 0.0
-                                            Behavior on opacity { NumberAnimation { duration: 200 } }
+                                            Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
                                         }
 
                                         Canvas {
@@ -1218,7 +1212,7 @@ FocusScope {
                                             property real animProgress: gaugeWrapper.gaugeFill
                                             
                                             Behavior on animProgress {
-                                                NumberAnimation { duration: 1000; easing.type: Easing.OutExpo }
+                                                NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing }
                                             }
                                             
                                             onAnimProgressChanged: requestPaint()
@@ -1270,7 +1264,7 @@ FocusScope {
                                             font.family: "Iosevka Nerd Font"
                                             font.pixelSize: Math.round(12 * window.sf)
                                             color: gaugeMa.containsMouse ? window.textAccent : window.overlay0
-                                            Behavior on color { ColorAnimation { duration: 200 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                         }
                                         Text { 
                                             text: gaugeWrapper.gaugeLbl

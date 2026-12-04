@@ -39,7 +39,9 @@ cmd_keyboard_backlight() {
     case "$action" in
         off) brightnessctl --device="$device" -s set 0 >/dev/null 2>&1 || true ;;
         restore) brightnessctl --device="$device" -r >/dev/null 2>&1 || true ;;
-        *) echo "Usage: power.sh keyboard-backlight {off|restore}" >&2; return 2 ;;
+        up) brightnessctl --device="$device" set +1 >/dev/null 2>&1 || true ;;
+        down) brightnessctl --device="$device" set 1- >/dev/null 2>&1 || true ;;
+        *) echo "Usage: power.sh keyboard-backlight {off|restore|up|down}" >&2; return 2 ;;
     esac
 }
 
@@ -525,7 +527,7 @@ case "$CMD" in
     battery-audit|audit) cmd_battery_audit "$@" ;;
     exit|logout) cmd_exit "$@" ;;
     *)
-        echo "Usage: power.sh [lock|suspend|resume|lid close|lid open|inhibit|display <off|on|toggle>|keyboard-backlight <off|restore>|profile <performance|balanced|power-saver>|auto|battery-audit [report|status|start|stop|reset]|exit]" >&2
+        echo "Usage: power.sh [lock|suspend|resume|lid close|lid open|inhibit|display <off|on|toggle>|keyboard-backlight <off|restore|up|down>|profile <performance|balanced|power-saver>|auto|battery-audit [report|status|start|stop|reset]|exit]" >&2
         exit 1
         ;;
 esac

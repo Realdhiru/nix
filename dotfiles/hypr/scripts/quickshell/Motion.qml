@@ -18,8 +18,14 @@ QtObject {
     readonly property int ambientMs: 3200
     readonly property int ambientEasing: Easing.InOutSine
 
+    readonly property int settleMs: 340
+    readonly property int settleEasing: Easing.OutCubic
+
     readonly property int heroMs: 440
     readonly property int heroEasing: Easing.OutCubic
+
+    readonly property int introMs: 800
+    readonly property int introEasing: Easing.OutQuart
 
     readonly property int flowMs: 800
     readonly property int flowEasing: Easing.Linear

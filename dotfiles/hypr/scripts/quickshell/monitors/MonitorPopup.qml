@@ -28,7 +28,7 @@ FocusScope {
 
     // Custom Logger
     function debugLog(msg) {
-        console.log("[MonitorPopup]", msg);
+        console.debug("[MonitorPopup]", msg);
     }
 
     // -------------------------------------------------------------------------
@@ -372,10 +372,10 @@ FocusScope {
 
     ParallelAnimation {
         id: startupAnim
-        NumberAnimation { target: window; property: "introProgress"; from: 0.0; to: 1.0; duration: 900; easing.type: Easing.OutQuint }
-        NumberAnimation { target: window; property: "monitorScale"; from: 0.85; to: 1.0; duration: 1200; easing.type: Easing.OutQuint }
-        NumberAnimation { target: window; property: "uiYOffset"; from: window.s(25); to: 0; duration: 1800; easing.type: Easing.OutQuint }
-        NumberAnimation { target: window; property: "screenLight"; from: 0.0; to: 1.0; duration: 1500; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: window; property: "introProgress"; from: 0.0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
+        NumberAnimation { target: window; property: "monitorScale"; from: 0.85; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
+        NumberAnimation { target: window; property: "uiYOffset"; from: window.s(25); to: 0; duration: 1800; easing.type: Motion.moveEasing }
+        NumberAnimation { target: window; property: "screenLight"; from: 0.0; to: 1.0; duration: 1500; easing.type: Motion.fadeEasing }
     }
     property bool applyHovered: false
     property bool applyPressed: false
@@ -695,7 +695,7 @@ FocusScope {
                 y: (parent.height / 2 - height / 2) + Math.sin(window.globalOrbitAngle * 2) * window.s(100)
                 opacity: 0.04
                 color: window.selectedResAccent
-                Behavior on color { ColorAnimation { duration: 1000 } }
+                Behavior on color { ColorAnimation { duration: Motion.introMs } }
             }
             Rectangle {
                 width: parent.width * 0.9
@@ -705,7 +705,7 @@ FocusScope {
                 y: (parent.height / 2 - height / 2) + Math.cos(window.globalOrbitAngle * 1.5) * window.s(-100)
                 opacity: 0.04
                 color: window.selectedRateAccent
-                Behavior on color { ColorAnimation { duration: 1000 } }
+                Behavior on color { ColorAnimation { duration: Motion.introMs } }
             }
 
             // ==========================================
@@ -736,7 +736,7 @@ FocusScope {
                         property real baseScale: Math.min(1.0, Math.min(2200 / window.currentSimW, 1400 / Math.max(1, window.currentSimH)))
                         scale: baseScale * window.monitorScale
                         opacity: window.introProgress
-                        Behavior on baseScale { NumberAnimation { duration: 600; easing.type: Easing.OutQuint } }
+                        Behavior on baseScale { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
 
                         Rectangle {
                             id: deskSurface
@@ -802,8 +802,8 @@ FocusScope {
                             border.color: window.surface2
                             border.width: window.s(2)
 
-                            Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutQuint } }
-                            Behavior on height { NumberAnimation { duration: 600; easing.type: Easing.OutQuint } }
+                            Behavior on width { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
+                            Behavior on height { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
 
                             Rectangle {
                                 anchors.fill: parent
@@ -822,12 +822,12 @@ FocusScope {
                                         GradientStop {
                                             position: 0.0
                                             color: Qt.tint(window.surface0, Qt.alpha(window.selectedResAccent, 0.15))
-                                            Behavior on color { ColorAnimation { duration: 400 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                                         }
                                         GradientStop {
                                             position: 1.0
                                             color: Qt.tint(window.surface0, Qt.alpha(window.selectedRateAccent, 0.1))
-                                            Behavior on color { ColorAnimation { duration: 400 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                                         }
                                     }
 
@@ -869,7 +869,7 @@ FocusScope {
                                             font.pixelSize: window.s(38)
                                             color: window.selectedResAccent
                                             text: "󰍹"
-                                            Behavior on color { ColorAnimation { duration: 400 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                                         }
                                         Text {
                                             Layout.alignment: Qt.AlignHCenter
@@ -975,9 +975,9 @@ FocusScope {
                             scale: multiMonitorView.targetScale
                             transformOrigin: Item.TopLeft
 
-                            Behavior on x { enabled: window.visible; NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
-                            Behavior on y { enabled: window.visible; NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
-                            Behavior on scale { enabled: window.visible; NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
+                            Behavior on x { enabled: window.visible; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                            Behavior on y { enabled: window.visible; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                            Behavior on scale { enabled: window.visible; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                             Repeater {
                                 id: monitorRepeater
@@ -1002,13 +1002,13 @@ FocusScope {
                                         border.width: isActive ? window.s(2) : window.s(1)
                                         z: isActive ? 5 : 0
 
-                                        Behavior on x { enabled: window.visible; NumberAnimation { duration: 300; easing.type: Easing.OutQuint } }
-                                        Behavior on y { enabled: window.visible; NumberAnimation { duration: 300; easing.type: Easing.OutQuint } }
+                                        Behavior on x { enabled: window.visible; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                                        Behavior on y { enabled: window.visible; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
-                                        Behavior on border.color { ColorAnimation { duration: 300 } }
-                                        Behavior on color { ColorAnimation { duration: 300 } }
-                                        Behavior on width { enabled: window.visible; NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
-                                        Behavior on height { enabled: window.visible; NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
+                                        Behavior on border.color { ColorAnimation { duration: Motion.settleMs } }
+                                        Behavior on color { ColorAnimation { duration: Motion.settleMs } }
+                                        Behavior on width { enabled: window.visible; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                                        Behavior on height { enabled: window.visible; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                                         Item {
                                             anchors.centerIn: parent
@@ -1027,7 +1027,7 @@ FocusScope {
                                                 anchors.centerIn: parent
                                                 spacing: window.s(2)
 
-                                                Behavior on rotation { NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
+                                                Behavior on rotation { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                                                 Text {
                                                     Layout.alignment: Qt.AlignHCenter
@@ -1035,7 +1035,7 @@ FocusScope {
                                                     font.pixelSize: window.s(32)
                                                     color: isActive ? window.selectedResAccent : window.text
                                                     text: "󰍹"
-                                                    Behavior on color { ColorAnimation { duration: 300 } }
+                                                    Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                                                 }
                                                 Text {
                                                     Layout.alignment: Qt.AlignHCenter
@@ -1201,8 +1201,8 @@ Item {
                                     border.color: isSel ? accentColor : (resMa.containsMouse ? Qt.alpha(window.text, 0.2) : Qt.alpha(window.surface1, 0.3))
                                     border.width: isSel ? window.s(2) : window.s(1)
 
-                                    Behavior on color { ColorAnimation { duration: 200 } }
-                                    Behavior on border.color { ColorAnimation { duration: 200 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
+                                    Behavior on border.color { ColorAnimation { duration: Motion.moveMs } }
 
                                     RowLayout {
                                         anchors.fill: parent
@@ -1215,7 +1215,7 @@ Item {
                                             font.pixelSize: window.s(14)
                                             color: isSel ? accentColor : window.text
                                             text: modelData.l
-                                            Behavior on color { ColorAnimation { duration: 200 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                         }
 
                                         Item { Layout.fillWidth: true }
@@ -1225,12 +1225,12 @@ Item {
                                             font.pixelSize: window.s(10)
                                             color: isSel ? window.text : window.subtext0
                                             text: modelData.w + "x" + modelData.h
-                                            Behavior on color { ColorAnimation { duration: 200 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                         }
                                     }
 
                                     scale: resMa.pressed ? 0.96 : 1.0
-                                    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutSine } }
+                                    Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
                                     MouseArea {
                                         id: resMa
@@ -1370,7 +1370,7 @@ Item {
                                     height: parent.height
                                     radius: parent.radius
                                     color: window.selectedRateAccent
-                                    Behavior on color { ColorAnimation { duration: 200 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                 }
 
                                 Rectangle {
@@ -1384,13 +1384,13 @@ Item {
 
                                     Behavior on x {
                                         enabled: !sliderMa.pressed
-                                        NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
+                                        NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing }
                                     }
-                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
 
                                     border.width: (sliderMa.containsMouse || window.activeFocusIndex === 2) ? window.s(3) : 0
                                     border.color: Qt.alpha(window.selectedRateAccent, 0.4)
-                                    Behavior on border.width { NumberAnimation { duration: 150 } }
+                                    Behavior on border.width { NumberAnimation { duration: Motion.fadeMs } }
                                 }
                             }
 
@@ -1407,7 +1407,7 @@ Item {
                                         font.pixelSize: window.s(10)
                                         font.weight: sliderContainer.currentIndex === index ? Font.Bold : Font.Normal
                                         color: sliderContainer.currentIndex === index ? window.selectedRateAccent : window.subtext0
-                                        Behavior on color { ColorAnimation { duration: 200 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                     }
                                 }
                             }
@@ -1499,7 +1499,7 @@ Item {
                                     height: parent.height
                                     radius: parent.radius
                                     color: window.selectedScaleAccent
-                                    Behavior on color { ColorAnimation { duration: 200 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                 }
 
                                 Rectangle {
@@ -1513,13 +1513,13 @@ Item {
 
                                     Behavior on x {
                                         enabled: !scaleSliderMa.pressed
-                                        NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
+                                        NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing }
                                     }
-                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
 
                                     border.width: (scaleSliderMa.containsMouse || window.activeFocusIndex === 3) ? window.s(3) : 0
                                     border.color: Qt.alpha(window.selectedScaleAccent, 0.4)
-                                    Behavior on border.width { NumberAnimation { duration: 150 } }
+                                    Behavior on border.width { NumberAnimation { duration: Motion.fadeMs } }
                                 }
                             }
 
@@ -1536,7 +1536,7 @@ Item {
                                         font.pixelSize: window.s(10)
                                         font.weight: scaleSliderContainer.currentIndex === index ? Font.Bold : Font.Normal
                                         color: scaleSliderContainer.currentIndex === index ? window.selectedScaleAccent : window.subtext0
-                                        Behavior on color { ColorAnimation { duration: 200 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                     }
                                 }
                             }
@@ -1587,7 +1587,7 @@ Item {
                         spacing: window.s(5)
                         enabled: !window.applyInFlight
                         opacity: window.applyInFlight ? 0.5 : 1.0
-                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs } }
 
                         property var modeItems: {
                             let items = [
@@ -1615,8 +1615,8 @@ Item {
                                 border.color: isSelected ? window.primary : (modeItemMa.containsMouse ? Qt.alpha(window.text, 0.2) : Qt.alpha(window.surface1, 0.3))
                                 border.width: isSelected ? window.s(1.5) : window.s(1)
 
-                                Behavior on color { ColorAnimation { duration: 150 } }
-                                Behavior on border.color { ColorAnimation { duration: 150 } }
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
+                                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs } }
 
                                 Text {
                                     anchors.centerIn: parent
@@ -1666,8 +1666,8 @@ Item {
 
                             border.color: window.activeFocusIndex === 1 ? window.primary : Qt.alpha(window.surface1, 0.3)
                             border.width: window.activeFocusIndex === 1 ? window.s(2) : window.s(1)
-                            Behavior on border.color { ColorAnimation { duration: 200 } }
-                            Behavior on border.width { NumberAnimation { duration: 200 } }
+                            Behavior on border.color { ColorAnimation { duration: Motion.moveMs } }
+                            Behavior on border.width { NumberAnimation { duration: Motion.moveMs } }
 
                             // 12-Hour Clock Tick Marks
                             Repeater {
@@ -1693,7 +1693,7 @@ Item {
                                 anchors.fill: parent
                                 property int activeTransform: monitorsModel.count > 0 ? monitorsModel.get(window.activeEditIndex).transform : 0
                                 rotation: activeTransform * 90
-                                Behavior on rotation { NumberAnimation { duration: 400; easing.type: Easing.OutBack } }
+                                Behavior on rotation { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
 
                                 Rectangle {
                                     width: window.s(3)
@@ -1702,7 +1702,7 @@ Item {
                                     color: window.primary
                                     anchors.bottom: parent.verticalCenter
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    Behavior on color { ColorAnimation { duration: 300 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                                 }
 
                                 Rectangle {
@@ -1713,7 +1713,7 @@ Item {
                                     border.color: window.primary
                                     border.width: window.s(2)
                                     anchors.centerIn: parent
-                                    Behavior on border.color { ColorAnimation { duration: 300 } }
+                                    Behavior on border.color { ColorAnimation { duration: Motion.settleMs } }
                                 }
                             }
 
@@ -1756,7 +1756,7 @@ Item {
                             Layout.alignment: Qt.AlignHCenter
                             enabled: !window.applyInFlight
                             opacity: window.applyInFlight ? 0.5 : 1.0
-                            Behavior on opacity { NumberAnimation { duration: 150 } }
+                            Behavior on opacity { NumberAnimation { duration: Motion.fadeMs } }
 
                             MultiEffect {
                                 source: applyBtn
@@ -1767,8 +1767,8 @@ Item {
                                 shadowOpacity: window.applyHovered || window.activeFocusIndex === 5 ? 0.5 : 0.15
                                 shadowVerticalOffset: window.s(2)
                                 z: -1
-                                Behavior on shadowBlur { NumberAnimation { duration: 250 } }
-                                Behavior on shadowOpacity { NumberAnimation { duration: 250 } }
+                                Behavior on shadowBlur { NumberAnimation { duration: Motion.moveMs } }
+                                Behavior on shadowOpacity { NumberAnimation { duration: Motion.moveMs } }
                             }
 
                             Rectangle {
@@ -1776,13 +1776,13 @@ Item {
                                 anchors.fill: parent
                                 radius: window.s(16)
                                 color: window.primary
-                                Behavior on color { ColorAnimation { duration: 250 } }
+                                Behavior on color { ColorAnimation { duration: Motion.moveMs } }
 
                                 border.color: window.activeFocusIndex === 5 ? window.crust : "transparent"
                                 border.width: window.activeFocusIndex === 5 ? window.s(2) : 0
 
                                 scale: window.applyPressed ? 0.94 : (window.applyHovered || window.activeFocusIndex === 5 ? 1.04 : 1.0)
-                                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                                Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
 
                                 Rectangle {
                                     id: flashRect
@@ -1793,8 +1793,8 @@ Item {
                                     PropertyAnimation on opacity {
                                         id: applyFlashAnim
                                         to: 0.0
-                                        duration: 400
-                                        easing.type: Easing.OutExpo
+                                        duration: Motion.settleMs
+                                        easing.type: Motion.settleEasing
                                     }
                                 }
 

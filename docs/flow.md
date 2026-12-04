@@ -26,7 +26,11 @@ BIOS → systemd-boot → NixOS (systemd)
 4. `qs_manager.sh start` owns the single `Shell.qml` process, closes lock file descriptor 9 upon spawn, tracks exact binary PID in `quickshell-shell.pid`, and enables in-process D-Bus IPC reload (`quickshell ipc -p Shell.qml call main forceReload`).
 5. `hyprctl setcursor Bibata-Modern-Ice 32`
 6. `wallpaper.sh boot` and `wallpaper.sh watch` start the wallpaper backend and event watcher.
-7. `hypridle`, `equalizer.sh --init`
+7. `equalizer.sh --init`
+
+`hypridle` and the battery-audit sampler are Home Manager user services
+(`modules/home/quickshell.nix`) bound to `graphical-session.target`, so systemd
+restarts them if they exit.
 
 Clipboard recording is started separately by Home Manager user services
 `cliphist-text-watcher` and `cliphist-image-watcher`, attached to

@@ -35,7 +35,7 @@ The structural engineering blueprint of our declarative Nix codebase.
    - The pinned fork pattern across `Realdhiru/zen-browser-flake` and `codex-flake`.
 
 5. [[Host Configuration Anatomy]]
-   - Intel GPU early KMS in stage-1 initrd, fastboot parameters, and framebuffer compression (`i915.enable_fbc=1`).
+   - Intel GPU early KMS in stage-1 initrd and framebuffer compression (`i915.enable_fbc=1`).
    - System-wide native Wayland backend declaration (`NIXOS_OZONE_WL = "1"`).
 
 6. [[Application Packaging - Derivations, FHS, AppImage, and Wrappers]]

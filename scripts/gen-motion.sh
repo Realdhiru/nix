@@ -17,15 +17,15 @@ TMP_QML="$(mktemp "${QML_TARGET}.tmp.XXXXXX")"
 trap 'rm -f "$TMP_LUA" "$TMP_QML"' EXIT
 
 nix eval --raw --impure --expr '
-  let pkgs = import <nixpkgs> {};
-      gen = import ./lib/motion-gen.nix { inherit (pkgs) lib; };
+  let lib = (builtins.getFlake (toString ./.)).inputs.nixpkgs.lib;
+      gen = import ./lib/motion-gen.nix { inherit lib; };
       tokens = import ./dotfiles/hypr/motion-tokens.nix;
   in gen.motionLua tokens
 ' > "$TMP_LUA"
 
 nix eval --raw --impure --expr '
-  let pkgs = import <nixpkgs> {};
-      gen = import ./lib/motion-gen.nix { inherit (pkgs) lib; };
+  let lib = (builtins.getFlake (toString ./.)).inputs.nixpkgs.lib;
+      gen = import ./lib/motion-gen.nix { inherit lib; };
       tokens = import ./dotfiles/hypr/motion-tokens.nix;
   in gen.motionQml tokens
 ' > "$TMP_QML"

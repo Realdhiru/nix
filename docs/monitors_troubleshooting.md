@@ -19,9 +19,7 @@ This document is the authoritative diagnostic and operational manual for testing
    - Any connected display (HDMI, USB-C DP Alt Mode, DisplayPort hub) immediately works out-of-the-box without hardcoded connector names or manual geometry configuration.
 
 3. **Hardware Override Separation**:
-   - Machine-specific physical panel descriptors live in per-host Nix configuration:
-     - [`home.nix`](file:///home/realdhiru/nix/home.nix) generates `~/.config/hypr-local/monitors.lua`.
-     - Loaded safely via protected `pcall` in `hyprland.lua`. Universal dotfiles remain 100% portable across hardware.
+   - No per-host monitor file exists. Per-display mode, scale, transform and placement come from the runtime intent file below (written by the Monitors popup), so the dotfiles stay portable across hardware.
 
 4. **Dynamic Layout Intent Management**:
    - Persisted in `${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}/monitors/intent.json` (`{"layout": "extend"|"mirror", "displays": { ... }}`).

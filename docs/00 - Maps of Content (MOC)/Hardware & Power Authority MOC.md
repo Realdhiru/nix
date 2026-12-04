@@ -15,7 +15,7 @@ Hardware governance, power arbitration, thermal management, and battery conserva
 1. [[TLP Exclusive Authority]]
    - TLP 1.10.2 as the sole power governor.
    - Deconflicting competing daemons (`power-profiles-daemon` masked, `asusd` restricted).
-   - Empirically locked balanced profile settings.
+   - Battery-first Balanced and quiet Power Saver profiles (TLP).
 
 2. [[Race-to-Sleep Strategy]]
    - Package C-states physics ($C0$ vs $C8$/$C10$).

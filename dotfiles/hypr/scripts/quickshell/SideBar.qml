@@ -602,8 +602,8 @@ Variants {
                     radius: barWindow.s(14)
                     border.width: Config.effectiveBorderWidth
                     border.color: barWindow.cardBorder
-                    Behavior on color { ColorAnimation { duration: 250 } }
-                    Behavior on border.color { ColorAnimation { duration: 250 } }
+                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
+                    Behavior on border.color { ColorAnimation { duration: Motion.moveMs } }
                     width: barWindow.barThickness
                     clip: true
 
@@ -630,7 +630,7 @@ Variants {
                         height: barWindow.isModuleActive("workspaces")
                                 ? (clampedCount * barWindow.s(32) + Math.max(0, clampedCount - 1) * barWindow.s(6) + barWindow.s(20))
                                 : 0
-                        Behavior on height { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Easing.OutCubic } }
+                        Behavior on height { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
 
                         function toKanji(num) {
                             let n = parseInt(num);
@@ -652,7 +652,7 @@ Variants {
 
                         visible: barWindow.isModuleActive("workspaces")
                         opacity: visible ? 1.0 : 0.0
-                        Behavior on opacity { NumberAnimation { duration: 250 } }
+                        Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
 
                         Flickable {
                             id: wsFlickable
@@ -702,8 +702,8 @@ Variants {
                                 property real actualTop: targetTop
                                 property real actualHeight: targetHeight
 
-                                Behavior on actualTop { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Easing.OutExpo } }
-                                Behavior on actualHeight { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Easing.OutExpo } }
+                                Behavior on actualTop { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
+                                Behavior on actualHeight { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
 
                                 y: actualTop
                                 height: actualHeight
@@ -733,7 +733,7 @@ Variants {
 
                                         property real targetHeight: isItemVisible ? barWindow.s(32) : 0
                                         height: targetHeight
-                                        Behavior on targetHeight { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Easing.OutCubic } }
+                                        Behavior on targetHeight { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
 
                                         width: isItemVisible ? barWindow.s(32) : 0
                                         radius: barWindow.s(10)
@@ -741,10 +741,10 @@ Variants {
                                         color: isHovered ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.1) : (stateLabel === "occupied" ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15) : "transparent")
 
                                         scale: isHovered && stateLabel !== "active" ? 1.08 : 1.0
-                                        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                                        Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
-                                        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                                        Behavior on color { ColorAnimation { duration: 180 } }
+                                        Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                                        Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
 
                                         Text {
                                             anchors.centerIn: parent
@@ -757,7 +757,7 @@ Variants {
 
                                             color: index === workspacesModel.activeIndex ? mocha.crust : (isHovered ? mocha.text : (stateLabel === "occupied" ? mocha.text : mocha.subtext1))
 
-                                            Behavior on color { ColorAnimation { duration: 250 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                         }
 
                                         MouseArea {
@@ -826,8 +826,8 @@ Variants {
                         opacity: barWindow.isRecording ? 1.0 : 0.0
                         clip: true
 
-                        Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutQuint } }
-                        Behavior on opacity { NumberAnimation { duration: 250 } }
+                        Behavior on height { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                        Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
 
                         // Anti-bleed base layer
                         Rectangle {
@@ -847,14 +847,14 @@ Variants {
                             SequentialAnimation on opacity {
                                 running: barWindow.isRecording && !recMouse.containsMouse
                                 loops: Animation.Infinite
-                                NumberAnimation { to: 0.35; duration: 600; easing.type: Easing.InOutSine }
-                                NumberAnimation { to: 1.0; duration: 600; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: 0.35; duration: Motion.heroMs; easing.type: Motion.heroEasing }
+                                NumberAnimation { to: 1.0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                             }
                             SequentialAnimation on scale {
                                 running: barWindow.isRecording && !recMouse.containsMouse
                                 loops: Animation.Infinite
-                                NumberAnimation { to: 1.15; duration: 600; easing.type: Easing.InOutSine }
-                                NumberAnimation { to: 1.0; duration: 600; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: 1.15; duration: Motion.heroMs; easing.type: Motion.heroEasing }
+                                NumberAnimation { to: 1.0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                             }
                         }
 
@@ -926,8 +926,8 @@ Variants {
                                         property bool isHovered: trayMouse.containsMouse
                                         opacity: isHovered ? 1.0 : 0.85
                                         scale: isHovered ? 1.15 : 1.0
-                                        Behavior on opacity { NumberAnimation { duration: 150 } }
-                                        Behavior on scale { NumberAnimation { duration: 150 } }
+                                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs } }
+                                        Behavior on scale { NumberAnimation { duration: Motion.fadeMs } }
 
                                         QsMenuAnchor {
                                             id: menuAnchor
@@ -985,13 +985,13 @@ Variants {
                                     font.family: "JetBrainsMono Nerd Font, Iosevka Nerd Font"
                                     font.pixelSize: barWindow.s(16)
                                     color: coffeeTrayItem.isHovered ? barWindow.accentColor : mocha.text
-                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 }
 
                                 opacity: isHovered ? 1.0 : 0.8
                                 scale: isHovered ? 1.15 : 1.0
-                                Behavior on opacity { NumberAnimation { duration: 150 } }
-                                Behavior on scale { NumberAnimation { duration: 150 } }
+                                Behavior on opacity { NumberAnimation { duration: Motion.fadeMs } }
+                                Behavior on scale { NumberAnimation { duration: Motion.fadeMs } }
 
                                 MouseArea {
                                     id: coffeeTrayMouse
@@ -1042,7 +1042,7 @@ Variants {
                                     font.pixelSize: barWindow.showBrightPct ? barWindow.s(10.5) : barWindow.s(15)
                                     font.weight: barWindow.showBrightPct ? Font.Black : Font.Normal
                                     color: sunsetMouse.containsMouse ? mocha.text : barWindow.brightColor
-                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 }
 
                                 MouseArea {
@@ -1077,7 +1077,7 @@ Variants {
                                     font.pixelSize: barWindow.showVolPct ? barWindow.s(10.5) : barWindow.s(15)
                                     font.weight: barWindow.showVolPct ? Font.Black : Font.Normal
                                     color: volMouse.containsMouse ? mocha.text : barWindow.volColor
-                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 }
 
                                 MouseArea {
@@ -1114,7 +1114,7 @@ Variants {
                                     font.family: barWindow.iconFont
                                     font.pixelSize: barWindow.s(15)
                                     color: wifiMouse.containsMouse ? mocha.text : barWindow.wifiColor
-                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 }
 
                                 MouseArea {
@@ -1160,7 +1160,7 @@ Variants {
                             font.family: barWindow.iconFont
                             font.pixelSize: barWindow.s(16)
                             color: mocha.text
-                            Behavior on color { ColorAnimation { duration: 250 } }
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         }
 
                         // Hover: remaining runtime from native UPower telemetry

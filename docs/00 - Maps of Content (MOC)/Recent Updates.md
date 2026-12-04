@@ -24,7 +24,7 @@ Whenever a component is modified in code, its corresponding documentation entry 
 
 ### 3. Audio & Media Pipeline Hardening
 - **[[Audio Engineering & DSP Architecture]]**: Added Section 2.7 detailing PipeWire real-time priority denials (`mod.rt: setrlimit() failed: Operation not permitted`), buffer underrun elimination via declarative PAM login limits (`security.pam.loginLimits` for `@users`), and dynamic ALSA zero-copy MMAP buffer scaling.
-- **[[Widgets Breakdown]]**: Documented Network Popup instant rescan upon `Tab` cycling (`triggerScanAndAutoConnect`), intelligent auto-connect to saved Wi-Fi and paired Bluetooth devices, and standardized device-name notifications.
+- **[[Widgets Breakdown]]**: Documented Network Popup instant rescan upon `Tab` cycling (`triggerScan`), and standardized device-name notifications.
 
 ---
 

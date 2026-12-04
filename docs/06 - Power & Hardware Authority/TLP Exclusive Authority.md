@@ -24,20 +24,22 @@ To eliminate conflicting hardware instructions, competing daemons are either dis
 
 ---
 
-## 2. Locked Balanced Battery Profile
+## 2. Profiles (TLP: performance = _ON_AC, balanced = _ON_BAT, power-saver = _ON_SAV)
 
-Our empirically validated balanced profile is declared as follows:
+On AC the desktop always selects Performance; unplugging switches to Balanced.
 
-```ini
-# Battery power configuration:
-PLATFORM_PROFILE_ON_BAT = "balanced"
-CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_performance"
-CPU_BOOST_ON_BAT = 1
-PCIE_ASPM_ON_BAT = "powersupersave"
-```
+| Setting | Performance (AC) | Balanced (battery) | Power Saver |
+| :--- | :--- | :--- | :--- |
+| Platform profile | `performance` | `balanced` | `quiet` |
+| EPP | `performance` | `balance_power` | `power` |
+| Turbo / HWP dyn boost | 1 / 1 | 1 / 0 | 0 / 0 |
+| Max perf | 100% | 100% | 60% |
+| iGPU (MHz) | stock | 300–1100 | stock |
+| PCIe ASPM | `default` | `powersupersave` | `powersupersave` |
+| Wi-Fi power save | off | on | on |
 
-### Rationale for `balance_performance` on Battery
-Rather than crippling CPU clocks to artificial limits (which increases time-to-completion and drains battery), `balance_performance` combined with Turbo Boost allows the CPU to finish tasks rapidly and return immediately to deep C-state sleep.
+### Rationale
+Balanced keeps Turbo (race-to-sleep: finish bursts fast, return to deep C-states) but biases the hardware toward efficiency with `balance_power`, no I/O-wait boosting, and a capped iGPU. Power Saver adds the firmware `quiet` profile (lower package power limits) and drops Turbo. Set `user.power.balancedBatteryFirst = false` to return Balanced to the older `balance_performance` tuning if 2.8K compositing stutters on battery.
 
 ## Related Nodes
 - [[Race-to-Sleep Strategy]]

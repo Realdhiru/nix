@@ -26,7 +26,7 @@ Under Intel P-State, the operating system no longer sets raw CPU clock speeds. I
 ### The EBUSY Trap
 A classic Linux hardware trap occurs when modifying EPP via `/sys/devices/system/cpu/cpu*/power/energy_perf_bias`:
 - If the CPU scaling governor is set to `performance`, the hardware refuses EPP modifications and returns `EBUSY (Device or resource busy)`.
-- **Mitigation**: Our power management scripts always ensure the governor is set to `powersave` before applying granular EPP biases (`set_epp.sh`).
+- **Mitigation**: TLP keeps the intel_pstate governor at `powersave` on every profile, so EPP writes always apply.
 
 ---
 
@@ -67,8 +67,10 @@ We enabled Intel Framebuffer Compression via kernel parameters:
 
 | Subsystem | Setting on Battery | Technical Rationale |
 | :--- | :--- | :--- |
-| **Platform Profile** | `balanced` | Avoids fan throttling and firmware power limits while preventing high wattage. |
-| **EPP** | `balance_performance` | Enables Race-to-Sleep; instructions complete fast, allowing deep C-states. |
+| **Platform Profile** | `balanced` (`quiet` in Power Saver) | Firmware power limits; `quiet` lowers package power further. |
+| **EPP** | `balance_power` | Turbo stays available for bursts (race-to-sleep) but the hardware favours efficiency between them. |
+| **HWP dynamic boost** | `0` | No extra boosting on I/O wait. |
+| **iGPU max** | 1100 MHz | Caps GPU boost; desktop compositing at 60 Hz stays smooth. |
 | **Turbo Boost** | `1` (Enabled) | Required for rapid task completion; throttling causes active C0 time ballooning. |
 | **PCIe ASPM** | `powersupersave` | Drops idle bus links to L1 sub-states. |
 | **GPU FBC** | `1` (Enabled) | Compresses 2.8K 120Hz framebuffer; saves ~2.2 GB/s memory bandwidth. |

@@ -16,45 +16,35 @@
   home.sessionVariables.TERMINAL = user.desktop.terminal;
   home.sessionVariables.BROWSER = user.desktop.browser;
   home.sessionVariables.EDITOR = user.desktop.editor;
+  # Terminal tools (git commit, sudoedit, crontab) need an editor that blocks
+  # until the file is closed; gram returns immediately without --wait.
+  home.sessionVariables.VISUAL = "${user.desktop.editor} --wait";
   home.sessionVariables.FILEMANAGER = user.desktop.fileManager;
   home.sessionVariables.HYPR_KEYBOARD_LAYOUT = user.keyboard.layout;
   home.sessionVariables.HYPR_KEYBOARD_OPTIONS = user.keyboard.options;
 
-  # Universal Hardware Acceleration Wrapper for Brave & Web Apps:
-  # Injects VA-API zero-copy and ANGLE GL flags into the PATH wrapper, ensuring
-  # hardware decoding on Intel/AMD/Nvidia without relying on unparsed flags.conf.
-  # Dynamically suppresses detached DownloadBubble popup subsurfaces via partial_view_enabled
-  # profile preferences to prevent out-of-screen Wayland anchor offset bugs in app and multi-window modes.
-  home.file.".local/bin/brave" = {
-    executable = true;
-    text = ''
-      #!/usr/bin/env bash
-      for pref in "$HOME/.config/BraveSoftware/Brave-Browser/"*"/Preferences"; do
-        if [ -f "$pref" ] && command -v jq >/dev/null 2>&1; then
-          if jq -e '.download_bubble.partial_view_enabled != false' "$pref" >/dev/null 2>&1; then
-            tmp="$pref.tmp.$$"
-            jq '.download_bubble.partial_view_enabled = false' "$pref" > "$tmp" && mv -f "$tmp" "$pref"
-          fi
-        fi
-      done
-
-      exec ${pkgs.brave}/bin/brave \
-        --use-gl=angle \
-        --use-angle=gl \
-        --enable-features=VaapiVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,WaylandWindowDecorations \
-        --enable-zero-copy \
-        "$@"
-    '';
-  };
-
-  # Declarative OnlyOffice Wrapper:
-  # Enforces system window decorations to prevent CEF custom titlebar redraw/blanking drops under XWayland.
-  home.file.".local/bin/onlyoffice-desktopeditors" = {
-    executable = true;
-    text = ''
-      #!/usr/bin/env bash
-      exec ${pkgs.onlyoffice-desktopeditors}/bin/onlyoffice-desktopeditors --system-title-bar "$@"
-    '';
+  # Brave GPU/VA-API flags and the OnlyOffice system titlebar are baked into the
+  # packages (modules/system/packages.nix) so launcher starts get them too.
+  # Brave's detached download-bubble popup mis-anchors on Wayland; turn its
+  # partial view off once per login, before Brave can have the profile open.
+  systemd.user.services.brave-prefs = {
+    Unit = {
+      Description = "Disable Brave download-bubble partial view";
+      ConditionPathIsDirectory = "%h/.config/BraveSoftware/Brave-Browser";
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = toString (pkgs.writeShellScript "brave-prefs" ''
+        ${pkgs.procps}/bin/pgrep -x brave >/dev/null && exit 0
+        for pref in "$HOME/.config/BraveSoftware/Brave-Browser/"*/Preferences; do
+          [ -f "$pref" ] || continue
+          ${pkgs.jq}/bin/jq -e '.download_bubble.partial_view_enabled != false' "$pref" >/dev/null 2>&1 || continue
+          tmp="$pref.tmp.$$"
+          ${pkgs.jq}/bin/jq '.download_bubble.partial_view_enabled = false' "$pref" > "$tmp" && mv -f "$tmp" "$pref"
+        done
+      '');
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
   };
 
   # High-Efficiency Image Thumbnailers for File Managers (PCManFM-Qt, Loupe):
@@ -78,7 +68,8 @@
   # Declarative High-Performance System Defaults for Lutris & Wine:
   # Universal across all hardware (Intel/AMD/Nvidia). Bypasses Pressure-Vessel container
   # locale generation stalls, disables startup network checks, mutes winemenubuilder I/O overhead,
-  # enables asynchronous shader compiling, and extends memory addressing for 32-bit titles.
+  # and extends memory addressing for 32-bit titles. (DXVK_ASYNC and the NVIDIA-only
+  # __GL_SHADER_DISK_CACHE were dropped: current GE-Proton uses DXVK GPL instead.)
   xdg.dataFile."lutris/system.yml".text = ''
     system:
       gamemode: false
@@ -92,9 +83,7 @@
         WINEDLLOVERRIDES: winemenubuilder.exe=d
         WINEDEBUG: -all
         DXVK_LOG_LEVEL: error
-        DXVK_ASYNC: "1"
         WINE_LARGE_ADDRESS_AWARE: "1"
-        __GL_SHADER_DISK_CACHE: "1"
   '';
 
   xdg.dataFile."lutris/runners/wine.yml" = {
@@ -160,7 +149,7 @@
       HiddenPlaces=${config.home.homeDirectory}/Desktop, menu:///applications/
 
       [System]
-      Terminal=alacritty
+      Terminal=${user.desktop.terminal}
       Archiver=lxqt-archiver
       Font=Noto Sans,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0
 
@@ -179,6 +168,8 @@
   systemd.user.services.cliphist-text-watcher = {
     Unit = {
       Description = "Record text clipboard selections into cliphist history";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
     };
     Service = {
       ExecStart = "${pkgs.wl-clipboard}/bin/wl-paste --type text --watch ${pkgs.cliphist}/bin/cliphist store";
@@ -193,6 +184,8 @@
   systemd.user.services.cliphist-image-watcher = {
     Unit = {
       Description = "Record image clipboard selections into cliphist history";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
     };
     Service = {
       ExecStart = "${pkgs.wl-clipboard}/bin/wl-paste --type image --watch ${pkgs.cliphist}/bin/cliphist store";
@@ -222,6 +215,27 @@
   };
 
 
+
+  # The system's weekly nix.gc only expires /nix/var/nix/profiles generations.
+  # User profiles (nix profile, home-manager) live in ~/.local/state/nix and
+  # would otherwise pin old store paths forever. Same 14-day window as nix.gc.
+  systemd.user.services.prune-user-generations = {
+    Unit.Description = "Expire user Nix profile generations older than 14 days";
+    Service = {
+      Type = "oneshot";
+      ExecStart = toString (pkgs.writeShellScript "prune-user-generations" ''
+        for p in "${config.xdg.stateHome}/nix/profiles/profile" "${config.xdg.stateHome}/nix/profiles/home-manager"; do
+          [ -e "$p" ] && ${pkgs.nix}/bin/nix-env --profile "$p" --delete-generations 14d
+        done
+        exit 0
+      '');
+    };
+  };
+  systemd.user.timers.prune-user-generations = {
+    Unit.Description = "Weekly user Nix profile generation expiry";
+    Timer = { OnCalendar = "weekly"; Persistent = true; };
+    Install.WantedBy = [ "timers.target" ];
+  };
 
   programs.alacritty.enable = true;
 

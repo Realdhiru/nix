@@ -16,9 +16,9 @@
     shell = pkgs.zsh;
   };
 
-
-
   # Passwordless audio recovery is restricted to these exact modprobe calls.
+  # nixos-rebuild deliberately requires a password: a passwordless rebuild of a
+  # user-writable flake is passwordless root for every process running as you.
   # TLP profile privileges live beside the battery-aware TLP service in
   # modules/system/power.nix.
   security.sudo.extraRules = [
@@ -31,10 +31,6 @@
         }
         {
           command = "/run/current-system/sw/bin/modprobe snd_hda_intel";
-          options = [ "NOPASSWD" ];
-        }
-        {
-          command = "/run/current-system/sw/bin/nixos-rebuild";
           options = [ "NOPASSWD" ];
         }
       ];

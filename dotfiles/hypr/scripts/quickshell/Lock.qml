@@ -89,18 +89,6 @@ ShellRoot {
         }
     }
 
-    Timer {
-        id: testUnlockTimer
-        interval: parseInt(Quickshell.env("QS_LOCK_TEST_UNLOCK_MS")) || 0
-        running: interval > 0
-        repeat: false
-        onTriggered: {
-            console.log("QS_LOCK_TEST: Test unlock timer fired, releasing session lock cleanly");
-            rootLock.locked = false;
-            quitTimer.start();
-        }
-    }
-
     PamContext {
         id: pam
         

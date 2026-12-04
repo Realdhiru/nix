@@ -153,7 +153,7 @@ All system presets are engineered with precise decibel targets across the 10-ban
 | **B10** | 16 kHz | **0 dB** | **+1 dB** | **+2 dB** | **+2 dB** | **+3 dB** | **-2 dB** | **+3 dB** | **+3 dB** | **+2 dB** | **+3 dB** |
 
 ### Preset Acoustic Signatures:
-1. **Off**: Bit-perfect flat reference curve ($0	ext{ dB}$ across all 10 bands).
+1. **Off**: Bit-perfect flat reference curve ($0 \text{ dB}$ across all 10 bands).
 2. **Vocal Mode**: An immersive, raw live-stage performance curve. Natural chest resonance (+2 dB @ 31–63 Hz) to provide ambient stage breathing room, combined with forward vocal presence and micro-texture clarity (+2 dB @ 500 Hz, +3 dB @ 1 kHz, +4 dB @ 2 kHz, +3 dB @ 4 kHz) without compressed muddiness.
 3. **Bass Mode**: Deep uncompressed sub-bass chest impact (+7 dB @ 31 Hz, +6 dB @ 63 Hz, +3 dB @ 125 Hz) with transparent mid clarity (0 dB @ 250–500 Hz) and airy concert sparkle (+3 dB @ 4–8 kHz).
 4. **Acoustic Mode**: Airy wooden body resonance, string pluck attack, and room decay (+4 dB @ 2–4 kHz).

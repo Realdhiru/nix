@@ -21,7 +21,7 @@ Lithium-ion cells degrade rapidly when maintained at 100% state-of-charge under 
 
 - **The Issue**: Following a resume from hybrid-sleep or deep sleep, the physical brightness hotkeys (`F7`/`F8`) cease sending ACPI key events to the desktop environment.
 - **The Root Cause**: The kernel auxiliary video bus driver (`acpi.video_bus.0`) enters an uninitialized state during sleep transitions.
-- **The Solution**: In `hosts/nixos/hardware/asus.nix`, a systemd post-resume hook unbinds and rebinds the driver automatically:
+- **The Solution**: In `hosts/nixos/system.nix`, an `ExecStartPost` hook on `systemd-hybrid-sleep.service` unbinds and rebinds the driver automatically:
   ```bash
   echo acpi.video_bus.0 > /sys/bus/auxiliary/drivers/video/unbind
   echo acpi.video_bus.0 > /sys/bus/auxiliary/drivers/video/bind

@@ -131,7 +131,7 @@
 
   # Userspace OOM guard: without this, RAM exhaustion (e.g. repack
   # decompressor + Electron app) thrashes into a hard freeze because the
-  # 23GB swap keeps the kernel OOM killer from ever firing in time.
+  # 24GB of swap (16G swapfile + zram) keeps the kernel OOM killer from ever firing in time.
   # Mem-driven (swap threshold 100 = effectively memory-only): SIGTERM the
   # biggest hog below 5% available, SIGKILL if still critical. Selection is
   # by oom_score (RSS-heavy hogs); compositor/shell are small and never

@@ -51,7 +51,7 @@ in
         shopt -s dotglob
         cp -rfL "$SPOTIFY_STORE_PATH/"* "$CLIENT_DIR/"
         chmod -R u+w "$CLIENT_DIR"
-        sed -i "s|\"$SPOTIFY_STORE_PATH/.spotify-wrapped\"|\"$CLIENT_DIR/.spotify-wrapped\" --enable-features=UseOzonePlatform --ozone-platform=wayland|g" "$CLIENT_DIR/spotify"
+        sed -i "s|\"$SPOTIFY_STORE_PATH/.spotify-wrapped\"|\"$CLIENT_DIR/.spotify-wrapped\"|g" "$CLIENT_DIR/spotify"
         echo "$SPOTIFY_STORE_PATH" > "$VERSION_FILE"
 
         # Apply initial spicetify configuration if needed
@@ -65,7 +65,7 @@ in
           fi
 
           echo "Applying Spicetify patch..."
-          spicetify backup apply 2>/dev/null || spicetify apply 2>/dev/null || true
+          spicetify backup apply 2>/dev/null || spicetify apply || echo "spotify-sync: spicetify apply failed; running unpatched" >&2
         fi
       fi
     '';

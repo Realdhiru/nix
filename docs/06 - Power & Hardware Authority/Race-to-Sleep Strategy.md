@@ -40,7 +40,7 @@ When an interactive task occurs (rendering a webpage, compiling a derivation, or
 
 By allowing the CPU to burst at full clock speeds and return immediately to sleep:
 - Total battery energy consumption is reduced by nearly **3x**.
-- Desktop compositing, animation framerates, and terminal responsiveness remain locked at a fluid 120 FPS without sluggishness.
+- Desktop compositing stays fluid at the panel refresh rate (120 Hz on AC, 60 Hz on battery) without sluggishness.
 
 ## Related Nodes
 - [[TLP Exclusive Authority]]

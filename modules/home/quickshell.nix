@@ -1,21 +1,56 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
+let
+  hyprScripts = "${config.xdg.configHome}/hypr/scripts";
+  sessionUnit = description: {
+    Description = description;
+    PartOf = [ "graphical-session.target" ];
+    After = [ "graphical-session.target" ];
+  };
+in
 {
   home.packages = [ pkgs.focustime ];
 
   # FocusTime daemon — one systemd lifecycle owner for the QuickShell widget.
+  # It tracks the Hyprland active window, so it lives and dies with the session.
   systemd.user.services.focustime-daemon = {
-    Unit.Description = "Focus time tracking daemon (Hyprland active window)";
+    Unit = sessionUnit "Focus time tracking daemon (Hyprland active window)";
     Service = {
       ExecStart = "${pkgs.focustime}/bin/focus_daemon";
-      Restart = "always";
+      Restart = "on-failure";
       RestartSec = 3;
       Environment = [
-        "QS_STATE_FOCUSTIME=%h/.local/state/desktop/focustime"
+        "QS_STATE_FOCUSTIME=${config.desktop.stateDir}/focustime"
         "QS_RUN_FOCUSTIME=%t/quickshell/focustime"
-        "PATH=/run/current-system/sw/bin"
+        "PATH=/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin"
       ];
     };
-    Install.WantedBy = [ "default.target" ];
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
+  # Idle daemon (dim -> lock -> DPMS -> suspend). Supervised: if hypridle dies,
+  # systemd restarts it instead of silently losing auto-lock and auto-suspend.
+  # Reads ~/.config/hypr/hypridle.conf (out-of-store symlink to dotfiles/hypr).
+  systemd.user.services.hypridle = {
+    Unit = sessionUnit "Hyprland idle daemon";
+    Service = {
+      ExecStart = "${pkgs.hypridle}/bin/hypridle";
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
+  # Battery drain sampler (power.sh battery-audit report). Samples only while
+  # discharging; on AC it blocks on udev power_supply events (no polling).
+  systemd.user.services.battery-audit = {
+    Unit = sessionUnit "Battery drain sampler";
+    Service = {
+      ExecStart = "${hyprScripts}/battery_audit.sh daemon";
+      Restart = "on-failure";
+      RestartSec = 10;
+      Environment = [ "PATH=/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin" ];
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
   };
 }

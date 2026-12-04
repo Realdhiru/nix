@@ -68,7 +68,7 @@ The architecture follows three strict principles:
 
 ## 3. How the Implementation Works
 
-The entire mechanism is encapsulated in [`toggle_multi_sink.sh`](file:///home/realdhiru/nix/dotfiles/hypr/scripts/toggle_multi_sink.sh).
+The entire mechanism is encapsulated in [`pw-broadcast`](../dotfiles/hypr/scripts/pw-broadcast) (bound to `Super + F6` as `pw-broadcast toggle`).
 
 ### Step 1: External Endpoint Discovery
 We query PipeWire's input playback ports for all connected external physical devices, ignoring virtual filter chains and internal laptop speakers:
@@ -129,4 +129,4 @@ To run this on Arch, Fedora, Ubuntu, Debian, or any other PipeWire-based Linux d
    - `wireplumber` (providing `wpctl`)
    - `libnotify` (for `notify-send`)
 2. Keybinding:
-   - Map a keybind (e.g. `Super + Ctrl + V`) in your window manager or compositor (Hyprland, Sway, i3, GNOME, KDE) to execute the script.
+   - Map a keybind (e.g. `Super + F6`) in your window manager or compositor (Hyprland, Sway, i3, GNOME, KDE) to execute the script.

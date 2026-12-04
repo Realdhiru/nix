@@ -84,9 +84,6 @@ Item {
     Theme { id: _theme }
     readonly property var mochaColors: _theme
 
-    Component.onCompleted: {
-        console.log("DRAWACTION_TOKEN_CHECK: _theme.mauve=" + _theme.mauve + " _theme.red=" + _theme.red);
-    }
 
     // Strict color resolution bound to Theme.qml
     property color baseTextColor: _theme.text
@@ -193,7 +190,7 @@ Item {
                 y: (cameraRig.height - height) / 2
 
                 transformOrigin: Item.Center
-                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
                 DragHandler {
                     target: zoomContainer
@@ -588,7 +585,7 @@ Item {
 
             visible: root.showSizeConfig
             opacity: visible ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutExpo } }
+            Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
             RowLayout {
                 anchors.fill: parent
@@ -696,7 +693,7 @@ Item {
 
             visible: root.showColorPicker
             opacity: visible ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutExpo } }
+            Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
             Column {
                 anchors.centerIn: parent
@@ -905,7 +902,7 @@ Item {
                         anchors.fill: parent
                         radius: s(14)
                         color: undoMouse.containsMouse && root.historyStep >= 0 ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
-                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
 
@@ -937,7 +934,7 @@ Item {
                         anchors.fill: parent
                         radius: s(14)
                         color: redoMouse.containsMouse && root.historyStep < root.actionHistory.length - 1 ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
-                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
 
@@ -997,8 +994,8 @@ Item {
                         property real actualLeft: targetLeft
                         property real actualRight: targetRight
 
-                        Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: 250; easing.type: Easing.OutExpo } }
-                        Behavior on actualRight { NumberAnimation { id: rightAnim; duration: 250; easing.type: Easing.OutExpo } }
+                        Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                        Behavior on actualRight { NumberAnimation { id: rightAnim; duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                         x: actualLeft
                         width: actualRight - actualLeft
@@ -1028,7 +1025,7 @@ Item {
                                     anchors.fill: parent
                                     radius: s(14)
                                     color: toolMouseArea.containsMouse && root.currentTool !== modelData.id ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.08)) : "transparent"
-                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                     z: -1
                                 }
 
@@ -1044,7 +1041,7 @@ Item {
                                     font.pixelSize: s(14)
                                     color: root.currentTool === modelData.id ? _theme.mauve : root.baseTextColor
                                     opacity: root.currentTool === modelData.id ? 1.0 : (toolMouseArea.containsMouse ? 0.8 : 0.5)
-                                    Behavior on color { ColorAnimation { duration: 250 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                 }
 
                                 MouseArea {
@@ -1088,7 +1085,7 @@ Item {
                         anchors.fill: parent
                         radius: s(14)
                         color: colorIndicatorMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
-                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
 
@@ -1135,7 +1132,7 @@ Item {
                         anchors.fill: parent
                         radius: s(14)
                         color: clearMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
-                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
 

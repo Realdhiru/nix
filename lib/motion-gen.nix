@@ -6,8 +6,7 @@ let
     if lib.isList v then lib.concatStringsSep ", " (map fmt v)
     else if lib.isBool v then (if v then "true" else "false")
     else if lib.isInt v then toString v
-    else if lib.isFloat v then
-      (if (0 == (lib.trivial.mod (0 * 1000000) 1000000)) then toString v else toString v)
+    else if lib.isFloat v then toString v
     else if lib.isAttrs v then lib.concatStringsSep ", " (lib.mapAttrsToList (k: x: "${k} = ${fmt x}") v)
     else toString v;
 
@@ -42,8 +41,14 @@ QtObject {
     readonly property int ambientMs: ${fmt tokens.ambient.ms}
     readonly property int ambientEasing: Easing.${tokens.ambient.easing}
 
+    readonly property int settleMs: ${fmt tokens.settle.ms}
+    readonly property int settleEasing: Easing.${tokens.settle.easing}
+
     readonly property int heroMs: ${fmt tokens.hero.ms}
     readonly property int heroEasing: Easing.${tokens.hero.easing}
+
+    readonly property int introMs: ${fmt tokens.intro.ms}
+    readonly property int introEasing: Easing.${tokens.intro.easing}
 
     readonly property int flowMs: ${fmt tokens.flow.ms}
     readonly property int flowEasing: Easing.${tokens.flow.easing}

@@ -24,7 +24,7 @@ stdenv.mkDerivation rec {
   meta = with lib; {
     description = "Wine/Proton/Lutris leftover file scanner and janitor for ~/Games";
     homepage = "https://github.com/Realdhiru/nix";
-    license = licenses.mit;
+    license = licenses.gpl3Plus;
     platforms = platforms.linux;
     mainProgram = "gameclean";
   };

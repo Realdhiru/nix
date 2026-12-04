@@ -191,6 +191,16 @@ Item {
     // to true keeps the module functional if loaded outside that Loader.
     property bool widgetVisible: parent !== null && parent.visible !== undefined ? parent.visible : true
     property bool anyTimerActive: root.isAlarmBuzzing || stateCache.timerTargetEpoch > 0 || stateCache.swStartEpoch > 0 || stateCache.pomoTargetEpoch > 0
+    property int hiddenWakeMs: 60000
+    function computeHiddenWake() {
+        let now = Date.now();
+        let next = 3600000;
+        if (stateCache.timerTargetEpoch > 0) next = Math.min(next, stateCache.timerTargetEpoch - now);
+        if (stateCache.pomoTargetEpoch > 0) next = Math.min(next, stateCache.pomoTargetEpoch - now);
+        root.hiddenWakeMs = Math.max(16, next + 5);
+    }
+    onWidgetVisibleChanged: if (!widgetVisible) computeHiddenWake()
+    onAnyTimerActiveChanged: computeHiddenWake()
 
     property var interceptedShortcuts: {
         let arr = ["Return", "Enter"];
@@ -236,14 +246,17 @@ Item {
         clip: true
 
         // --- GLOBAL TICKER ---
+        // Visible: 32 ms for a smooth readout. Hidden: one wakeup at the next
+        // timer/pomodoro deadline (the stopwatch derives elapsed time from its
+        // start epoch, so it needs no ticks while hidden).
         Timer {
             id: globalTicker
-            interval: 32
+            interval: root.widgetVisible ? 32 : root.hiddenWakeMs
             repeat: true
-            // The ticker must run even when the widget is hidden so notifications aren't delayed
             running: root.anyTimerActive
             onTriggered: {
                 let now = Date.now();
+                if (!root.widgetVisible) Qt.callLater(root.computeHiddenWake);
 
                 // Timer
                 if (stateCache.timerTargetEpoch > 0) {
@@ -327,8 +340,8 @@ Item {
                 property real actualLeft: targetLeft
                 property real actualRight: targetRight
 
-                Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: 250; easing.type: Easing.OutExpo } }
-                Behavior on actualRight { NumberAnimation { id: rightAnim; duration: 250; easing.type: Easing.OutExpo } }
+                Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                Behavior on actualRight { NumberAnimation { id: rightAnim; duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                 x: actualLeft
                 width: actualRight - actualLeft
@@ -352,7 +365,7 @@ Item {
                             font.bold: true
                             font.pixelSize: root.s(12)
                             color: stateCache.activeMode === index ? root.cMantle : root.cText
-                            Behavior on color { ColorAnimation { duration: 250 } }
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         }
 
                         MouseArea {
@@ -383,7 +396,7 @@ Item {
                 anchors.fill: parent
                 visible: stateCache.activeMode === 0
                 opacity: visible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 250 } }
+                Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
 
                 property int activeEditSegment: 1 // 0: H, 1: M, 2: S
 
@@ -435,16 +448,16 @@ Item {
                     SequentialAnimation on upOffset {
                         running: isSelected && root.isTimerIdle && root.widgetVisible && Config.animationsEnabled
                         loops: Animation.Infinite
-                        NumberAnimation { to: -root.s(4); duration: 500; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0; duration: 500; easing.type: Easing.InOutSine }
+                        NumberAnimation { to: -root.s(4); duration: Motion.heroMs; easing.type: Motion.heroEasing }
+                        NumberAnimation { to: 0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                     }
                     onIsSelectedChanged: if (!isSelected) { upOffset = 0; downOffset = 0; }
 
                     SequentialAnimation on downOffset {
                         running: isSelected && root.isTimerIdle && root.widgetVisible && Config.animationsEnabled
                         loops: Animation.Infinite
-                        NumberAnimation { to: root.s(4); duration: 500; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0; duration: 500; easing.type: Easing.InOutSine }
+                        NumberAnimation { to: root.s(4); duration: Motion.heroMs; easing.type: Motion.heroEasing }
+                        NumberAnimation { to: 0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                     }
 
                     Item { // UP ARROW
@@ -458,8 +471,8 @@ Item {
                             color: isSelected ? root.cMauve : root.cSubtext0
                             font.pixelSize: root.s(16)
                             opacity: isSelected ? 1.0 : 0.2
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Behavior on color { ColorAnimation { duration: 200 } }
+                            Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         }
                         MouseArea { anchors.fill: parent; onClicked: (mouse) => upClicked(); cursorShape: Qt.PointingHandCursor }
                     }
@@ -473,7 +486,7 @@ Item {
                             font.weight: Font.Black
                             font.pixelSize: root.s(54)
                             color: isSelected ? root.cMauve : root.cText
-                            Behavior on color { ColorAnimation { duration: 200 } }
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -493,8 +506,8 @@ Item {
                             color: isSelected ? root.cMauve : root.cSubtext0
                             font.pixelSize: root.s(16)
                             opacity: isSelected ? 1.0 : 0.2
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Behavior on color { ColorAnimation { duration: 200 } }
+                            Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         }
                         MouseArea { anchors.fill: parent; onClicked: (mouse) => downClicked(); cursorShape: Qt.PointingHandCursor }
                     }
@@ -515,7 +528,7 @@ Item {
                         font.weight: Font.Black
                         font.pixelSize: root.s(68)
                         color: root.isAlarmBuzzing ? _theme.red : (stateCache.timerRemainingMs === 0 && !root.isTimerRunning ? root.cMauve : root.cText)
-                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         visible: !root.isTimerIdle
                     }
 
@@ -595,7 +608,7 @@ Item {
                     Rectangle {
                         width: root.s(64); height: root.s(64); radius: root.s(10)
                         color: root.isAlarmBuzzing ? _theme.red : root.cMauve
-                        Behavior on color { ColorAnimation { duration: 200 } }
+                        Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         Text {
                             anchors.centerIn: parent
                             text: root.isAlarmBuzzing ? "\uF04D" : (root.isTimerRunning ? "\uF04C" : "\uF04B")
@@ -621,7 +634,7 @@ Item {
                 anchors.fill: parent
                 visible: stateCache.activeMode === 1
                 opacity: visible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 250 } }
+                Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
 
                 property bool isRunning: stateCache.swStartEpoch > 0
                 property real currentDisplayMs: 0
@@ -747,7 +760,7 @@ Item {
                 anchors.fill: parent
                 visible: stateCache.activeMode === 2
                 opacity: visible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 250 } }
+                Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
 
                 property bool isRunning: stateCache.pomoTargetEpoch > 0
                 property bool showSettings: false

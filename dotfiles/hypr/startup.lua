@@ -18,10 +18,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(home .. "/.config/wallpaper/wallpaper.sh boot")
     hl.exec_cmd(home .. "/.config/wallpaper/wallpaper.sh watch")
 
-    -- 5. Idle & Utilities
-    hl.exec_cmd("hypridle")
-    -- KDE Connect: autostart disabled per user request
-    -- hl.exec_cmd("kdeconnect-indicator")
+    -- 5. Utilities (hypridle and battery-audit are systemd user services bound
+    --    to graphical-session.target; KDE Connect is manual, Super+Shift+K)
     hl.exec_cmd(scripts .. "quickshell/music/equalizer.sh --init")
-    hl.exec_cmd(scripts .. "battery_audit.sh start")
 end)

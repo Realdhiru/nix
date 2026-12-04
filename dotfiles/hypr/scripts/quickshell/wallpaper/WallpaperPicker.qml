@@ -277,7 +277,7 @@ FocusScope {
                 }
             }
         } catch (e) {
-            console.log("[WALLPAPER_PICKER] Error loading index json:", e);
+            console.warn("[WALLPAPER_PICKER] Error loading index json:", e);
         }
     }
 
@@ -515,7 +515,7 @@ FocusScope {
 
         // If clicking the EXACT same wallpaper that is already currently applying in-flight, ignore duplicate click
         if (window.isApplying && cleanTarget !== "" && cleanTarget === window.applyingWallCleanName) {
-            console.log("[WALLPAPER_PICKER] Wallpaper is already in-flight applying, ignoring duplicate:", safeFileName);
+            // already applying this wallpaper; ignore the duplicate request
             return;
         }
 

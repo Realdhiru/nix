@@ -75,22 +75,23 @@ Item {
     }
 
     // --- Lifecycle Management (CPU/RAM/net poller only) ---
-    property int subscribers: 0
+    // Named subscribers make subscribe/unsubscribe idempotent: a repeated or
+    // missed visibility edge can never leave the 2 s poll running forever.
+    property var subscriberSet: ({})
 
-    function subscribe() {
-        subscribers++;
-        console.log("[SYSDATA] subscribe count:", subscribers, "fetchTimer running:", true);
-        if (subscribers === 1) {
+    function subscribe(name) {
+        let wasIdle = Object.keys(subscriberSet).length === 0;
+        subscriberSet[name || "default"] = true;
+        if (wasIdle) {
             fetchTimer.restart();
             fetchProc.running = false;
             fetchProc.running = true;
         }
     }
 
-    function unsubscribe() {
-        subscribers = Math.max(0, subscribers - 1);
-        console.log("[SYSDATA] unsubscribe count:", subscribers, "fetchTimer running:", subscribers > 0);
-        if (subscribers === 0) {
+    function unsubscribe(name) {
+        delete subscriberSet[name || "default"];
+        if (Object.keys(subscriberSet).length === 0) {
             fetchTimer.stop();
             fetchProc.running = false;
         }

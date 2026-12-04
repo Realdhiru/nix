@@ -21,7 +21,7 @@ A chronological, categorized index of all system and rice issues resolved in thi
 - **Root Cause:** Late modesetting inside stage 2 userspace, and kernel re-rendering ACPI BGRT bitmap during handover.
 - **Solution:** In [`hosts/nixos/system.nix`](file:///home/realdhiru/nix/hosts/nixos/system.nix) & [`modules/system/boot.nix`](file:///home/realdhiru/nix/modules/system/boot.nix):
   - Add `i915` to `boot.initrd.kernelModules` for early KMS in stage 1 initrd.
-  - Pass `i915.fastboot=1`, `bgrt_disable`, `video=efifb:nobgrt`, and `fbcon=nodefer` to suppress double splash rendering.
+  - Pass `bgrt_disable`, `video=efifb:nobgrt`, and `fbcon=nodefer` to suppress double splash rendering.
 
 ### Ly Display Manager Crash & Stale Session Logs
 - **Symptom:** Display manager held by network units; unmanaged `~/ly-session.log` created in `$HOME`.
@@ -60,7 +60,7 @@ A chronological, categorized index of all system and rice issues resolved in thi
 ### EPP Writes Refused (EBUSY)
 - **Symptom:** Manual writes to `/sys/devices/system/cpu/cpu*/power/energy_perf_bias` failed with `Device or resource busy`.
 - **Root Cause:** Intel P-State driver refuses EPP adjustments while CPU governor is set to `performance`.
-- **Solution:** `set_epp.sh` helper sets `scaling_governor = powersave` immediately prior to applying EPP values.
+- **Solution:** TLP owns EPP and keeps `scaling_governor = powersave` (intel_pstate HWP) on every profile, so EPP writes always succeed.
 
 ### Focus Daemon Battery Wakeups
 - **Symptom:** Battery discharge interrupted every second.
@@ -73,7 +73,7 @@ A chronological, categorized index of all system and rice issues resolved in thi
 
 ### Internal Camera Compatibility Workaround (Unresolved)
 - **Observed issue:** The internal camera is not detected by browsers/apps and does not work. Camera troubleshooting is parked; no current fix is claimed.
-- **Current configuration:** `modules/home/desktop.nix` disables WirePlumber's `libcamera` monitor. `user.nix` retains the global USB autosuspend workaround, which controls both the kernel argument and TLP policy because a stable device VID:PID target has not been established.
+- **Current configuration:** `modules/home/audio.nix` disables WirePlumber's `libcamera` monitor. The camera (`3277:0022`) is excluded from autosuspend by TLP `USB_DENYLIST` and a udev `power/control=on` rule; global USB autosuspend is enabled again (`user.workarounds.disableUsbAutosuspend = false`) for battery life. PERSONAL.md records the fault as physical (hinge ribbon cable).
 - **Limit:** The earlier Sonix/`v4l2loopback` explanation and `/dev/video10` pipeline are not present in the current repository and should not be treated as verified diagnosis or active configuration.
 
 ### Single-Radio Wi-Fi Roaming vs AP Concurrency

@@ -33,7 +33,8 @@
   boot.kernel.sysctl = {
     "kernel.kptr_restrict" = 2;
     "kernel.dmesg_restrict" = 1;
-    "kernel.sysrq" = 4;
+    # Emergency hang recovery only: Alt+SysRq+S (sync), U (remount ro), B (reboot).
+    "kernel.sysrq" = 176;
     "kernel.unprivileged_bpf_disabled" = 1;
     "net.core.bpf_jit_harden" = 2;
     "net.ipv4.conf.all.log_martians" = 1;
@@ -54,6 +55,11 @@
     algorithm = "zstd";
     memoryPercent = 50;
   };
+  # zram-tuned VM: compressed RAM swap is far cheaper than dropping page cache,
+  # so swap early (keeps browsers/IDEs responsive under pressure) and disable
+  # disk-style swap readahead, which only adds latency on zram.
+  boot.kernel.sysctl."vm.swappiness" = 180;
+  boot.kernel.sysctl."vm.page-cluster" = 0;
 
   boot.supportedFilesystems = [ "ntfs" ];
 }

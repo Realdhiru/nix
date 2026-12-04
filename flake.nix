@@ -29,9 +29,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Gamescope pinned to the nixpkgs snapshot from immediately before the
-    # 2026-10-28 flake update. Only the gamescope game-window compositor is
-    # pinned; everything else keeps following nixos-unstable.
+    # Gamescope pinned to nixpkgs 47472570 (2026-02-03, gamescope 3.16.19).
+    # Only gamescope comes from this snapshot; everything else follows
+    # nixos-unstable. Retest unpinned when convenient (unstable ships 3.17.0 as
+    # of 2026-12): `nix run nixpkgs#gamescope -- -- vkcube` under Hyprland.
     # Reason: gamescope 3.16.30/3.16.31 + Hyprland never map the gamescope
     # output window after gamescope's own initial unmap (it waits for an
     # xdg-shell configure Hyprland never sends) — game launches hang for
@@ -43,6 +44,12 @@
     # Standalone repo: ~/Projects/flakes/codex-flake.
     chatgpt = {
       url = "github:Realdhiru/codex-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Standalone repo: ~/Projects/fray (AI stem separation CLI/TUI).
+    fray = {
+      url = "github:Realdhiru/fray";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -163,20 +170,48 @@
               fail=1
             fi
           done < <(find src -name '*.qml' -type f ! -name 'Lock.qml' | sort)
-          echo "motion-check: numeric durations and raw easings may only exist in Motion.qml"
+          echo "motion-check: animation durations < 1250 ms and easings must use Motion.qml tokens"
+          echo "  (PauseAnimation gaps and >= 1250 ms loop/progress periods may stay literal)"
           while IFS= read -r f; do
             case "''${f}" in
               */Motion.qml) continue ;;
-              # Explicit user override: NetworkPopup.qml retains rich visual physics animations from origin/main
+              # Explicit user override: NetworkPopup.qml retains its own physics timings
               */network/NetworkPopup.qml) continue ;;
             esac
-            if grep -nE 'duration[[:space:]]*:[[:space:]]*[0-9]' "''${f}"; then
-              echo "LINT: numeric duration in ''${f#src/}:"
+            if grep -nE 'duration[[:space:]]*:[[:space:]]*[0-9]+' "''${f}" | grep -v PauseAnimation \
+                | awk '{ if (match($0, /duration[[:space:]]*:[[:space:]]*[0-9]+/)) { v = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", v); if (v + 0 > 0 && v + 0 < 1250) { print; bad = 1 } } } END { exit !bad }'; then
+              echo "FAIL: literal animation duration in ''${f#src/} (use Motion.*Ms)"
+              fail=1
             fi
-            if { grep -nE 'Easing\.[A-Za-z]+' "''${f}" || grep -n 'bezierCurve' "''${f}" | grep -v 'bezierCurveTo'; } | grep -v '^$'; then
-              echo "LINT: raw easing in ''${f#src/} (use Motion.qml tokens)"
+            if grep -nE 'Easing\.[A-Za-z]+' "''${f}" | grep -v 'Easing\.Bezier'; then
+              echo "FAIL: raw easing in ''${f#src/} (use Motion.*Easing)"
+              fail=1
             fi
           done < <(find src -name '*.qml' -type f ! -name 'Lock.qml' | sort)
+          echo "binding-check: a property/handler bound twice on one object breaks the whole component"
+          # qmllint does not report this ("Property value set multiple times" only appears at runtime).
+          while IFS= read -r f; do
+            awk '
+              BEGIN { d = 0 }
+              {
+                line = $0; sub(/\/\/.*/, "", line)
+                if (match(line, /^[ \t]*[A-Za-z_][A-Za-z0-9_.]*[ \t]*:/) && line !~ /^[ \t]*(case|default)[ \t:]/) {
+                  k = substr(line, RSTART, RLENGTH); gsub(/[ \t:]/, "", k)
+                  key = obj[d] SUBSEP k
+                  if (key in seen) { print FILENAME ":" NR ": " k " bound twice (first at line " seen[key] ")"; bad = 1 }
+                  seen[key] = NR
+                }
+                n = split(line, c, "")
+                for (i = 1; i <= n; i++) { if (c[i] == "{") { d++; obj[d] = NR "." i } else if (c[i] == "}") d-- }
+              }
+              END { exit bad }
+            ' "$f" || fail=1
+          done < <(find src -name '*.qml' -type f | sort)
+          echo "overshoot-check: Back/Elastic/Bounce easings are banned (use Motion.qml tokens)"
+          if grep -rnE 'Easing\.(In|Out|InOut|OutIn)(Back|Elastic|Bounce)|easing\.(overshoot|amplitude)' src --include='*.qml'; then
+            echo "FAIL: overshoot easing found"
+            fail=1
+          fi
           mkdir -p "$out"
           exit "$fail"
         '';
@@ -211,24 +246,7 @@
             fi
           done < <(find dotfiles/hypr/scripts/quickshell -name '*.qml' ! -name 'Lock.qml')
 
-          # Allowed scripts with sleep (hardware/external daemon settle delays or systemd-inhibit sleep infinity):
-          # dotfiles/hypr/scripts/exit.sh
-          # dotfiles/hypr/scripts/fix_audio.sh
-          # dotfiles/hypr/scripts/fuzzel_menu.sh
-          # dotfiles/hypr/scripts/qs_manager.sh
-          # dotfiles/hypr/scripts/quickshell/music/music_info.sh
-          # dotfiles/hypr/scripts/quickshell/music/player_control.sh
-          # dotfiles/hypr/scripts/quickshell/network/bluetooth_panel_logic.sh
-          # dotfiles/hypr/scripts/quickshell/network/bt_agent.sh
-          # dotfiles/hypr/scripts/quickshell/restore_state.sh
-          # dotfiles/hypr/scripts/quickshell/wallpaper/ddg_search.sh
-          # dotfiles/hypr/scripts/reload.sh
-          # dotfiles/hypr/scripts/rotate_display.sh
-          # dotfiles/wallpaper/backend/ddg_search.sh
-          # dotfiles/wallpaper/backend/ensure_awww.sh
-          # dotfiles/wallpaper/backend/set.sh
-          # dotfiles/wallpaper/backend/watcher.sh
-          # scripts/selftest-modes.sh
+          # Allowed: hardware/daemon settle delays, systemd-inhibit sleep infinity, test harnesses.
           while IFS= read -r line; do
             f=$(printf '%s\n' "$line" | cut -d: -f1)
             case "$f" in

@@ -112,8 +112,26 @@ case "${1:-}" in
         fi
         ;;
     mic-mute)
-        wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
-        read -r pct mute < <(get_audio_info @DEFAULT_AUDIO_SOURCE@)
+        # The default source is usually a virtual node (WebRTC echo-cancel), but
+        # the keyboard mic-mute LED follows the *hardware* capture switch. Toggle
+        # the physical ALSA inputs and the default source together so the key,
+        # the LED and what apps hear can never disagree. Muted if any is muted.
+        mapfile -t mic_nodes < <(pw-dump 2>/dev/null | jq -r '.[]
+            | select(.type == "PipeWire:Interface:Node"
+                and .info.props["media.class"] == "Audio/Source"
+                and ((.info.props["node.name"] // "") | startswith("alsa_input.")))
+            | .id')
+        mic_nodes+=("@DEFAULT_AUDIO_SOURCE@")
+        any_muted=0
+        for n in "${mic_nodes[@]}"; do
+            read -r _ m < <(get_audio_info "$n")
+            [ "$m" = "muted" ] && any_muted=1 && break
+        done
+        new_mute=$(( any_muted ? 0 : 1 ))
+        for n in "${mic_nodes[@]}"; do
+            wpctl set-mute "$n" "$new_mute"
+        done
+        mute=$([ "$new_mute" -eq 1 ] && echo muted)
         if [ "$mute" = "muted" ]; then
             notify_osd 9991 "microphone-sensitivity-muted" "Microphone" "Muted"
         else

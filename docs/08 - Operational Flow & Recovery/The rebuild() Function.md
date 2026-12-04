@@ -20,8 +20,8 @@ This document details the multi-stage validation pipeline that guarantees system
 ```
 [rebuild "msg"]
       │
-      ├─▶ 1. Code Formatting & Git Staging
-      │      Executes Alejandra (Nix formatter) and stages files (`git add -A`)
+      ├─▶ 1. Git Staging (`git add -A`; flakes only see tracked files)
+      │      No message given? One is generated from the changed file names.
       │
       ├─▶ 2. Sandboxed Dry-Build Gate (`nixos-rebuild build --flake .#nixos`)
       │      Compiles derivations in sandbox WITHOUT modifying the active system!
@@ -32,8 +32,8 @@ This document details the multi-stage validation pipeline that guarantees system
       │
       └─▶ 4. Automated Post-Switch Health Gate (`scripts/health-check.sh`)
              Executes headless compositor, terminal, and user daemon validation
-             ├─▶ All Tests PASS: Logs success, commits git generation
-             └─▶ ANY Critical FAIL: Automatically invokes `switch --rollback`!
+             ├─▶ PASS or WARNINGS: commits the staged changes with the message
+             └─▶ CRITICAL FAIL: `switch --rollback`; changes stay staged, uncommitted
 ```
 
 ---
@@ -42,7 +42,8 @@ This document details the multi-stage validation pipeline that guarantees system
 
 1. **Pre-Activation Compilation**: If a syntax error or broken dependency exists, Stage 2 catches it before anything on the live system changes.
 2. **Headless Verification**: If an update compiles successfully but causes the compositor or terminal emulator to crash on launch, Stage 4 detects the failure within 5 seconds and rolls back automatically.
-3. **Audit Trail**: Every rebuild logs its start time, previous generation number, and git commit hash to `~/.cache/nix_rebuild_log`.
+3. **Audit Trail**: Every rebuild logs its start time and previous generation to `~/.cache/nix_rebuild_log`; git history only contains generations that passed the gate.
+4. **Password Required**: `sudo nixos-rebuild` is deliberately not passwordless (a passwordless rebuild of a user-writable flake is root for any process). Agents prepare changes and run `nix flake check`; the user runs `rebuild "msg"`.
 
 ## Related Nodes
 - [[Automated Rollback Safeguards]]

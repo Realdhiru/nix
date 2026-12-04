@@ -19,21 +19,20 @@ As a consequence, flags like `--use-gl=angle` and `VaapiVideoDecodeLinuxGL` are 
 
 ---
 
-## 2. The Solution: Global Wrapper & Direct Injection
+## 2. The Solution: Package-Level Flags & Direct Injection
 
 To ensure all present and future web apps run with 100% native hardware acceleration:
 
-1. **Global High-Priority PATH Wrapper** (`~/.local/bin/brave`):
+1. **Flags baked into the package** (`modules/system/packages.nix`, `brave.override { commandLineArgs = ...; }`):
    ```bash
-   #!/usr/bin/env bash
-   exec /run/current-system/sw/bin/brave \
+   brave \
      --use-gl=angle \
      --use-angle=gl \
      --enable-features=VaapiVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,WaylandWindowDecorations \
      --enable-zero-copy \
      "$@"
    ```
-   Because `~/.local/bin` precedes `/run/current-system/sw/bin` in `$PATH`, any keybind, terminal call, or app launcher inherits hardware video acceleration automatically.
+   The flags live in the Nix wrapper itself, so terminal calls, keybinds, `.desktop` launches (fuzzel, xdg-open) and web apps all inherit hardware video acceleration. (The old `~/.local/bin/brave` PATH wrapper was bypassed by `.desktop` launches.)
 
 2. **Direct Keybinding Flag Injections** (`dotfiles/hypr/keybinds.lua`):
    For high-throughput media apps like YouTube (`Super + Alt + Y`), hardware flags are injected explicitly into the command invocation.

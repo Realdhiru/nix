@@ -20,7 +20,6 @@ boot.initrd.kernelModules = [ "i915" ];
 
 # Kernel parameters:
 boot.kernelParams = [
-  "i915.fastboot=1"        # Preserves UEFI GOP framebuffer without mode re-initialization
   "i915.enable_fbc=1"       # Enables Framebuffer Compression, saving ~2.2 GB/s memory bandwidth
   "i915.enable_psr=0"       # Panel Self Refresh disabled: prevents Intel Iris Xe (rcs0) GPU hangs & compositor crashes
   "resume_offset=39880704"  # Physical swapfile offset for instant disk hibernate resume

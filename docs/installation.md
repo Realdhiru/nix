@@ -103,5 +103,4 @@ You can customize the desktop shell without modifying QML code by editing [`dotf
 
 Monitor modes and layout are discovered from the live outputs and stored in `${XDG_STATE_HOME:-$HOME/.local/state}/desktop/monitors/intent.json`; do not add a connector or resolution list to `settings.json`.
 
-- **`PopupCard.qml`**: Standardized base container for all QuickShell popups, enforcing uniform borders, opacity, corner radii, and frosted specular highlights.
 - **Wallust**: Colors automatically derive from the active wallpaper and propagate to QuickShell, Foot, Alacritty, GTK 3/4, and Qt apps in real time.

@@ -76,6 +76,18 @@ hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "osd.sh mic-mute"), { loc
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(scripts .. "osd.sh bright-up"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(scripts .. "osd.sh bright-down"), { locked = true, repeating = true })
 
+-- Fn-row hardware keys (decoded from the Asus WMI hotkeys / AT keyboard keymaps).
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl pause"), { locked = true })
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
+hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"), { locked = true })
+-- asus-wmi usually steps the keyboard backlight in-kernel and never forwards
+-- these; the binds cover firmware that does forward them.
+hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd(scripts .. "power.sh keyboard-backlight up"), { locked = true })
+hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd(scripts .. "power.sh keyboard-backlight down"), { locked = true })
+hl.bind("XF86Display", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle monitors"), { description = "toggle monitors widget" })
+
 hl.bind("SHIFT + F3", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true, description = "pause media" })
 hl.bind("SHIFT + F4", hl.dsp.exec_cmd("playerctl previous"), { locked = true, description = "previous media" })
 hl.bind("SHIFT + F5", hl.dsp.exec_cmd("playerctl next"), { locked = true, description = "next media" })

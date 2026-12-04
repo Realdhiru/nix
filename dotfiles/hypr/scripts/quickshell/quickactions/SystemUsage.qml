@@ -81,28 +81,29 @@ Item {
     // once this popup had been opened and "closed". visible flips false
     // when StackView detaches a cached page, true when it's pushed back.
     onVisibleChanged: {
-        if (visible) SysData.subscribe();
-        else SysData.unsubscribe();
+        if (visible) SysData.subscribe("systemusage");
+        else SysData.unsubscribe("systemusage");
     }
-    Component.onCompleted: if (visible) SysData.subscribe()
+    Component.onCompleted: if (visible) SysData.subscribe("systemusage")
+    Component.onDestruction: SysData.unsubscribe("systemusage")
 
     // --- ANIMATED DATA STATE BINDINGS ---
     // Smooths out raw SysData to drive both the visual wave and the dynamic text counters in constant 800ms time
     property real rawCpu: isNaN(SysData.cpu) ? 0.0 : SysData.cpu / 100.0
     property real cpuUsage: rawCpu
-    Behavior on cpuUsage { NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
+    Behavior on cpuUsage { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
 
     property real rawTemp: isNaN(SysData.temp) ? 0.0 : SysData.temp
     property real tempC: rawTemp
-    Behavior on tempC { NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
+    Behavior on tempC { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
 
     property real rawRam: isNaN(SysData.ramPercent) ? 0.0 : SysData.ramPercent / 100.0
     property real ramUsage: rawRam
-    Behavior on ramUsage { NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
+    Behavior on ramUsage { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
 
     property real rawRamGb: isNaN(SysData.ramGb) ? 0.0 : SysData.ramGb
     property real ramUsedGb: rawRamGb
-    Behavior on ramUsedGb { NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
+    Behavior on ramUsedGb { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
 
     // Network values snap instantly (no Behavior) because large byte jumps look erratic when interpolated
     property real netRx: isNaN(SysData.netRx) ? 0 : SysData.netRx
@@ -112,7 +113,7 @@ Item {
     property string txSpeedStr: root.formatBytes(netTx)
 
     property real diskUsagePercent: 0.0
-    Behavior on diskUsagePercent { NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
+    Behavior on diskUsagePercent { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
 
     property string diskUsageText: "..."
     property var diskFolders: []

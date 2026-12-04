@@ -8,7 +8,7 @@
 
 let
   tessdata-fast-eng = fetchurl {
-    url = "https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata";
+    url = "https://github.com/tesseract-ocr/tessdata_fast/raw/87416418657359cb625c412a48b6e1d6d41c29bd/eng.traineddata";
     hash = "sha256-fUMivSp3SXJIeWg/w5EstULxmQbIO8waUhMlVkJxcLI=";
   };
 

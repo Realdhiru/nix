@@ -156,7 +156,7 @@ Install on a fresh NixOS system:
 
 | Command | Description |
 | :--- | :--- |
-| `rebuild` | Builds, verifies, and switches system generation with auto-rollback |
+| `rebuild "msg"` | Builds, switches, health-checks (auto-rollback on failure), then commits with your message |
 | `update` | Updates flake inputs (`nixos-unstable`) and rebuilds |
 | `clean` | Safely removes unpinned system store paths older than 14 days |
 | `gens` | Lists system boot generations with active markers |

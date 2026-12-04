@@ -92,7 +92,7 @@ FocusScope {
     // Animation properties
     property real animatedTotalSeconds: 0
     Behavior on animatedTotalSeconds {
-        NumberAnimation { duration: 850; easing.type: Easing.OutQuint }
+        NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing }
     }
     onTotalSecondsChanged: {
         animatedTotalSeconds = totalSeconds;
@@ -101,12 +101,12 @@ FocusScope {
     // --- ENHANCED UI NAVIGATION FOCUS STATES ---
     property real weekViewFocus: window.isWeekView ? 1.0 : 0.0
     Behavior on weekViewFocus {
-        NumberAnimation { duration: 550; easing.type: Easing.OutExpo }
+        NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing }
     }
 
     property real appViewFocus: window.selectedAppClass !== "" ? 1.0 : 0.0
     Behavior on appViewFocus {
-        NumberAnimation { duration: 550; easing.type: Easing.OutExpo }
+        NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing }
     }
 
     property bool isFirstLoad: true
@@ -129,41 +129,41 @@ FocusScope {
         running: false
 
         // Base window fades, scales slightly
-        NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: 900; easing.type: Easing.OutQuart }
+        NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
 
         // Header drops down
         SequentialAnimation {
             PauseAnimation { duration: 100 }
-            NumberAnimation { target: window; property: "introHeader"; from: 0; to: 1.0; duration: 800; easing.type: Easing.OutBack; easing.overshoot: 1.0 }
+            NumberAnimation { target: window; property: "introHeader"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
 
         // Stats Row scales and springs up
         SequentialAnimation {
             PauseAnimation { duration: 250 }
-            NumberAnimation { target: window; property: "introStats"; from: 0; to: 1.0; duration: 900; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+            NumberAnimation { target: window; property: "introStats"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
 
         // Mid Charts slide in from opposite sides
         SequentialAnimation {
             PauseAnimation { duration: 350 }
-            NumberAnimation { target: window; property: "introMidLeft"; from: 0; to: 1.0; duration: 850; easing.type: Easing.OutQuart }
+            NumberAnimation { target: window; property: "introMidLeft"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
         
         // Universal Bar Fill starts early, runs slow and smooth
         SequentialAnimation {
             PauseAnimation { duration: 300 } // Starts slightly before the charts finish entering
-            NumberAnimation { target: window; property: "introAppBars"; from: 0; to: 1.0; duration: 1300; easing.type: Easing.OutQuart }
+            NumberAnimation { target: window; property: "introAppBars"; from: 0; to: 1.0; duration: 1300; easing.type: Motion.moveEasing }
         }
         
         SequentialAnimation {
             PauseAnimation { duration: 450 }
-            NumberAnimation { target: window; property: "introMidRight"; from: 0; to: 1.0; duration: 850; easing.type: Easing.OutQuart }
+            NumberAnimation { target: window; property: "introMidRight"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
 
         // Bottom List / Chart sweeps up with internal cascading
         SequentialAnimation {
             PauseAnimation { duration: 550 }
-            NumberAnimation { target: window; property: "introBottom"; from: 0; to: 1.0; duration: 1000; easing.type: Easing.OutExpo }
+            NumberAnimation { target: window; property: "introBottom"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
     }
 
@@ -179,13 +179,13 @@ FocusScope {
     // Clean, unified exit animation for when an action is clicked
     ParallelAnimation {
         id: exitAnim
-        NumberAnimation { target: window; property: "introMain"; to: 0; duration: 400; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introHeader"; to: 0; duration: 300; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introStats"; to: 0; duration: 350; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introMidLeft"; to: 0; duration: 250; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introMidRight"; to: 0; duration: 200; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introBottom"; to: 0; duration: 150; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introAppBars"; to: 0; duration: 250; easing.type: Easing.InQuart }
+        NumberAnimation { target: window; property: "introMain"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introHeader"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introStats"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introMidLeft"; to: 0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introMidRight"; to: 0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introBottom"; to: 0; duration: Motion.fadeMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introAppBars"; to: 0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
     }
 
     property real globalOrbitAngle: 0
@@ -593,8 +593,8 @@ FocusScope {
                                 color: backMa.containsMouse ? window.surface0 : "transparent"
                                 opacity: (window.selectedAppClass !== "" || window.isWeekView) ? 1.0 : 0.0
                                 visible: opacity > 0
-                                Behavior on opacity { NumberAnimation { duration: 350; easing.type: Easing.OutQuint } }
-                                Behavior on color { ColorAnimation { duration: 150 } }
+                                Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 
                                 Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰁍"; color: window.text; font.pixelSize: window.s(18) }
                                 MouseArea { 
@@ -619,8 +619,8 @@ FocusScope {
                                 color: weekMa.containsMouse ? window.surface0 : "transparent"
                                 opacity: (window.selectedAppClass === "" && !window.isWeekView) ? 1.0 : 0.0
                                 visible: opacity > 0
-                                Behavior on opacity { NumberAnimation { duration: 350; easing.type: Easing.OutQuint } }
-                                Behavior on color { ColorAnimation { duration: 150 } }
+                                Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 
                                 Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰃭"; color: window.text; font.pixelSize: window.s(18) }
                                 MouseArea { 
@@ -636,7 +636,7 @@ FocusScope {
                             Layout.preferredHeight: window.s(40)
                             radius: window.s(20)
                             color: prevWeekMa.containsMouse ? window.surface0 : "transparent"
-                            Behavior on color { ColorAnimation { duration: 150 } }
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                             Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰅁"; color: window.text; font.pixelSize: window.s(18) }
                             MouseArea { id: prevWeekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: changeDay(window.isWeekView ? -7 : -1) }
                         }
@@ -652,9 +652,9 @@ FocusScope {
                         Image {
                             property bool active: window.selectedAppClass !== "" && window.selectedAppIcon !== "" && !window.isWeekView
                             property real animWidth: active ? window.s(20) : 0
-                            Behavior on animWidth { NumberAnimation { duration: 350; easing.type: Easing.OutQuint } }
+                            Behavior on animWidth { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
-                            source: window.selectedAppIcon.startsWith("/") ? "file://" + window.selectedAppIcon : "image://icon/" + window.selectedAppIcon
+                            source: window.selectedAppIcon === "" ? "" : (window.selectedAppIcon.startsWith("/") ? "file://" + window.selectedAppIcon : "image://icon/" + window.selectedAppIcon)
                             sourceSize: Qt.size(window.s(20), window.s(20))
                             Layout.preferredWidth: animWidth
                             Layout.preferredHeight: window.s(20)
@@ -685,7 +685,7 @@ FocusScope {
                         Layout.preferredHeight: window.s(40)
                         radius: window.s(20)
                         color: nextWeekMa.containsMouse ? window.surface0 : "transparent"
-                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰅂"; color: window.text; font.pixelSize: window.s(18) }
                         MouseArea { id: nextWeekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: changeDay(window.isWeekView ? 7 : 1) }
                     }
@@ -904,7 +904,7 @@ FocusScope {
                                                 Behavior on height { 
                                                     // ONLY enable reactive behavior after the startup cascade is fully complete
                                                     enabled: window.introAppBars === 1.0 
-                                                    NumberAnimation { duration: 600; easing.type: Easing.OutQuint } 
+                                                    NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } 
                                                 }
 
                                                 Rectangle {
@@ -913,7 +913,7 @@ FocusScope {
                                                     color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
                                                     visible: !model.isTarget
                                                     opacity: barMa.containsMouse ? 0.7 : 1.0
-                                                    Behavior on color { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
+                                                    Behavior on color { ColorAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
                                                 }
 
                                                 Rectangle {
@@ -934,7 +934,7 @@ FocusScope {
                                                 font.pixelSize: window.s(12)
                                                 color: model.isTarget ? window.text : window.overlay0
                                                 text: model.dayName 
-                                                Behavior on color { ColorAnimation { duration: 400 } }
+                                                Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                                             }
                                         }
                                     }
@@ -981,11 +981,11 @@ FocusScope {
                                                 height: window.s(18) 
                                                 radius: window.s(4)
                                                 color: model.total === -1 ? "transparent" : (model.total === 0 ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08) : Qt.rgba(window.mauve.r, window.mauve.g, window.mauve.b, Math.min(1.0, 0.3 + 0.7 * (model.total / window.maxMonthTotal))))
-                                                Behavior on color { ColorAnimation { duration: 700; easing.type: Easing.OutQuint } }
+                                                Behavior on color { ColorAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
 
                                                 border.color: model.isTarget ? window.text : "transparent"
                                                 border.width: model.isTarget ? 1 : 0
-                                                Behavior on border.color { ColorAnimation { duration: 300 } }
+                                                Behavior on border.color { ColorAnimation { duration: Motion.settleMs } }
                                                 
                                                 visible: model.total !== -1
 
@@ -1046,7 +1046,7 @@ FocusScope {
                                     clip: true        
                                     spacing: window.s(2)
                                     
-                                    move: Transition { NumberAnimation { properties: "x,y"; duration: 400; easing.type: Easing.OutQuint } }
+                                    move: Transition { NumberAnimation { properties: "x,y"; duration: Motion.settleMs; easing.type: Motion.settleEasing } }
                                     
                                     ScrollBar.vertical: ScrollBar {
                                         active: appList.moving || appList.movingVertically
@@ -1069,7 +1069,7 @@ FocusScope {
                                             anchors.fill: parent
                                             radius: window.s(10)
                                             color: rowMa.containsMouse ? window.surface0 : "transparent"
-                                            Behavior on color { ColorAnimation { duration: 150 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                         }
 
                                         MouseArea {
@@ -1138,7 +1138,7 @@ FocusScope {
                                                     color: window.primary
                                                     Behavior on width { 
                                                         enabled: window.introAppBars === 1.0
-                                                        NumberAnimation { duration: 600; easing.type: Easing.OutQuint } 
+                                                        NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } 
                                                     }
                                                 }
                                             }
@@ -1188,9 +1188,9 @@ FocusScope {
                                                     
                                                     Behavior on height { 
                                                         enabled: window.introAppBars === 1.0
-                                                        NumberAnimation { duration: 600; easing.type: Easing.OutQuint } 
+                                                        NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } 
                                                     }
-                                                    Behavior on color { ColorAnimation { duration: 400 } }
+                                                    Behavior on color { ColorAnimation { duration: Motion.settleMs } }
 
                                                     MouseArea {
                                                         anchors.fill: parent
@@ -1314,11 +1314,11 @@ FocusScope {
                                                                 scale: window.isWeekView ? 1.0 : 0.5
                                                                 Behavior on scale {
                                                                     NumberAnimation {
-                                                                        duration: 400 + (dayIndex * 30) + (index * 10)
-                                                                        easing.type: Easing.OutBack
+                                                                        duration: Motion.settleMs + (dayIndex * 30) + (index * 10)
+                                                                        easing.type: Motion.heroEasing
                                                                     }
                                                                 }
-                                                                Behavior on color { ColorAnimation { duration: 600; easing.type: Easing.OutQuint } }
+                                                                Behavior on color { ColorAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
 
                                                                 MouseArea {
                                                                     anchors.fill: parent
@@ -1444,7 +1444,7 @@ FocusScope {
                                 clip: true        
                                 spacing: window.s(2)
                                 
-                                move: Transition { NumberAnimation { properties: "x,y"; duration: 400; easing.type: Easing.OutQuint } }
+                                move: Transition { NumberAnimation { properties: "x,y"; duration: Motion.settleMs; easing.type: Motion.settleEasing } }
                                 
                                 ScrollBar.vertical: ScrollBar {
                                     active: weekAppList.moving || weekAppList.movingVertically
@@ -1466,7 +1466,7 @@ FocusScope {
                                         anchors.fill: parent
                                         radius: window.s(10)
                                         color: weekRowMa.containsMouse ? window.surface0 : "transparent"
-                                        Behavior on color { ColorAnimation { duration: 150 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                     }
 
                                     MouseArea {
@@ -1535,7 +1535,7 @@ FocusScope {
                                                 color: window.primary
                                                 Behavior on width { 
                                                     enabled: window.introAppBars === 1.0
-                                                    NumberAnimation { duration: 600; easing.type: Easing.OutQuint } 
+                                                    NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } 
                                                 }
                                             }
                                         }

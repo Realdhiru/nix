@@ -1,4 +1,4 @@
-{ pkgs, user, ... }:
+{ lib, pkgs, user, ... }:
 
 let
   suspendTimeout = if user.audio.keepInternalSpeakerAwake then 0 else 5;
@@ -324,7 +324,9 @@ in
     ]
   '';
 
-  # WebRTC Echo-Cancellation, Noise Suppression & AGC module for internal stereo mic
+  # WebRTC echo-cancellation, noise suppression & AGC on the built-in mic.
+  # The capture target is a host fact (user.audio.echoCancelInput); null lets
+  # WirePlumber pick the default physical source.
   xdg.configFile."pipewire/pipewire.conf.d/60-echo-cancel.conf".text = ''
     context.modules = [
       {
@@ -334,8 +336,7 @@ in
           capture.props = {
             node.name = "echo_cancel_capture"
             node.passive = true
-            target.object = "alsa_input.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Mic2__source"
-          }
+${lib.optionalString (user.audio.echoCancelInput != null) "            target.object = \"${user.audio.echoCancelInput}\"\n"}          }
           source.props = {
             node.name = "echo_cancel_source"
             node.description = "Clean Microphone (WebRTC Echo-Cancelled & Denoised)"

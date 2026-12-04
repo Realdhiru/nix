@@ -34,7 +34,7 @@ A subtle engineering defect in custom status bars is **variable-width music widg
 ### Our Solution
 - The minimum width of the media container (`mediaInfoColumn`) is anchored strictly to non-negotiable text content (`timeText.implicitWidth` + playback buttons).
 - Short titles can **never** shrink the column below the threshold required to render timestamps.
-- Long titles are clipped to a maximum container bound and smoothly marquee-scrolled using native QML text animations.
+- Long titles are clipped and marquee-scrolled twice, then rest (an endless marquee keeps the bar repainting); the scroll replays when the title changes.
 
 ## Related Nodes
 - [[QuickShell Event-Driven IPC]]

@@ -86,13 +86,13 @@ FocusScope {
                     window.powerAnimAllowed = false;
                     powerAnimBlocker.restart();
                     window.activeMode = nextMode;
-                    window.triggerScanAndAutoConnect(nextMode);
+                    window.triggerScan(nextMode);
                 }
             }
         }
     }
 
-    function triggerScanAndAutoConnect(mode) {
+    function triggerScan(mode) {
         if (!window.isPopupActive) return;
         if (mode === "wifi") {
             if (window.wifiPower === "on") {
@@ -126,7 +126,7 @@ FocusScope {
         path: window.cacheDir + "/last_wifi.json"
         watchChanges: false
         onTextChanged: {
-            let txt = (text || "").trim();
+            let txt = (text() || "").trim();
             if (txt && window.wifiFirstLoad) {
                 processWifiJson(txt, true);
             }
@@ -138,7 +138,7 @@ FocusScope {
         path: window.cacheDir + "/last_bt.json"
         watchChanges: false
         onTextChanged: {
-            let txt = (text || "").trim();
+            let txt = (text() || "").trim();
             if (txt && window.btFirstLoad) {
                 processBtJson(txt, true);
             }
@@ -269,7 +269,7 @@ FocusScope {
 
     Process {
         id: savedNetworksFetcher
-        command: ["bash", "-c", "nmcli -t -f NAME connection show | grep -v 'lo'"]
+        command: ["bash", "-c", "nmcli -t -f NAME,TYPE connection show | awk -F: '$2==\"802-11-wireless\" {print $1}'"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let text = this.text.trim();
@@ -785,17 +785,6 @@ FocusScope {
                     if (Object.keys(window.busyTasks).length === 0 && Object.keys(window.disconnectingDevices).length === 0) busyTimeout.stop();
                 }
 
-                // Auto-connect to available saved Wi-Fi if currently disconnected and not already connecting
-                if (!isNowWifiConn && window.isPopupActive && window.connectingId === "" && !connectProcess.running && window.wifiPower === "on") {
-                    for (let i = 0; i < newNetworks.length; i++) {
-                        let candidateSsid = newNetworks[i].id || newNetworks[i].ssid;
-                        if (candidateSsid && window.savedWifiNetworks.indexOf(candidateSsid) !== -1) {
-                            window.connectDevice("wifi", candidateSsid, candidateSsid, "");
-                            break;
-                        }
-                    }
-                }
-
                 if (isNowWifiConn || window.isBtConn || window.isEthConn) window.updateInfoNodes();
             }
         } catch(e) {}
@@ -842,12 +831,12 @@ FocusScope {
         function onIsPopupActiveChanged() {
             window._syncBtScan();
             if (window.isPopupActive) {
-                window.triggerScanAndAutoConnect(window.activeMode);
+                window.triggerScan(window.activeMode);
             }
         }
         function onActiveModeChanged() {
             window._syncBtScan();
-            window.triggerScanAndAutoConnect(window.activeMode);
+            window.triggerScan(window.activeMode);
         }
         function onBtPowerChanged() { window._syncBtScan(); }
     }
@@ -939,16 +928,6 @@ FocusScope {
                     window.playSfx("connect.wav");
                     window.busyTasks = Object.assign({}, bt);
                     if (Object.keys(window.busyTasks).length === 0 && Object.keys(window.disconnectingDevices).length === 0) busyTimeout.stop();
-                }
-
-                // Auto-connect to first available paired device if currently disconnected and not already connecting
-                if (!isNowBtConn && window.isPopupActive && window.connectingId === "" && !connectProcess.running && window.btPower === "on") {
-                    for (let i = 0; i < newDevices.length; i++) {
-                        if (newDevices[i].action === "Connect" && newDevices[i].mac && window.failedId !== newDevices[i].mac) {
-                            window.connectDevice("bt", newDevices[i].mac, newDevices[i].mac, "");
-                            break;
-                        }
-                    }
                 }
 
                 if (isNowBtConn || window.isWifiConn || window.isEthConn) window.updateInfoNodes();
@@ -1514,7 +1493,7 @@ FocusScope {
                                 opacity: showPassword ? 1.0 : 0.0
                                 visible: opacity > 0.01
                                 scale: showPassword ? 1.0 : 0.8
-                                Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.5 } }
+                                Behavior on scale { NumberAnimation { duration: 400; easing.type: Motion.heroEasing } }
                                 Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
 
                                 ColumnLayout {
@@ -1566,7 +1545,7 @@ FocusScope {
                                 opacity: showConnected ? 1.0 : 0.0
                                 visible: opacity > 0.01
                                 scale: showConnected ? 1.0 : 0.95
-                                Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
+                                Behavior on scale { NumberAnimation { duration: 400; easing.type: Motion.heroEasing } }
                                 Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
 
                                 ColumnLayout {

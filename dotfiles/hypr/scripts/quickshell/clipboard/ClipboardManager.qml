@@ -228,7 +228,7 @@ FocusScope {
                         }
                     }
                 } catch(e) {
-                    console.log("Error parsing clipboard list: ", e);
+                    console.warn("Error parsing clipboard list: ", e);
                 } finally {
                     window.isLoading = false;
                     window.isInitialLoad = false;
@@ -385,7 +385,7 @@ FocusScope {
     property real introPhase: 0
     NumberAnimation on introPhase {
         id: introPhaseAnim
-        from: 0; to: 1; duration: 600; easing.type: Easing.OutExpo; running: true 
+        from: 0; to: 1; duration: Motion.heroMs; easing.type: Motion.heroEasing; running: true 
     }
 
     Rectangle {
@@ -432,7 +432,7 @@ FocusScope {
             y: (parent.height / 2 - height / 2) + Math.sin(window.globalOrbitAngle * 2) * window.s(100)
             opacity: 0.08
             color: window.mauve
-            Behavior on color { ColorAnimation { duration: 1000 } }
+            Behavior on color { ColorAnimation { duration: Motion.introMs } }
         }
         
         Rectangle {
@@ -441,7 +441,7 @@ FocusScope {
             y: (parent.height / 2 - height / 2) + Math.cos(window.globalOrbitAngle * 1.5) * window.s(-100)
             opacity: 0.06
             color: window.primary
-            Behavior on color { ColorAnimation { duration: 1000 } }
+            Behavior on color { ColorAnimation { duration: Motion.introMs } }
         }
 
         Rectangle {
@@ -474,10 +474,10 @@ FocusScope {
                         scale: !window.previewMode ? 1 : 0.5
                         rotation: !window.previewMode ? 0 : -90
                         
-                        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
-                        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                        Behavior on rotation { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                        Behavior on color { ColorAnimation { duration: 100 } }
+                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                        Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.heroEasing } }
+                        Behavior on rotation { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.heroEasing } }
+                        Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                     }
 
                     Text {
@@ -491,9 +491,9 @@ FocusScope {
                         scale: window.previewMode ? 1 : 0.5
                         rotation: window.previewMode ? 0 : 90
                         
-                        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
-                        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                        Behavior on rotation { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                        Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.heroEasing } }
+                        Behavior on rotation { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.heroEasing } }
                     }
                 }
 
@@ -582,14 +582,14 @@ FocusScope {
                     PropertyAction { property: "scale"; value: 0.8 }
                     PauseAnimation { duration: 10 }
                     ParallelAnimation {
-                        NumberAnimation { property: "opacity"; to: 1; duration: 250; easing.type: Easing.OutCubic }
-                        NumberAnimation { property: "scale"; to: 1; duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+                        NumberAnimation { property: "opacity"; to: 1; duration: Motion.moveMs; easing.type: Motion.moveEasing }
+                        NumberAnimation { property: "scale"; to: 1; duration: Motion.settleMs; easing.type: Motion.heroEasing }
                     }
                 }
             }
             
             displaced: Transition {
-                NumberAnimation { properties: "x,y"; duration: 400; easing.type: Easing.OutExpo }
+                NumberAnimation { properties: "x,y"; duration: Motion.settleMs; easing.type: Motion.settleEasing }
             }
             
             onContentYChanged: {
@@ -600,7 +600,7 @@ FocusScope {
 
             Behavior on contentY {
                 enabled: window.navDuration > 0
-                NumberAnimation { duration: 250; easing.type: Easing.OutExpo }
+                NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing }
             }
 
             onCurrentIndexChanged: {
@@ -649,13 +649,13 @@ FocusScope {
                     property real targetX: curIdx === -1 || clipList.model === null ? 0 : (curIdx % mainBg.cols) * clipList.cellWidth
                     property real targetY: curIdx === -1 || clipList.model === null ? 0 : Math.floor(curIdx / mainBg.cols) * clipList.cellHeight
 
-                    Behavior on x { enabled: window.navDuration > 0; NumberAnimation { duration: window.navDuration; easing.type: Easing.OutExpo } }
-                    Behavior on y { enabled: window.navDuration > 0; NumberAnimation { duration: window.navDuration; easing.type: Easing.OutExpo } }
+                    Behavior on x { enabled: window.navDuration > 0; NumberAnimation { duration: window.navDuration; easing.type: Motion.moveEasing } }
+                    Behavior on y { enabled: window.navDuration > 0; NumberAnimation { duration: window.navDuration; easing.type: Motion.moveEasing } }
 
                     x: targetX + window.s(5)
                     y: targetY + window.s(5)
                     opacity: clipList.count > 0 && clipList.currentIndex >= 0 && clipList.model !== null ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 300 } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.settleMs } }
                 }
             }
 
@@ -676,7 +676,7 @@ FocusScope {
                     radius: window.s(8)
                     
                     color: ma.containsMouse && index !== clipList.currentIndex ? Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.4) : "transparent"
-                    Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutSine } }
+                    Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                     Rectangle {
                         z: 2
@@ -739,8 +739,8 @@ FocusScope {
                             
                             property real textShift: index === clipList.currentIndex ? window.s(4) : 0
                             transform: Translate { x: clipText.textShift }
-                            Behavior on textShift { NumberAnimation { duration: 500; easing.type: Easing.OutExpo } }
-                            Behavior on color { ColorAnimation { duration: 300; easing.type: Easing.OutExpo } }
+                            Behavior on textShift { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
+                            Behavior on color { ColorAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
                         }
                     }
 
@@ -788,7 +788,7 @@ FocusScope {
                 : Qt.rgba(window.base.r, window.base.g, window.base.b, Config.effectivePopupOpacity > 0 ? Math.min(0.92, Config.effectivePopupOpacity + 0.50) : 0.85)
             border.color: window.mauve
             border.width: window.previewMode ? window.s(2) : 0
-            Behavior on border.width { NumberAnimation { duration: 150 } }
+            Behavior on border.width { NumberAnimation { duration: Motion.fadeMs } }
             clip: true
             
             Image {
@@ -804,7 +804,7 @@ FocusScope {
                 visible: previewMorph.curItem && previewMorph.curItem.type === "image"
                 
                 opacity: window.previewMode ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 150;  } }
+                Behavior on opacity { NumberAnimation { duration: Motion.fadeMs;  } }
             }
             
             Flickable {
@@ -819,11 +819,11 @@ FocusScope {
                 contentHeight: textPreviewContent.paintedHeight
                 clip: true
                 
-                Behavior on contentY { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                Behavior on contentY { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                 
                 visible: previewMorph.curItem && previewMorph.curItem.type === "text"
                 opacity: window.previewMode ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 150;  } }
+                Behavior on opacity { NumberAnimation { duration: Motion.fadeMs;  } }
                 
                 TextEdit {
                     id: textPreviewContent
@@ -887,8 +887,8 @@ FocusScope {
                     from: "hidden"; to: "visible"
                     SequentialAnimation {
                         ParallelAnimation {
-                            NumberAnimation { target: previewMorph; property: "opacity"; duration: 50 } 
-                            NumberAnimation { properties: "x,y,width,height,radius"; duration: 300; easing.type: Easing.OutExpo } 
+                            NumberAnimation { target: previewMorph; property: "opacity"; duration: Motion.fadeMs } 
+                            NumberAnimation { properties: "x,y,width,height,radius"; duration: Motion.settleMs; easing.type: Motion.settleEasing } 
                         }
                         ScriptAction { script: { window.previewAnimationDone = true; } }
                     }
@@ -896,10 +896,10 @@ FocusScope {
                 Transition {
                     from: "visible"; to: "hidden"
                     ParallelAnimation {
-                        NumberAnimation { properties: "x,y,width,height,radius"; duration: 250; easing.type: Easing.OutExpo } 
+                        NumberAnimation { properties: "x,y,width,height,radius"; duration: Motion.moveMs; easing.type: Motion.moveEasing } 
                         SequentialAnimation {
                             PauseAnimation { duration: 150 }
-                            NumberAnimation { target: previewMorph; property: "opacity"; to: 0; duration: 100 }
+                            NumberAnimation { target: previewMorph; property: "opacity"; to: 0; duration: Motion.fadeMs }
                         }
                     }
                 }

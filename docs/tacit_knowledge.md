@@ -55,7 +55,7 @@
 - **Overnight Agent Workflows & Power Button Display Toggle:**
   - When running background AI coding agents overnight, Coffee mode (`SUPER + CTRL + U`) prevents automated 30-minute system sleep (`systemctl suspend`), but also blocks hypridle's 120s automated DPMS screen shutoff.
   - Press the **Power Button** (`XF86PowerOff`) to toggle the display power state cleanly via `power.sh display toggle` ($0\text{W}$ OLED draw).
-  - **Critical Invariant:** `misc.key_press_enables_dpms = true` and `misc.mouse_move_enables_dpms = true` must ALWAYS remain enabled in `misc.lua`. If disabled, manual DPMS off while hypridle is inhibited traps the user in a black screen because Hyprland ignores key/mouse inputs by default and cannot wake the display.
+  - **Wake Invariant:** `misc.mouse_move_enables_dpms = true` must stay enabled in `misc.lua`, and the power-button bind must keep working: together they are the only ways out of a manual DPMS-off while hypridle is inhibited. `misc.key_press_enables_dpms = false` is intentional (keystrokes must not leak into the focused window or lockscreen while waking).
   - In `services.nix`, `services.logind.settings.Login.HandlePowerKey = "ignore"` ensures logind yields the power key to Hyprland's `XF86PowerOff` dispatcher rather than triggering lockscreen.
 - **Hyprland Lua Monitor Mirroring & Reset Semantics:**
   - `hl.get_monitors()` returns only active, non-mirrored outputs. Outputs configured as mirrors (`mirror = "<src>"`) drop from the active monitor list and return `nil` via `hl.get_monitor(name)`.
@@ -112,7 +112,7 @@
 - **Empirical System Measurement:** When modifying power, audio, or hardware configs, verify actual runtime state (e.g., `tlp-stat -p`, sysfs register reads, PipeWire node states), not just that a script completed cleanly.
 
 ### Reporting & Interaction Style
-- **Evidence-Based Reporting:** Present concrete before-and-after evidence: configuration diffs, generated file contents (e.g., `wezterm-colors.lua`), sysfs values, or command outputs.
+- **Evidence-Based Reporting:** Present concrete before-and-after evidence: configuration diffs, generated file contents (e.g., `~/.cache/theme/alacritty-colors.toml`), sysfs values, or command outputs.
 - **Strict Separation of Diagnosis from Fix Application:**
   1. Investigate read-only first.
   2. Present the diagnostic findings and root cause with proof.
@@ -124,7 +124,7 @@
   - Zero filler, pleasantries, or generic conversational padding.
   - High semantic density, technical rigor, and concise bullet points.
   - Clickable markdown links with absolute paths (`file:///home/realdhiru/...`) and exact line numbers.
-- **Manual Git Control:** Never execute `git add`, `git commit`, or `git push` automatically. The user stages, commits, and pushes all repository changes manually.
+- **Git Control:** Commits happen through `rebuild "message"`, which commits only after the build, switch, and health gate pass. Never `git push` unless asked.
 
 ---
 
@@ -133,8 +133,8 @@
 ### Hardware Authority & Power Management
 - **Single Hardware Authority (TLP 1.10.2):** TLP is the sole manager of platform profiles, EPP, and ASPM (`power.nix`); `power.sh profile` issues only the matching TLP command. In `asusd.ron`, `change_platform_profile_on_battery/on_ac` is locked to `false`. `asusd.service` exists solely to enforce the 80% battery charging ceiling (`charge_control_end_threshold = 80`). Global USB autosuspend remains disabled because webcam streaming history records no VID:PID to target; `USB_AUTOSUSPEND=0` keeps TLP aligned.
 - **Lid Switch & Lock Behavior:** `HandleLidSwitch = "ignore"` in `logind.conf`. Closing the laptop lid never suspends the machine; suspend is strictly manual (`Shift + Esc`). All locking is unified around a single [`hyprlock.conf`](file:///home/realdhiru/nix/dotfiles/hypr/hyprlock.conf) using single-pass wide kernel blur (`blur_passes = 1, blur_size = 10`), black fallback baseline, and fluid interactive typing dot animations (`inputFieldDots`). On lid open, `power.sh lid open` triggers instant Hyprland DPMS `on` and relative `ydotool mousemove` to wake Intel OLED DRM Panel Self-Refresh (PSR) without blocking on TLP. Intermediate 1-line wrapper scripts (`lock.sh`, `suspend.sh`, `lid-monitor.sh`, `idle_inhibit.sh`) have been completely purged in favor of direct `power.sh` CLI invocations.
-- **Balanced Profile Integrity:** The Balanced battery profile (`balance_performance`, Turbo `1`, Platform Profile `balanced`, ASPM `powersupersave`) is empirically calibrated and locked against arbitrary changes.
-- **Intel P-State EPP Quirk:** Writes to `/sys/devices/system/cpu/cpu*/power/energy_perf_bias` fail with `EBUSY` if the scaling governor is set to `performance`. `set_epp.sh` must switch governor to `powersave` immediately prior to applying EPP values.
+- **Balanced Profile (battery-first since 2026-12-04):** On battery, Balanced uses EPP `balance_power`, Turbo `1` (race-to-sleep), dynamic HWP boost `0`, iGPU 300–1100 MHz, platform profile `balanced`, ASPM `powersupersave`. The user prioritised battery life over the earlier `balance_performance` calibration; if 2.8K compositing stutters on battery, set `user.power.balancedBatteryFirst = false` (restores `balance_performance`). Power Saver uses the firmware `quiet` profile, EPP `power`, no Turbo, 60% max perf.
+- **Intel P-State EPP Quirk:** EPP writes fail with `EBUSY` while the scaling governor is `performance`. TLP keeps the governor at `powersave` (the intel_pstate HWP default) on every profile, so EPP always applies; never set the governor to `performance`.
 
 ### Declarative Symlinks & System Modularity
 - **Out-of-Store Symlinks (`mkOutOfStoreSymlink`):** Configuration files in `dotfiles/` are linked out-of-store directly into `~/.config/`. This permits instant live edits and hot-reloads without running a full `nixos-rebuild` cycle for every script, QML widget, or styling token change.
@@ -206,10 +206,12 @@
   - *Symptom:* Connecting Bluetooth earbuds or USB DAC/headphones causes audio applications to bypass the 10-band equalizer filter-chain entirely, playing raw uncalibrated audio directly to the physical endpoint.
   - *Root Cause:* If physical external endpoints have `priority.session = 2150` and the virtual equalizer sink (`effect_input.eq10`) sits at `2100`, WirePlumber's `linking.follow-default-target = true` marks the external physical sink as the global default sink, bypassing `effect_input.eq10`.
   - *Mitigation:* In [`home.nix`](file:///home/realdhiru/nix/home.nix), configure `effect_input.eq10` at `priority.driver = 2200` and `priority.session = 2200`, physical external devices at `2150`, and internal speakers at `1000`. The equalizer remains the uncontested default sink for apps, and its passive output (`effect_output.eq10`) forwards audio into the highest-priority physical endpoint automatically.
-- **Dual ALSA Microphones (`Mic1` vs `Mic2`) & Native WebRTC Denoising:**
-  - *Symptom:* `pwvucontrol` shows two internal laptop microphones (`Mic1` and `Mic2`). `Mic1` is muted and emits silence; selecting `Mic2` produces audible background hiss, room resonance, and acoustic speaker bleed.
-  - *Root Cause:* ASUS Vivobook ALSA UCM configuration splits the Intel SOF DSP into raw uncalibrated PDM digital microphone pins (`Mic1`) and a calibrated stereo microphone array (`HiFi__Mic2__source`). Unprocessed `Mic2` lacks acoustic echo cancellation (AEC) and background noise suppression (NS).
-  - *Mitigation:* Deploy `libpipewire-module-echo-cancel` with `monitor.mode = true` in `pipewire.conf.d/60-echo-cancel.conf`. Pin `capture.props.target.object = "...HiFi__Mic2__source"` so the WebRTC engine exclusively binds to the real microphone array, and subscribe its playback monitor to `effect_input.eq10:monitor` to subtract speaker output in real-time. Expose `echo_cancel_source` at priority `2100` as the clean default microphone.
+- **Microphones (`Mic1` vs `Mic2`), corrected 2026-12-04:**
+  - `Mic1` ("Digital Microphone", `hw:0,6`) is the built-in DMIC array. Its mute drives the keyboard mic LED (`platform::micmute`, `audio-micmute` trigger).
+  - `Mic2` ("Stereo Microphone", Headset Mic Boost) is the headset jack; route `available=no` when unplugged, so it records only an electrical noise floor.
+  - The old note here had them reversed: Mic1 "emitted silence" only because it was muted at 0% volume, and echo-cancel was pinned to Mic2, so the default "Clean Microphone" recorded nothing.
+  - Echo-cancel now captures `user.audio.echoCancelInput` (Mic1). `osd.sh mic-mute` toggles all physical inputs plus the default source together.
+  - Measure mic levels with `pw-record --target <node> out.wav` then `ffmpeg -af astats`; piping `pw-record` to stdout as raw s16 gives bogus full-scale "noise".
 - **FHS User Environment Sandbox Process Lifecycle (`dieWithParent = true` Trap):**
   - *Symptom:* Opening a file (e.g. `.pptx`, `.docx`) from a GUI file manager (`pcmanfm-qt`) launches the application (`onlyoffice-desktopeditors`, `lutris`, `bottles`, `chatgpt`) properly, but closing the file manager window (`Super + Q` or window close) immediately kills the opened document/app.
   - *Root Cause:* Nixpkgs wraps binary software in FHS user environments via `buildFHSEnv` / `buildFHSEnvChroot` backed by Bubblewrap (`bwrap`). The default argument in `pkgs/build-support/build-fhsenv-bubblewrap/default.nix` is `dieWithParent ? true`, which adds `--die-with-parent` to the `bwrap` command line. This registers a kernel death signal (`prctl(PR_SET_PDEATHSIG, SIGKILL)`). Because file managers fork and directly `exec` handler binaries without an intermediate daemon or systemd scope, closing the file manager causes the kernel to immediately terminate the bubblewrap sandbox and its child processes.

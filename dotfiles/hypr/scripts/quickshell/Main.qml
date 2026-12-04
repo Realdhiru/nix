@@ -54,7 +54,7 @@ PanelWindow {
 
             let isClosing = (masterWindow.currentActive !== "hidden" && !masterWindow.isWindowActive);
             let effectivelyActive = isClosing ? "hidden" : masterWindow.currentActive;
-            console.log("IPC", cmd, targetWidget, effectivelyActive);
+
 
             if (targetWidget === "topbar" || targetWidget === "bar") {
                 if (cmd === "toggle") Config.topBarVisible = !Config.topBarVisible;
@@ -153,11 +153,11 @@ PanelWindow {
 
         Behavior on x {
             enabled: !topBarHole.isVertical && masterWindow.currentActive !== "hidden"
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Motion.moveEasing }
         }
         Behavior on width {
             enabled: !topBarHole.isVertical && masterWindow.currentActive !== "hidden"
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Motion.moveEasing }
         }
     }
 
@@ -181,7 +181,7 @@ PanelWindow {
             componentCache[path] = comp;
             return comp;
         } else if (comp.status === Component.Error) {
-            console.log("QML Component compilation error for path:", path, comp.errorString());
+            console.warn("QML Component compilation error for path:", path, comp.errorString());
             return null;
         } else {
             comp.statusChanged.connect(function() {
@@ -189,7 +189,7 @@ PanelWindow {
                     componentCache[path] = comp;
                     masterWindow._layoutCacheKey = "";
                 } else if (comp.status === Component.Error) {
-                    console.log("QML Component compilation error for path:", path, comp.errorString());
+                    console.warn("QML Component compilation error for path:", path, comp.errorString());
                 }
             });
             return null;
@@ -370,19 +370,19 @@ PanelWindow {
 
         Behavior on x {
             enabled: !masterWindow.disableMorph
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Motion.moveEasing }
         }
         Behavior on y {
             enabled: !masterWindow.disableMorph
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Motion.moveEasing }
         }
         Behavior on width {
             enabled: !masterWindow.disableMorph
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Motion.moveEasing }
         }
         Behavior on height {
             enabled: !masterWindow.disableMorph
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: masterWindow.isWindowActive ? Easing.OutCubic : Easing.InCubic }
+            NumberAnimation { duration: masterWindow.morphDuration; easing.type: masterWindow.isWindowActive ? Motion.moveEasing : Motion.exitEasing }
         }
 
         scale: masterWindow.isWindowActive ? 1.0 : 0.96
@@ -391,16 +391,16 @@ PanelWindow {
         Behavior on scale {
             enabled: !masterWindow.disableMorph
             NumberAnimation {
-                duration: 100
-                easing.type: masterWindow.isWindowActive ? Easing.OutCubic : Easing.InCubic
+                duration: Motion.fadeMs
+                easing.type: masterWindow.isWindowActive ? Motion.fadeEasing : Motion.exitEasing
             }
         }
 
         opacity: masterWindow.isWindowActive ? 1.0 : 0.0
         Behavior on opacity {
             NumberAnimation {
-                duration: 100
-                easing.type: masterWindow.isWindowActive ? Easing.OutCubic : Easing.InCubic
+                duration: Motion.fadeMs
+                easing.type: masterWindow.isWindowActive ? Motion.fadeEasing : Motion.exitEasing
             }
         }
 
@@ -436,13 +436,13 @@ PanelWindow {
                             property: "opacity"
                             from: 0.0; to: 1.0
                             duration: masterWindow.morphDurationShift
-                            easing.type: Easing.OutQuint
+                            easing.type: Motion.moveEasing
                         }
                         NumberAnimation {
                             property: "scale"
                             from: 0.98; to: 1.0
                             duration: masterWindow.morphDurationShift
-                            easing.type: Easing.OutCubic
+                            easing.type: Motion.moveEasing
                         }
                     }
                 }
@@ -453,13 +453,13 @@ PanelWindow {
                             property: "opacity"
                             from: 1.0; to: 0.0
                             duration: masterWindow.morphDurationShift
-                            easing.type: Easing.InQuint
+                            easing.type: Motion.exitEasing
                         }
                         NumberAnimation {
                             property: "scale"
                             from: 1.0; to: 0.98
                             duration: masterWindow.morphDurationShift
-                            easing.type: Easing.OutCubic
+                            easing.type: Motion.moveEasing
                         }
                     }
                 }
@@ -495,7 +495,7 @@ PanelWindow {
         masterWindow.switchGeneration++;
         let gen = masterWindow.switchGeneration;
         masterWindow._pendingGen = gen;
-        console.log("switchWidget:", newWidget, "gen:", gen);
+
         delayedClear.stop();
 
         if (newWidget === "hidden") {
@@ -589,7 +589,7 @@ PanelWindow {
                 widgetCache[newWidget] = obj;
                 targetObj = obj;
             } else {
-                console.log("Failed to create widget instance for:", newWidget);
+                console.warn("Failed to create widget instance for:", newWidget);
             }
         }
 

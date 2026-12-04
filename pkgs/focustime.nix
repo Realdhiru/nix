@@ -16,7 +16,7 @@ rustPlatform.buildRustPackage {
   meta = with lib; {
     description = "Focus time tracking daemon and statistics reporter";
     homepage = "https://github.com/Realdhiru/nix";
-    license = licenses.mit;
+    license = licenses.gpl3Plus;
     platforms = platforms.linux;
     mainProgram = "focus_daemon";
   };

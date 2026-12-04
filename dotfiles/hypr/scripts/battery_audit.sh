@@ -308,13 +308,19 @@ run_daemon() {
 
     while true; do
         sample_step 2>/dev/null || true
-        # If discharging, sample every SAMPLE_INTERVAL; if plugged in, check every 45s.
+        # Discharging: sample every SAMPLE_INTERVAL. On AC: sleep until the kernel
+        # emits a power_supply uevent (plug/unplug/status change) — no polling.
         local status
         status=$(get_battery_metrics | awk '{ print $1 }' || echo "Unknown")
         if [ "$status" = "Discharging" ]; then
             sleep "$SAMPLE_INTERVAL"
         else
-            sleep 45
+            local udev_pid
+            exec 6< <(exec udevadm monitor --kernel --subsystem-match=power_supply 2>/dev/null)
+            udev_pid=$!
+            grep -m1 -q '^KERNEL\[' <&6 || sleep "$SAMPLE_INTERVAL"
+            kill "$udev_pid" 2>/dev/null || true
+            exec 6<&-
         fi
     done
 }

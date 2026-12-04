@@ -1,4 +1,4 @@
-{ pkgs, user, ... }:
+{ lib, pkgs, user, ... }:
 {
   imports = [
     ./hardware-configuration.nix
@@ -11,7 +11,8 @@
     ../../modules/system/gaming.nix
   ];
 
-  # Host-specific Intel GPU Early KMS & fastboot
+  # Host-specific Intel GPU early KMS (i915 fastboot is always on in current kernels;
+  # the old i915.fastboot= parameter was removed and is rejected by the driver).
   boot.initrd.kernelModules = [ "i915" ];
 
   # Host-specific swapfile & hibernate resume device configuration
@@ -23,14 +24,14 @@
   ];
   boot.resumeDevice = "/dev/disk/by-uuid/d0a20f82-2287-41fd-b017-617b84e4d4b6";
   boot.kernelParams = [
-    "i915.fastboot=1"
     "i915.enable_fbc=1"
     "i915.enable_psr=0"
     "resume_offset=39880704"
   ];
 
-  # systemd.tmpfiles charge threshold rule removed —
-  # TLP now manages this via START/STOP_CHARGE_THRESH_BAT0
+  # Charge ceiling: asusd (below) owns the 80% end threshold on this ASUS host and
+  # re-applies it after hibernate/resume. TLP writes the same 80% value
+  # (modules/system/power.nix); ASUS firmware has no start threshold.
 
   hardware.graphics = {
     enable = true;
@@ -68,65 +69,58 @@
     dispatcherScripts = [
       {
         source = pkgs.writeShellScript "wifi-failover" ''
-          # Only react on connectivity change events
+          # On lost/limited connectivity of an *established* Wi-Fi link, make ONE
+          # attempt to hop to the strongest other saved network that is visible
+          # (cached scan only). Every attempt, failed or not, starts a 120 s
+          # cooldown: a failed hop makes NM reconnect the old network, whose
+          # connectivity check briefly reads LIMITED again, and without the
+          # cooldown that re-triggers this script in a tight reconnect loop.
           [ "$2" = "connectivity-change" ] || exit 0
-
-          # Only take action if connectivity is lost or limited
           case "$CONNECTIVITY_STATE" in
             LIMITED|NONE) ;;
             *) exit 0 ;;
           esac
 
-          # Prevent rapid failover flapping (enforce 25s debounce cooldown)
-          LOCK_DIR="/run/nm-wifi-failover"
+          PATH=${lib.makeBinPath [ pkgs.networkmanager pkgs.gawk pkgs.coreutils ]}
+
+          LOCK_DIR=/run/nm-wifi-failover
           mkdir -p "$LOCK_DIR"
-          STAMP_FILE="$LOCK_DIR/last_switch"
+          STAMP_FILE="$LOCK_DIR/last_attempt"
           NOW=$(date +%s)
-          if [ -f "$STAMP_FILE" ]; then
-            LAST=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)
-            if [ $((NOW - LAST)) -lt 25 ]; then
-              exit 0
-            fi
-          fi
+          LAST=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)
+          [ $((NOW - LAST)) -ge 120 ] || exit 0
 
-          # Find active wireless interface
-          WIFI_IFACE=$(${pkgs.networkmanager}/bin/nmcli -t -f DEVICE,TYPE device status | ${pkgs.gawk}/bin/awk -F: '$2=="wifi"{print $1; exit}')
+          WIFI_IFACE=$(nmcli -t -f DEVICE,TYPE device status | awk -F: '$2=="wifi"{print $1; exit}')
           [ -n "$WIFI_IFACE" ] || exit 0
+          # Only act on a fully activated link; mid-connection checks are transient.
+          case "$(nmcli -g GENERAL.STATE device show "$WIFI_IFACE" 2>/dev/null)" in
+            100*) ;;
+            *) exit 0 ;;
+          esac
+          CURRENT_CON=$(nmcli -g GENERAL.CONNECTION device show "$WIFI_IFACE" 2>/dev/null | head -n1)
+          CURRENT_SSID=$(nmcli -g 802-11-wireless.ssid connection show "$CURRENT_CON" 2>/dev/null | head -n1)
 
-          # Get currently active connection on that wifi interface
-          CURRENT_CON=$(${pkgs.networkmanager}/bin/nmcli -g GENERAL.CONNECTION dev show "$WIFI_IFACE" 2>/dev/null | head -n1)
-          CURRENT_SSID=""
-          [ -z "$CURRENT_CON" ] || CURRENT_SSID=$(${pkgs.networkmanager}/bin/nmcli -g 802-11-wireless.ssid connection show "$CURRENT_CON" 2>/dev/null | head -n1)
+          # Saved Wi-Fi profiles as "ssid<TAB>profile-name" (names/SSIDs may contain spaces).
+          SAVED=$(nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}' |
+            while IFS= read -r name; do
+              ssid=$(nmcli -g 802-11-wireless.ssid connection show "$name" 2>/dev/null | head -n1)
+              [ -n "$ssid" ] && [ "$ssid" != "$CURRENT_SSID" ] && printf '%s\t%s\n' "$ssid" "$name"
+            done)
+          [ -n "$SAVED" ] || exit 0
 
-          # Extract all saved wifi connection profiles (strictly previously saved/connected)
-          SAVED_PROFILES=$(${pkgs.networkmanager}/bin/nmcli -t -f NAME,TYPE connection show | ${pkgs.gawk}/bin/awk -F: '$2=="802-11-wireless"{print $1}')
-          [ -n "$SAVED_PROFILES" ] || exit 0
+          # Strongest visible saved SSID. -g escapes ':' in SSIDs as '\:'.
+          MATCH=$(nmcli -g SIGNAL,SSID device wifi list --rescan no 2>/dev/null | sort -t: -k1,1 -nr |
+            while IFS= read -r line; do
+              ssid=''${line#*:}
+              ssid=''${ssid//\\:/:}
+              [ -n "$ssid" ] || continue
+              m=$(printf '%s\n' "$SAVED" | awk -F'\t' -v s="$ssid" '$1==s {print $2; exit}')
+              [ -n "$m" ] && { printf '%s\n' "$m"; break; }
+            done)
+          [ -n "$MATCH" ] || exit 0
 
-          # Find currently broadcasting SSIDs from cached list without triggering active RF scan
-          CANDIDATES=$(${pkgs.networkmanager}/bin/nmcli -t -f SSID,SIGNAL dev wifi list --rescan no 2>/dev/null | sort -t: -k2 -nr | cut -d: -f1 | awk '!seen[$0]++')
-
-          for candidate in $CANDIDATES; do
-            [ -n "$candidate" ] || continue
-            [ "$candidate" = "$CURRENT_SSID" ] && continue
-
-            # Verify candidate matches a saved, known profile
-            MATCH=""
-            while IFS= read -r saved; do
-              SAVED_SSID=$(${pkgs.networkmanager}/bin/nmcli -g 802-11-wireless.ssid connection show "$saved" 2>/dev/null | head -n1)
-              if [ "$SAVED_SSID" = "$candidate" ]; then
-                MATCH="$saved"
-                break
-              fi
-            done <<< "$SAVED_PROFILES"
-
-            if [ -n "$MATCH" ]; then
-              # Attempt clean switch to the saved alternative
-              if ${pkgs.networkmanager}/bin/nmcli -w 8 connection up "$MATCH" >/dev/null 2>&1; then
-                echo "$NOW" > "$STAMP_FILE"
-                exit 0
-              fi
-            fi
-          done
+          echo "$NOW" > "$STAMP_FILE"
+          nmcli -w 8 connection up "$MATCH" >/dev/null 2>&1 || true
         '';
         type = "basic";
       }
@@ -146,7 +140,7 @@
   i18n.defaultLocale = user.locale;
   system.stateVersion = "25.11";
 
-  # ASUS Linux daemon is enabled only for the 80% charge ceiling.
+  # ASUS Linux daemon is enabled only to hold the 80% charge ceiling.
   # Firmware profile switching and EPP linking remain disabled so TLP is the
   # only profile writer.
   services.asusd.enable = true;

@@ -427,8 +427,8 @@ Variants {
                         radius: barWindow.s(14)
                         border.width: Config.effectiveBorderWidth
                         border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
-                        Behavior on color { ColorAnimation { duration: 250 } }
-                        Behavior on border.color { ColorAnimation { duration: 250 } }
+                        Behavior on color { ColorAnimation { duration: Motion.moveMs } }
+                        Behavior on border.color { ColorAnimation { duration: Motion.moveMs } }
                         height: barWindow.barHeight
                         clip: true
 
@@ -470,7 +470,7 @@ Variants {
 
                         visible: width > 0 || opacity > 0
                         opacity: workspacesModel.count > 0 ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: 300 } }
+                        Behavior on opacity { NumberAnimation { duration: Motion.settleMs } }
 
                         Rectangle {
                             id: activeHighlight
@@ -490,8 +490,8 @@ Variants {
                             property real actualLeft: targetLeft
                             property real actualWidth: targetWidth
 
-                            Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: barWindow.isStartupReady ? 250 : 0; easing.type: Easing.OutExpo } }
-                            Behavior on actualWidth { NumberAnimation { id: widthAnim; duration: barWindow.isStartupReady ? 250 : 0; easing.type: Easing.OutExpo } }
+                            Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
+                            Behavior on actualWidth { NumberAnimation { id: widthAnim; duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
 
                             x: actualLeft
                             width: actualWidth
@@ -520,7 +520,7 @@ Variants {
 
                                     property real targetWidth: isItemVisible ? barWindow.s(32) : 0
                                     width: targetWidth
-                                    Behavior on targetWidth { NumberAnimation { duration: 160; easing.type: Easing.OutQuad } }
+                                    Behavior on targetWidth { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
                                     height: isItemVisible ? barWindow.s(32) : 0
                                     radius: barWindow.s(10)
@@ -528,12 +528,12 @@ Variants {
                                     color: isHovered ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.1) : (stateLabel === "occupied" ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15) : "transparent")
 
                                     scale: isHovered && stateLabel !== "active" ? 1.08 : 1.0
-                                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                                    Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
                                     opacity: isItemVisible ? 1 : 0
 
-                                    Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                                    Behavior on color { ColorAnimation { duration: 180 } }
+                                    Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
 
                                     Text {
                                         anchors.centerIn: parent
@@ -546,7 +546,7 @@ Variants {
 
                                         color: index === workspacesModel.activeIndex ? mocha.crust : (isHovered ? mocha.text : (stateLabel === "occupied" ? mocha.text : mocha.subtext1))
 
-                                        Behavior on color { ColorAnimation { duration: 250 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                     }
 
                                     MouseArea {
@@ -570,8 +570,8 @@ Variants {
                         radius: barWindow.s(14)
                         border.width: Config.effectiveBorderWidth
                         border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
-                        Behavior on color { ColorAnimation { duration: 250 } }
-                        Behavior on border.color { ColorAnimation { duration: 250 } }
+                        Behavior on color { ColorAnimation { duration: Motion.moveMs } }
+                        Behavior on border.color { ColorAnimation { duration: Motion.moveMs } }
                         height: barWindow.barHeight
                         clip: true
 
@@ -586,11 +586,11 @@ Variants {
 
                         readonly property bool activeNow: barWindow.musicData.status === "Playing" && barWindow.hasVisibleMedia
                         width: activeNow ? infoLayout.implicitWidth + barWindow.s(24) : 0
-                        Behavior on width { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
+                        Behavior on width { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                         visible: width > 0
                         opacity: activeNow ? 1.0 : 0.0
-                        Behavior on opacity { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                         MouseArea {
                             id: mediaInfoMouse
@@ -630,7 +630,7 @@ Variants {
                                     spacing: barWindow.s(10)
 
                                     scale: mediaInfoMouse.containsMouse ? 1.02 : 1.0
-                                    Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
+                                    Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                     Item {
                                          id: cavaVisualizer
@@ -649,8 +649,8 @@ Variants {
                                          height: maxBarH
                                          visible: width > 0
                                          opacity: activeNow ? 1.0 : 0.0
-                                         Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
-                                         Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                                         Behavior on width { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                                         Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                          Repeater {
                                              model: cavaVisualizer.barCount
@@ -748,7 +748,9 @@ Variants {
 
                                                 SequentialAnimation on x {
                                                     id: titleAnim
-                                                    loops: Animation.Infinite
+                                                    // Reveal twice, then rest: an endless marquee keeps the bar
+                                                    // repainting every frame (defeats VFR, costs battery).
+                                                    loops: 2
                                                     running: titleClipRect.isOver && Config.animationsEnabled
 
                                                     PauseAnimation { duration: 2500 }
@@ -786,15 +788,12 @@ Variants {
                             id: centerBox
                             property bool isHovered: centerMouse.containsMouse
                             property bool notifActive: NotifTicker.tickerVisible
-                            onNotifActiveChanged: {
-                                if (notifActive) console.log("[NOTIF_BENCH] TOPBAR_FRAME ts=" + Date.now());
-                            }
                             color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
                             radius: barWindow.s(14)
                             border.width: Config.effectiveBorderWidth
                             border.color: Config.isSolidMode ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : (Config.borderWidth > 0 ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : Qt.rgba(255, 255, 255, Config.glassSpecular))
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                            Behavior on border.color { ColorAnimation { duration: 150 } }
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
+                            Behavior on border.color { ColorAnimation { duration: Motion.fadeMs } }
 
                             // Anti-bleed base layer
                             Rectangle {
@@ -818,7 +817,6 @@ Variants {
 
                         scale: isHovered ? 1.03 : 1.0
                         Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                        Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
 
                         MouseArea {
                             id: centerMouse
@@ -936,9 +934,6 @@ Variants {
                             }
 
                             property var n: NotifTicker.tickerNotif
-                            onNChanged: {
-                                if (n) console.log("[NOTIF_BENCH] TOPBAR_FRAME ts=" + Date.now());
-                            }
                             property var actionArray: {
                                 try { return n && n.actionsJson ? JSON.parse(n.actionsJson) : []; }
                                 catch (e) { return []; }
@@ -1004,7 +999,7 @@ Variants {
                                             radius: barWindow.s(7)
                                             property bool isPrimary: index === 0
                                             color: isPrimary ? (actMa.containsMouse ? Qt.lighter(barWindow.wsActiveColor, 1.15) : barWindow.wsActiveColor) : (actMa.containsMouse ? Qt.rgba(barWindow.wsActiveColor.r, barWindow.wsActiveColor.g, barWindow.wsActiveColor.b, 0.30) : Qt.rgba(barWindow.wsActiveColor.r, barWindow.wsActiveColor.g, barWindow.wsActiveColor.b, 0.15))
-                                            Behavior on color { ColorAnimation { duration: 150 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
 
                                             Text {
                                                 id: actLabel
@@ -1033,7 +1028,7 @@ Variants {
                                     width: barWindow.s(22)
                                     radius: barWindow.s(11)
                                     color: closeMa.containsMouse ? Qt.rgba(barWindow.wsActiveColor.r, barWindow.wsActiveColor.g, barWindow.wsActiveColor.b, 0.20) : "transparent"
-                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
 
                                     Text {
                                         anchors.centerIn: parent
@@ -1041,7 +1036,7 @@ Variants {
                                         font.family: "Iosevka Nerd Font"
                                         font.pixelSize: barWindow.s(11)
                                         color: closeMa.containsMouse ? mocha.red : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.5)
-                                        Behavior on color { ColorAnimation { duration: 150 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                     }
 
                                     MouseArea {
@@ -1116,7 +1111,7 @@ Variants {
                                             anchors.fill: parent
                                             
                                             property real fillW: sliderContainer.pct > 0 ? Math.max(parent.height, sliderContainer.pct * parent.width) : 0
-                                            Behavior on fillW { NumberAnimation { duration: 250; easing.type: Easing.OutQuint } }
+                                            Behavior on fillW { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                             
                                             Rectangle {
                                                 width: parent.fillW
@@ -1166,8 +1161,8 @@ Variants {
                             border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
                             color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
                             clip: true
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                            Behavior on border.color { ColorAnimation { duration: 150 } }
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
+                            Behavior on border.color { ColorAnimation { duration: Motion.fadeMs } }
 
                             // Anti-bleed base layer
                             Rectangle {
@@ -1202,18 +1197,18 @@ Variants {
 
                                     property real targetWidth: barWindow.isDesktop ? barWindow.s(34) : batLayoutRow.implicitWidth + barWindow.s(24)
                                     width: targetWidth
-                                    Behavior on width { NumberAnimation { duration: barWindow.isStartupReady ? 500 : 0; easing.type: Easing.OutQuint } }
+                                    Behavior on width { NumberAnimation { duration: barWindow.isStartupReady ? 500 : 0; easing.type: Motion.moveEasing } }
 
                                     scale: isHovered ? 1.05 : 1.0
-                                    Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-                                    Behavior on color { ColorAnimation { duration: 200 } }
+                                    Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                     opacity: 1
 
                                     Row {
                                         id: batLayoutRow
                                         anchors.centerIn: parent
                                         spacing: barWindow.s(6)
-                                        Text { anchors.verticalCenter: parent.verticalCenter; text: barWindow.isDesktop ? "" : barWindow.batIcon; font.family: "Iosevka Nerd Font"; font.pixelSize: barWindow.isDesktop ? barWindow.s(18) : barWindow.s(16); color: mocha.crust; Behavior on color { ColorAnimation { duration: 300 } } }
+                                        Text { anchors.verticalCenter: parent.verticalCenter; text: barWindow.isDesktop ? "" : barWindow.batIcon; font.family: "Iosevka Nerd Font"; font.pixelSize: barWindow.isDesktop ? barWindow.s(18) : barWindow.s(16); color: mocha.crust; Behavior on color { ColorAnimation { duration: Motion.settleMs } } }
                                         Text {
                                             anchors.verticalCenter: parent.verticalCenter
                                             visible: !barWindow.isDesktop
@@ -1222,7 +1217,7 @@ Variants {
                                             font.pixelSize: barWindow.s(13)
                                             font.weight: Font.Black
                                             color: mocha.crust
-                                            Behavior on color { ColorAnimation { duration: 300 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                                         }
                                     }
                                     MouseArea {
@@ -1243,8 +1238,8 @@ Variants {
                             radius: barWindow.s(14)
                             border.width: Config.effectiveBorderWidth
                             border.color: Config.isSolidMode ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : (Config.borderWidth > 0 ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : Qt.rgba(255, 255, 255, Config.glassSpecular))
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                            Behavior on border.color { ColorAnimation { duration: 150 } }
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
+                            Behavior on border.color { ColorAnimation { duration: Motion.fadeMs } }
 
                             // Anti-bleed base layer
                             Rectangle {
@@ -1262,12 +1257,11 @@ Variants {
                             opacity: barWindow.isRecording ? 1.0 : 0.0
                             clip: true
 
-                            Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
-                            Behavior on opacity { NumberAnimation { duration: 300 } }
+                            Behavior on width { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                            Behavior on opacity { NumberAnimation { duration: Motion.settleMs } }
 
                             scale: isHovered ? 1.05 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-                            Behavior on color { ColorAnimation { duration: 200 } }
+                            Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                             Text {
                                 id: recIcon
@@ -1280,14 +1274,14 @@ Variants {
                                 SequentialAnimation on opacity {
                                     running: barWindow.isRecording && !recButton.isHovered
                                     loops: Animation.Infinite
-                                    NumberAnimation { to: 0.3; duration: 600; easing.type: Easing.InOutSine }
-                                    NumberAnimation { to: 1.0; duration: 600; easing.type: Easing.InOutSine }
+                                    NumberAnimation { to: 0.3; duration: Motion.heroMs; easing.type: Motion.heroEasing }
+                                    NumberAnimation { to: 1.0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                                 }
                                 SequentialAnimation on scale {
                                     running: barWindow.isRecording && !recButton.isHovered
                                     loops: Animation.Infinite
-                                    NumberAnimation { to: 1.15; duration: 600; easing.type: Easing.InOutSine }
-                                    NumberAnimation { to: 1.0; duration: 600; easing.type: Easing.InOutSine }
+                                    NumberAnimation { to: 1.15; duration: Motion.heroMs; easing.type: Motion.heroEasing }
+                                    NumberAnimation { to: 1.0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                                 }
                             }
 

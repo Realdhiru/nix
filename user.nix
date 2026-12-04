@@ -28,26 +28,30 @@
     # Automatic power management and idle silence: disable keep-awake to allow
     # idle amplifier power gating, eliminating analog noise floor (brown noise).
     keepInternalSpeakerAwake = false;
+    # Physical mic feeding the WebRTC echo-cancel "Clean Microphone". Mic1 is the
+    # built-in digital array (its mute drives the keyboard mic LED); Mic2 is the
+    # headset jack, which records silence when nothing is plugged in.
+    echoCancelInput = "alsa_input.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Mic1__source";
   };
 
   power = {
     disableNmiWatchdog = true;
-    # Optional battery-first tuning while the named profile remains Balanced.
-    # Off preserves the current balanced EPP/boost feel on battery.
-    balancedBatteryFirst = false;
+    # Battery-first Balanced: EPP balance_power + iGPU capped at 1100 MHz on
+    # battery. Turbo stays on (race-to-sleep), so the desktop stays responsive.
+    balancedBatteryFirst = true;
     # User-selected TLP behavior. The host module adds only detected hardware
     # settings (battery name, Intel GPU controls, supported platform profiles).
     platformProfiles = {
       ac = "performance";
       battery = "balanced";
-      saver = "balanced";
+      saver = "quiet";
     };
     tlpSettings = {
       CPU_SCALING_GOVERNOR_ON_AC = "powersave";
       CPU_SCALING_GOVERNOR_ON_BAT = "powersave";
       CPU_SCALING_GOVERNOR_ON_SAV = "powersave";
 
-      CPU_ENERGY_PERF_POLICY_ON_AC = "balance_performance";
+      CPU_ENERGY_PERF_POLICY_ON_AC = "performance";
       CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_performance";
       CPU_ENERGY_PERF_POLICY_ON_SAV = "power";
 
@@ -56,7 +60,7 @@
       CPU_BOOST_ON_SAV = 0;
 
       CPU_HWP_DYN_BOOST_ON_AC = 1;
-      CPU_HWP_DYN_BOOST_ON_BAT = 1;
+      CPU_HWP_DYN_BOOST_ON_BAT = 0;
       CPU_HWP_DYN_BOOST_ON_SAV = 0;
 
       CPU_MAX_PERF_ON_AC = 100;
@@ -88,10 +92,10 @@
   };
 
   workarounds = {
-    # Workaround from 376a0b9 (2026-09-18): keep USB autosuspend disabled
-    # after webcam streaming failures. Removal test: only revisit after the
-    # user asks to diagnose the camera and can retest it. Both the kernel
-    # parameter and TLP setting are derived from this one choice.
-    disableUsbAutosuspend = true;
+    # USB autosuspend was disabled globally (376a0b9) for the webcam, whose
+    # failure turned out to be physical (hinge cable). The camera stays excluded
+    # via TLP USB_DENYLIST + a udev power/control=on rule, so every other USB
+    # device can autosuspend again. true = disable autosuspend system-wide.
+    disableUsbAutosuspend = false;
   };
 }

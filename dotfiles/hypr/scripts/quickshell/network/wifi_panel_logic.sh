@@ -42,11 +42,15 @@ if [ "${1:-}" = "--rescan" ]; then
     RESCAN_MODE="yes"
 fi
 
-NETWORKS_RAW=$(LC_ALL=C nmcli -t -f active,mode,ssid,signal,security device wifi list --rescan "$RESCAN_MODE" 2>/dev/null)
-CURRENT_RAW=$(echo "$NETWORKS_RAW" | awk -F: -v hs="$HOTSPOT_SSID" '$1=="yes" && $2=="Infra" && (hs == "" || $3 != hs){print $3":"$4":"$5; exit}')
+# nmcli -t escapes ":" inside fields as "\:"; turn it into \x1f before splitting on
+# ":" so SSIDs containing colons survive, and turn it back when emitting.
+US=$'\x1f'
+NETWORKS_RAW=$(LC_ALL=C nmcli -t -f active,mode,ssid,signal,security device wifi list --rescan "$RESCAN_MODE" 2>/dev/null | sed 's/\\:/\x1f/g')
+CURRENT_RAW=$(printf '%s\n' "$NETWORKS_RAW" | awk -F: -v hs="$HOTSPOT_SSID" '{ s = $3; gsub(/\x1f/, ":", s) } $1=="yes" && $2=="Infra" && (hs == "" || s != hs){print s"\t"$4"\t"$5; exit}')
 
 if [[ -n "$CURRENT_RAW" ]]; then
-    IFS=':' read -r ssid signal security <<< "$CURRENT_RAW"
+    IFS=$'\t' read -r ssid signal security <<< "$CURRENT_RAW"
+    security=${security//$US/:}
     icon=$(get_icon "$signal")
     
     IFACE=$(LC_ALL=C nmcli -t -f DEVICE,TYPE,STATE d 2>/dev/null | awk -F: '$2=="wifi" && $3=="connected"{print $1;exit}')
@@ -81,14 +85,15 @@ NETWORKS_JSON=$({
     BEGIN { in_saved = 0 }
     /^---SAVED---$/ { in_saved = 1; next }
     !in_saved {
-        if ($2 == "Infra" && $3 != "" && $3 != conn && (hs == "" || $3 != hs) && ($4+0) >= 25 && !seen[$3]++) {
-            sig = $4; sec = $5;
+        name = $3; gsub(/\x1f/, ":", name)
+        if ($2 == "Infra" && name != "" && name != conn && (hs == "" || name != hs) && ($4+0) >= 25 && !seen[name]++) {
+            sig = $4; sec = $5; gsub(/\x1f/, ":", sec);
             if (sig >= 80) ico="󰤨";
             else if (sig >= 60) ico="󰤥";
             else if (sig >= 40) ico="󰤢";
             else if (sig >= 20) ico="󰤟";
             else ico="󰤯";
-            printf "%s\t%s\t%s\t%s\n", $3, ico, sig, sec;
+            printf "%s\t%s\t%s\t%s\n", name, ico, sig, sec;
         }
         next
     }

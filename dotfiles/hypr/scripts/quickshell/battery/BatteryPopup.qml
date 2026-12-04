@@ -23,18 +23,16 @@ FocusScope {
 
     onVisibleChanged: {
         if (visible) {
-            SysData.subscribe();
+            SysData.subscribe("battery");
             window.syncBrightness();
         } else {
-            SysData.unsubscribe();
+            SysData.unsubscribe("battery");
         }
     }
 
 
 
-    Component.onDestruction: {
-        if (visible) SysData.unsubscribe();
-    }
+    Component.onDestruction: SysData.unsubscribe("battery")
     
     Connections {
         target: window.notifModel
@@ -231,7 +229,7 @@ FocusScope {
     readonly property color ambientSecondary: isCharging ? window.primary : (batCapacity >= 70 ? window.mauve : (batCapacity >= 30 ? window.peach : window.maroon))
 
     property real animCapacity: SysData.batCapacity
-    Behavior on animCapacity { NumberAnimation { duration: 1200; easing.type: Easing.OutQuint } }
+    Behavior on animCapacity { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
     
     onAnimCapacityChanged: batCanvas.requestPaint()
     onBatColorStartChanged: batCanvas.requestPaint()
@@ -243,7 +241,7 @@ FocusScope {
         function onBatCapacityChanged() { window.animCapacity = SysData.batCapacity; }
     }
     Component.onCompleted: {
-        if (visible) SysData.subscribe();
+        if (visible) SysData.subscribe("battery");
         window.animCapacity = SysData.batCapacity;
         let curBri = parseInt((briView.text() || "").trim());
         let maxBri = parseInt((maxBriView.text() || "").trim()) || 400;
@@ -353,42 +351,42 @@ FocusScope {
     ParallelAnimation {
         id: introAnim
         running: false
-        NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: 800; easing.type: Easing.OutQuart }
+        NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         SequentialAnimation {
             PauseAnimation { duration: 100 }
-            NumberAnimation { target: window; property: "introTop"; from: 0; to: 1.0; duration: 800; easing.type: Easing.OutBack; easing.overshoot: 1.0 }
+            NumberAnimation { target: window; property: "introTop"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
         SequentialAnimation {
             PauseAnimation { duration: 150 }
-            NumberAnimation { target: window; property: "introNotifs"; from: 0; to: 1.0; duration: 850; easing.type: Easing.OutQuart }
+            NumberAnimation { target: window; property: "introNotifs"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
         SequentialAnimation {
             PauseAnimation { duration: 250 }
-            NumberAnimation { target: window; property: "introCore"; from: 0; to: 1.0; duration: 900; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+            NumberAnimation { target: window; property: "introCore"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
         SequentialAnimation {
             PauseAnimation { duration: 350 }
-            NumberAnimation { target: window; property: "introSliders"; from: 0; to: 1.0; duration: 800; easing.type: Easing.OutQuart }
+            NumberAnimation { target: window; property: "introSliders"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
         SequentialAnimation {
             PauseAnimation { duration: 450 }
-            NumberAnimation { target: window; property: "introActions"; from: 0; to: 1.0; duration: 800; easing.type: Easing.OutExpo }
+            NumberAnimation { target: window; property: "introActions"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
         SequentialAnimation {
             PauseAnimation { duration: 550 }
-            NumberAnimation { target: window; property: "introProfiles"; from: 0; to: 1.0; duration: 850; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
+            NumberAnimation { target: window; property: "introProfiles"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
     }
 
     ParallelAnimation {
         id: exitAnim
-        NumberAnimation { target: window; property: "introMain"; to: 0; duration: 400; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introTop"; to: 0; duration: 300; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introNotifs"; to: 0; duration: 300; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introCore"; to: 0; duration: 350; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introSliders"; to: 0; duration: 250; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introActions"; to: 0; duration: 200; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introProfiles"; to: 0; duration: 150; easing.type: Easing.InQuart }
+        NumberAnimation { target: window; property: "introMain"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introTop"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introNotifs"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introCore"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introSliders"; to: 0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introActions"; to: 0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
+        NumberAnimation { target: window; property: "introProfiles"; to: 0; duration: Motion.fadeMs; easing.type: Motion.exitEasing }
     }
 
     function clearGroup(appName) {
@@ -434,7 +432,7 @@ FocusScope {
                 y: (parent.height / 2 - height / 2) + Math.sin(window.globalOrbitAngle * 2) * window.s(100)
                 opacity: 0.08
                 color: window.ambientPrimary
-                Behavior on color { ColorAnimation { duration: 1000 } }
+                Behavior on color { ColorAnimation { duration: Motion.introMs } }
             }
             
             Rectangle {
@@ -443,7 +441,7 @@ FocusScope {
                 y: (parent.height / 2 - height / 2) + Math.cos(window.globalOrbitAngle * 1.5) * window.s(-100)
                 opacity: 0.06
                 color: window.ambientSecondary
-                Behavior on color { ColorAnimation { duration: 1000 } }
+                Behavior on color { ColorAnimation { duration: Motion.introMs } }
             }
 
             Item {
@@ -463,7 +461,7 @@ FocusScope {
                             color: "transparent"
                             border.color: window.ambientSecondary
                             border.width: 1
-                            Behavior on border.color { ColorAnimation { duration: 1000 } }
+                            Behavior on border.color { ColorAnimation { duration: Motion.introMs } }
                             opacity: 0.06 - (index * 0.02)
                         }
                     }
@@ -485,11 +483,11 @@ FocusScope {
                         color: centralCore.isDangerState ? window.red : window.ambientPrimary
                         opacity: centralCore.isDangerState ? 0.25 : 0.0
                         z: 0 
-                        Behavior on color { ColorAnimation { duration: 400 } }
+                        Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                         SequentialAnimation on scale {
                             loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                            NumberAnimation { to: heroMa.containsMouse ? 1.15 : 1.08; duration: heroMa.containsMouse ? 800 : 2000; easing.type: Easing.InOutSine }
-                            NumberAnimation { to: 1.0; duration: heroMa.containsMouse ? 800 : 2000; easing.type: Easing.InOutSine }
+                            NumberAnimation { to: heroMa.containsMouse ? 1.15 : 1.08; duration: heroMa.containsMouse ? 800 : 2000; easing.type: Motion.settleEasing }
+                            NumberAnimation { to: 1.0; duration: heroMa.containsMouse ? 800 : 2000; easing.type: Motion.ambientEasing }
                         }
                     }
 
@@ -510,12 +508,12 @@ FocusScope {
                             NumberAnimation {
                                 to: heroMa.containsMouse ? 1.05 : (centralCore.isDangerState ? 1.04 : 1.01)
                                 duration: heroMa.containsMouse ? 1200 : (centralCore.isDangerState ? 600 : 2500)
-                                easing.type: Easing.InOutSine 
+                                easing.type: Motion.ambientEasing 
                             }
                             NumberAnimation { 
                                 to: 1.0
                                 duration: heroMa.containsMouse ? 1200 : (centralCore.isDangerState ? 600 : 2500)
-                                easing.type: Easing.InOutSine 
+                                easing.type: Motion.ambientEasing 
                             }
                         }
 
@@ -529,11 +527,11 @@ FocusScope {
                             radius: width / 2
                             color: window.maroon
                             opacity: centralCore.isDangerState ? 0.15 : 0.0
-                            Behavior on opacity { NumberAnimation { duration: 1000 } }
+                            Behavior on opacity { NumberAnimation { duration: Motion.introMs } }
                             SequentialAnimation on opacity {
                                 loops: Animation.Infinite; running: window.visible && centralCore.isDangerState && Config.animationsEnabled
-                                NumberAnimation { to: 0.25; duration: 600; easing.type: Easing.InOutSine }
-                                NumberAnimation { to: 0.15; duration: 600; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: 0.25; duration: Motion.heroMs; easing.type: Motion.heroEasing }
+                                NumberAnimation { to: 0.15; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                             }
                         }
 
@@ -543,16 +541,16 @@ FocusScope {
                             property real textPulse: 0.0
                             SequentialAnimation on textPulse {
                                 loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                                NumberAnimation { from: 0.0; to: 1.0; duration: 1200; easing.type: Easing.InOutSine }
-                                NumberAnimation { from: 1.0; to: 0.0; duration: 1200; easing.type: Easing.InOutSine }
+                                NumberAnimation { from: 0.0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
+                                NumberAnimation { from: 1.0; to: 0.0; duration: Motion.introMs; easing.type: Motion.introEasing }
                             }
                             
                             property real pumpPhase: 0.0
                             NumberAnimation on pumpPhase {
                                 running: heroMa.containsMouse && window.isCharging && Config.animationsEnabled
                                 loops: Animation.Infinite
-                                from: 0.0; to: 1.0; duration: 1200
-                                easing.type: Easing.InOutSine 
+                                from: 0.0; to: 1.0; duration: Motion.introMs
+                                easing.type: Motion.introEasing 
                                 onStopped: batCanvas.requestPaint()
                             }
                             
@@ -561,7 +559,7 @@ FocusScope {
                                 running: heroMa.containsMouse && !window.isCharging && Config.animationsEnabled
                                 loops: Animation.Infinite
                                 from: 1.0; to: 0.0; duration: 1600
-                                easing.type: Easing.InOutSine
+                                easing.type: Motion.ambientEasing
                                 onStopped: batCanvas.requestPaint()
                             }
                             
@@ -668,7 +666,7 @@ FocusScope {
                                         font.pixelSize: window.s(28)
                                         color: window.batColorStart
                                         text: SysData.batIcon(window.batCapacity, window.isCharging)
-                                        Behavior on color { ColorAnimation { duration: 400 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                                     }
                                     
                                     Text {
@@ -694,7 +692,7 @@ FocusScope {
                                                 : (centralCore.isDangerState ? Qt.tint(window.red, Qt.rgba(1, 1, 1, parent.textPulse * 0.3)) : window.subtext0)
                                         
                                         text: (window.batStatus === "Not charging" && window.isCharging) ? "CHARGED" : window.batStatus.toUpperCase()
-                                        Behavior on color { ColorAnimation { duration: 300 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                                     }
 
                                     Rectangle {
@@ -834,7 +832,7 @@ FocusScope {
                                                 font.family: "Iosevka Nerd Font"
                                                 font.pixelSize: window.s(22)
                                                 color: window.ambientPrimary
-                                                Behavior on color { ColorAnimation { duration: 200 } }
+                                                Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                             }
                                         }
 
@@ -885,13 +883,13 @@ FocusScope {
                                                     width: parent.width * (window.sysBrightness / 100)
                                                     radius: window.s(9)
                                                     opacity: briMa.containsMouse ? 1.0 : 0.85
-                                                    Behavior on opacity { NumberAnimation { duration: 200 } }
-                                                    Behavior on width { enabled: !window.isDraggingBri; NumberAnimation { duration: 200; easing.type: Easing.OutQuint } }
+                                                    Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
+                                                    Behavior on width { enabled: !window.isDraggingBri; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                                     gradient: Gradient {
                                                         orientation: Gradient.Horizontal
-                                                        GradientStop { position: 0.0; color: window.batColorStart; Behavior on color { ColorAnimation { duration: 300 } } }
-                                                        GradientStop { position: 1.0; color: window.batColorEnd; Behavior on color { ColorAnimation { duration: 300 } } }
+                                                        GradientStop { position: 0.0; color: window.batColorStart; Behavior on color { ColorAnimation { duration: Motion.settleMs } } }
+                                                        GradientStop { position: 1.0; color: window.batColorEnd; Behavior on color { ColorAnimation { duration: Motion.settleMs } } }
                                                     }
                                                 }
                                             }
@@ -928,8 +926,8 @@ FocusScope {
                                             radius: window.s(16)
                                             color: volIconMa.containsMouse ? window.surface1 : "transparent"
                                             border.color: volIconMa.containsMouse ? window.profileStart : "transparent"
-                                            Behavior on color { ColorAnimation { duration: 150 } }
-                                            Behavior on border.color { ColorAnimation { duration: 150 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
+                                            Behavior on border.color { ColorAnimation { duration: Motion.fadeMs } }
 
                                             Text {
                                                 anchors.centerIn: parent
@@ -937,7 +935,7 @@ FocusScope {
                                                 font.family: "Iosevka Nerd Font"
                                                 font.pixelSize: window.s(22)
                                                 color: window.sysMuted ? window.overlay0 : window.profileStart
-                                                Behavior on color { ColorAnimation { duration: 200 } }
+                                                Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                             }
                                             MouseArea {
                                                 id: volIconMa
@@ -1005,13 +1003,13 @@ FocusScope {
                                                     width: parent.width * Math.min(1.0, (window.sysVolume / 100))
                                                     radius: window.s(9)
                                                     opacity: window.sysMuted ? 0.5 : (volMa.containsMouse ? 1.0 : 0.85)
-                                                    Behavior on opacity { NumberAnimation { duration: 200 } }
-                                                    Behavior on width { enabled: !window.isDraggingVol; NumberAnimation { duration: 200; easing.type: Easing.OutQuint } }
+                                                    Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
+                                                    Behavior on width { enabled: !window.isDraggingVol; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                                     gradient: Gradient {
                                                         orientation: Gradient.Horizontal
-                                                        GradientStop { position: 0.0; color: window.sysMuted ? window.surface2 : window.profileStart; Behavior on color { ColorAnimation { duration: 300 } } }
-                                                        GradientStop { position: 1.0; color: window.sysMuted ? Qt.lighter(window.surface2, 1.15) : window.profileEnd; Behavior on color { ColorAnimation { duration: 300 } } }
+                                                        GradientStop { position: 0.0; color: window.sysMuted ? window.surface2 : window.profileStart; Behavior on color { ColorAnimation { duration: Motion.settleMs } } }
+                                                        GradientStop { position: 1.0; color: window.sysMuted ? Qt.lighter(window.surface2, 1.15) : window.profileEnd; Behavior on color { ColorAnimation { duration: Motion.settleMs } } }
                                                     }
                                                 }
                                             }
@@ -1075,11 +1073,11 @@ FocusScope {
                                             : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
                                         border.color: (actionMa.containsMouse || actionCapsule.isSelected) ? c1 : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.14)
                                         border.width: actionMa.containsMouse || actionCapsule.isSelected ? Math.max(1, Config.borderWidth) : 1
-                                        Behavior on color { ColorAnimation { duration: 200 } }
-                                        Behavior on border.color { ColorAnimation { duration: 200 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.moveMs } }
+                                        Behavior on border.color { ColorAnimation { duration: Motion.moveMs } }
                                         
                                         scale: actionMa.pressed ? (0.98 - (0.01 * weight)) : (actionMa.containsMouse || actionCapsule.isSelected ? 1.08 : 1.0)
-                                        Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutQuart } }
+                                        Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                                         property real fillLevel: 0.0
                                         property bool triggered: false
@@ -1110,7 +1108,7 @@ FocusScope {
                                             NumberAnimation on wavePhase {
                                                 running: actionCapsule.fillLevel > 0.0 && actionCapsule.fillLevel < 1.0 && Config.animationsEnabled
                                                 loops: Animation.Infinite
-                                                from: 0; to: Math.PI * 2; duration: 800
+                                                from: 0; to: Math.PI * 2; duration: Motion.introMs
                                             }
                                             onWavePhaseChanged: requestPaint()
                                             Connections { target: actionCapsule; function onFillLevelChanged() { actionWaveCanvas.requestPaint() } }
@@ -1164,7 +1162,7 @@ FocusScope {
                                         Rectangle {
                                             anchors.fill: parent; radius: window.s(14); color: window.text
                                             opacity: actionCapsule.flashOpacity
-                                            PropertyAnimation on opacity { id: cardFlashAnim; to: 0; duration: 500; easing.type: Easing.OutExpo }
+                                            PropertyAnimation on opacity { id: cardFlashAnim; to: 0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                                         }
 
                                         Text { 
@@ -1173,7 +1171,7 @@ FocusScope {
                                             font.pixelSize: window.s(24)
                                             color: actionMa.containsMouse || actionCapsule.isSelected ? window.text : window.text
                                             text: icon
-                                            Behavior on color { ColorAnimation { duration: 150 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                         }
 
                                         Item {
@@ -1210,7 +1208,7 @@ FocusScope {
 
                                         NumberAnimation {
                                             id: fillAnim; target: actionCapsule; property: "fillLevel"; to: 1.0
-                                            duration: (550 * weight) * (1.0 - actionCapsule.fillLevel); easing.type: Easing.InSine
+                                            duration: (550 * weight) * (1.0 - actionCapsule.fillLevel); easing.type: Motion.exitEasing
                                             onFinished: {
                                                 actionCapsule.triggered = true; actionCapsule.flashOpacity = 0.6; cardFlashAnim.start();
                                                 exitAnim.start(); exitTimer.start();
@@ -1219,7 +1217,7 @@ FocusScope {
 
                                         NumberAnimation {
                                             id: drainAnim; target: actionCapsule; property: "fillLevel"; to: 0.0
-                                            duration: 1500 * actionCapsule.fillLevel; easing.type: Easing.OutQuad
+                                            duration: 1500 * actionCapsule.fillLevel; easing.type: Motion.moveEasing
                                         }
 
                                         Timer {
@@ -1267,8 +1265,8 @@ FocusScope {
                                     
                                     gradient: Gradient {
                                         orientation: Gradient.Horizontal
-                                        GradientStop { position: 0.0; color: window.profileStart; Behavior on color { ColorAnimation{duration:400} } }
-                                        GradientStop { position: 1.0; color: window.profileEnd; Behavior on color { ColorAnimation{duration:400} } }
+                                        GradientStop { position: 0.0; color: window.profileStart; Behavior on color { ColorAnimation{duration: Motion.settleMs} } }
+                                        GradientStop { position: 1.0; color: window.profileEnd; Behavior on color { ColorAnimation{duration: Motion.settleMs} } }
                                     }
                                 }
 
@@ -1294,13 +1292,13 @@ FocusScope {
                                                     font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18)
                                                     color: window.powerProfile === name ? _theme.contrastColor(window.profileStart) : (profileMa.containsMouse ? window.primary : window.text)
                                                     text: icon
-                                                    Behavior on color { ColorAnimation { duration: 200 } }
+                                                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                                 }
                                                 Text {
                                                     font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13)
                                                     color: window.powerProfile === name ? _theme.contrastColor(window.profileStart) : (profileMa.containsMouse ? window.primary : window.text)
                                                     text: label
-                                                    Behavior on color { ColorAnimation { duration: 200 } }
+                                                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                                 }
                                             }
                                             

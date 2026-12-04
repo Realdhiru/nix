@@ -35,7 +35,7 @@ Structural organization of the Nix codebase, Flake specifications, packaging blu
 - [[How to Create a Standalone Flake for Any Software]] — Step-by-step production blueprints for packaging proprietary binaries, C/C++ CMake projects, Rust Cargo applications, and Electron apps.
 - [[Root Flake Topology]] — Dependency graph, Nixpkgs inputs, overlays, and system outputs.
 - [[Flake Self-Hosting Architecture]] — Why we fork fast-moving binary flakes to defend against upstream hash drift.
-- [[Host Configuration Anatomy]] — Kernel parameters (`i915`), fastboot, swapfile resume offsets, and hardware modules.
+- [[Host Configuration Anatomy]] — Kernel parameters (`i915`), swapfile resume offsets, and hardware modules.
 - [[Application Packaging - Derivations, FHS, AppImage, and Wrappers]] — The 4 mechanisms for running software on NixOS (Patchelf, FHS sandboxes, kernel `binfmt_misc` AppImages, and `makeWrapper`).
 
 ### 3. Compositor & Hyprland Engine

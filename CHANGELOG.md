@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Power: Balanced on battery uses EPP balance_power, no HWP dyn boost, iGPU ≤1100 MHz; Power Saver uses `quiet`; Performance uses EPP performance; USB autosuspend on (webcam excluded); zram VM tuning.
+- `rebuild "msg"` commits only after build + switch + health check; `sudo nixos-rebuild` needs a password.
+- hypridle and battery-audit run as systemd user services; battery-audit waits on udev events instead of polling.
+- Brave and OnlyOffice flags baked into the packages so launcher starts get them.
+- Network popup no longer auto-connects Wi-Fi/Bluetooth (caused retry storms on failing saved networks); Wi-Fi failover makes one attempt per 120 s; SSIDs with `:` parse correctly.
+- Mic: echo-cancel captures the built-in mic (Mic1) instead of the headset jack; mic-mute key toggles hardware + virtual sources so the LED stays in sync.
+- QuickShell: calendar popup compiled again (duplicate handler, undefined process); network cache preload fixed (`FileView.text()`); duplicate color animations removed; durations/easings mapped to Motion tokens (+settle, intro) and enforced by flake check, which now also fails on double bindings; Timer widget sleeps to the next deadline when hidden; top-bar title marquee runs twice instead of forever; music EQ blur layers render only while visible; SysData polling subscriptions are idempotent; env-triggered lockscreen test unlock removed; debug logging stripped.
+- Keys: hardware media keys, keyboard-backlight keys and the Fn display key are bound.
+- fray comes from the `github:Realdhiru/fray` flake input instead of an imperative `nix profile` install.
+- Overshoot easings replaced by Motion tokens; flake check fails on new ones. Dead Polkit QML removed. Weekly user-profile generation expiry.
+
 - **Removed `findmy-linux` & Reverted Battery Widget Tracker Integration ([`flake.nix`](flake.nix), [`hosts/nixos/system.nix`](hosts/nixos/system.nix), [`modules/system/services.nix`](modules/system/services.nix), [`modules/system/packages.nix`](modules/system/packages.nix), [`BatteryPopup.qml`](dotfiles/hypr/scripts/quickshell/battery/BatteryPopup.qml), [`docs/system.md`](docs/system.md))**:
   1. Removed `inputs.findmy-linux`, `services.findmy-beacon`, NetworkManager dispatcher hook, `security.wrappers.findmy-beacon`, scoped `polkit` unit rule, and `pkgs.findmy-beacon` from NixOS configuration; moved `~/Projects/findmy-linux` to `~/Projects/trashed/findmy-linux` with distilled notes in `~/Projects/trashed/findmy-linux-summary.md`.
   2. Reverted [`BatteryPopup.qml`](dotfiles/hypr/scripts/quickshell/battery/BatteryPopup.qml) to the clean 3-capsule action row (Logoff, Poweroff, Reboot) and removed `tracker_toggle.sh`.

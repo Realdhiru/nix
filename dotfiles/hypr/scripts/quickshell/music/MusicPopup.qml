@@ -136,15 +136,15 @@ FocusScope {
         NumberAnimation {
             target: root; property: "eqLightningProgress";
             from: 0.0; to: 10.0; 
-            duration: 650; 
-            easing.type: Easing.OutSine
+            duration: Motion.heroMs; 
+            easing.type: Motion.heroEasing
         }
         PauseAnimation { duration: 150 } 
         NumberAnimation {
             target: root; property: "eqLightningFade";
             from: 0.0; to: 1.0;
-            duration: 800; 
-            easing.type: Easing.OutQuad
+            duration: Motion.introMs; 
+            easing.type: Motion.introEasing
         }
         ScriptAction { script: { root.eqLightningProgress = 0.0; } }
     }
@@ -176,41 +176,41 @@ FocusScope {
     ParallelAnimation {
         running: false
 
-        NumberAnimation { target: root; property: "introMain"; from: 0; to: 1.0; duration: 760; easing.type: Easing.OutQuart }
+        NumberAnimation { target: root; property: "introMain"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
 
         SequentialAnimation {
             PauseAnimation { duration: 70 }
-            NumberAnimation { target: root; property: "introCover"; from: 0; to: 1.0; duration: 810; easing.type: Easing.OutBack; easing.overshoot: 1.0 }
+            NumberAnimation { target: root; property: "introCover"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
 
         SequentialAnimation {
             PauseAnimation { duration: 150 }
-            NumberAnimation { target: root; property: "introText"; from: 0; to: 1.0; duration: 760; easing.type: Easing.OutQuart }
+            NumberAnimation { target: root; property: "introText"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
 
         SequentialAnimation {
             PauseAnimation { duration: 230 }
-            NumberAnimation { target: root; property: "introControls"; from: 0; to: 1.0; duration: 760; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
+            NumberAnimation { target: root; property: "introControls"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
 
         SequentialAnimation {
             PauseAnimation { duration: 310 }
-            NumberAnimation { target: root; property: "introSeparator"; from: 0; to: 1.0; duration: 660; easing.type: Easing.OutQuart }
+            NumberAnimation { target: root; property: "introSeparator"; from: 0; to: 1.0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
         }
 
         SequentialAnimation {
             PauseAnimation { duration: 370 }
-            NumberAnimation { target: root; property: "introEqHeader"; from: 0; to: 1.0; duration: 710; easing.type: Easing.OutQuart }
+            NumberAnimation { target: root; property: "introEqHeader"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
 
         SequentialAnimation {
             PauseAnimation { duration: 430 }
-            NumberAnimation { target: root; property: "introEqSliders"; from: 0; to: 1.0; duration: 860; easing.type: Easing.OutExpo }
+            NumberAnimation { target: root; property: "introEqSliders"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
 
         SequentialAnimation {
             PauseAnimation { duration: 550 }
-            NumberAnimation { target: root; property: "introPresets"; from: 0; to: 1.0; duration: 810; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
+            NumberAnimation { target: root; property: "introPresets"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
     }
 
@@ -348,6 +348,7 @@ FocusScope {
         id: eqFileView
         path: Caching.getStateDir("music") + "/eq_state.json"
         watchChanges: true
+        printErrors: false // absent until the EQ is first changed; flat EQ is the default
         onLoadedChanged: root.parseEqFile()
         onTextChanged: root.parseEqFile()
         onFileChanged: {
@@ -411,8 +412,8 @@ FocusScope {
 
                     opacity: root.musicData.status === "Playing" ? 0.08 : (root.musicData.status === "Paused" ? 0.04 : 0.0)
                     color: root.musicData.status === "Playing" ? root.mauve : root.surface2
-                    Behavior on color { ColorAnimation { duration: 1000 } }
-                    Behavior on opacity { NumberAnimation { duration: 1000 } }
+                    Behavior on color { ColorAnimation { duration: Motion.introMs } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.introMs } }
                 }
 
                 Rectangle {
@@ -422,8 +423,8 @@ FocusScope {
 
                     opacity: root.musicData.status === "Playing" ? 0.08 : (root.musicData.status === "Paused" ? 0.02 : 0.0)
                     color: root.musicData.status === "Playing" ? root.primary : root.surface1
-                    Behavior on color { ColorAnimation { duration: 1000 } }
-                    Behavior on opacity { NumberAnimation { duration: 1000 } }
+                    Behavior on color { ColorAnimation { duration: Motion.introMs } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.introMs } }
                 }
             }
 
@@ -448,7 +449,7 @@ FocusScope {
                         transform: Translate { x: root.s(-40) * (1 - root.introCover); y: root.s(10) * (1 - root.introCover) }
 
                         scale: root.musicData.status === "Playing" ? 1.0 : 0.90
-                        Behavior on scale { enabled: root.visible; NumberAnimation { duration: 800; easing.type: Easing.OutElastic; easing.overshoot: 1.2 } }
+                        Behavior on scale { enabled: root.visible; NumberAnimation { duration: Motion.introMs; easing.type: Motion.heroEasing } }
 
                         Rectangle {
                             anchors.fill: parent
@@ -456,7 +457,7 @@ FocusScope {
                             color: root.surface1
                             border.width: root.s(4)
                             border.color: root.musicData.status === "Playing" ? root.mauve : root.overlay0
-                            Behavior on border.color { ColorAnimation { duration: 500 } }
+                            Behavior on border.color { ColorAnimation { duration: Motion.heroMs } }
 
                             Rectangle {
                                 z: -1
@@ -466,8 +467,8 @@ FocusScope {
                                 radius: width / 2
                                 color: root.mauve
                                 opacity: root.musicData.status === "Playing" ? 0.5 : 0.0
-                                Behavior on opacity { NumberAnimation { duration: 500 } }
-                                layer.enabled: true
+                                Behavior on opacity { NumberAnimation { duration: Motion.heroMs } }
+                                layer.enabled: opacity > 0.01
                                 layer.effect: MultiEffect {
                                     blurEnabled: true
                                     blurMax: 32
@@ -498,7 +499,7 @@ FocusScope {
                                     maskEnabled: true
                                     maskSource: maskRect
                                     opacity: artImg.status === Image.Ready ? 1.0 : 0.0
-                                    Behavior on opacity { NumberAnimation { duration: 800 } }
+                                    Behavior on opacity { NumberAnimation { duration: Motion.introMs } }
                                 }
 
                                 Rectangle {
@@ -506,7 +507,7 @@ FocusScope {
                                     radius: width / 2
                                     color: Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.2)
                                     opacity: artImg.status === Image.Ready ? 1.0 : 0.0
-                                    Behavior on opacity { NumberAnimation { duration: 800 } }
+                                    Behavior on opacity { NumberAnimation { duration: Motion.introMs } }
                                 }
 
                                 Rectangle {
@@ -556,7 +557,7 @@ FocusScope {
                                             font.family: "JetBrains Mono"
                                             font.pixelSize: root.s(20)
                                             font.bold: true
-                                            Behavior on color { ColorAnimation { duration: 600 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.heroMs } }
 
                                             onTextChanged: {
                                                 marqueeContainer.x = 0;
@@ -616,7 +617,7 @@ FocusScope {
                                     Layout.preferredHeight: root.s(24)
                                     Layout.preferredWidth: pillContent.width + root.s(20)
 
-                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
 
                                     RowLayout {
                                         id: pillContent
@@ -681,7 +682,7 @@ FocusScope {
 
                                 Behavior on value {
                                     enabled: !progBar.pressed && !root.userIsSeeking
-                                    NumberAnimation { duration: 400; easing.type: Easing.OutSine }
+                                    NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing }
                                 }
 
                                 onPressedChanged: {
@@ -746,13 +747,13 @@ FocusScope {
                                             x: -(root.catppuccinFlowOffset * root.s(1000))
                                             gradient: Gradient {
                                                 orientation: Gradient.Horizontal
-                                                GradientStop { position: 0.0000; color: Qt.lighter(root.primary, 1.2); Behavior on color { ColorAnimation { duration: 800 } } }
-                                                GradientStop { position: 0.1666; color: Qt.lighter(root.primary, 1.15); Behavior on color { ColorAnimation { duration: 800 } } }
-                                                GradientStop { position: 0.3333; color: Qt.lighter(root.mauve, 1.15); Behavior on color { ColorAnimation { duration: 800 } } }
-                                                GradientStop { position: 0.5000; color: Qt.lighter(root.primary, 1.2); Behavior on color { ColorAnimation { duration: 800 } } }
-                                                GradientStop { position: 0.6666; color: Qt.lighter(root.primary, 1.15); Behavior on color { ColorAnimation { duration: 800 } } }
-                                                GradientStop { position: 0.8333; color: Qt.lighter(root.mauve, 1.15); Behavior on color { ColorAnimation { duration: 800 } } }
-                                                GradientStop { position: 1.0000; color: Qt.lighter(root.primary, 1.2); Behavior on color { ColorAnimation { duration: 800 } } }
+                                                GradientStop { position: 0.0000; color: Qt.lighter(root.primary, 1.2); Behavior on color { ColorAnimation { duration: Motion.introMs } } }
+                                                GradientStop { position: 0.1666; color: Qt.lighter(root.primary, 1.15); Behavior on color { ColorAnimation { duration: Motion.introMs } } }
+                                                GradientStop { position: 0.3333; color: Qt.lighter(root.mauve, 1.15); Behavior on color { ColorAnimation { duration: Motion.introMs } } }
+                                                GradientStop { position: 0.5000; color: Qt.lighter(root.primary, 1.2); Behavior on color { ColorAnimation { duration: Motion.introMs } } }
+                                                GradientStop { position: 0.6666; color: Qt.lighter(root.primary, 1.15); Behavior on color { ColorAnimation { duration: Motion.introMs } } }
+                                                GradientStop { position: 0.8333; color: Qt.lighter(root.mauve, 1.15); Behavior on color { ColorAnimation { duration: Motion.introMs } } }
+                                                GradientStop { position: 1.0000; color: Qt.lighter(root.primary, 1.2); Behavior on color { ColorAnimation { duration: Motion.introMs } } }
                                             }
                                         }
                                     }
@@ -766,7 +767,7 @@ FocusScope {
                                     width: root.s(18); height: root.s(18)
                                     radius: root.s(9); color: root.text
                                     scale: progBar.pressed ? 1.3 : 1.0
-                                    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+                                    Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.heroEasing } }
                                 }
                             }
 
@@ -826,16 +827,16 @@ FocusScope {
                                         target: playPulse
                                         property: "scale"
                                         from: 1.0; to: 1.8
-                                        duration: 500
-                                        easing.type: Easing.OutQuart
+                                        duration: Motion.heroMs
+                                        easing.type: Motion.heroEasing
                                     }
                                     NumberAnimation {
                                         id: playPulseFadeAnim
                                         target: playPulse
                                         property: "opacity"
                                         from: 0.5; to: 0.0
-                                        duration: 500
-                                        easing.type: Easing.OutQuart
+                                        duration: Motion.heroMs
+                                        easing.type: Motion.heroEasing
                                     }
 
                                     function trigger() {
@@ -851,8 +852,8 @@ FocusScope {
                                     font.family: "Iosevka Nerd Font"
                                     font.pixelSize: root.s(42)
                                     scale: parent.pressed ? 0.8 : 1.0
-                                    Behavior on color { ColorAnimation { duration: 150 } }
-                                    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
+                                    Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.heroEasing } }
                                 }
                             }
                             MouseArea {
@@ -904,8 +905,8 @@ FocusScope {
                             border.color: root.eqData.pending ? root.mauve : root.surface2
                             border.width: 1
 
-                            Behavior on color { ColorAnimation { duration: 300; easing.type: Easing.OutCubic } }
-                            Behavior on border.color { ColorAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                            Behavior on border.color { ColorAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                             layer.enabled: root.eqData.pending
                             layer.effect: MultiEffect {
@@ -920,7 +921,7 @@ FocusScope {
                                 font.family: "JetBrains Mono"
                                 font.pixelSize: root.s(12)
                                 font.bold: true
-                                Behavior on color { ColorAnimation { duration: 300 } }
+                                Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -989,15 +990,15 @@ FocusScope {
 
                                     SequentialAnimation {
                                         id: trackPulseAnim
-                                        NumberAnimation { target: sliderDelegate; property: "trackPulse"; from: 0.0; to: 1.0; duration: 1000; easing.type: Easing.OutQuart }
+                                        NumberAnimation { target: sliderDelegate; property: "trackPulse"; from: 0.0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
                                     }
                                     SequentialAnimation {
                                         id: ringPulseAnim
-                                        NumberAnimation { target: sliderDelegate; property: "ringPulse"; from: 1.0; to: 0.0; duration: 1500; easing.type: Easing.OutExpo }
+                                        NumberAnimation { target: sliderDelegate; property: "ringPulse"; from: 1.0; to: 0.0; duration: 1500; easing.type: Motion.moveEasing }
                                     }
                                     SequentialAnimation {
                                         id: flashFadeAnim
-                                        NumberAnimation { target: sliderDelegate; property: "flashFade"; from: 1.0; to: 0.0; duration: 1500; easing.type: Easing.OutSine }
+                                        NumberAnimation { target: sliderDelegate; property: "flashFade"; from: 1.0; to: 0.0; duration: 1500; easing.type: Motion.moveEasing }
                                     }
 
                                     ColumnLayout {
@@ -1027,8 +1028,8 @@ FocusScope {
                                             Behavior on value {
                                                 enabled: !eqSlider.pressed
                                                 NumberAnimation {
-                                                    duration: 350
-                                                    easing.type: Easing.OutQuart
+                                                    duration: Motion.settleMs
+                                                    easing.type: Motion.settleEasing
                                                 }
                                             }
 
@@ -1078,7 +1079,7 @@ FocusScope {
                                                     border.width: root.s(2) + sliderDelegate.ringPulse * root.s(4)
                                                     opacity: sliderDelegate.ringPulse * 0.8 * (1.0 - root.eqLightningFade)
 
-                                                    layer.enabled: true
+                                                    layer.enabled: opacity > 0.01 // blur only while the pulse is visible
                                                     layer.effect: MultiEffect { blurEnabled: true; blurMax: 32; blur: 1.0 }
                                                 }
 
@@ -1131,7 +1132,7 @@ FocusScope {
                                                                 GradientStop { position: 1.0; color: "transparent" }
                                                             }
 
-                                                            layer.enabled: true
+                                                            layer.enabled: opacity > 0.01
                                                             layer.effect: MultiEffect {
                                                                 shadowEnabled: true; shadowColor: root.primary; shadowBlur: 1.0; shadowOpacity: 1.0
                                                             }
@@ -1157,7 +1158,7 @@ FocusScope {
                                                     radius: width / 2
                                                     color: parent.catColors[index % parent.catColors.length]
                                                     opacity: sliderDelegate.hitPulse * (1.0 - root.eqLightningFade)
-                                                    layer.enabled: true
+                                                    layer.enabled: opacity > 0.01 // blur only while the pulse is visible
                                                     layer.effect: MultiEffect { blurEnabled: true; blurMax: 32; blur: 1.0 }
                                                 }
 
@@ -1320,8 +1321,8 @@ FocusScope {
         color: isActivePreset ? root.mauve : (isHovered ? root.surface1 : Qt.rgba(root.base.r, root.base.g, root.base.b, 0.75))
         scale: isHovered && !isActivePreset ? 1.05 : 1.0
 
-        Behavior on color { ColorAnimation { duration: 200 } }
-        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+        Behavior on color { ColorAnimation { duration: Motion.moveMs } }
+        Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
 
         Text {
             anchors.centerIn: parent
@@ -1330,7 +1331,7 @@ FocusScope {
             font.family: "JetBrains Mono"
             font.pixelSize: root.s(12)
             font.bold: true
-            Behavior on color { ColorAnimation { duration: 200 } }
+            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
         }
 
         MouseArea {

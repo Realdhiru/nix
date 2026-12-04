@@ -16,6 +16,12 @@
   # Slow InOutSine loop.
   ambient = { ms = 3200; easing = "InOutSine"; };
 
+  # Settling moves between move and hero (panel reflows, larger hovers).
+  settle = { ms = 340; easing = "OutCubic"; };
+
+  # Popup entrance choreography (staggered intro sequences).
+  intro = { ms = 800; easing = "OutQuart"; };
+
   # Rare large-surface morphs (power toggle, core state change). Ease-out.
   hero = { ms = 440; easing = "OutCubic"; };
 

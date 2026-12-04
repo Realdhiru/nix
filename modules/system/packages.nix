@@ -1,4 +1,4 @@
-{ pkgs, inputs, ... }:
+{ lib, pkgs, inputs, ... }:
 
 let
   # Quickshell's stock wrapper only exposes qtbase/qtdeclarative/qtwayland/
@@ -7,6 +7,32 @@ let
   # multimedia plugin path (libffmpegmediaplugin.so) to the search paths.
   qtmultimedia = pkgs.qt6Packages.qtmultimedia;
   qt6ct = pkgs.qt6Packages.qt6ct;
+  # Launcher-safe flags: baked into the package so .desktop launches (fuzzel,
+  # xdg-open, file manager) get them too, not only shells that see ~/.local/bin.
+  braveAccelerated = pkgs.brave.override {
+    commandLineArgs = lib.concatStringsSep " " [
+      "--use-gl=angle"
+      "--use-angle=gl"
+      "--enable-features=VaapiVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,WaylandWindowDecorations"
+      "--enable-zero-copy"
+    ];
+  };
+
+  # OnlyOffice CEF draws its own titlebar, which blanks under XWayland; force the
+  # system one. The .desktop file is rewritten so launcher starts use the wrapper.
+  onlyofficeSystemTitlebar = pkgs.symlinkJoin {
+    name = "onlyoffice-desktopeditors-system-titlebar";
+    paths = [ pkgs.onlyoffice-desktopeditors ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/onlyoffice-desktopeditors --add-flags --system-title-bar
+      for f in $out/share/applications/*.desktop; do
+        src=$(readlink -f "$f"); rm "$f"
+        sed "s|${pkgs.onlyoffice-desktopeditors}/bin/|$out/bin/|g" "$src" > "$f"
+      done
+    '';
+  };
+
   quickshellWrapped = pkgs.symlinkJoin {
     name = "quickshell-wrapped";
     paths = [ pkgs.quickshell ];
@@ -43,11 +69,12 @@ in
     zoxide
     fastfetch
     htop
+    claude-code
 
     # Browsers
     inputs.zen-browser.packages.${pkgs.stdenv.hostPlatform.system}.default
     inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.default
-    brave
+    braveAccelerated
 
     # File Management
     ntfs3g
@@ -94,7 +121,7 @@ in
     kdePackages.okular
     kdePackages.gwenview
     kdePackages.breeze
-    onlyoffice-desktopeditors
+    onlyofficeSystemTitlebar
     obsidian
     blender
     kdePackages.kdenlive
@@ -104,7 +131,6 @@ in
     pwvucontrol
     alsa-utils
     networkmanagerapplet
-    blueman
 
     # Power & Sensors
     acpi
@@ -124,7 +150,6 @@ in
     hyprsunset
     usbutils
     repomix
-    appimage-run
     xorg-server
 
     # System / Desktop Integration
@@ -133,7 +158,6 @@ in
 
     antigravity-hub
     chatgpt
-    claude-code
     opencode
     gram
     nil
@@ -142,6 +166,7 @@ in
     rustc
     cargo
     budslink
+    inputs.fray.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
   programs.appimage = {

@@ -8,13 +8,19 @@
     enable = true;
     enableCompletion = true;
     completionInit = ''
+      # Fast path (-C) reuses the dump; it is regenerated when older than 24h or
+      # when fpath changed (new packages ship new completions).
       autoload -Uz compinit
-      if [ -f "$HOME/.zcompdump.zwc" ]; then
-        compinit -C -d "$HOME/.zcompdump"
+      _zdump="$HOME/.zcompdump"
+      _zstale=( $_zdump(N.mh+24) )
+      if [[ -s $_zdump && $#_zstale -eq 0 && "$(<$_zdump.fpath)" == "''${(j.:.)fpath}" ]] 2>/dev/null; then
+        compinit -C -d "$_zdump"
       else
-        compinit -d "$HOME/.zcompdump"
-        { zcompile "$HOME/.zcompdump" } &!
+        compinit -d "$_zdump"
+        print -r -- "''${(j.:.)fpath}" >| "$_zdump.fpath"
+        { zcompile "$_zdump" } &!
       fi
+      unset _zdump _zstale
     '';
 
     autosuggestion.enable = true;
@@ -39,14 +45,6 @@
     ];
 
     initContent = ''
-      # Instant multi-window history sync
-      setopt INC_APPEND_HISTORY
-      setopt SHARE_HISTORY
-
-      # History substring search arrow key bindings
-      bindkey '^[[A' history-substring-search-up
-      bindkey '^[[B' history-substring-search-down
-
       # Suppress Zsh reverse-video '%' end-of-line mark on terminal launch
       PROMPT_EOL_MARK=""
 
@@ -55,11 +53,16 @@
       #   switch -> health gate -> auto-rollback on critical checks.
       # The bad generation is NEVER deleted: it stays selectable in the
       # profile and bootable via bootctl. See docs/flow.md §5–7.
+      # Usage: rebuild "commit message"
+      # Stages everything (flakes only see tracked files), builds, switches,
+      # runs the health gate, and commits ONLY after the gate passes. A failed
+      # build or a rolled-back switch leaves the changes staged, uncommitted.
       rebuild() {
-        cd ~/nix || return
-        git add -u || return
-        if ! git diff-index --quiet --cached HEAD --; then
-          git commit -m "Rebuild verified NixOS system" || return
+        cd "''${NIX_CONFIG_DIR:-$HOME/nix}" || return
+        git add -A || return
+        local msg="$*"
+        if [ -z "$msg" ] && ! git diff --cached --quiet; then
+          msg="Update $(git diff --cached --name-only | sed 's#.*/##' | sort -u | head -6 | paste -sd ',' - | sed 's/,/, /g')"
         fi
 
         local start gen flake_ref
@@ -71,7 +74,7 @@
         printf '%s %s\n' "$start" "$gen" >> "$HOME/.cache/nix_rebuild_log"
 
         if ! sudo nixos-rebuild build --no-link --flake "$flake_ref"; then
-          echo "BUILD FAILED — nothing activated; still on generation $gen."
+          echo "BUILD FAILED — nothing activated; still on generation $gen. Changes left staged, not committed."
           return 1
         fi
 
@@ -83,12 +86,17 @@
         local new_gen
         new_gen=$(readlink /nix/var/nix/profiles/system)
 
-        "$HOME/nix/scripts/health-check.sh" "$start"
+        ./scripts/health-check.sh "$start"
         local hc=$?
-        if [ $hc -eq 0 ]; then
-          echo "Rebuild OK: generation $new_gen (previous known-good: $gen)"
-        elif [ $hc -eq 2 ]; then
-          echo "Rebuild: generation $new_gen active WITH WARNINGS (see log above)."
+        if [ $hc -eq 0 ] || [ $hc -eq 2 ]; then
+          if [ $hc -eq 0 ]; then
+            echo "Rebuild OK: generation $new_gen (previous known-good: $gen)"
+          else
+            echo "Rebuild: generation $new_gen active WITH WARNINGS (see log above)."
+          fi
+          if ! git diff --cached --quiet; then
+            git commit -q -m "$msg" && echo "Committed: $msg"
+          fi
         else
           echo "=== CRITICAL health-check failure — auto-rollback ==="
           if sudo nixos-rebuild switch --rollback --flake "$flake_ref"; then
@@ -102,6 +110,7 @@
           else
             echo "ROLLBACK COMMAND FAILED — manual: sudo nixos-rebuild switch --rollback --flake $flake_ref"
           fi
+          echo "Changes left staged, not committed."
           echo "Failed generation: $new_gen (kept — still selectable/bootable)"
           echo "Restored generation: $(readlink /nix/var/nix/profiles/system)"
           echo "Health report: $(ls -t "$HOME"/.cache/nix_health_*.log 2>/dev/null | head -1)"
@@ -114,10 +123,10 @@
       update() {
         cd "''${NIX_CONFIG_DIR:-$HOME/nix}" || return
 
-        git pull
-        nix flake update
+        git pull --ff-only || return
+        nix flake update || return
 
-        rebuild
+        rebuild "Update flake inputs"
       }
 
       clean() {
@@ -164,7 +173,7 @@
           done
         fi
 
-        echo "NixOS System Generations (all visible in boot menu):"
+        echo "NixOS system generations (newest 10 appear in the boot menu; hold Space at power-on to show it):"
         ls -d -v /nix/var/nix/profiles/system-*-link 2>/dev/null | while read -r link; do
           [ -e "$link" ] || continue
           local base
@@ -184,76 +193,56 @@
         fastfetch
       }
 
+      # af: cycle animated fastfetch logos from ~/Pictures/fastfetch.
+      # Ctrl-C skips to the next clip; Ctrl-C twice within 1s quits.
       af() {
         local dir="$HOME/Pictures/fastfetch"
-        local state="$HOME/.cache/anifetch_index"
-        local -a files=("$dir"/*.gif(N) "$dir"/*.mp4(N))
+        local state="''${XDG_STATE_HOME:-$HOME/.local/state}/anifetch_index"
+        local -a files=("$dir"/*.(gif|mp4|webm|mkv)(N))
         local n=''${#files}
-        if (( n == 0 )); then
-          echo "no gifs or videos in $dir"
-          return 1
-        fi
+        (( n )) || { echo "af: no gif/mp4/webm/mkv in $dir"; return 1; }
         local idx=0
-        if [[ -f "$state" ]]; then
-          idx=$(<"$state") 2>/dev/null || idx=0
-          [[ "$idx" =~ ^[0-9]+$ ]] || idx=0
-        fi
-        local last_int=0 abort=0
-        local font_file="$HOME/.cache/af_font_size"
-        echo 'return 10' > "$font_file"
-        trap 'rm -f "$HOME/.cache/af_font_size"' EXIT HUP TERM
-        trap 'if (( $(date +%s%N) - last_int < 1000000000 )); then abort=1; else last_int=$(date +%s%N); echo "ctrl-c: next one..."; fi' INT
-        sleep 0.3
-        while true; do
-          (( abort )) && return 130
+        [[ -r "$state" ]] && idx=$(<"$state")
+        [[ "$idx" == <-> ]] || idx=0
+
+        # Measure the fastfetch info block once (it does not change between clips).
+        local -a ff_lines=("''${(@f)$(fastfetch --logo none --pipe false 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')}")
+        local nlines=''${#ff_lines} fw=0 l
+        for l in "''${ff_lines[@]}"; do (( ''${#l} > fw )) && fw=''${#l}; done
+        (( nlines < 1 )) && nlines=20
+        (( fw < 1 )) && fw=60
+
+        zmodload zsh/datetime
+        local -F last_int=0
+        local abort=0
+        trap 'if (( EPOCHREALTIME - last_int < 1 )); then abort=1; else last_int=$EPOCHREALTIME; echo "ctrl-c: next one... (again to quit)"; fi' INT
+        while (( ! abort )); do
           local file="''${files[$((idx % n + 1))]}"
-          echo $((idx + 1)) > "$state"
+          mkdir -p "''${state:h}" && print -r -- $((idx + 1)) >| "$state"
           echo "▶ ''${file:t}"
 
-          # measure the fastfetch info block the same way anifetch does
-          local ffout
-          ffout=$(fastfetch --logo none --pipe false 2>/dev/null) || ffout=""
-          local -a ff_lines=("''${(f)ffout}")
-          local nlines=''${#ff_lines}
-          local fw=0 l clean
-          for l in "''${ff_lines[@]}"; do
-            clean=$(printf %s "$l" | sed 's/\x1b\[[0-9;]*m//g')
-            (( ''${#clean} > fw )) && fw=''${#clean}
-          done
-          (( nlines < 1 )) && nlines=20
-          (( fw < 1 )) && fw=60
+          local cols=''${COLUMNS:-80} rows=''${LINES:-24}
+          local dims sw sh
+          dims=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$file" 2>/dev/null)
+          sw=''${dims%%x*} sh=''${dims##*x}
+          [[ "$sw" == <1-> && "$sh" == <1-> ]] || { sw=16; sh=9; }
 
-          # terminal size (stty size prints "rows cols")
-          local cols rows
-          read -r rows cols <<< "$(stty size 2>/dev/null)"
-          [[ "$cols" =~ ^[0-9]+$ ]] || cols=80
-          [[ "$rows" =~ ^[0-9]+$ ]] || rows=24
-
-          # source aspect
-          local sw sh
-          sw=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$file")
-          sh=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$file")
-          [[ "$sw" =~ ^[0-9]+$ && "$sh" =~ ^[0-9]+$ ]] || { sw=16; sh=9; }
-
-          # logo area in cells: left pad 4 + animation + gap 2 + fetch text <= cols
-          # fit source (aspect sw/sh) into wmax x (2*hmax) pixels (cell aspect 2)
-          local wmax=$((cols - 4 - 2 - fw))
+          # Logo area: left pad 4 + animation + gap 2 + fetch text <= cols.
+          # Fit source aspect into wmax x (2*hmax) pixels (terminal cells are ~1:2).
+          local wmax=$(( cols - 6 - fw )) hmax=$(( nlines < rows - 2 ? nlines : rows - 2 ))
           (( wmax < 1 )) && wmax=1
-          local hmax=$nlines
+          (( hmax < 1 )) && hmax=1
           local W H
           if (( wmax * sh <= 2 * hmax * sw )); then
-            W=$wmax
-            H=$(( (W * sh) / (2 * sw) ))
+            W=$wmax; H=$(( W * sh / (2 * sw) ))
           else
-            H=$hmax
-            W=$(( (2 * H * sw) / sh ))
+            H=$hmax; W=$(( 2 * H * sw / sh ))
           fi
-          (( W < 1 )) && W=1
-          (( H < 1 )) && H=1
-
-          anifetch "$file" -W "$W" -H "$H"
+          anifetch "$file" -W $(( W > 0 ? W : 1 )) -H $(( H > 0 ? H : 1 ))
           idx=$((idx + 1))
         done
+        trap - INT
+        return 130
       }
     '';
 

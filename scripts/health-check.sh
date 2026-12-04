@@ -174,11 +174,13 @@ other_hangs=$((other_hangs - probe_hangs))
 
 # ------------------------------------------------- user services (batched)
 svc_bad=""
-for u in quickshell pipewire pipewire-pulse wireplumber xdg-desktop-portal; do
+for u in pipewire pipewire-pulse wireplumber xdg-desktop-portal hypridle; do
   systemctl --user is-active "$u" >/dev/null 2>&1 || svc_bad="$svc_bad $u"
 done
+# QuickShell is not a systemd unit; qs_manager.sh owns it as a plain process.
+pgrep -f "quickshell.*Shell\.qml" >/dev/null 2>&1 || svc_bad="$svc_bad quickshell"
 if [ -z "$svc_bad" ]; then
-  pass "all user services active (quickshell, pipewire stack, portal)"
+  pass "desktop services active (quickshell, hypridle, pipewire stack, portal)"
 else
   # quickshell/portal are warnings; pipewire units are also warnings (non-blocking)
   warn "inactive user units:$svc_bad"
