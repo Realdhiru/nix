@@ -54,14 +54,6 @@
   security.pam.services.hyprlock = {};
   programs.hyprlock.enable = true;
 
-  # Grant raw Bluetooth HCI socket capabilities to findmy-beacon for unprivileged offline tracking
-  security.wrappers.findmy-beacon = {
-    source = "${pkgs.findmy-beacon}/bin/findmy-beacon";
-    capabilities = "cap_net_admin,cap_net_raw+ep";
-    owner = "root";
-    group = "root";
-  };
-
   # D-Bus thumbnailer service for low-priority asynchronous thumbnail caching
   services.tumbler.enable = true;
 
@@ -161,7 +153,7 @@
   # Desktop settings.
   programs.dconf.enable = true;
 
-  # Authentication, mount permissions, and scoped FindMy tracker unit control (zero sudo prompts)
+  # Authentication and mount permissions.
   security.polkit = {
     enable = true;
 
@@ -177,20 +169,6 @@
           subject.isInGroup("wheel")
         ) {
           return polkit.Result.YES;
-        }
-        if (
-          action.id == "org.freedesktop.systemd1.manage-units" &&
-          subject.user == "${user.username}"
-        ) {
-          var unit = action.lookup("unit");
-          if (
-            unit == "findmy-beacon.service" ||
-            unit == "findmy-locate.service" ||
-            unit == "findmy-locate.timer" ||
-            unit == "findmy-inhibit.service"
-          ) {
-            return polkit.Result.YES;
-          }
         }
       });
     '';

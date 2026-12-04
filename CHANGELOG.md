@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-- **FindMy-Linux Pre-Login Boot Service, Phone-Home Recovery, Scoped Polkit Toggle & FMDN Backend ([`hosts/nixos/system.nix`](hosts/nixos/system.nix), [`modules/system/services.nix`](modules/system/services.nix), [`tracker_toggle.sh`](dotfiles/hypr/scripts/quickshell/battery/tracker_toggle.sh), [`BatteryPopup.qml`](dotfiles/hypr/scripts/quickshell/battery/BatteryPopup.qml), [`docs/system.md`](docs/system.md))**:
-  1. Imported `inputs.findmy-linux.nixosModules.default` (`services.findmy-beacon`, default `mode = "generic"`) into `hosts/nixos/system.nix` with NetworkManager `connectivity-change`/`up` immediate phone-home dispatch, hardened `multi-user.target` sandboxing (`LoadCredential`, `CAP_NET_ADMIN`/`CAP_NET_RAW`), `findmy-resume` sleep re-init, and `findmy-inhibit` tracking-mode suspend inhibitor.
-  2. Added scoped `polkit` unit-management rule in `modules/system/services.nix` for `findmy-beacon.service`, `findmy-locate.{service,timer}`, and `findmy-inhibit.service`, refactored `tracker_toggle.sh` to drive systemd without `sudo` prompts (reading `/var/lib/findmy-flags/mode` and preserving `last_report_time`/`fmdn_ready`/`fmdn_watch_status`), and surfaced real `active`/`mode`/`adapter_ok`/`suspend_inhibit`/`last_error`/FMDN watcher status inside `BatteryPopup.qml`.
-  3. Integrated `findmy-watch` (`findmy-fmdn-watch.timer`, 24h) + dual-handle BT5 `--watch-fmdn` co-advertising to keep 4-day Google Find Hub keys refreshed and automatically promote `/var/lib/findmy-flags/mode` to `fmdn` on verified `networkLocations` or `GoogleFindMyTools#127` recovery; retired Apple Anisette wrappers (`anisette.sh`, `apple_fetch.py`, `locate-apple.sh`, `server.sh`) into `findmy-linux/legacy/`.
-  4. Added `scripts/check-secrets.sh` pre-commit secret guard and expanded `.gitignore` across both `~/nix` and `~/Projects/findmy-linux`.
+- **Removed `findmy-linux` & Reverted Battery Widget Tracker Integration ([`flake.nix`](flake.nix), [`hosts/nixos/system.nix`](hosts/nixos/system.nix), [`modules/system/services.nix`](modules/system/services.nix), [`modules/system/packages.nix`](modules/system/packages.nix), [`BatteryPopup.qml`](dotfiles/hypr/scripts/quickshell/battery/BatteryPopup.qml), [`docs/system.md`](docs/system.md))**:
+  1. Removed `inputs.findmy-linux`, `services.findmy-beacon`, NetworkManager dispatcher hook, `security.wrappers.findmy-beacon`, scoped `polkit` unit rule, and `pkgs.findmy-beacon` from NixOS configuration; moved `~/Projects/findmy-linux` to `~/Projects/trashed/findmy-linux` with distilled notes in `~/Projects/trashed/findmy-linux-summary.md`.
+  2. Reverted [`BatteryPopup.qml`](dotfiles/hypr/scripts/quickshell/battery/BatteryPopup.qml) to the clean 3-capsule action row (Logoff, Poweroff, Reboot) and removed `tracker_toggle.sh`.
+  3. Kept `scripts/check-secrets.sh` pre-commit secret guard and `.gitignore` protections.
+- **Hypridle Low-Brightness Guard ([`hypridle.conf`](dotfiles/hypr/hypridle.conf))**:
+  - Guarded idle screen dimming in `hypridle.conf` (`[ $((cur * 100 / max)) -gt 10 ]`) so leaving the laptop idle below 10% brightness never boosts brightness up to 10%.
 
 
 - **Low-Coupling / High-Cohesion Architecture & Unidirectional State Refactor ([`docs/system.md`](docs/system.md), [`docs/decisions.md`](docs/decisions.md))**:

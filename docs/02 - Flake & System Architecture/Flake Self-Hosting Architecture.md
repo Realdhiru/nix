@@ -33,7 +33,6 @@ To insulate our operating system from upstream packaging thrashing, we fork and 
 - `Realdhiru/zen-browser-flake`
 - `Realdhiru/codex-flake`
 - `Realdhiru/budslink-flake`
-- `Realdhiru/findmy-linux`
 
 ### How the Pipeline Operates
 1. We control the exact commit pointers and SHA-256 integrity hashes in our personal repositories.

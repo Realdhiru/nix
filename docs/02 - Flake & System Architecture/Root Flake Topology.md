@@ -31,7 +31,6 @@ inputs = {
   helium.url = "github:oxcl/nix-flake-helium-browser";
   chatgpt.url = "github:Realdhiru/codex-flake";
   budslink.url = "github:Realdhiru/budslink-flake";
-  findmy-linux.url = "github:Realdhiru/findmy-linux";
 };
 ```
 

@@ -2066,7 +2066,7 @@ FocusScope {
             readonly property bool isValidItem: safeFileName !== "" && index >= 0 && index < window.activeModel.count
             width: isValidItem ? (targetWidth + window.spacing) : 0
             visible: isValidItem
-            opacity: isVisuallyEnlarged ? 1.0 : 0.6
+            opacity: 1.0
             scale: 1.0
             height: targetHeight
             anchors.verticalCenter: parent ? parent.verticalCenter : undefined

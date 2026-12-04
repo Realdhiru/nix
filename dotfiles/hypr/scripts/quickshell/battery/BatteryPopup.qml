@@ -120,44 +120,6 @@ FocusScope {
     // Coffee state lives in SysData (single source); this popup only reads
     // SysData.coffeeActive and writes via SysData.setCoffee().
 
-    // Tracker state bound to $XDG_STATE_HOME/desktop/tracker/status.json
-    property bool trackerActive: false
-    property string trackerMode: "generic"
-    property bool trackerAdapterOk: true
-    property bool trackerSuspendInhibit: false
-    property string trackerLastError: ""
-    property string trackerFmdnStatus: ""
-
-    FileView {
-        id: trackerStateWatcher
-        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/desktop/tracker/status.json"
-        watchChanges: true
-        onLoadedChanged: window.syncTrackerState()
-        onFileChanged: {
-            trackerStateWatcher.reload();
-            window.syncTrackerState();
-        }
-        onTextChanged: window.syncTrackerState()
-    }
-
-    function syncTrackerState() {
-        try {
-            let raw = "";
-            if (typeof trackerStateWatcher.text === "function") raw = trackerStateWatcher.text();
-            else if (typeof trackerStateWatcher.text === "string") raw = trackerStateWatcher.text;
-            if (raw) {
-                let parsed = JSON.parse(raw.trim());
-                window.trackerActive = !!parsed.active;
-                window.trackerMode = parsed.mode || "generic";
-                window.trackerAdapterOk = parsed.adapter_ok !== false;
-                window.trackerSuspendInhibit = !!parsed.suspend_inhibit;
-                window.trackerLastError = parsed.last_error || "";
-                window.trackerFmdnStatus = parsed.fmdn_watch_status || "";
-            }
-        } catch(e) {}
-    }
-
-
     property var collapsedGroups: ({})
 
     // Keyboard navigation for the action row only. `selectedActionIndex`
@@ -228,8 +190,6 @@ FocusScope {
         introSliders = 1;
         introActions = 1;
         introProfiles = 1;
-        window.syncTrackerState();
-        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/battery/tracker_toggle.sh", "sync"]);
         for (var i = 0; i < actionRowRepeater.count; i++) {
             let cap = actionRowRepeater.itemAt(i);
             if (cap) {
@@ -1089,7 +1049,6 @@ FocusScope {
 
                                     model: ListModel {
                                         ListElement { cmd: "bash $HOME/.config/hypr/scripts/power.sh exit"; icon: "󰍃"; baseColor: "mauve"; weight: 2.0 }
-                                        ListElement { cmd: "bash $HOME/.config/hypr/scripts/quickshell/battery/tracker_toggle.sh toggle"; icon: "󰍎"; baseColor: "blue"; weight: 1.0 }
                                         ListElement { cmd: "systemctl poweroff -i"; icon: ""; baseColor: "red"; weight: 3.5 }
                                         ListElement { cmd: "systemctl reboot"; icon: "󰑓"; baseColor: "yellow"; weight: 2.5 }
                                     }
@@ -1212,9 +1171,7 @@ FocusScope {
                                             anchors.centerIn: parent
                                             font.family: "Iosevka Nerd Font"
                                             font.pixelSize: window.s(24)
-                                            color: (index === 1 && window.trackerActive)
-                                                ? actionCapsule.c1
-                                                : (actionMa.containsMouse || actionCapsule.isSelected ? window.text : window.text)
+                                            color: actionMa.containsMouse || actionCapsule.isSelected ? window.text : window.text
                                             text: icon
                                             Behavior on color { ColorAnimation { duration: 150 } }
                                         }
@@ -1256,23 +1213,7 @@ FocusScope {
                                             duration: (550 * weight) * (1.0 - actionCapsule.fillLevel); easing.type: Easing.InSine
                                             onFinished: {
                                                 actionCapsule.triggered = true; actionCapsule.flashOpacity = 0.6; cardFlashAnim.start();
-                                                if (index === 1) {
-                                                    // Toggle FindMy tracker in background without closing/exiting popup
-                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/battery/tracker_toggle.sh", "toggle"]);
-                                                    trackerResetTimer.restart();
-                                                } else {
-                                                    exitAnim.start(); exitTimer.start();
-                                                }
-                                            }
-                                        }
-                                        
-                                        Timer {
-                                            id: trackerResetTimer
-                                            interval: 650
-                                            onTriggered: {
-                                                actionCapsule.triggered = false;
-                                                actionCapsule.fillLevel = 0;
-                                                window.syncTrackerState();
+                                                exitAnim.start(); exitTimer.start();
                                             }
                                         }
 
@@ -1292,34 +1233,6 @@ FocusScope {
                                                 }
                                             }
                                         }
-                                    }
-                                }
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                font.family: "JetBrains Mono"
-                                font.weight: Font.Bold
-                                font.pixelSize: window.s(10)
-                                opacity: introActions
-                                color: window.trackerLastError !== ""
-                                    ? window.red
-                                    : (window.trackerActive ? window.blue : window.subtext0)
-                                elide: Text.ElideRight
-                                text: window.trackerLastError !== ""
-                                    ? ("TRACKER ERR: " + window.trackerLastError.toUpperCase())
-                                    : ("TRACKER " + (window.trackerActive ? "ON" : "OFF")
-                                        + " · " + window.trackerMode.toUpperCase()
-                                        + " · " + (window.trackerAdapterOk ? "HCI OK" : "HCI DOWN")
-                                        + " · INHIBIT " + (window.trackerSuspendInhibit ? "ON" : "OFF")
-                                        + (window.trackerFmdnStatus !== "" ? (" · " + window.trackerFmdnStatus.toUpperCase()) : ""))
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/battery/tracker_toggle.sh", "inhibit-toggle"]);
                                     }
                                 }
                             }

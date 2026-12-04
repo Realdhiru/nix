@@ -61,26 +61,6 @@
         "type": "github"
       }
     },
-    "findmy-linux": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796332482,
-        "narHash": "sha256-GoR5xIEBP5N2Nx7Bka89UxnvkTW2DUHr9dCgFB/0i/c=",
-        "owner": "Realdhiru",
-        "repo": "findmy-linux",
-        "rev": "2868fe5348758019f6906ff68a4688f94dd65953",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Realdhiru",
-        "repo": "findmy-linux",
-        "type": "github"
-      }
-    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -232,7 +212,6 @@
         "anifetch": "anifetch",
         "budslink": "budslink",
         "chatgpt": "chatgpt",
-        "findmy-linux": "findmy-linux",
         "gamescope-pkgs": "gamescope-pkgs",
         "helium": "helium",
         "home-manager": "home-manager",
