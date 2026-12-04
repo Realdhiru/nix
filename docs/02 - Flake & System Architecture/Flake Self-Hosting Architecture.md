@@ -42,4 +42,3 @@ To insulate our operating system from upstream packaging thrashing, we fork and 
 ## Related Nodes
 - [[Root Flake Topology]]
 - [[The rebuild() Function]]
-- [[Why Flakes Over Legacy Nix Channels]]

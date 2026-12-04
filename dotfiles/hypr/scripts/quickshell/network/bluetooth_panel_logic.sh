@@ -33,12 +33,6 @@ get_audio_profile() {
 }
 
 get_status() {
-    # Idempotent (checks its own PID file) -- cheap to call every poll
-    # cycle, and this is the one place guaranteed to run continuously,
-    # so it also catches Bluetooth already being on at login, not just
-    # a manual toggle.
-    "$SCRIPT_DIR/bt_agent.sh" 2>/dev/null
-
     if ! ls -1d /sys/class/bluetooth/hci* &>/dev/null; then
         echo "{\"present\":false,\"power\":\"off\",\"connected\":[],\"devices\":[]}"
         return
@@ -94,8 +88,8 @@ get_status() {
             connected_json=$(printf '%s\n' "${connected_list_objs[@]}" | jq -sc '.')
         fi
 
-        # 2. PROCESS IN-RANGE PAIRED & SCANNED DEVICES INSTANTLY (Batched D-Bus in <15ms)
-        while IFS=$'\t' read -r mac name icon_type action; do
+        # 2. In-range devices only: BlueZ sets RSSI while a device is seen in the current scan.
+        while IFS=$'\t' read -r mac name icon_type action paired rssi; do
             [ -z "$mac" ] && continue
             [[ "$connected_macs" == *"$mac"* ]] && continue
             
@@ -105,21 +99,23 @@ get_status() {
             fi
 
             icon=$(get_icon "$icon_type" "$name")
-            devices_list_objs+=("$(jq -nc --arg mac "$mac" --arg name "$name" --arg icon "$icon" --arg act "$action" '{id:$mac, name:$name, mac:$mac, icon:$icon, action:$act}')")
+            devices_list_objs+=("$(jq -nc --arg mac "$mac" --arg name "$name" --arg icon "$icon" --arg act "$action" --argjson saved "$paired" --argjson rssi "$rssi" '{id:$mac, name:$name, mac:$mac, icon:$icon, action:$act, saved:$saved, rssi:$rssi}')")
         done < <(busctl --system call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects --json=short 2>/dev/null | jq -r '
             .data[0] 
             | to_entries[] 
             | select(.value["org.bluez.Device1"] != null) 
             | .value["org.bluez.Device1"] as $d 
             | select($d.Connected.data != true)
-            | select($d.Paired.data == true or ($d.RSSI.data != null and $d.RSSI.data >= -88))
+            | select($d.RSSI.data != null and $d.RSSI.data >= -88)
             | select($d.Name.data != null and $d.Name.data != "")
             | select((($d.Name.data // $d.Alias.data) | test("^[0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}$")) | not)
             | [
                 $d.Address.data,
                 ($d.Name.data // $d.Alias.data),
                 ($d.Icon.data // "unknown"),
-                (if $d.Paired.data == true then "Connect" else "Pair & Connect" end)
+                (if $d.Paired.data == true then "Connect" else "Pair & Connect" end),
+                ($d.Paired.data == true),
+                $d.RSSI.data
               ]
             | @tsv
         ' 2>/dev/null)
@@ -146,13 +142,11 @@ toggle_power() {
         timeout 0.5 bluetoothctl power off 2>/dev/null
         echo "off" > "$bt_state_dir/power.tmp.$$" && mv -f "$bt_state_dir/power.tmp.$$" "$bt_state_dir/power"
         [ -x "$state_ctl" ] && bash "$state_ctl" set bluetooth.powered false 2>/dev/null || true
-        sleep 0.2
     else
         rfkill unblock bluetooth 2>/dev/null
         timeout 0.5 bluetoothctl power on 2>/dev/null
         echo "on" > "$bt_state_dir/power.tmp.$$" && mv -f "$bt_state_dir/power.tmp.$$" "$bt_state_dir/power"
         [ -x "$state_ctl" ] && bash "$state_ctl" set bluetooth.powered true 2>/dev/null || true
-        sleep 0.2
     fi
 }
 
@@ -197,12 +191,8 @@ case $cmd in
             rm -f "$PID_FILE"
         fi
         pkill -f "bluetoothctl.*scan" 2>/dev/null || true
-        # Run a bounded scan (max 20 seconds) so discovery never runs into infinity and starves audio streams
-        (
-            echo "scan on"
-            sleep 20
-            echo "scan off"
-        ) | bluetoothctl > /dev/null 2>&1 &
+        # Bounded scan: BlueZ stops discovery when this client exits (long discovery starves A2DP).
+        setsid bluetoothctl --timeout 20 scan on > /dev/null 2>&1 &
         echo $! > "$PID_FILE"
         ;;
     --scan-stop|scan-stop)

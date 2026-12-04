@@ -319,18 +319,9 @@ Variants {
 
             // ── Focused Window Tracking ──
             readonly property string focusedTitle: (Hyprland.activeToplevel && Hyprland.activeToplevel.title) ? Hyprland.activeToplevel.title : ""
-            readonly property string focusedAppId: (Hyprland.activeToplevel && Hyprland.activeToplevel.waylandAppId) ? Hyprland.activeToplevel.waylandAppId : ""
-            readonly property bool hasFocusedWindow: focusedTitle !== ""
 
             // ── Weather Data Process ──
             property var weatherData: null
-            readonly property string weatherIcon: (weatherData && weatherData.current_icon) ? weatherData.current_icon : ""
-            readonly property string weatherTemp: {
-                if (!weatherData || !weatherData.current_temp) return "";
-                let n = Math.round(Number(weatherData.current_temp));
-                return isNaN(n) ? "" : n + "°";
-            }
-            readonly property color weatherHex: (weatherData && weatherData.current_hex) ? weatherData.current_hex : mocha.yellow
 
             FileView {
                 id: weatherFileView

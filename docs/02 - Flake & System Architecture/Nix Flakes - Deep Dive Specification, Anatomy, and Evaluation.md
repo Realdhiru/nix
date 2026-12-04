@@ -27,4 +27,3 @@ This page records how the local system consumes its flake. General flake syntax 
 - [[Root Flake Topology]]
 - [[Flake Self-Hosting Architecture]]
 - [[Host Configuration Anatomy]]
-- [[Why Flakes Over Legacy Nix Channels]]

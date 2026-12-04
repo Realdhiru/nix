@@ -40,4 +40,3 @@ Whenever the system generation is upgraded, Home Manager atomically repoints the
 ## Related Nodes
 - [[Native PipeWire 10-Band Equalizer]]
 - [[TopBar & Dynamic Workspaces]]
-- [[Declarative Configuration - In-Store Derivations vs Out-of-Store Symlinks]]

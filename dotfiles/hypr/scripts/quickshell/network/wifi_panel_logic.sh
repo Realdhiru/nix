@@ -74,17 +74,15 @@ else
     CONNECTED_JSON="null"
 fi
 
-SAVED_WIFI=$(nmcli -t -f NAME,TYPE connection show 2>/dev/null | awk -F: '$2=="802-11-wireless"{print $1}')
-
-# AWK filters & deduplicates scanned + saved SSIDs; jq safely builds valid JSON
-NETWORKS_JSON=$({
-    echo "$NETWORKS_RAW"
-    echo "---SAVED---"
-    echo "$SAVED_WIFI"
-} | awk -F: -v conn="$ssid" -v hs="$HOTSPOT_SSID" '
-    BEGIN { in_saved = 0 }
-    /^---SAVED---$/ { in_saved = 1; next }
-    !in_saved {
+# Visible networks only; saved-but-absent profiles are not listed.
+# Match on the profiles' SSIDs, not their names (names can differ).
+mapfile -t WIFI_UUIDS < <(nmcli -t -f UUID,TYPE connection show 2>/dev/null | awk -F: '$2=="802-11-wireless"{print $1}')
+SAVED_WIFI=""
+((${#WIFI_UUIDS[@]})) && SAVED_WIFI=$(nmcli -g 802-11-wireless.ssid connection show "${WIFI_UUIDS[@]}" 2>/dev/null | sed 's/\\:/:/g')
+NETWORKS_JSON=$({ printf "%s\n" "$SAVED_WIFI"; echo "---SCAN---"; printf "%s\n" "$NETWORKS_RAW"; } | awk -F: -v conn="$ssid" -v hs="$HOTSPOT_SSID" '
+    /^---SCAN---$/ { scan = 1; next }
+    !scan { saved[$0] = 1; next }
+    {
         name = $3; gsub(/\x1f/, ":", name)
         if ($2 == "Infra" && name != "" && name != conn && (hs == "" || name != hs) && ($4+0) >= 25 && !seen[name]++) {
             sig = $4; sec = $5; gsub(/\x1f/, ":", sec);
@@ -93,14 +91,7 @@ NETWORKS_JSON=$({
             else if (sig >= 40) ico="󰤢";
             else if (sig >= 20) ico="󰤟";
             else ico="󰤯";
-            printf "%s\t%s\t%s\t%s\n", name, ico, sig, sec;
-        }
-        next
-    }
-    in_saved {
-        sname = $0
-        if (sname != "" && sname != conn && (hs == "" || sname != hs) && !seen[sname]++) {
-            printf "%s\t󰤯\t0\tSaved\n", sname;
+            printf "%s\t%s\t%s\t%s\t%s\n", name, ico, sig, sec, (name in saved) ? "1" : "";
         }
     }
 ' | jq -Rsc '
@@ -110,7 +101,8 @@ NETWORKS_JSON=$({
         ssid: .[0],
         icon: (.[1] // "󰤯"),
         signal: (.[2] // "0"),
-        security: (.[3] // "")
+        security: (.[3] // ""),
+        saved: ((.[4] // "") == "1")
       })
 ')
 

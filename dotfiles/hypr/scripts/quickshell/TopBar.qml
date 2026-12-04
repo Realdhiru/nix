@@ -19,7 +19,6 @@ Variants {
             // animate as one top-originated move.
             property bool isUnmappingForReload: false
             visible: Config.topBarVisible && Config.topBarPosition !== "left" && !barWindow.isUnmappingForReload
-            property bool pendingReload: false
 
             Connections {
                 target: Config
@@ -129,7 +128,6 @@ Variants {
 
             property bool updateAvailable: false
             property bool forceUpdateShow: false
-            property bool isUpdateVisible: updateAvailable || forceUpdateShow
 
             FileView {
                 id: recFileView
@@ -161,7 +159,6 @@ Variants {
             Timer { interval: 300; running: true; onTriggered: barWindow.startupCascadeFinished = true }
 
             // Render rightContent immediately; live telemetry is bound reactively to SysData
-            property bool isDataReady: true
 
             property string timeStr: ""
             property string fullDateStr: ""
@@ -244,12 +241,6 @@ Variants {
 
             property int batCap: parseInt(barWindow.batPercent) || 0
             property bool isCharging: barWindow.acOnline
-            property color batDynamicColor: {
-                if (isCharging) return mocha.text;
-                if (batCap < 15) return mocha.red;
-                if (batCap < 30) return (mocha.peach || mocha.yellow || mocha.text);
-                return mocha.text;
-            }
 
             function updateNativeWorkspaces() {
                 let focusedId = (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id) ? Hyprland.focusedWorkspace.id : 1;

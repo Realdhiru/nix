@@ -51,7 +51,6 @@ FocusScope {
     property bool isOnlineSearch: false
     property bool isSearchPaused: false
     property bool hasSearched: false
-    property int cacheVersion: 0 
     
     property bool isDownloadingWallpaper: false
     property string currentDownloadName: ""
@@ -77,13 +76,11 @@ FocusScope {
     
     property bool isStartup: (!window.initialFocusSet && _localSyncedCount === 0) && (localFolderModel.status === FolderListModel.Loading || srcModel.status === FolderListModel.Loading)
     property bool isReady: visible && (_localSyncedCount > 0 || localFolderModel.status === FolderListModel.Ready)
-    property bool isSearchActive: window.currentFilter === "Search" && window.hasSearched && searchFolderModel.status === FolderListModel.Loading
     
     property string lastSearchName: ""
     property bool isModelChanging: false
     property bool searchIndexRestored: false
     
-    property bool isScrollingBlocked: false
     property bool jumpToLastOnFilterChange: false
 
     property var discoveredCategories: ["dark", "emerald", "gruvbox", "light", "nord", "ocean", "sakura", "sunset", "synthwave"]
@@ -775,23 +772,6 @@ FocusScope {
         return clean;
     }
 
-    readonly property var categoryRankMap: ({
-        "gifs": 0,
-        "gruvbox": 1,
-        "sakura": 2,
-        "nord": 3,
-        "ocean": 4,
-        "emerald": 5,
-        "sunset": 6,
-        "synthwave": 7,
-        "crimson": 8,
-        "violet": 9,
-        "monochrome": 10,
-        "dark": 11,
-        "light": 12,
-        "videos": 13
-    })
-
 
 
     function getFileTypeRank(fileName) {
@@ -1322,25 +1302,6 @@ FocusScope {
         }
     }
 
-    function getCategoryColors(catName) {
-        let name = String(catName).toLowerCase();
-        switch (name) {
-            case "gruvbox": return { c1: "#d79921", c2: "#fabd2f" };
-            case "sakura": return { c1: "#f38ba8", c2: "#ffb4c6" };
-            case "nord": return { c1: "#88c0d0", c2: "#81a1c1" };
-            case "ocean": return { c1: "#1e66f5", c2: "#74c7ec" };
-            case "emerald": return { c1: "#50fa7b", c2: "#2ee6a8" };
-            case "sunset": return { c1: "#ffb86c", c2: "#ff5555" };
-            case "synthwave": return { c1: "#bd93f9", c2: "#ff79c6" };
-            case "crimson": case "red": return { c1: "#e63946", c2: "#ff4d6d" };
-            case "violet": case "purple": return { c1: "#9d4edd", c2: "#c77dff" };
-            case "monochrome": case "slate": case "gray": return { c1: "#6c757d", c2: "#adb5bd" };
-            case "dark": return { c1: "#1e1e2e", c2: "#45475a" };
-            case "light": case "white": return { c1: "#ffffff", c2: "#cbd5e1" };
-            default: return { c1: _theme.primary, c2: _theme.mauve };
-        }
-    }
-
     function getWallpaperCategory(fileName) {
         if (!fileName) return "";
         let fn = String(fileName);
@@ -1489,20 +1450,6 @@ FocusScope {
         id: itemAnimationTimer
         interval: 400
         onTriggered: window.isItemAnimating = false
-    }
-
-    function checkItemMatchesFilter(fileName, isVid, cv, filter) {
-        if (filter === "Search") return true;
-        if (filter === "All") return true;
-        if (filter === "Favorites" || filter === "Fav") return true;
-        let fStr = String(fileName);
-        if (filter === "Videos" || filter === "Video") {
-            return isVid || window.isVideoFile(fStr);
-        }
-        if (filter === "GIFs" || filter === "GIF") {
-            return fStr.toLowerCase().endsWith(".gif");
-        }
-        return true;
     }
 
     FolderListModel {
@@ -2049,7 +1996,6 @@ FocusScope {
             id: delegateRoot
             readonly property string safeFileName: fileName !== undefined ? String(fileName) : ""
             readonly property bool isCurrent: view.currentIndex === index
-            readonly property bool isFakeSelected: false
             readonly property bool isVisuallyEnlarged: isCurrent
             readonly property bool isVideo: window.isVideoFile(safeFileName)
             readonly property bool matchesFilter: true

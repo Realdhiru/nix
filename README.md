@@ -171,7 +171,7 @@ Architecture, hardware notes, and recovery specs documented in [`docs/`](docs/):
 
 | Area | Focus | Key Topics |
 | :--- | :--- | :--- |
-| 🏛️ **Architecture** | [Flake & System](docs/02%20-%20Flake%20&%20System%20Architecture/) · [Nix Philosophy](docs/01%20-%20The%20Why%20&%20Nix%20Philosophy/) | Flake topology, modular structure, declarative ownership |
+| 🏛️ **Architecture** | [Flake & System](docs/02%20-%20Flake%20&%20System%20Architecture/) | Flake topology, modular structure, declarative ownership |
 | 🖥️ **Compositor & UI** | [Hyprland Engine](docs/03%20-%20Compositor%20&%20Hyprland%20Engine/) · [QuickShell](docs/04%20-%20QuickShell%20QML%20Desktop/) · [Wallust](docs/05%20-%20Theming%20&%20Wallust%20Engine/) | Dual layout switcher, Qt6/QML widgets, semantic color palette |
 | ⚡ **Hardware & Power** | [Power Authority](docs/06%20-%20Power%20&%20Hardware%20Authority/) · [Audio Pipeline](docs/07%20-%20Audio%20&%20Media%20Pipeline/) | TLP power policy, PipeWire 10-band DSP equalizer, LADSPA plugins |
 | 🛡️ **Recovery & ADR** | [Recovery Procedures](docs/08%20-%20Operational%20Flow%20&%20Recovery/) · [Decisions](docs/decisions.md) · [Tacit Knowledge](docs/tacit_knowledge.md) | Emergency rollbacks, architecture decision records, hardware quirks |

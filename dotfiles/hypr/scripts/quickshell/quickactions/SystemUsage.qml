@@ -53,16 +53,11 @@ Item {
     property color cText: _theme.text
     property color cSubtext0: _theme.subtext0
     property color cMauve: _theme.mauve
-    property color cSapphire: _theme.sapphire
     property color cGreen: _theme.green
     property color cPeach: _theme.peach
-    property color cYellow: _theme.yellow
-    property color cRed: _theme.red
 
     property color accent: cMauve
     property color textPrimary: cText
-    property color textSecondary: cSubtext0
-    property color bgSurface: cSurface0
     property string iconFont: "Iosevka Nerd Font"
 
     function alpha(color, a) { return Qt.rgba(color.r, color.g, color.b, a); }

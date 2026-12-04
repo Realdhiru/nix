@@ -43,5 +43,4 @@ The structural engineering blueprint of our declarative Nix codebase.
    - In-depth breakdown of native derivations (`autoPatchelfHook`), FHS environments (`buildFHSEnv`), AppImages (`binfmt_misc`), and runtime wrappers (`makeWrapper` / `symlinkJoin`).
 
 ## Related Domains
-- [[The Why & Nix Philosophy MOC]]
 - [[System Architecture MOC]]

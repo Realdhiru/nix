@@ -175,8 +175,6 @@
           while IFS= read -r f; do
             case "''${f}" in
               */Motion.qml) continue ;;
-              # Explicit user override: NetworkPopup.qml retains its own physics timings
-              */network/NetworkPopup.qml) continue ;;
             esac
             if grep -nE 'duration[[:space:]]*:[[:space:]]*[0-9]+' "''${f}" | grep -v PauseAnimation \
                 | awk '{ if (match($0, /duration[[:space:]]*:[[:space:]]*[0-9]+/)) { v = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", v); if (v + 0 > 0 && v + 0 < 1250) { print; bad = 1 } } } END { exit !bad }'; then

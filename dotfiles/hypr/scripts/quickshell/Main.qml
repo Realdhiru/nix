@@ -224,7 +224,6 @@ PanelWindow {
 
     property int morphDuration: 110
     property int morphDurationShift: 110
-    property int exitDuration: 90
     property real animW: 1
     property real animH: 1
     property real animX: 0

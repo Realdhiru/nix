@@ -17,13 +17,13 @@
   ambient = { ms = 3200; easing = "InOutSine"; };
 
   # Settling moves between move and hero (panel reflows, larger hovers).
-  settle = { ms = 340; easing = "OutCubic"; };
+  settle = { ms = 300; easing = "OutCubic"; };
 
   # Popup entrance choreography (staggered intro sequences).
-  intro = { ms = 800; easing = "OutQuart"; };
+  intro = { ms = 480; easing = "OutQuart"; };
 
   # Rare large-surface morphs (power toggle, core state change). Ease-out.
-  hero = { ms = 440; easing = "OutCubic"; };
+  hero = { ms = 360; easing = "OutCubic"; };
 
   # Fast flow phase for hold/connecting waves and data-flow pulses.
   # Linear phase -> constant travel speed and exact repaint quantization.

@@ -40,7 +40,7 @@ check_control() {
         exit 0
     fi
     while [ "$state" = "pause" ]; do
-        sleep 1
+        inotifywait -qq -e close_write,moved_to,create "$(dirname "$CONTROL_FILE")" 2>/dev/null || return 0
         state=$(cat "$CONTROL_FILE" 2>/dev/null | tr -d '[:space:]')
         [ "$state" = "stop" ] && exit 0
     done

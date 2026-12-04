@@ -11,7 +11,6 @@ Item {
     // =========================================================================
     readonly property string homeDir: Quickshell.env("HOME")
     readonly property string hyprDir: homeDir + "/.config/hypr"
-    readonly property string qsScriptsDir: hyprDir + "/scripts/quickshell"
     readonly property string cacheDir: Caching.cacheDir
 
     readonly property string settingsJsonPath: hyprDir + "/settings.json"
@@ -122,24 +121,6 @@ Item {
     }
 
     // --- Env Operations ---
-    function getEnv(key, fallbackValue) {
-        return rawEnvs.hasOwnProperty(key) ? rawEnvs[key] : fallbackValue;
-    }
-
-    function updateEnvBulk(filePath, envDict) {
-        let cmds = [`mkdir -p "$(dirname '${filePath}')"`, `touch '${filePath}'`];
-        for (let key in envDict) {
-            rawEnvs[key] = envDict[key];
-            let safeVal = envDict[key].toString().replace(/'/g, "'\\''");
-            cmds.push(`if grep -q "^${key}=" '${filePath}'; then ` +
-                      `sed -i "s|^${key}=.*|${key}='${safeVal}'|" '${filePath}'; ` +
-                      `else echo "${key}='${safeVal}'" >> '${filePath}'; fi`);
-        }
-        // flock-guarded per-file, same reasoning as setSetting() above —
-        // keyed on filePath so different .env files don't contend on the
-        // same lock.
-        sh(`( flock -w 5 200 || exit 1; ${cmds.join(" && ")} ) 200>'${filePath}.lock'`);
-    }
 
     // =========================================================================
     // Legacy Specific Properties (Bound to Settings.qml)
@@ -183,7 +164,6 @@ Item {
     // matching the Wallust dark theme (surface1 @ 0.40 alpha) so widgets have clean edge definition
     // against pure-black OLED backgrounds without violating minimalism.
     readonly property int effectiveBorderWidth: config.isSolidMode ? 1 : config.borderWidth
-    readonly property real effectiveBorderOpacity: config.isSolidMode ? 0.40 : config.borderOpacity
     readonly property color effectiveBorderColor: config.isSolidMode
         ? Qt.rgba(_theme.surface1.r, _theme.surface1.g, _theme.surface1.b, 0.40)
         : ((config.borderWidth > 0 && config.borderOpacity > 0)

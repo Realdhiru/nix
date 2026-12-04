@@ -41,6 +41,18 @@ in
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
+  # Pairing agent for the network popup: BlueZ needs a registered agent or pairing times out.
+  # NoInputNoOutput accepts "Just Works" pairing; the agent lives as long as bluetoothctl's stdin stays open.
+  systemd.user.services.bt-agent = {
+    Unit = sessionUnit "Bluetooth pairing agent";
+    Service = {
+      ExecStart = "${pkgs.bash}/bin/bash -c '{ printf \"agent NoInputNoOutput\\ndefault-agent\\n\"; exec ${pkgs.coreutils}/bin/sleep infinity; } | ${pkgs.bluez}/bin/bluetoothctl >/dev/null'";
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
   # Battery drain sampler (power.sh battery-audit report). Samples only while
   # discharging; on AC it blocks on udev power_supply events (no polling).
   systemd.user.services.battery-audit = {

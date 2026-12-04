@@ -114,7 +114,6 @@ FocusScope {
     property bool sysMuted: false
     property real sysBrightness: 0
     
-    property string currentUserName: Quickshell.env("USER") || ""
     // Coffee state lives in SysData (single source); this popup only reads
     // SysData.coffeeActive and writes via SysData.setCoffee().
 
@@ -196,16 +195,6 @@ FocusScope {
                 cap.flashOpacity = 0;
             }
         }
-    }
-
-    function toggleGroup(groupName) {
-        let temp = Object.assign({}, collapsedGroups);
-        temp[groupName] = !temp[groupName];
-        collapsedGroups = temp;
-    }
-
-    function isCollapsed(groupName) {
-        return collapsedGroups[groupName] === true;
     }
 
     property bool isDraggingVol: false
@@ -387,19 +376,6 @@ FocusScope {
         NumberAnimation { target: window; property: "introSliders"; to: 0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
         NumberAnimation { target: window; property: "introActions"; to: 0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
         NumberAnimation { target: window; property: "introProfiles"; to: 0; duration: Motion.fadeMs; easing.type: Motion.exitEasing }
-    }
-
-    function clearGroup(appName) {
-        if (!notifModel) return;
-        for (let i = notifModel.count - 1; i >= 0; i--) {
-            if (notifModel.get(i).appName === appName) {
-                let uid = notifModel.get(i).uid;
-                if (window.liveNotifs && window.liveNotifs[uid]) {
-                    delete window.liveNotifs[uid];
-                }
-                notifModel.remove(i);
-            }
-        }
     }
 
     Item {

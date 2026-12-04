@@ -412,40 +412,6 @@ Item {
     property string powerProfile: "balanced"
     property string requestedProfile: "balanced"
     property string saverVisualState: "normal" // "normal" | "applying-saver" | "saver-applied" | "restoring"
-    readonly property int displayTransform: _displayTransform
-    property int _displayTransform: 0
-    readonly property bool isRotated: _displayTransform === 2
-
-    FileView {
-        id: monitorIntentView
-        path: Caching.desktopStateDir + "/monitors/intent.json"
-        watchChanges: true
-        onLoaded: root._updateTransformFromIntent()
-        onTextChanged: root._updateTransformFromIntent()
-        onFileChanged: {
-            monitorIntentView.reload();
-            root._updateTransformFromIntent();
-        }
-    }
-
-    function _updateTransformFromIntent() {
-        let raw = (typeof monitorIntentView.text === "function") ? monitorIntentView.text() : monitorIntentView.text;
-        let content = (raw || "").trim();
-        if (!content) return;
-        try {
-            let intent = JSON.parse(content);
-            let displays = intent.displays || {};
-            for (let key in displays) {
-                let display = displays[key];
-                let name = display.name || "";
-                if (name.startsWith("eDP") || name.startsWith("LVDS") || name.startsWith("DSI") || name.startsWith("MIPI")) {
-                    root._displayTransform = Number(display.transform || 0);
-                    return;
-                }
-            }
-        } catch(e) {
-        }
-    }
 
     property bool _profileLoaded: false
     property bool _manualOverride: false

@@ -64,4 +64,3 @@ Because `dotfiles/hypr` is symlinked via `mkOutOfStoreSymlink`, editing any Lua 
 ## Related Nodes
 - [[Hyprland Architecture]]
 - [[Compositor Rules & Opacity]]
-- [[Declarative Configuration - In-Store Derivations vs Out-of-Store Symlinks]]

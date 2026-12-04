@@ -44,7 +44,6 @@ FocusScope {
             if (!ethPoller.running) ethPoller.running = true;
         } else if (window.activeMode === "wifi") {
             if (!wifiPoller.running) wifiPoller.running = true;
-            if (!savedNetworksFetcher.running) savedNetworksFetcher.running = true;
         } else if (window.activeMode === "bt") {
             if (!btPoller.running) btPoller.running = true;
         }
@@ -96,7 +95,6 @@ FocusScope {
         if (!window.isPopupActive) return;
         if (mode === "wifi") {
             if (window.wifiPower === "on") {
-                if (!savedNetworksFetcher.running) savedNetworksFetcher.running = true;
                 if (!wifiPoller.running) wifiPoller.running = true;
             }
         } else if (mode === "bt") {
@@ -204,7 +202,6 @@ FocusScope {
 
         introState = 1.0;
         if (window.activeMode === "wifi") {
-            savedNetworksFetcher.running = true;
             Quickshell.execDetached(["bash", "-c", "nmcli device wifi rescan 2>/dev/null || true"]);
         }
     }
@@ -265,19 +262,6 @@ FocusScope {
     property string pendingWifiSsid: ""
     property string pendingWifiId: ""
     property bool isInteractingWithCard: false
-    property var savedWifiNetworks: []
-
-    Process {
-        id: savedNetworksFetcher
-        command: ["bash", "-c", "nmcli -t -f NAME,TYPE connection show | awk -F: '$2==\"802-11-wireless\" {print $1}'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let text = this.text.trim();
-                window.savedWifiNetworks = text ? text.split('\n') : [];
-            }
-        }
-    }
-
     Process {
         id: connectProcess
         property string targetId: ""
@@ -352,7 +336,7 @@ FocusScope {
     property var coreVisualIndices: [0, 0, 0, 0, 0]
     property int activeCoreCount: 0
     property real smoothedActiveCoreCount: activeCoreCount
-    Behavior on smoothedActiveCoreCount { NumberAnimation { duration: 1000; easing.type: Easing.InOutExpo } }
+    Behavior on smoothedActiveCoreCount { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
 
     function syncCores() {
         let list = [];
@@ -421,7 +405,6 @@ FocusScope {
 
     onActiveModeChanged: {
         if (window.activeMode === "wifi") {
-            savedNetworksFetcher.running = true;
             Quickshell.execDetached(["bash", "-c", "nmcli device wifi rescan 2>/dev/null || true"]);
             if (wifiPoller.running) wifiPoller.running = false;
             wifiPoller.running = true;
@@ -462,13 +445,20 @@ FocusScope {
 
     ListModel { id: orbitListModel }
 
+    // Saved/paired first, then signal in 20-point tiers (stable against small fluctuations), then name.
+    function rankList(list, strength) {
+        list.sort((a, b) => (!!b.saved - !!a.saved)
+            || (Math.floor(strength(b) / 20) - Math.floor(strength(a) / 20))
+            || String(a.name || a.ssid || a.id).localeCompare(String(b.name || b.ssid || b.id)));
+    }
+
     function syncModel(listModel, dataArray) {
         if (!dataArray || dataArray.length === 0) {
             listModel.clear();
             return;
         }
 
-        let maxCount = Math.min(dataArray.length, 30);
+        let maxCount = Math.min(dataArray.length, 12);
         let desired = dataArray.slice(0, maxCount);
         let desiredMap = {};
         for (let i = 0; i < desired.length; i++) {
@@ -517,6 +507,8 @@ FocusScope {
                     name: d.name || d.ssid || "",
                     icon: d.icon || "",
                     security: d.security || "",
+                    saved: d.saved || false,
+                    rank: d.rank || 0,
                     action: d.action || "",
                     isInfoNode: d.isInfoNode || false,
                     isActionable: d.isActionable !== undefined ? d.isActionable : false,
@@ -524,6 +516,14 @@ FocusScope {
                     parentIndex: d.parentIndex !== undefined ? d.parentIndex : -1
                 });
                 currentMap[id] = listModel.count - 1;
+            }
+        }
+
+        // 4. Apply the desired order
+        for (let i = 0; i < desired.length; i++) {
+            let id = desired[i].id || "";
+            for (let j = i; j < listModel.count; j++) {
+                if (listModel.get(j).id === id) { if (j !== i) listModel.move(j, i, 1); break; }
             }
         }
     }
@@ -594,12 +594,10 @@ FocusScope {
     readonly property bool currentPowerPending: activeMode === "eth" ? window.ethPowerPending : (activeMode === "wifi" ? window.wifiPowerPending : window.btPowerPending)
     readonly property bool currentConn: activeMode === "eth" ? window.isEthConn : (activeMode === "wifi" ? window.isWifiConn : window.isBtConn)
 
-    readonly property var currentObjList: activeMode === "eth" ? (window.isEthConn ? [window.ethConnected] : []) : (activeMode === "wifi" ? (window.isWifiConn ? [window.wifiConnected] : []) : window.btConnected)
-
     readonly property bool isLogicMultiState: window.activeMode === "bt" && window.activeCoreCount > 1
 
     property real multiTransitionState: (isLogicMultiState && window.currentPower) ? 1.0 : 0.0
-    Behavior on multiTransitionState { NumberAnimation { duration: 1200; easing.type: Easing.InOutExpo } }
+    Behavior on multiTransitionState { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
 
     function updateInfoNodes() {
         let nodes = [];
@@ -742,7 +740,7 @@ FocusScope {
                 window.strongestWifiSsid = bestSsid;
             } else { window.strongestWifiSsid = ""; }
 
-            newNetworks.sort((a, b) => a.id.localeCompare(b.id));
+            window.rankList(newNetworks, n => parseInt(n.signal || 0));
 
             if (isNowWifiConn && window.activeMode === "wifi") {
                 newNetworks.unshift({ id: "action_settings", ssid: "Current Device", mac: "", name: "Current Device", icon: "󰒓", security: "", action: "View Info", isInfoNode: false, isActionable: true, cmdStr: "TOGGLE_VIEW", parentIndex: -1 });
@@ -792,7 +790,6 @@ FocusScope {
     }
 
     property bool isScanningBt: false
-    property var btDeviceList: []
 
     Process {
         id: btScanStarter
@@ -875,7 +872,7 @@ FocusScope {
             }
 
             let newDevices = data.devices ? data.devices : [];
-            newDevices.sort((a, b) => a.id.localeCompare(b.id));
+            window.rankList(newDevices, d => d.rssi === undefined ? -100 : 100 + d.rssi);
 
             if (isNowBtConn && window.activeMode === "bt") {
                 newDevices.unshift({ id: "action_settings", ssid: "", mac: "action_settings", name: "Current Device", icon: "󰒓", action: "View Info", isInfoNode: false, isActionable: true, cmdStr: "TOGGLE_VIEW", parentIndex: -1 });
@@ -993,7 +990,7 @@ FocusScope {
     }
 
     property real introState: 0.0
-    Behavior on introState { NumberAnimation { duration: 1500; easing.type: Easing.OutCubic } }
+    Behavior on introState { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
 
     component LoadingDots : Row {
         spacing: window.s(5)
@@ -1006,8 +1003,8 @@ FocusScope {
                     loops: Animation.Infinite
                     running: window.visible && Config.animationsEnabled
                     PauseAnimation { duration: index * 100 }
-                    NumberAnimation { from: 0; to: window.s(-6); duration: 250; easing.type: Easing.OutSine }
-                    NumberAnimation { from: window.s(-6); to: 0; duration: 250; easing.type: Easing.InSine }
+                    NumberAnimation { from: 0; to: window.s(-6); duration: Motion.moveMs; easing.type: Motion.moveEasing }
+                    NumberAnimation { from: window.s(-6); to: 0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
                     PauseAnimation { duration: (2 - index) * 100 }
                 }
             }
@@ -1040,8 +1037,8 @@ FocusScope {
                 y: (parent.height / 2 - height / 2) + Math.sin(window.globalOrbitAngle * 2) * window.s(100)
                 opacity: window.currentPower ? 0.08 : 0.02
                 color: window.currentConn ? window.activeColor : window.surface2
-                Behavior on color { ColorAnimation { duration: 1000 } }
-                Behavior on opacity { NumberAnimation { duration: 1000 } }
+                Behavior on color { ColorAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
+                Behavior on opacity { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
                 visible: opacity > 0.01
             }
 
@@ -1051,8 +1048,8 @@ FocusScope {
                 y: (parent.height / 2 - height / 2) + Math.cos(window.globalOrbitAngle * 1.5) * window.s(-100)
                 opacity: window.currentPower ? 0.06 : 0.01
                 color: window.currentConn ? window.activeGradientSecondary : window.surface1
-                Behavior on color { ColorAnimation { duration: 1000 } }
-                Behavior on opacity { NumberAnimation { duration: 1000 } }
+                Behavior on color { ColorAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
+                Behavior on opacity { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
                 visible: opacity > 0.01
             }
 
@@ -1063,8 +1060,8 @@ FocusScope {
                 opacity: window.currentPower ? 1.0 : 0.0
                 scale: window.currentPower ? 1.0 : 1.05
                 visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
-                Behavior on scale { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
+                Behavior on scale { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
 
                 Repeater {
                     model: 3
@@ -1078,11 +1075,11 @@ FocusScope {
                         border.color: Object.keys(window.disconnectingDevices).length > 0 ? window.red : window.activeColor
                         border.width: Object.keys(window.disconnectingDevices).length > 0 ? window.s(2) : 1
 
-                        Behavior on border.color { ColorAnimation { duration: 150 } }
-                        Behavior on border.width { NumberAnimation { duration: 150 } }
+                        Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                        Behavior on border.width { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
                         opacity: Object.keys(window.disconnectingDevices).length > 0 ? 0.2 : (window.currentConn ? 0.08 - (index * 0.02) : 0.03)
-                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                     }
                 }
             }
@@ -1094,7 +1091,7 @@ FocusScope {
                 z: 0
                 opacity: (window.currentConn && window.showInfoView && window.currentPower) ? 1.0 : 0.0
                 visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: 500 } }
+                Behavior on opacity { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
 
                 property real scaleTrigger: window.s(1)
                 onScaleTriggerChanged: requestPaint()
@@ -1238,7 +1235,7 @@ FocusScope {
 
                         Behavior on activeTransition {
                             enabled: window.introState >= 1.0;
-                            NumberAnimation { duration: 800; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing }
                         }
 
                         property real multiShift: window.activeMode === "wifi" || window.activeMode === "eth" ? 0.0 : window.multiTransitionState
@@ -1248,7 +1245,7 @@ FocusScope {
 
                         property real myBaseAngle: (window.coreVisualIndices[index] / Math.max(1, window.activeCoreCount)) * Math.PI * 2
                         property real animatedBaseAngle: myBaseAngle
-                        Behavior on animatedBaseAngle { NumberAnimation { duration: 800; easing.type: Easing.InOutCubic } }
+                        Behavior on animatedBaseAngle { NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
 
                         property real coreOrbitAngle: window.globalOrbitAngle * 1.5 + animatedBaseAngle
 
@@ -1280,7 +1277,7 @@ FocusScope {
                             shadowBlur: 1.2
                             shadowVerticalOffset: window.s(6)
                             z: -1
-                            Behavior on shadowOpacity { NumberAnimation { duration: 600 } }
+                            Behavior on shadowOpacity { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
                         }
 
                         Rectangle {
@@ -1297,8 +1294,8 @@ FocusScope {
                             SequentialAnimation on bumpScale {
                                 id: coreBumpAnim
                                 running: false
-                                NumberAnimation { to: 1.06; duration: 300; easing.type: Easing.OutCubic }
-                                NumberAnimation { to: 1.0; duration: 400; easing.type: Easing.OutQuad }
+                                NumberAnimation { to: 1.06; duration: Motion.settleMs; easing.type: Motion.settleEasing }
+                                NumberAnimation { to: 1.0; duration: Motion.settleMs; easing.type: Motion.settleEasing }
                             }
 
                             gradient: Gradient {
@@ -1311,7 +1308,7 @@ FocusScope {
                                         if (centralCore.isDangerState && window.currentConn && !showPassword) return Qt.lighter(window.red, 1.15);
                                         return window.currentConn || showPassword ? Qt.lighter(window.activeColor, 1.15) : Qt.rgba(window.primary.r, window.primary.g, window.primary.b, 0.28);
                                     }
-                                    Behavior on color { ColorAnimation { duration: 300 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
                                 }
                                 GradientStop {
                                     position: 1.0
@@ -1321,7 +1318,7 @@ FocusScope {
                                         if (centralCore.isDangerState && window.currentConn && !showPassword) return window.red;
                                         return window.currentConn || showPassword ? window.activeColor : Qt.rgba(window.primary.r, window.primary.g, window.primary.b, 0.28);
                                     }
-                                    Behavior on color { ColorAnimation { duration: 300 } }
+                                    Behavior on color { ColorAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
                                 }
                             }
 
@@ -1333,7 +1330,7 @@ FocusScope {
                                 radius: parent.radius
                                 color: "#ffffff"
                                 opacity: centralCore.flashOpacity
-                                PropertyAnimation on opacity { id: coreFlashAnim; to: 0; duration: 500; easing.type: Easing.OutExpo }
+                                PropertyAnimation on opacity { id: coreFlashAnim; to: 0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                             }
 
                             Canvas {
@@ -1349,7 +1346,7 @@ FocusScope {
                                 NumberAnimation on wavePhase {
                                     running: window.visible && Config.animationsEnabled && centralCore.disconnectFill > 0.0 && centralCore.disconnectFill < 1.0
                                     loops: Animation.Infinite
-                                    from: 0; to: Math.PI * 2; duration: 800
+                                    from: 0; to: Math.PI * 2; duration: Motion.flowMs; easing.type: Motion.flowEasing
                                 }
                                 onWavePhaseChanged: requestPaint()
                                 Connections { target: centralCore; function onDisconnectFillChanged() { coreWave.requestPaint() } }
@@ -1401,13 +1398,13 @@ FocusScope {
                                 color: centralCore.isDangerState && window.currentConn && !showPassword ? window.red : window.activeColor
                                 opacity: (window.currentConn || showPassword) && !isMyDisconnecting ? (centralCore.isDangerState && !showPassword ? 0.3 : 0.15) : 0.0
                                 z: -1
-                                Behavior on color { ColorAnimation { duration: 200 } }
-                                Behavior on opacity { NumberAnimation { duration: 300 } }
+                                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                                Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                                 SequentialAnimation on scale {
                                     loops: Animation.Infinite; running: window.visible && Config.animationsEnabled && (window.currentConn || showPassword)
-                                    NumberAnimation { to: 1.1; duration: 2000; easing.type: Easing.InOutSine }
-                                    NumberAnimation { to: 1.0; duration: 2000; easing.type: Easing.InOutSine }
+                                    NumberAnimation { to: 1.1; duration: Motion.ambientMs / 2; easing.type: Motion.ambientEasing }
+                                    NumberAnimation { to: 1.0; duration: Motion.ambientMs / 2; easing.type: Motion.ambientEasing }
                                 }
                             }
 
@@ -1442,7 +1439,7 @@ FocusScope {
                                 anchors.fill: parent
                                 opacity: showScanning ? 1.0 : 0.0
                                 visible: opacity > 0.01
-                                Behavior on opacity { NumberAnimation { duration: 400 } }
+                                Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                                 Repeater {
                                     model: 3
@@ -1454,12 +1451,12 @@ FocusScope {
                                         SequentialAnimation on scale {
                                             running: window.visible && Config.animationsEnabled && showScanning; loops: Animation.Infinite
                                             PauseAnimation { duration: index * 400 }
-                                            NumberAnimation { from: 1.0; to: 2.5; duration: 2000; easing.type: Easing.OutSine }
+                                            NumberAnimation { from: 1.0; to: 2.5; duration: Motion.ambientMs / 2; easing.type: Motion.settleEasing }
                                         }
                                         SequentialAnimation on opacity {
                                             running: window.visible && Config.animationsEnabled && showScanning; loops: Animation.Infinite
                                             PauseAnimation { duration: index * 400 }
-                                            NumberAnimation { from: 0.8; to: 0.0; duration: 2000; easing.type: Easing.OutSine }
+                                            NumberAnimation { from: 0.8; to: 0.0; duration: Motion.ambientMs / 2; easing.type: Motion.settleEasing }
                                         }
                                     }
                                 }
@@ -1471,8 +1468,8 @@ FocusScope {
                                     text: window.activeMode === "wifi" ? "󰤨" : (window.activeMode === "eth" ? "󰈀" : "󰂯")
                                     SequentialAnimation on opacity {
                                         running: window.visible && Config.animationsEnabled && showScanning; loops: Animation.Infinite
-                                        NumberAnimation { to: 0.5; duration: 1000; easing.type: Easing.InOutSine }
-                                        NumberAnimation { to: 1.0; duration: 1000; easing.type: Easing.InOutSine }
+                                        NumberAnimation { to: 0.5; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
+                                        NumberAnimation { to: 1.0; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
                                     }
                                 }
                             }
@@ -1482,7 +1479,7 @@ FocusScope {
                                 spacing: window.s(10)
                                 visible: showEthDisconnected
                                 opacity: visible ? 1.0 : 0.0
-                                Behavior on opacity { NumberAnimation { duration: 300 } }
+                                Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
                                 Text { Layout.alignment: Qt.AlignHCenter; font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(48); color: window.overlay0; text: "󰈂" }
                                 Text { Layout.alignment: Qt.AlignHCenter; font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(14); color: window.overlay0; text: window.currentPowerPending ? (window.expectedEthPower === "on" ? "Powering On..." : "Powering Off...") : "Disconnected" }
                             }
@@ -1493,8 +1490,8 @@ FocusScope {
                                 opacity: showPassword ? 1.0 : 0.0
                                 visible: opacity > 0.01
                                 scale: showPassword ? 1.0 : 0.8
-                                Behavior on scale { NumberAnimation { duration: 400; easing.type: Motion.heroEasing } }
-                                Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
+                                Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
+                                Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                                 ColumnLayout {
                                     anchors.centerIn: parent
@@ -1515,7 +1512,7 @@ FocusScope {
                                         color: Qt.rgba(window.crust.r, window.crust.g, window.crust.b, 0.12)
                                         border.color: wifiPasswordField.activeFocus ? window.crust : "transparent"
                                         border.width: Config.borderWidth
-                                        Behavior on border.color { ColorAnimation { duration: 200 } }
+                                        Behavior on border.color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                         TextInput {
                                             id: wifiPasswordField
@@ -1545,8 +1542,8 @@ FocusScope {
                                 opacity: showConnected ? 1.0 : 0.0
                                 visible: opacity > 0.01
                                 scale: showConnected ? 1.0 : 0.95
-                                Behavior on scale { NumberAnimation { duration: 400; easing.type: Motion.heroEasing } }
-                                Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
+                                Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
+                                Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                                 ColumnLayout {
                                     id: baseCoreText
@@ -1559,7 +1556,7 @@ FocusScope {
                                         font.pixelSize: window.s(48) - (window.s(16) * coreContainer.multiShift)
                                         color: isMyDisconnecting ? window.overlay1 : window.crust
                                         text: isMyDisconnecting ? "" : (coreMa.containsMouse ? (window.activeMode === "wifi" ? "󰖪" : (window.activeMode === "eth" ? "󰈂" : "󰂲")) : (coreContainer.myDevice ? (coreContainer.myDevice.icon || (window.activeMode === "wifi" ? "󰤨" : (window.activeMode === "eth" ? "󰈀" : "󰂯"))) : ""))
-                                        Behavior on color { ColorAnimation { duration: 200 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     }
                                     LoadingDots { Layout.alignment: Qt.AlignHCenter; visible: isMyDisconnecting; dotCol: window.overlay1 }
                                     Text {
@@ -1571,14 +1568,14 @@ FocusScope {
                                         color: isMyDisconnecting ? window.overlay1 : window.crust
                                         text: coreContainer.myDevice ? (window.activeMode === "wifi" ? coreContainer.myDevice.ssid : coreContainer.myDevice.name) : ""
                                         elide: Text.ElideRight
-                                        Behavior on color { ColorAnimation { duration: 200 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     }
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(11)
                                         color: isMyDisconnecting ? window.overlay1 : (coreMa.containsMouse ? window.crust : Qt.rgba(window.crust.r, window.crust.g, window.crust.b, 0.60))
                                         text: isMyDisconnecting ? "Disconnecting..." : (centralCore.disconnectFill > 0.01 ? "Hold..." : "Connected")
-                                        Behavior on color { ColorAnimation { duration: 200 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     }
                                 }
 
@@ -1655,8 +1652,8 @@ FocusScope {
                                 target: centralCore
                                 property: "disconnectFill"
                                 to: 1.0
-                                duration: 700 * (1.0 - centralCore.disconnectFill)
-                                easing.type: Easing.Linear
+                                duration: Motion.holdMs * (1.0 - centralCore.disconnectFill)
+                                easing.type: Motion.holdEasing
                                 onFinished: {
                                     if (!coreMa.pressed) {
                                         centralCore.disconnectFill = 0.0;
@@ -1696,8 +1693,8 @@ FocusScope {
                                 target: centralCore
                                 property: "disconnectFill"
                                 to: 0.0
-                                duration: 1000 * centralCore.disconnectFill
-                                easing.type: Easing.OutQuad
+                                duration: Motion.settleMs * centralCore.disconnectFill
+                                easing.type: Motion.settleEasing
                             }
                         }
                     }
@@ -1707,7 +1704,7 @@ FocusScope {
                     anchors.fill: parent
                     opacity: window.currentPower ? 1.0 : 0.0
                     visible: opacity > 0.01
-                    Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
 
                     Repeater {
                         id: orbitRepeater
@@ -1720,12 +1717,10 @@ FocusScope {
                             property bool isLoaded: true
                             opacity: isLoaded ? 1.0 : 0.0
                             visible: opacity > 0.01
-                            Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutQuint } }
+                            Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                             property bool animReady: false
                             Component.onCompleted: Qt.callLater(() => { animReady = true; })
-
-                            property real entryAnim: 1.0
 
                             property int myParentIdx: model.parentIndex !== undefined ? model.parentIndex : -1
 
@@ -1771,7 +1766,7 @@ FocusScope {
                             property real singleBaseAngle: targetSingleBaseAngle
                             Behavior on singleBaseAngle {
                                 enabled: floatCardDelegateContainer.animReady && window.isPopupActive
-                                NumberAnimation { duration: 400; easing.type: Easing.OutCubic }
+                                NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing }
                             }
 
                             property real singleLiveAngle: (window.globalOrbitAngle * 1.5) + singleBaseAngle
@@ -1781,7 +1776,7 @@ FocusScope {
                             property real nodeOffset: targetNodeOffset
                             Behavior on nodeOffset {
                                 enabled: floatCardDelegateContainer.animReady && window.isPopupActive
-                                NumberAnimation { duration: 400; easing.type: Easing.OutCubic }
+                                NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing }
                             }
 
                             property real parentCoreAngle: (window.globalOrbitAngle * 1.5) + parentBaseAngle
@@ -1792,7 +1787,7 @@ FocusScope {
                             property real ringOffset: targetRingOffset
                             Behavior on ringOffset {
                                 enabled: floatCardDelegateContainer.animReady && window.isPopupActive
-                                NumberAnimation { duration: 400; easing.type: Easing.OutCubic }
+                                NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing }
                             }
 
                             property real singleRadX: isInfoNode ? window.s(280) : window.s(320) + ringOffset
@@ -1806,7 +1801,7 @@ FocusScope {
                             property real currentAngle: (singleLiveAngle * (1 - unifiedRatio)) + (multiLiveAngle * unifiedRatio)
 
                             property real pwrDrift: window.currentPower ? 0 : window.s(40)
-                            Behavior on pwrDrift { NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
+                            Behavior on pwrDrift { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                             property real animRadX: currentRadX + pwrDrift
                             property real animRadY: currentRadY + pwrDrift
@@ -1827,7 +1822,7 @@ FocusScope {
                             y: targetY + liveBob
 
                             scale: (!isLoaded ? 0.92 : (floatMa.pressed ? dynamicScale * 0.95 : (floatCard.locksList ? dynamicScale * 1.08 : dynamicScale))) * floatCard.bumpScale
-                            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                            Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             z: floatCard.locksList ? 10 : 1
 
                             MultiEffect {
@@ -1875,8 +1870,8 @@ FocusScope {
                                 SequentialAnimation on bumpScale {
                                     id: cardBumpAnim
                                     running: false
-                                    NumberAnimation { to: 1.08; duration: 300; easing.type: Easing.OutCubic }
-                                    NumberAnimation { to: 1.0; duration: 400; easing.type: Easing.OutQuad }
+                                    NumberAnimation { to: 1.08; duration: Motion.settleMs; easing.type: Motion.settleEasing }
+                                    NumberAnimation { to: 1.0; duration: Motion.settleMs; easing.type: Motion.settleEasing }
                                 }
 
                                 property real nameImplicitWidth: baseNameText.implicitWidth
@@ -1887,7 +1882,7 @@ FocusScope {
                                 SequentialAnimation on textOffset {
                                     running: window.visible && Config.animationsEnabled && floatCard.doMarquee
                                     loops: Animation.Infinite
-                                    PauseAnimation { duration: 600 }
+                                    PauseAnimation { duration: Motion.heroMs }
                                     NumberAnimation {
                                         from: 0
                                         to: -(floatCard.nameImplicitWidth + window.s(30))
@@ -1919,15 +1914,15 @@ FocusScope {
                                     }
                                 }
 
-                                color: floatCard.locksList ? "#2affffff" : Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.45)
-                                Behavior on color { ColorAnimation { duration: 200 } }
+                                color: floatCard.locksList ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.165) : Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.45)
+                                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: parent.radius
                                     color: window.red
                                     opacity: floatCard.isFailed ? 0.3 : 0.0
-                                    Behavior on opacity { NumberAnimation { duration: 300 } }
+                                    Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
                                 }
 
                                 Rectangle {
@@ -1946,7 +1941,7 @@ FocusScope {
                                     color: "transparent"
                                     border.width: floatCard.isFailed ? (floatCard.isHighlighted && !floatCard.locksList ? 1 : window.s(2)) : 0
                                     border.color: floatCard.isFailed ? window.red : "transparent"
-                                    Behavior on opacity { NumberAnimation { duration: 250 } }
+                                    Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                     Rectangle {
                                         anchors.fill: parent
@@ -1969,7 +1964,7 @@ FocusScope {
                                     radius: window.s(14)
                                     color: "#ffffff"
                                     opacity: floatCard.flashOpacity
-                                    PropertyAnimation on opacity { id: cardFlashAnim; to: 0; duration: 500; easing.type: Easing.OutExpo }
+                                    PropertyAnimation on opacity { id: cardFlashAnim; to: 0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                                     z: 5
                                 }
 
@@ -1986,7 +1981,7 @@ FocusScope {
                                         running: floatCard.renderFill > 0.0 && floatCard.renderFill < 1.0
                                         loops: Animation.Infinite
                                         from: 0; to: Math.PI * 2
-                                        duration: 800
+                                        duration: Motion.introMs
                                     }
 
                                     onWavePhaseChanged: requestPaint()
@@ -2054,13 +2049,13 @@ FocusScope {
 
                                     SequentialAnimation on scale {
                                         loops: Animation.Infinite; running: parent.visible && Config.animationsEnabled
-                                        NumberAnimation { to: 1.15; duration: 1200; easing.type: Easing.InOutSine }
-                                        NumberAnimation { to: 1.0; duration: 1200; easing.type: Easing.InOutSine }
+                                        NumberAnimation { to: 1.15; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
+                                        NumberAnimation { to: 1.0; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
                                     }
                                     SequentialAnimation on opacity {
                                         loops: Animation.Infinite; running: parent.visible && Config.animationsEnabled
-                                        NumberAnimation { to: 0.0; duration: 1200; easing.type: Easing.InOutSine }
-                                        NumberAnimation { to: 0.8; duration: 1200; easing.type: Easing.InOutSine }
+                                        NumberAnimation { to: 0.0; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
+                                        NumberAnimation { to: 0.8; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
                                     }
                                 }
 
@@ -2075,7 +2070,7 @@ FocusScope {
                                         font.pixelSize: window.s(20)
                                         color: floatCard.isFailed ? window.red : (floatCard.isMyBusy ? window.text : window.activeColor)
                                         text: icon
-                                        Behavior on color { ColorAnimation { duration: 200 } }
+                                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     }
 
                                     ColumnLayout {
@@ -2098,7 +2093,7 @@ FocusScope {
                                                 font.weight: Font.Bold
                                                 font.pixelSize: window.s(13)
                                                 color: floatCard.isFailed ? window.red : (floatCard.isHighlighted ? window.activeColor : window.text)
-                                                Behavior on color { ColorAnimation { duration: 200 } }
+                                                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                             }
                                             Text {
                                                 anchors.left: baseNameText.right
@@ -2118,7 +2113,7 @@ FocusScope {
                                             font.pixelSize: window.s(10)
                                             color: floatCard.isFailed ? window.maroon : (floatCard.isMyBusy ? window.activeColor : window.overlay0)
                                             text: floatCard.isFailed ? "Connection Failed" : (floatCard.isMyBusy ? "Connecting..." : (floatCard.renderFill > 0.1 && floatCard.renderFill < 1.0 ? floatCard.itemId === "ip_0" ? floatCard.triggered ? "Copied!" : "Hold to copy...": "Hold..." : action))
-                                            Behavior on color { ColorAnimation { duration: 200 } }
+                                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                         }
                                     }
                                 }
@@ -2212,10 +2207,7 @@ FocusScope {
                                     } else {
                                         let sec = typeof security !== "undefined" && security ? security.trim().toLowerCase() : "";
                                         let isSecure = sec !== "" && sec !== "open" && sec !== "--" && sec !== "none";
-                                        let isSaved = (sec === "saved");
-                                        for (let i = 0; i < window.savedWifiNetworks.length; i++) {
-                                            if (window.savedWifiNetworks[i] === ssid) { isSaved = true; break; }
-                                        }
+                                        let isSaved = !!saved;
 
                                         if (window.activeMode === "wifi" && isSecure && !isSaved) {
                                             window.pendingWifiSsid = ssid;
@@ -2266,8 +2258,8 @@ FocusScope {
                                     target: floatCard
                                     property: "fillLevel"
                                     to: 1.0
-                                    duration: 700 * (1.0 - floatCard.fillLevel)
-                                    easing.type: Easing.Linear
+                                    duration: Motion.holdMs * (1.0 - floatCard.fillLevel)
+                                    easing.type: Motion.holdEasing
                                     onFinished: {
                                         if (!floatMa.pressed) {
                                             drainAnim.start();
@@ -2282,8 +2274,8 @@ FocusScope {
                                     target: floatCard
                                     property: "fillLevel"
                                     to: 0.0
-                                    duration: 1500 * floatCard.fillLevel
-                                    easing.type: Easing.OutQuad
+                                    duration: Motion.settleMs * floatCard.fillLevel
+                                    easing.type: Motion.settleEasing
                                     onFinished: {
                                         if (isInfoNode && action === "IP Address") {
                                             floatCard.triggered = false;
@@ -2346,17 +2338,17 @@ FocusScope {
 
                     Behavior on actualLeft {
                         enabled: activeTabHighlight.allowTabAnim && window.isPopupActive
-                        NumberAnimation { id: leftAnim; duration: 250; easing.type: Easing.OutExpo }
+                        NumberAnimation { id: leftAnim; duration: Motion.moveMs; easing.type: Motion.moveEasing }
                     }
                     Behavior on actualRight {
                         enabled: activeTabHighlight.allowTabAnim && window.isPopupActive
-                        NumberAnimation { id: rightAnim; duration: 250; easing.type: Easing.OutExpo }
+                        NumberAnimation { id: rightAnim; duration: Motion.moveMs; easing.type: Motion.moveEasing }
                     }
 
                     x: window.s(6) + actualLeft
                     width: Math.max(0, actualRight - actualLeft)
                     opacity: activeItem ? 1.0 : 0.0
-                    Behavior on opacity { NumberAnimation { duration: 300 } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
@@ -2378,13 +2370,13 @@ FocusScope {
                         visible: window.ethPresent
                         radius: window.s(10)
                         color: window.activeMode === "eth" ? "transparent" : (ethTabMa.containsMouse ? window.surface1 : "transparent")
-                        Behavior on color { ColorAnimation { duration: 200 } }
+                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                         RowLayout {
                             anchors.centerIn: parent
                             spacing: window.s(8)
-                            Text { font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18); color: window.activeMode === "eth" ? window.crust : window.text; text: "󰈀"; Behavior on color { ColorAnimation{duration:200} } }
-                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13); color: window.activeMode === "eth" ? window.crust : window.text; text: "Ethernet"; Behavior on color { ColorAnimation{duration:200} } }
+                            Text { font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18); color: window.activeMode === "eth" ? window.crust : window.text; text: "󰈀"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
+                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13); color: window.activeMode === "eth" ? window.crust : window.text; text: "Ethernet"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
                         }
                         MouseArea {
                             id: ethTabMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -2411,13 +2403,13 @@ FocusScope {
                         radius: window.s(10)
 
                         color: window.activeMode === "wifi" ? "transparent" : (wifiTabMa.containsMouse ? window.surface1 : "transparent")
-                        Behavior on color { ColorAnimation { duration: 200 } }
+                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                         RowLayout {
                             anchors.centerIn: parent
                             spacing: window.s(8)
-                            Text { font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18); color: window.activeMode === "wifi" ? window.crust : window.text; text: "󰤨"; Behavior on color { ColorAnimation{duration:200} } }
-                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13); color: window.activeMode === "wifi" ? window.crust : window.text; text: "Wi-Fi"; Behavior on color { ColorAnimation{duration:200} } }
+                            Text { font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18); color: window.activeMode === "wifi" ? window.crust : window.text; text: "󰤨"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
+                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13); color: window.activeMode === "wifi" ? window.crust : window.text; text: "Wi-Fi"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
                         }
                         MouseArea {
                             id: wifiTabMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -2443,13 +2435,13 @@ FocusScope {
                         visible: window.btPresent
                         radius: window.s(10)
                         color: window.activeMode === "bt" ? "transparent" : (btTabMa.containsMouse ? window.surface1 : "transparent")
-                        Behavior on color { ColorAnimation { duration: 200 } }
+                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                         RowLayout {
                             anchors.centerIn: parent
                             spacing: window.s(8)
-                            Text { font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18); color: window.activeMode === "bt" ? window.crust : window.text; text: "󰂯"; Behavior on color { ColorAnimation{duration:200} } }
-                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13); color: window.activeMode === "bt" ? window.crust : window.text; text: "Bluetooth"; Behavior on color { ColorAnimation{duration:200} } }
+                            Text { font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18); color: window.activeMode === "bt" ? window.crust : window.text; text: "󰂯"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
+                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13); color: window.activeMode === "bt" ? window.crust : window.text; text: "Bluetooth"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
                         }
                         MouseArea {
                             id: btTabMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -2476,7 +2468,7 @@ FocusScope {
                 property real pwrMorph: window.currentPower ? 1.0 : 0.0
                 Behavior on pwrMorph {
                     enabled: powerToggleContainer.allowPwrAnim && window.powerAnimAllowed && window.isPopupActive;
-                    NumberAnimation { duration: 600; easing.type: Easing.InOutQuint }
+                    NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing }
                 }
 
                 width: window.s(160) + (window.s(48) - window.s(160)) * pwrMorph
@@ -2510,7 +2502,7 @@ FocusScope {
                     radius: width / 2
 
                     scale: pwrMa.pressed ? 0.95 : (pwrMa.containsMouse ? 1.05 : 1.0)
-                    Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                     gradient: Gradient {
                         orientation: Gradient.Vertical
@@ -2525,7 +2517,7 @@ FocusScope {
                         anchors.fill: parent
                         radius: parent.radius
                         opacity: window.currentPower ? 1.0 : 0.0
-                        Behavior on opacity { enabled: window.powerAnimAllowed; NumberAnimation { duration: 800; easing.type: Easing.InOutQuint } }
+                        Behavior on opacity { enabled: window.powerAnimAllowed; NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0.0; color: Qt.lighter(window.activeColor, 1.15) }
@@ -2540,14 +2532,14 @@ FocusScope {
                         font.pixelSize: window.currentPower ? window.s(22) : window.s(64)
                         color: window.currentPower ? window.crust : window.text
                         text: window.currentPowerPending ? "󰑮" : ""
-                        Behavior on font.pixelSize { enabled: window.powerAnimAllowed; NumberAnimation { duration: 800; easing.type: Easing.InOutQuint } }
-                        Behavior on color { enabled: window.powerAnimAllowed; ColorAnimation { duration: 800; easing.type: Easing.InOutQuint } }
+                        Behavior on font.pixelSize { enabled: window.powerAnimAllowed; NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
+                        Behavior on color { enabled: window.powerAnimAllowed; ColorAnimation { duration: Motion.introMs; easing.type: Motion.introEasing } }
 
                         RotationAnimation {
                             target: pwrIcon
                             property: "rotation"
                             from: 0; to: 360
-                            duration: 800
+                            duration: Motion.introMs
                             loops: Animation.Infinite
                             running: window.currentPowerPending
                             onRunningChanged: {

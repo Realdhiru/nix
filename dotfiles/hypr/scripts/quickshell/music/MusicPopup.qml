@@ -93,9 +93,6 @@ FocusScope {
         "preset": "Off", "pending": false
     }
 
-    property string accumulatedMusicOut: ""
-    property string accumulatedEqOut: ""
-
     property bool userIsSeeking: false
     property bool userToggledPlay: false
     property real lastEqUpdate: 0
@@ -612,7 +609,7 @@ FocusScope {
                                 spacing: root.s(10)
                                 Rectangle {
                                     id: devicePill
-                                    color: devicePillMa.containsMouse ? Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.25) : "#1AFFFFFF"
+                                    color: devicePillMa.containsMouse ? Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.25) : Qt.rgba(root.text.r, root.text.g, root.text.b, 0.1)
                                     radius: root.s(4)
                                     Layout.preferredHeight: root.s(24)
                                     Layout.preferredWidth: pillContent.width + root.s(20)
@@ -879,7 +876,7 @@ FocusScope {
                     Layout.preferredHeight: root.s(2)
                     Layout.topMargin: root.s(20)
                     Layout.bottomMargin: root.s(20)
-                    color: "#1AFFFFFF"
+                    color: Qt.rgba(root.text.r, root.text.g, root.text.b, 0.1)
                     radius: root.s(1)
 
                     opacity: root.introSeparator
@@ -994,11 +991,11 @@ FocusScope {
                                     }
                                     SequentialAnimation {
                                         id: ringPulseAnim
-                                        NumberAnimation { target: sliderDelegate; property: "ringPulse"; from: 1.0; to: 0.0; duration: 1500; easing.type: Motion.moveEasing }
+                                        NumberAnimation { target: sliderDelegate; property: "ringPulse"; from: 1.0; to: 0.0; duration: Motion.introMs; easing.type: Motion.introEasing }
                                     }
                                     SequentialAnimation {
                                         id: flashFadeAnim
-                                        NumberAnimation { target: sliderDelegate; property: "flashFade"; from: 1.0; to: 0.0; duration: 1500; easing.type: Motion.moveEasing }
+                                        NumberAnimation { target: sliderDelegate; property: "flashFade"; from: 1.0; to: 0.0; duration: Motion.introMs; easing.type: Motion.introEasing }
                                     }
 
                                     ColumnLayout {

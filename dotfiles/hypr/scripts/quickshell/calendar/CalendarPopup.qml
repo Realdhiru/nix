@@ -172,7 +172,6 @@ FocusScope {
     // STATE & TIME (WITH SECOND PULSE)
     // -------------------------------------------------------------------------
     property var currentTime: new Date()
-    property real currentEpoch: currentTime.getTime() / 1000
     
     property real secondPulse: 1.0
     NumberAnimation on secondPulse { 
@@ -499,7 +498,7 @@ FocusScope {
                 color: window.activeWeatherHex
                 opacity: (0.03 + (0.01 * Math.sin(window.globalOrbitAngle * 4))) * window.introAmbient * window.weatherContentOpacity
                 z: 0
-                Behavior on color { ColorAnimation { duration: 1500 } }
+                Behavior on color { ColorAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
                 
                 property real drift: 0
                 SequentialAnimation on drift {
@@ -601,7 +600,7 @@ FocusScope {
                         ctx.setLineDash([Math.round(4 * window.sf), Math.round(10 * window.sf)]);
                         ctx.stroke();
                     }
-                    Behavior on opacity { NumberAnimation { duration: 1500 } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
                 }
 
                 // Core Clock
