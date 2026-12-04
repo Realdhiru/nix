@@ -20,5 +20,4 @@ hl.on("hyprland.start", function()
 
     -- 5. Utilities (hypridle and battery-audit are systemd user services bound
     --    to graphical-session.target; KDE Connect is manual, Super+Shift+K)
-    hl.exec_cmd(scripts .. "quickshell/music/equalizer.sh --init")
 end)

@@ -114,58 +114,16 @@ The desktop audio architecture routes all client audio through a unified virtual
 
 ---
 
-## 3. Complete Preset Engineering & Acoustic Curves
+## 3. Presets
 
-All system presets are engineered with precise decibel targets across the 10-band biquad peaking equalizer ($Q = 1.414$) to achieve their specific sonic targets:
+Curves live in `dotfiles/hypr/scripts/quickshell/music/presets.json` (bands, bass shelf dB, limiter loudness dB, karaoke parameters); `equalizer.sh` and `MusicPopup.qml` both read it.
 
-| Band | Frequency | **Off** | **Stage** (Daily Driver) | **Bass** (Sub-Rumble) | **Karaoke** (L1 Detail) | **Karaoke** (L2 Stage) | **Karaoke** (L3 Kill) |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **B1** | 31 Hz | **0 dB** | **+3 dB** | **+7 dB** | **+2 dB** | **+3 dB** | **+3 dB** |
-| **B2** | 63 Hz | **0 dB** | **+4 dB** | **+6 dB** | **+2 dB** | **+3 dB** | **+3 dB** |
-| **B3** | 125 Hz | **0 dB** | **+2 dB** | **+3 dB** | **+1 dB** | **+2 dB** | **+2 dB** |
-| **B4** | 250 Hz | **0 dB** | **0 dB** | **0 dB** | **0 dB** | **+1 dB** | **0 dB** |
-| **B5** | 500 Hz | **0 dB** | **+1 dB** | **0 dB** | **0 dB** | **0 dB** | **-2 dB** |
-| **B6** | 1 kHz | **0 dB** | **+2 dB** | **+1 dB** | **+1 dB** | **0 dB** | **-2 dB** |
-| **B7** | 2 kHz | **0 dB** | **+3 dB** | **+2 dB** | **+3 dB** | **+1 dB** | **0 dB** |
-| **B8** | 4 kHz | **0 dB** | **+4 dB** | **+3 dB** | **+4 dB** | **+2 dB** | **+2 dB** |
-| **B9** | 8 kHz | **0 dB** | **+3 dB** | **+2 dB** | **+3 dB** | **+2 dB** | **+3 dB** |
-| **B10** | 16 kHz | **0 dB** | **+2 dB** | **+1 dB** | **+3 dB** | **+2 dB** | **+3 dB** |
-
-### Preset Acoustic Signatures:
-1. **Off**: Bit-perfect flat reference curve ($0\text{ dB}$ across all 10 bands).
-2. **Stage Mode (Daily Driver)**: Natural live concert acoustics, clear forward vocals, open room reverb, and unmasked subtle details (flutes, acoustic string textures, synth pads, guitar plucks) with uncompressed dynamic headroom. Mud is controlled at 250 Hz ($0\text{ dB}$) while presence and sparkle are elevated (+3 to +4 dB @ 2–4 kHz).
-3. **Bass Mode**: Deep sub-bass chest rumble (+7 dB @ 31 Hz, +6 dB @ 63 Hz) without muddy 250–500 Hz clutter ($0\text{ dB}$ flat) or squashed dynamics, balanced with open stage sparkle (+3 dB @ 4 kHz).
-4. **Karaoke Mode**: Consolidated 3-level vocal suppression and micro-detail isolator:
-   - **Level 1 (Detail)**: Micro-detail revealer (Depth 0.94, Cutoff 150 Hz, Air Depth 0.20, $\psi^{6.0}$ narrow cone, 0.0 dB ducking). 100% instrument immunity; unmasks subtle melodies, ambient ear candy, and flutes with +4 dB presence.
-   - **Level 2 (Stage)**: Balanced sing-along (Depth 0.96, Cutoff 110 Hz, Air Depth 0.08, $\psi^{3.0}$ cone, 2.0 dB ducking).
-   - **Level 3 (Kill)**: Nuclear vocal obliteration (Depth 0.995, Cutoff 70 Hz, Air Depth 0.02, $\psi^{1.2}$ wide cone, 6.0 dB vocal reverb ducking, -2 dB vocal notch @ 500–1000 Hz).
-
----: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **B1** | 31 Hz | **0 dB** | **+2 dB** | **+7 dB** | **+2 dB** | **+6 dB** | **+3 dB** | **+2 dB** | **+2 dB** | **+3 dB** | **+3 dB** |
-| **B2** | 63 Hz | **0 dB** | **+2 dB** | **+6 dB** | **+3 dB** | **+5 dB** | **+4 dB** | **+3 dB** | **+2 dB** | **+3 dB** | **+3 dB** |
-| **B3** | 125 Hz | **0 dB** | **+1 dB** | **+3 dB** | **+2 dB** | **+2 dB** | **+3 dB** | **+3 dB** | **+2 dB** | **+2 dB** | **+2 dB** |
-| **B4** | 250 Hz | **0 dB** | **0 dB** | **0 dB** | **+1 dB** | **-1 dB** | **+1 dB** | **+2 dB** | **+1 dB** | **+1 dB** | **+1 dB** |
-| **B5** | 500 Hz | **0 dB** | **+2 dB** | **0 dB** | **0 dB** | **0 dB** | **+1 dB** | **+1 dB** | **0 dB** | **0 dB** | **-1 dB** |
-| **B6** | 1 kHz | **0 dB** | **+3 dB** | **+1 dB** | **+2 dB** | **+3 dB** | **+1 dB** | **+1 dB** | **+1 dB** | **0 dB** | **-1 dB** |
-| **B7** | 2 kHz | **0 dB** | **+4 dB** | **+2 dB** | **+4 dB** | **+3 dB** | **+1 dB** | **+2 dB** | **+3 dB** | **+1 dB** | **0 dB** |
-| **B8** | 4 kHz | **0 dB** | **+3 dB** | **+3 dB** | **+4 dB** | **+2 dB** | **0 dB** | **+3 dB** | **+4 dB** | **+2 dB** | **+2 dB** |
-| **B9** | 8 kHz | **0 dB** | **+2 dB** | **+3 dB** | **+3 dB** | **+3 dB** | **-1 dB** | **+4 dB** | **+3 dB** | **+2 dB** | **+3 dB** |
-| **B10** | 16 kHz | **0 dB** | **+1 dB** | **+2 dB** | **+2 dB** | **+3 dB** | **-2 dB** | **+3 dB** | **+3 dB** | **+2 dB** | **+3 dB** |
-
-### Preset Acoustic Signatures:
-1. **Off**: Bit-perfect flat reference curve ($0 \text{ dB}$ across all 10 bands).
-2. **Vocal Mode**: An immersive, raw live-stage performance curve. Natural chest resonance (+2 dB @ 31–63 Hz) to provide ambient stage breathing room, combined with forward vocal presence and micro-texture clarity (+2 dB @ 500 Hz, +3 dB @ 1 kHz, +4 dB @ 2 kHz, +3 dB @ 4 kHz) without compressed muddiness.
-3. **Bass Mode**: Deep uncompressed sub-bass chest impact (+7 dB @ 31 Hz, +6 dB @ 63 Hz, +3 dB @ 125 Hz) with transparent mid clarity (0 dB @ 250–500 Hz) and airy concert sparkle (+3 dB @ 4–8 kHz).
-4. **Acoustic Mode**: Airy wooden body resonance, string pluck attack, and room decay (+4 dB @ 2–4 kHz).
-5. **Cinema Mode**: Deep sub rumble (+6 dB @ 31 Hz) and enhanced dialogue intelligibility (+3 dB @ 1–2 kHz) for immersive theatrical staging.
-6. **Night Mode**: Smooth, fatigue-free listening curve with rolled-off upper treble (-1 dB @ 8 kHz, -2 dB @ 16 kHz) and soft mid warmth for low-volume sessions.
-7. **Ambient Mode**: Wide 3D holographic soundstage with gentle mid lift and boosted shimmer (+4 dB @ 8 kHz, +3 dB @ 16 kHz) for lush synthesizer pads and instrumental decay.
-8. **Karaoke Mode**: Consolidated 3-level vocal suppression and micro-detail engine:
-   - **Level 1 (Detail)**: Micro-detail revealer (Depth 0.94, +3dB to +4dB treble sparkle @ 2–8 kHz) designed specifically to unmask quiet background melodies, subtle flutes, ambient ear candy, and guitar textures.
-   - **Level 2 (Stage)**: Balanced sing-along (Depth 0.96, neutral mid body, 0.8dB reverb ducking).
-   - **Level 3 (Kill)**: Full vocal obliteration (Depth 0.99, 2.0dB ducking) for maximum suppression.
-
----
+- Off: flat, no loudness.
+- Stage (daily): -1 dB at 250 Hz against mud, +2..+3 dB presence and air (2-8 kHz), +2 dB bass shelf, +3 dB loudness.
+- Bass: +4 dB bass shelf plus low bands, -1 dB at 250-500 Hz so bass stays clean, +1 dB loudness.
+- Karaoke 1-3: increasing vocal suppression; instruments get presence/air lift and +2..+3 dB loudness to make up the removed vocal energy.
+- Output voicing (applied automatically): internal speaker gets a 120 Hz protection high-pass and a 160 Hz bass shelf; headphones/Bluetooth get 20 Hz and 80 Hz.
+- Limiter ceiling -1 dB, release 0.2 s. Karaoke off = plugin bypassed (Depth 0) and no dry-path delay.
 
 ## 4. Complete System Audio Stack & Configuration Reference
 
@@ -174,11 +132,10 @@ All system presets are engineered with precise decibel targets across the 10-ban
 - **Session Manager**: WirePlumber managing node endpoints, dynamic device routes, and ALSA profiles.
 - **DSP Engine**: Native PipeWire `libpipewire-module-filter-chain` executing LADSPA and built-in biquad filters directly in real-time audio threads.
 - **Karaoke DSP Plugin**: Custom C LADSPA plugin (`spectral_karaoke.so`, Unique ID `4899`) compiled with `-O3 -mavx2 -ffast-math`.
-- **Master Speaker Protection**: Steve Harris LADSPA 1913 (`fast_lookahead_limiter_1913.so`) with -0.2 dB ceiling and 0.10s release.
+- **Master Speaker Protection**: Steve Harris LADSPA 1913 (`fast_lookahead_limiter_1913.so`) with -1 dB ceiling and 0.2 s release; input gain is the per-preset loudness.
 - **Microphone Enhancement**: PipeWire `libpipewire-module-echo-cancel` with WebRTC AEC, AGC, and noise suppression (`60-echo-cancel.conf`).
 - **Control Interface**:
-  - `equalizer.sh`: IPC interface controlling PipeWire filter-chain node parameters via `pw-cli s <node_id> Props`.
-  - `karaoke.sh`: Toggles mixer routing between dry path (`finalL:Gain 1 = 1.0, Gain 2 = 0.0`) and wet karaoke path (`finalL:Gain 1 = 0.0, Gain 2 = 1.0`).
+  - `equalizer.sh`: sole owner of EQ/karaoke state and node controls; `equalizer.sh watch` (user service `eq-restore`) re-applies the saved mode on graph creation and output changes.
   - `MusicPopup.qml`: QuickShell QML user interface featuring animated biquad EQ sliders, glowing multi-band canvas lightning effects, optimistic UI updates, and keyboard shortcuts (`Left`/`Right` arrow keys to cycle presets).
 
 ### 4.2 Why this Stack was Chosen (vs Alternatives)

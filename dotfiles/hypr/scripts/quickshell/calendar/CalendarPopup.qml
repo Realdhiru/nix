@@ -110,7 +110,7 @@ FocusScope {
 
     readonly property color timeAccent: activeAccent
 
-    readonly property color textAccent: Qt.tint(window.activeAccent, Qt.alpha(window.text, 0.35))
+    readonly property color textAccent: window.activeAccent
 
     // -------------------------------------------------------------------------
     // STARTUP ANIMATION STATES
@@ -132,22 +132,22 @@ FocusScope {
             NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
 
             SequentialAnimation {
-                PauseAnimation { duration: 150 }
+                PauseAnimation { duration: Motion.staggerMs * 2 }
                 NumberAnimation { target: window; property: "introAmbient"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
             }
 
             SequentialAnimation {
-                PauseAnimation { duration: 250 }
+                PauseAnimation { duration: Motion.staggerMs * 3 }
                 NumberAnimation { target: window; property: "introClock"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
             }
 
             SequentialAnimation {
-                PauseAnimation { duration: 350 }
+                PauseAnimation { duration: Motion.staggerMs * 4 }
                 NumberAnimation { target: window; property: "introCalendar"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
             }
 
             SequentialAnimation {
-                PauseAnimation { duration: 400 }
+                PauseAnimation { duration: Motion.staggerMs * 4 }
                 NumberAnimation { target: window; property: "introWeather"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
             }
         }
@@ -693,6 +693,7 @@ FocusScope {
                                 radius: Math.round(24 * window.sf)
                                 color: isHighlighted ? window.textAccent : (hrMa.containsMouse ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.18) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08))
                                 border.color: isHighlighted ? "transparent" : (hrMa.containsMouse ? window.textAccent : Qt.alpha(window.surface1, 0.3))
+                                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                 border.width: Config.borderWidth
                                 
                                 Behavior on color { ColorAnimation { duration: Motion.moveMs } }
@@ -706,6 +707,7 @@ FocusScope {
                                         text: modelData.time
                                         font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: Math.round(10 * window.sf)
                                         color: isHighlighted ? window.base : (hrMa.containsMouse ? window.text : window.overlay1)
+                                        Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                     }
                                     
                                     Text { 
@@ -714,6 +716,7 @@ FocusScope {
                                         text: modelData.icon || (window.weatherData && window.weatherData.forecast[window.weatherView] ? window.weatherData.forecast[window.weatherView].icon : "")
                                         font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(15 * window.sf)
                                         color: isHighlighted ? window.base : (modelData.hex || window.text)
+                                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                         
                                         property real hoverLift: hrMa.containsMouse ? Math.round(-3 * window.sf) : 0
                                         Behavior on hoverLift { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
@@ -724,6 +727,7 @@ FocusScope {
                                         Layout.alignment: Qt.AlignHCenter; text: modelData.temp + "°"
                                         font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: Math.round(12 * window.sf)
                                         color: isHighlighted ? window.base : window.text 
+                                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     }
                                 }
                             }
@@ -809,6 +813,7 @@ FocusScope {
                         Rectangle {
                             Layout.preferredWidth: Math.round(32 * window.sf); Layout.preferredHeight: Math.round(32 * window.sf); radius: Math.round(16 * window.sf)
                             color: homeMa.containsMouse ? window.surface1 : "transparent"
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             opacity: window.targetMonthOffset !== 0 ? 1.0 : 0.0
                             visible: opacity > 0
                             Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
@@ -822,6 +827,7 @@ FocusScope {
                         Rectangle {
                             Layout.preferredWidth: Math.round(32 * window.sf); Layout.preferredHeight: Math.round(32 * window.sf); radius: Math.round(16 * window.sf)
                             color: prevMa.containsMouse ? window.surface1 : "transparent"
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             Text { anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(16 * window.sf) }
                             MouseArea { id: prevMa; anchors.fill: parent; hoverEnabled: true; onClicked: window.setMonthOffset(window.targetMonthOffset - 1) }
                         }
@@ -844,6 +850,7 @@ FocusScope {
                         Rectangle {
                             Layout.preferredWidth: Math.round(32 * window.sf); Layout.preferredHeight: Math.round(32 * window.sf); radius: Math.round(16 * window.sf)
                             color: nextMa.containsMouse ? window.surface1 : "transparent"
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             Text { anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(16 * window.sf) }
                             MouseArea { id: nextMa; anchors.fill: parent; hoverEnabled: true; onClicked: window.setMonthOffset(window.targetMonthOffset + 1) }
                         }
@@ -886,6 +893,7 @@ FocusScope {
                                 radius: Math.round(10 * window.sf)
                                 scale: dayMa.containsMouse ? 1.2 : 1.0
                                 border.color: isToday ? window.textAccent : (dayMa.containsMouse ? window.overlay0 : "transparent")
+                                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                 border.width: dayMa.containsMouse ? Config.borderWidth : 0
                                 
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
@@ -974,6 +982,7 @@ FocusScope {
                                 color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
                                 radius: Math.round(18 * window.sf)
                                 border.color: citySearchInput.activeFocus ? window.textAccent : "transparent"
+                                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                 border.width: Config.borderWidth
                             }
                             leftPadding: Math.round(15 * window.sf)
@@ -1027,6 +1036,7 @@ FocusScope {
                                 height: Math.round(36 * window.sf)
                                 radius: Math.round(8 * window.sf)
                                 color: itemMa.containsMouse ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.18) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                 
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -1074,6 +1084,7 @@ FocusScope {
                                 id: prevArrowIcon
                                 anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(18 * window.sf)
                                 color: wPrevMa.containsMouse ? window.textAccent : window.overlay1
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                 property real hoverShift: wPrevMa.containsMouse ? Math.round(-5 * window.sf) : wPrevMa.pulseOffset
                                 Behavior on hoverShift { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
                                 transform: Translate { x: prevArrowIcon.hoverShift }
@@ -1107,6 +1118,7 @@ FocusScope {
                                 id: nextArrowIcon
                                 anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(18 * window.sf)
                                 color: wNextMa.containsMouse ? window.textAccent : window.overlay1
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                 property real hoverShift: wNextMa.containsMouse ? Math.round(5 * window.sf) : wNextMa.pulseOffset
                                 Behavior on hoverShift { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
                                 transform: Translate { x: nextArrowIcon.hoverShift }

@@ -149,6 +149,14 @@ DecorationHover=$rgb_accent
 EOF
 }
 
+# Terminal ANSI colors from the normalized roles, so the terminal matches the bar and widgets:
+# neutral foreground, accent family for blue/magenta/cyan, readable status colors and greys.
+emit_terminal_palette() {
+    local out="$TARGET_CACHE/alacritty-colors.toml"
+    jq -r '"[colors.primary]\nbackground = \"\(.base)\"\nforeground = \"\(.text)\"\n\n[colors.cursor]\ntext = \"\(.base)\"\ncursor = \"\(.accent)\"\n\n[colors.selection]\ntext = \"\(.on_accent)\"\nbackground = \"\(.accent)\"\n\n[colors.normal]\nblack = \"\(.surface2)\"\nred = \"\(.red)\"\ngreen = \"\(.green)\"\nyellow = \"\(.yellow)\"\nblue = \"\(.blue)\"\nmagenta = \"\(.accent)\"\ncyan = \"\(.teal)\"\nwhite = \"\(.subtext0)\"\n\n[colors.bright]\nblack = \"\(.overlay1)\"\nred = \"\(.maroon)\"\ngreen = \"\(.green)\"\nyellow = \"\(.yellow)\"\nblue = \"\(.sapphire)\"\nmagenta = \"\(.pink)\"\ncyan = \"\(.teal)\"\nwhite = \"\(.text)\"\n\n[window]\nopacity = 0.30"' \
+        "$TARGET_CACHE/colors.json" > "$out.tmp" && mv -f "$out.tmp" "$out"
+}
+
 render_ui_templates() {
     local c4="$1" c2="$2" c3="$3" bg="$4" fg="$5" c0="$6" c8="$7"
     local tpl
@@ -631,6 +639,17 @@ if [ -f "$RAW_COLORS" ]; then
         "$RAW_COLORS" > "$TARGET_CACHE/colors.json.tmp" 2>/dev/null && \
     mv -f "$TARGET_CACHE/colors.json.tmp" "$TARGET_CACHE/colors.json"
     rm -f "$TARGET_CACHE/colors.json.raw" 2>/dev/null || true
+
+    # 6. Contrast-safe, consistent UI roles (see roles.awk).
+    ROLE_BASE=$(jq -r '.base' "$TARGET_CACHE/colors.json")
+    if awk -v base="$ROLE_BASE" -v accent="$ACCENT" -v mode="$MODE" -f "$SCRIPT_DIR/roles.awk" > "$TARGET_CACHE/roles.txt" 2>/dev/null; then
+        jq --rawfile r "$TARGET_CACHE/roles.txt" '. + ($r | split("\n") | map(select(length > 0) | split(" ") | {(.[0]): .[1]}) | add)' \
+            "$TARGET_CACHE/colors.json" > "$TARGET_CACHE/colors.json.tmp" && mv -f "$TARGET_CACHE/colors.json.tmp" "$TARGET_CACHE/colors.json"
+        ACCENT=$(jq -r '.accent' "$TARGET_CACHE/colors.json")
+        emit_terminal_palette
+        apply_terminal_opacity
+    fi
+    rm -f "$TARGET_CACHE/roles.txt"
 fi
 
 # 5. Inject dynamic wallpaper palette into GTK, Qt, WezTerm, and Cava

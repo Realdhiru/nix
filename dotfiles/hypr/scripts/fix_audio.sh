@@ -12,7 +12,7 @@ if pw_cli info 0 >/dev/null 2>&1 \
     && user_systemctl is-active --quiet wireplumber.service \
     && user_systemctl is-active --quiet pipewire-pulse.service; then
     # Daemons are healthy: non-destructive graph and routing repair without dropping Bluetooth or PulseAudio sockets
-    timeout 10 "${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/quickshell/music/equalizer.sh" --init 2>/dev/null || true
+    timeout 10 "${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/quickshell/music/equalizer.sh" apply 2>/dev/null || true
     
     # Enforce default sink routing to equalizer pipeline
     EQ_ID=$(pw_cli ls Node 2>/dev/null | awk '/id [0-9]+/ {id=$2} /node.name = "effect_input.eq10"/ {gsub(/,/, "", id); print id}')
@@ -37,7 +37,7 @@ if pw_cli info 0 >/dev/null 2>&1 \
 else
     # Core daemon dead/hung: full service restart
     user_systemctl restart pipewire.service pipewire-pulse.service wireplumber.service
-    timeout 10 "${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/quickshell/music/equalizer.sh" --init 2>/dev/null || true
+    timeout 10 "${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/quickshell/music/equalizer.sh" apply 2>/dev/null || true
     timeout 10 "${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/qs_manager.sh" reload 2>/dev/null || true
     timeout 2 notify-send -a "Audio" "Audio Stack Restarted" 2>/dev/null || true
 fi

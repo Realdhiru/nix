@@ -224,6 +224,7 @@ Variants {
                                 height: parent.height
                                 radius: height / 2
                                 color: osdSliderContainer.isMuted ? mocha.subtext1 : toastWindow.notifAccent
+                                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             }
                         }
                     }

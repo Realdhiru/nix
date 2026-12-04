@@ -388,6 +388,7 @@ EOF
                 Layout.preferredHeight: root.s(64)
                 radius: root.s(12)
                 color: root.selectedControl === 0 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
+                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
                 border.color: "transparent"
 
@@ -414,6 +415,7 @@ EOF
                             height: root.s(6)
                             radius: root.s(3)
                             color: root.selectedControl === 0 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 0
                         }
 
@@ -491,6 +493,7 @@ EOF
                             height: root.s(16)
                             radius: root.s(8)
                             color: tempSlider.pressed ? root.primary : root.text
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             border.width: 0
                         }
                     }
@@ -503,6 +506,7 @@ EOF
                 Layout.preferredHeight: root.s(64)
                 radius: root.s(12)
                 color: root.selectedControl === 1 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
+                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
                 border.color: "transparent"
 
@@ -529,6 +533,7 @@ EOF
                             height: root.s(6)
                             radius: root.s(3)
                             color: root.selectedControl === 1 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 0
                         }
 
@@ -606,6 +611,7 @@ EOF
                             height: root.s(16)
                             radius: root.s(8)
                             color: gammaSlider.pressed ? root.primary : root.text
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             border.width: 0
                         }
                     }
@@ -618,6 +624,7 @@ EOF
                 Layout.preferredHeight: root.s(64)
                 radius: root.s(12)
                 color: root.selectedControl === 2 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
+                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
                 border.color: "transparent"
 
@@ -644,6 +651,7 @@ EOF
                             height: root.s(6)
                             radius: root.s(3)
                             color: root.selectedControl === 2 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 0
                         }
 
@@ -721,6 +729,7 @@ EOF
                             height: root.s(16)
                             radius: root.s(8)
                             color: satSlider.pressed ? root.primary : root.text
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             border.width: 0
                         }
                     }
@@ -733,6 +742,7 @@ EOF
                 Layout.preferredHeight: root.s(64)
                 radius: root.s(12)
                 color: root.selectedControl === 3 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
+                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
                 border.color: "transparent"
 
@@ -759,6 +769,7 @@ EOF
                             height: root.s(6)
                             radius: root.s(3)
                             color: root.selectedControl === 3 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 0
                         }
 
@@ -836,6 +847,7 @@ EOF
                             height: root.s(16)
                             radius: root.s(8)
                             color: grainSlider.pressed ? root.primary : root.text
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             border.width: 0
                         }
                     }
@@ -848,6 +860,7 @@ EOF
                 Layout.preferredHeight: root.s(64)
                 radius: root.s(12)
                 color: root.selectedControl === 4 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
+                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
                 border.color: "transparent"
 
@@ -874,6 +887,7 @@ EOF
                             height: root.s(6)
                             radius: root.s(3)
                             color: root.selectedControl === 4 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 0
                         }
 
@@ -951,6 +965,7 @@ EOF
                             height: root.s(16)
                             radius: root.s(8)
                             color: crtSlider.pressed ? root.primary : root.text
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             border.width: 0
                         }
                     }

@@ -6,6 +6,7 @@
     ./desktop-state.nix
     ./monitors.nix
     ./quickshell.nix
+    ./security.nix
     ./shell.nix
     ./spicetify.nix
     ./theme.nix
@@ -65,11 +66,8 @@
     MimeType=image/x-adobe-dng;image/x-canon-cr2;image/x-canon-cr3;image/x-canon-crw;image/x-nikon-nef;image/x-sony-arw;image/x-panasonic-rw2;image/x-olympus-orf;image/x-fuji-raf;image/x-raw;image/dng;image/x-sigma-x3f;image/x-sony-sr2;image/x-sony-srf;image/x-pentax-pef;image/x-olympus-raw;
   '';
 
-  # Declarative High-Performance System Defaults for Lutris & Wine:
-  # Universal across all hardware (Intel/AMD/Nvidia). Bypasses Pressure-Vessel container
-  # locale generation stalls, disables startup network checks, mutes winemenubuilder I/O overhead,
-  # and extends memory addressing for 32-bit titles. (DXVK_ASYNC and the NVIDIA-only
-  # __GL_SHADER_DISK_CACHE were dropped: current GE-Proton uses DXVK GPL instead.)
+  # Lutris defaults: no container locale generation or runtime update checks, no
+  # winemenubuilder desktop entries, large-address-aware 32-bit titles.
   xdg.dataFile."lutris/system.yml".text = ''
     system:
       gamemode: false
@@ -84,6 +82,11 @@
         WINEDEBUG: -all
         DXVK_LOG_LEVEL: error
         WINE_LARGE_ADDRESS_AWARE: "1"
+        # Sandbox: games see a private fake home plus ~/Games only (verified with Z:\ listings).
+        # Per game, add a folder with PRESSURE_VESSEL_FILESYSTEMS_RW or opt out with PRESSURE_VESSEL_SHARE_HOME: "1".
+        PRESSURE_VESSEL_SHARE_HOME: "0"
+        PRESSURE_VESSEL_FILESYSTEMS_RW: ${config.home.homeDirectory}/Games
+        PRESSURE_VESSEL_FILESYSTEMS_RO: ${config.home.homeDirectory}/.local/share/umu:${config.home.homeDirectory}/.local/share/Steam/compatibilitytools.d
   '';
 
   xdg.dataFile."lutris/runners/wine.yml" = {

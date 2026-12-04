@@ -20,6 +20,7 @@ Non-obvious preferences, traps and rejected approaches. Full pre-2026-12 text: `
 
 ### Color
 - All colors come from the wallpaper via Wallust; leftover Catppuccin fallbacks in widgets are bugs.
+- `wallust/roles.awk` post-processes every palette: accent and text tiers meet 4.5:1, red/green/yellow/peach keep their hues, mauve/primary/lavender = accent. Widgets use those names directly; no per-widget brightening or tinting.
 - Theme mode (light/dark) is manual (`settings.json` `themeMode`), never flipped by wallpaper changes.
 - Dark or monochrome wallpapers go through Wallust `--neutral`; otherwise compression noise produces olive/blue accents.
 - Terminal: transparent background, ANSI slots from `lchansi` + `ansidark16`; red/green keep their meaning.
@@ -68,7 +69,7 @@ Non-obvious preferences, traps and rejected approaches. Full pre-2026-12 text: `
 - Echo-cancel captures `user.audio.echoCancelInput` (Mic1). `osd.sh mic-mute` toggles all physical inputs and the default source together.
 - Measure mic levels with `pw-record --target <node> out.wav` + `ffmpeg -af astats`; raw stdout piping gives bogus readings.
 - WirePlumber `bluetooth.autoswitch-to-headset-profile = false`: autoswitch to HFP silenced earbuds. A2DP only.
-- EQ sink `effect_input.eq10` priority 2200 > physical sinks 2150, or apps bypass the EQ when devices connect.
+- EQ sink `effect_input.eq10` priority 2500 > physical sinks 2150, or apps bypass the EQ when devices connect.
 - A2DP sinks report 200–340 ms latency vs < 1 ms wired; multi-output needs a delay loopback (`pw-broadcast`).
 - WirePlumber debug topics: `WIREPLUMBER_DEBUG = "I,s-linking:D,s-default-nodes:D"` (`services.nix`).
 

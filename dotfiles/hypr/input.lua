@@ -5,6 +5,8 @@ hl.config({
     input = {
         kb_layout     = os.getenv("HYPR_KEYBOARD_LAYOUT") or "us",
         follow_mouse  = 1,
+        -- Closing a window focuses the one under the cursor, not the layout neighbour.
+        focus_on_close = 1,
         sensitivity   = 0.5, -- -1.0 - 1.0, 0 means no modification.
         accel_profile = "adaptive",
         scroll_factor = 1,
@@ -28,3 +30,25 @@ hl.config({
         },
     },
 })
+
+-- Keyboard workspace switches leave focus on the workspace's last window even when the
+-- cursor rests on another one (no_warps keeps the cursor still), so a close keybind hit the
+-- wrong window. After any switch, focus the window under the cursor (special, then floating, first).
+local function focus_under_cursor()
+    local c = hl.get_cursor_pos()
+    if not c then return end
+    local best, best_rank
+    for _, w in ipairs(hl.get_windows()) do
+        if w.mapped and not w.hidden and w.workspace and w.workspace.visible and w.at and w.size
+            and c.x >= w.at.x and c.x < w.at.x + w.size.x
+            and c.y >= w.at.y and c.y < w.at.y + w.size.y then
+            local rank = (w.workspace.special and 2 or 0) + (w.floating and 1 or 0)
+            if not best or rank > best_rank then best, best_rank = w, rank end
+        end
+    end
+    if best and not best.active then
+        hl.dispatch(hl.dsp.focus({ window = "address:" .. best.address }))
+    end
+end
+hl.on("workspace.active", focus_under_cursor)
+hl.on("workspace.special_active", focus_under_cursor)

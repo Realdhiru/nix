@@ -1,8 +1,14 @@
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
 
+  // Palette roles via the terminal ANSI map (wallust/generate.sh): magenta = accent, 90 = muted grey.
+  "logo": {
+    "color": { "1": "magenta", "2": "white" }
+  },
+
   "display": {
-    "separator": " "
+    "separator": " ",
+    "color": { "keys": "magenta", "title": "magenta", "output": "default" }
   },
 
   "modules": [
@@ -34,7 +40,8 @@
     },
     {
       "type": "custom",
-      "format": "└────────────────────────────────────┘"
+      "format": "└────────────────────────────────────┘",
+      "outputColor": "90"
     },
 
     // {
@@ -74,7 +81,8 @@
     },
     {
       "type": "custom",
-      "format": "└───────────────────────────────────────────────────────────────┘"
+      "format": "└───────────────────────────────────────────────────────────────┘",
+      "outputColor": "90"
     },
     {
       "type": "uptime",

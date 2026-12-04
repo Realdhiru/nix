@@ -9,6 +9,7 @@
     ../../modules/system/fonts.nix
     ../../modules/system/power.nix
     ../../modules/system/gaming.nix
+    ../../modules/system/security.nix
   ];
 
   # Host-specific Intel GPU early KMS (i915 fastboot is always on in current kernels;

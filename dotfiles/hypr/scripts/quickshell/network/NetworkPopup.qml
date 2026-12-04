@@ -234,7 +234,7 @@ FocusScope {
 
     readonly property string scriptsDir: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/network"
 
-    readonly property color sharedAccent: Qt.lighter(window.primary, 1.15)
+    readonly property color sharedAccent: window.primary
     readonly property color btAccent: window.mauve
 
     property string activeMode: "wifi"
@@ -1415,6 +1415,7 @@ FocusScope {
                                 radius: width / 2
                                 color: "transparent"
                                 border.color: centralCore.isDangerState && !showPassword ? window.red : window.activeColor
+                                Behavior on border.color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                 border.width: window.s(3)
                                 z: -2
 
@@ -1941,6 +1942,7 @@ FocusScope {
                                     color: "transparent"
                                     border.width: floatCard.isFailed ? (floatCard.isHighlighted && !floatCard.locksList ? 1 : window.s(2)) : 0
                                     border.color: floatCard.isFailed ? window.red : "transparent"
+                                    Behavior on border.color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                     Rectangle {
@@ -1949,6 +1951,7 @@ FocusScope {
                                         radius: window.s(12)
                                         color: window.base
                                         opacity: floatCard.locksList ? 0.9 : 1.0
+                                        Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     }
 
                                     gradient: Gradient {
@@ -2105,6 +2108,7 @@ FocusScope {
                                                 font.weight: Font.Bold
                                                 font.pixelSize: window.s(13)
                                                 color: floatCard.isFailed ? window.red : (floatCard.isHighlighted ? window.activeColor : window.text)
+                                                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                             }
                                         }
 

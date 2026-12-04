@@ -975,6 +975,7 @@ Variants {
                                 width: floatingWidget.activeEdge === "bottom" ? parent.height : parent.width
                                 height: floatingWidget.activeEdge === "bottom" ? parent.width : parent.height
                                 rotation: floatingWidget.activeEdge === "right" ? 180 : (floatingWidget.activeEdge === "bottom" ? 90 : 0)
+                                Behavior on rotation { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                 property real sp: floatingWidget.s(10)
                                 property real cw: Math.max(0, width)

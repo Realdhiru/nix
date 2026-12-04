@@ -1624,6 +1624,7 @@ Item {
                                     font.weight: isSelected ? Font.Bold : Font.Normal
                                     font.pixelSize: window.s(10)
                                     color: isSelected ? window.primary : window.text
+                                    Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     text: modelData.label
                                 }
 
@@ -1779,6 +1780,7 @@ Item {
                                 Behavior on color { ColorAnimation { duration: Motion.moveMs } }
 
                                 border.color: window.activeFocusIndex === 5 ? window.crust : "transparent"
+                                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                 border.width: window.activeFocusIndex === 5 ? window.s(2) : 0
 
                                 scale: window.applyPressed ? 0.94 : (window.applyHovered || window.activeFocusIndex === 5 ? 1.04 : 1.0)

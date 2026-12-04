@@ -72,7 +72,7 @@ FocusScope {
     readonly property color subtext1: _theme.subtext1
     readonly property color blue: _theme.blue
     readonly property color sapphire: _theme.sapphire
-    readonly property color lavender: _theme.blue 
+    readonly property color lavender: _theme.lavender
     readonly property color mauve: _theme.mauve
     readonly property color pink: _theme.pink
     readonly property color red: _theme.red
@@ -98,7 +98,6 @@ FocusScope {
     property real lastEqUpdate: 0
 
     Component.onCompleted: {
-        root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh --init");
         root.syncFromMusicState();
     }
 
@@ -136,7 +135,7 @@ FocusScope {
             duration: Motion.heroMs; 
             easing.type: Motion.heroEasing
         }
-        PauseAnimation { duration: 150 } 
+        PauseAnimation { duration: Motion.staggerMs * 2 } 
         NumberAnimation {
             target: root; property: "eqLightningFade";
             from: 0.0; to: 1.0;
@@ -176,37 +175,37 @@ FocusScope {
         NumberAnimation { target: root; property: "introMain"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
 
         SequentialAnimation {
-            PauseAnimation { duration: 70 }
+            PauseAnimation { duration: Motion.staggerMs * 1 }
             NumberAnimation { target: root; property: "introCover"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 150 }
+            PauseAnimation { duration: Motion.staggerMs * 2 }
             NumberAnimation { target: root; property: "introText"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 230 }
+            PauseAnimation { duration: Motion.staggerMs * 2 }
             NumberAnimation { target: root; property: "introControls"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 310 }
+            PauseAnimation { duration: Motion.staggerMs * 3 }
             NumberAnimation { target: root; property: "introSeparator"; from: 0; to: 1.0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 370 }
+            PauseAnimation { duration: Motion.staggerMs * 4 }
             NumberAnimation { target: root; property: "introEqHeader"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 430 }
+            PauseAnimation { duration: Motion.staggerMs * 4 }
             NumberAnimation { target: root; property: "introEqSliders"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 550 }
+            PauseAnimation { duration: Motion.staggerMs * 6 }
             NumberAnimation { target: root; property: "introPresets"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
     }
@@ -243,17 +242,11 @@ FocusScope {
     }
 
     function applyPresetOptimistically(presetName) {
-        var presets = {
-            "Off": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            "Flat": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            "Stage": [3, 4, 2, 0, 1, 2, 3, 4, 3, 2],
-            "Bass": [7, 6, 3, 0, 0, 1, 2, 3, 2, 1],
-            "Karaoke": (root.eqData && root.eqData.karaoke_level === 2) ? [3, 3, 2, 1, 0, 0, 1, 2, 2, 2] : ((root.eqData && root.eqData.karaoke_level === 3) ? [3, 3, 2, 0, -2, -2, 0, 2, 3, 3] : [2, 2, 1, 0, 0, 1, 3, 4, 3, 3])
-        };
-        if (presets[presetName]) {
+        var curve = root.presetCurve(presetName, root.eqData ? root.eqData.karaoke_level : 1);
+        if (curve) {
             var temp = Object.assign({}, root.eqData);
             for (var i = 0; i < 10; i++) {
-                temp["b" + (i + 1)] = presets[presetName][i];
+                temp["b" + (i + 1)] = curve[i];
             }
             temp.preset = presetName;
             temp.pending = false;
@@ -339,6 +332,16 @@ FocusScope {
                 root.eqData = parsed;
             }
         } catch(e) {}
+    }
+
+    // Preset curves come from presets.json (shared with equalizer.sh).
+    FileView { id: presetsFile; path: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/music/presets.json"; printErrors: false }
+    function presetCurve(name, level) {
+        try {
+            var all = JSON.parse(presetsFile.text());
+            var p = all[name === "Karaoke" ? "Karaoke" + (level || 1) : (name === "Flat" ? "Off" : name)];
+            return p ? p.bands : null;
+        } catch (e) { return null; }
     }
 
     FileView {
@@ -609,7 +612,7 @@ FocusScope {
                                 spacing: root.s(10)
                                 Rectangle {
                                     id: devicePill
-                                    color: devicePillMa.containsMouse ? Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.25) : Qt.rgba(root.text.r, root.text.g, root.text.b, 0.1)
+                                    color: devicePillMa.containsMouse ? Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.20) : Qt.rgba(root.text.r, root.text.g, root.text.b, 0.1)
                                     radius: root.s(4)
                                     Layout.preferredHeight: root.s(24)
                                     Layout.preferredWidth: pillContent.width + root.s(20)
@@ -806,7 +809,7 @@ FocusScope {
                                     var temp = Object.assign({}, root.musicData);
                                     temp.status = (temp.status === "Playing" ? "Paused" : "Playing");
                                     root.musicData = temp;
-                                    root.execCmd("playerctl play-pause");
+                                    root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh play-pause");
                                 }
 
                                 Rectangle {
@@ -937,7 +940,7 @@ FocusScope {
                                 }
                             }
                         }
-                        Text { text: root.eqData.preset || "Off"; color: root.subtext0; font.family: "JetBrains Mono"; font.pixelSize: root.s(14); font.bold: true; Layout.leftMargin: root.s(15) }
+                        Text { text: (root.eqData.preset === "Karaoke") ? "Karaoke " + (root.eqData.karaoke_level || 1) + "/3" : (root.eqData.preset || "Off"); color: root.subtext0; font.family: "JetBrains Mono"; font.pixelSize: root.s(14); font.bold: true; Layout.leftMargin: root.s(15) }
                     }
 
                     Item {
@@ -1344,19 +1347,14 @@ FocusScope {
                     var temp = Object.assign({}, root.eqData);
                     temp.karaoke_level = nextLvl;
                     temp.preset = "Karaoke";
-                    var kPresets = {
-                        1: [2, 2, 1, 0, 0, 1, 3, 4, 3, 3],
-                        2: [3, 3, 2, 1, 0, 0, 1, 2, 2, 2],
-                        3: [3, 3, 2, 0, -2, -2, 0, 2, 3, 3]
-                    };
-                    var kCurve = kPresets[nextLvl] || kPresets[1];
+                    var kCurve = root.presetCurve("Karaoke", nextLvl) || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
                     for (var i = 0; i < 10; i++) {
                         temp["b" + (i + 1)] = kCurve[i];
                     }
                     temp.pending = false;
                     root.eqData = temp;
                     root.lastEqUpdate = Date.now();
-                    root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/karaoke.sh cycle_profile");
+                    root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh karaoke-level ${nextLvl}`);
                     root.triggerEqLightning();
                 } else if (mouse.button === Qt.LeftButton) {
                     root.applyPresetOptimistically(parent.name);

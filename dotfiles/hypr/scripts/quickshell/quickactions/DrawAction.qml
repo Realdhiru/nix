@@ -82,7 +82,6 @@ Item {
     }
 
     Theme { id: _theme }
-    readonly property var mochaColors: _theme
 
 
     // Strict color resolution bound to Theme.qml
@@ -482,7 +481,7 @@ Item {
                         width: s(32); height: s(32)
                         Rectangle {
                             anchors.fill: parent; radius: s(14); z:-1
-                            color: zoomMinusMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
+                            color: zoomMinusMouse.containsMouse ? _theme.surface1 : "transparent"
                         }
                         Text {
                             anchors.centerIn: parent; text: "\uF068"; font.family: root.iconFont; font.pixelSize: s(14); color: root.baseTextColor
@@ -497,7 +496,7 @@ Item {
                         width: s(48); height: s(32)
                         Rectangle {
                             anchors.fill: parent; radius: s(14); z:-1
-                            color: zoomResetMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
+                            color: zoomResetMouse.containsMouse ? _theme.surface1 : "transparent"
                         }
                         Text {
                             anchors.centerIn: parent; text: Math.round(zoomContainer.scale * 100) + "%"; font.pixelSize: s(12); color: root.baseTextColor; font.bold: true
@@ -516,7 +515,7 @@ Item {
                         width: s(32); height: s(32)
                         Rectangle {
                             anchors.fill: parent; radius: s(14); z:-1
-                            color: zoomPlusMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
+                            color: zoomPlusMouse.containsMouse ? _theme.surface1 : "transparent"
                         }
                         Text {
                             anchors.centerIn: parent; text: "\uF067"; font.family: root.iconFont; font.pixelSize: s(14); color: root.baseTextColor
@@ -540,7 +539,7 @@ Item {
 
                 Rectangle {
                     anchors.centerIn: parent; width: s(32); height: s(32); radius: s(14); z:-1
-                    color: copyMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
+                    color: copyMouse.containsMouse ? _theme.surface1 : "transparent"
                 }
 
                 Text {
@@ -550,6 +549,7 @@ Item {
                     font.pixelSize: s(14)
                     color: root.baseTextColor
                     opacity: copyMouse.pressed ? 0.5 : 1.0
+                    Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                 }
 
                 MouseArea {
@@ -604,7 +604,7 @@ Item {
                     Layout.fillWidth: true
                     height: s(6)
                     radius: s(3)
-                    color: (typeof mochaColors !== "undefined" && mochaColors && mochaColors.text) ? Qt.rgba(mochaColors.text.r, mochaColors.text.g, mochaColors.text.b, 0.1) : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)
+                    color: Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.1)
 
                     Rectangle {
                         width: parent.width * root.currentSizeRatio
@@ -793,7 +793,6 @@ Item {
                 }
 
                 // Quick Swatches
-                // FIXED: Robust null checks for mochaColors properties
                 Grid {
                     columns: 8
                     spacing: s(12)
@@ -801,13 +800,13 @@ Item {
 
                     Repeater {
                         model: [
-                            (typeof mochaColors !== "undefined" && mochaColors && mochaColors.red) ? mochaColors.red : "#f38ba8",
-                            (typeof mochaColors !== "undefined" && mochaColors && mochaColors.peach) ? mochaColors.peach : "#fab387",
-                            (typeof mochaColors !== "undefined" && mochaColors && mochaColors.yellow) ? mochaColors.yellow : "#f9e2af",
-                            (typeof mochaColors !== "undefined" && mochaColors && mochaColors.green) ? mochaColors.green : "#a6e3a1",
-                            (typeof mochaColors !== "undefined" && mochaColors && mochaColors.sapphire) ? mochaColors.sapphire : "#74c7ec",
-                            (typeof mochaColors !== "undefined" && mochaColors && mochaColors.blue) ? mochaColors.blue : "#89b4fa",
-                            (typeof mochaColors !== "undefined" && mochaColors && mochaColors.mauve) ? mochaColors.mauve : "#cba6f7",
+                            _theme.red,
+                            _theme.peach,
+                            _theme.yellow,
+                            _theme.green,
+                            _theme.sapphire,
+                            _theme.blue,
+                            _theme.mauve,
                             root.baseTextColor
                         ]
 
@@ -847,9 +846,9 @@ Item {
                     Rectangle {
                         width: s(120)
                         height: s(28)
-                        color: (typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.05)
+                        color: _theme.surface0
                         border.width: 1
-                        border.color: (typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface1) ? mochaColors.surface1 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)
+                        border.color: _theme.surface1
                         radius: s(6)
 
                         TextInput {
@@ -901,7 +900,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: s(14)
-                        color: undoMouse.containsMouse && root.historyStep >= 0 ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
+                        color: undoMouse.containsMouse && root.historyStep >= 0 ? _theme.surface1 : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
@@ -915,6 +914,7 @@ Item {
                         font.pixelSize: s(14)
                         color: root.baseTextColor
                         opacity: root.historyStep >= 0 ? (undoMouse.pressed ? 0.5 : 1.0) : 0.3
+                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                     }
                     MouseArea {
                         id: undoMouse
@@ -933,7 +933,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: s(14)
-                        color: redoMouse.containsMouse && root.historyStep < root.actionHistory.length - 1 ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
+                        color: redoMouse.containsMouse && root.historyStep < root.actionHistory.length - 1 ? _theme.surface1 : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
@@ -947,6 +947,7 @@ Item {
                         font.pixelSize: s(14)
                         color: root.baseTextColor
                         opacity: root.historyStep < root.actionHistory.length - 1 ? (redoMouse.pressed ? 0.5 : 1.0) : 0.3
+                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                     }
                     MouseArea {
                         id: redoMouse
@@ -975,7 +976,7 @@ Item {
                         y: 0
                         height: s(32)
                         radius: s(14)
-                        color: (typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface1) ? mochaColors.surface1 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.15)
+                        color: _theme.surface1
                         z: 0
 
                         property int prevIdx: 0
@@ -1024,7 +1025,7 @@ Item {
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: s(14)
-                                    color: toolMouseArea.containsMouse && root.currentTool !== modelData.id ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.08)) : "transparent"
+                                    color: toolMouseArea.containsMouse && root.currentTool !== modelData.id ? _theme.surface0 : "transparent"
                                     Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                     z: -1
                                 }
@@ -1041,6 +1042,7 @@ Item {
                                     font.pixelSize: s(14)
                                     color: root.currentTool === modelData.id ? _theme.mauve : root.baseTextColor
                                     opacity: root.currentTool === modelData.id ? 1.0 : (toolMouseArea.containsMouse ? 0.8 : 0.5)
+                                    Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                     Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                 }
 
@@ -1084,7 +1086,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: s(14)
-                        color: colorIndicatorMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
+                        color: colorIndicatorMouse.containsMouse ? _theme.surface1 : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
@@ -1099,6 +1101,7 @@ Item {
                         border.width: root.currentTool !== "eraser" ? s(2) : 0
                         border.color: root.baseTextColor
                         opacity: (root.currentTool === "eraser" || root.currentTool === "mouse") ? 0.3 : 1.0
+                        Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                     }
 
                     MouseArea {
@@ -1131,7 +1134,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: s(14)
-                        color: clearMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
+                        color: clearMouse.containsMouse ? _theme.surface1 : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
@@ -1145,6 +1148,7 @@ Item {
                         color: _theme.red
                         font.pixelSize: s(14)
                         opacity: clearMouse.pressed ? 0.5 : (clearMouse.containsMouse ? 1.0 : 0.7)
+                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                     }
 
                     MouseArea {

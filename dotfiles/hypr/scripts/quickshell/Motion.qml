@@ -24,8 +24,9 @@ QtObject {
     readonly property int heroMs: 360
     readonly property int heroEasing: Easing.OutCubic
 
-    readonly property int introMs: 480
+    readonly property int introMs: 300
     readonly property int introEasing: Easing.OutQuart
+    readonly property int staggerMs: 35
 
     readonly property int flowMs: 800
     readonly property int flowEasing: Easing.Linear

@@ -1,0 +1,11 @@
+{
+  "Off":      { "bands": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],    "shelf": 0, "loudness": 0 },
+  "Stage":    { "bands": [1, 1, 1, -1, 0, 1, 2, 3, 3, 2],   "shelf": 2, "loudness": 3 },
+  "Bass":     { "bands": [3, 3, 2, -1, -1, 0, 1, 2, 1, 1],  "shelf": 4, "loudness": 1 },
+  "Karaoke1": { "bands": [1, 1, 1, 0, 0, 1, 2, 3, 3, 2],    "shelf": 1, "loudness": 2,
+                "depth": 0.94, "cutoff": 150, "air": 0.20, "duck": 0 },
+  "Karaoke2": { "bands": [2, 2, 1, 0, -1, 0, 1, 2, 2, 2],   "shelf": 2, "loudness": 3,
+                "depth": 0.96, "cutoff": 110, "air": 0.08, "duck": 2 },
+  "Karaoke3": { "bands": [2, 2, 1, 0, -2, -2, 0, 2, 3, 3],  "shelf": 2, "loudness": 3,
+                "depth": 0.995, "cutoff": 70, "air": 0.02, "duck": 6 }
+}

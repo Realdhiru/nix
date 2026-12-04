@@ -58,6 +58,15 @@ if [[ "$command_name" == --seek-worker ]]; then
     exit 0
 fi
 
+# App audio without MPRIS (music_info.sh reports playerName "stream:<id>"): toggle its mute.
+if [[ "$command_name" == play-pause ]]; then
+    current=$(jq -r '.playerName // ""' "$QS_RUN_MUSIC/music_info.json" 2>/dev/null || true)
+    if [[ -z "$player" && "$current" == stream:* ]]; then
+        wpctl set-mute "${current#stream:}" toggle
+        exec bash "$(dirname "${BASH_SOURCE[0]}")/music_info.sh" >/dev/null
+    fi
+fi
+
 if [[ -z "$player" ]]; then
     player=$(timeout 2 playerctl status -f '{{playerName}}' 2>/dev/null | head -n 1 || true)
 fi

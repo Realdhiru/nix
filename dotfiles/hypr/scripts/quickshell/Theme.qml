@@ -29,6 +29,8 @@ Item {
     property color teal: "#94e2d5"
     property color lavender: "#b4befe"
     property color primary: "#cba6f7"
+    property color accent: "#cba6f7"
+    property color on_accent: "#11111b"
     property var brights: []
     readonly property color highlight: (brights && brights.length > 7 && brights[7]) ? brights[7] : subtext0
 

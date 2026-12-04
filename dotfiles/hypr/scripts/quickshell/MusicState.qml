@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 
 // =========================================================================
 // Shared music / MPRIS / Cava telemetry — SOLE OWNER.
@@ -64,6 +65,12 @@ Item {
 
     function refreshMusic() {
         musicRefreshDebounce.restart();
+    }
+
+    // App audio without MPRIS (games) has no playerctl events; PipeWire node changes cover it.
+    Connections {
+        target: Pipewire.nodes
+        function onValuesChanged() { root.refreshMusic(); }
     }
 
     // --- music_info.sh one-shot (cold-start fetch + retriggered) ---

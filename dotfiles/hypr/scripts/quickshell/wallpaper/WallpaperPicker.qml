@@ -2336,6 +2336,7 @@ FocusScope {
                             anchors.centerIn: parent
                             color: window.getCategoryColor(modelData.name)
                             border.color: window.currentFilter === modelData.name ? _theme.text : Qt.rgba(1, 1, 1, 0.20)
+                            Behavior on border.color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 1
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         }
@@ -2345,6 +2346,7 @@ FocusScope {
                             text: "GIF"
                             anchors.centerIn: parent
                             color: window.currentFilter === modelData.name ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7)
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             font.family: "JetBrains Mono"
                             font.pixelSize: window.s(12)
                             font.bold: true
@@ -2448,6 +2450,7 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 color: window.isSearchPaused ? _theme.surface2 : "transparent"
                 border.color: window.isSearchPaused ? _theme.text : _theme.surface1
+                Behavior on border.color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: window.isSearchPaused ? window.s(2) : 1
                 
                 Behavior on width { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -2673,6 +2676,7 @@ FocusScope {
                     Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                     color: submitMouseArea.containsMouse ? _theme.surface1 : "transparent"
                     border.color: submitMouseArea.containsMouse ? _theme.text : _theme.surface2
+                    Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                     border.width: 1
                     Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 

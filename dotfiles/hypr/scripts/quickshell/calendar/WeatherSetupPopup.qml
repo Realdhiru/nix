@@ -47,7 +47,7 @@ FocusScope {
     property color surface1: _theme.surface1
     property color surface2: _theme.surface2
     
-    property color lavender: _theme.mauve
+    property color lavender: _theme.lavender
     property color blue: _theme.blue
     property color primary: _theme.primary
 
@@ -142,6 +142,7 @@ FocusScope {
                         color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
                         radius: s(18)
                         border.color: apiKeyInput.activeFocus ? window.lavender : "transparent"
+                        Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         border.width: Config.borderWidth
                     }
                     leftPadding: s(15)
@@ -161,6 +162,7 @@ FocusScope {
                         color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
                         radius: s(18)
                         border.color: citySearchInput.activeFocus ? window.lavender : "transparent"
+                        Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         border.width: Config.borderWidth
                     }
                     leftPadding: s(15)
@@ -254,6 +256,7 @@ FocusScope {
                     height: s(36)
                     radius: s(8)
                     color: itemMa.containsMouse ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.18) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
+                    Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter

@@ -217,8 +217,19 @@ static void run_spectral_karaoke(LADSPA_Handle instance, unsigned long sample_co
     float target_release_ms = plugin->ports[PORT_RELEASE_MS] ? *plugin->ports[PORT_RELEASE_MS] : 80.0f;
     float target_duck_db = plugin->ports[PORT_DUCK_DB] ? *plugin->ports[PORT_DUCK_DB] : 2.5f;
 
+    // Depth 0 = karaoke off: skip all FFT work (its output is muted by the mixer anyway).
+    if (target_depth <= 0.0f) {
+        if (plugin->depth_cur != 0.0f) {
+            activate_spectral_karaoke(instance);
+            plugin->depth_cur = 0.0f;
+        }
+        memset(out_l, 0, sample_count * sizeof(LADSPA_Data));
+        memset(out_r, 0, sample_count * sizeof(LADSPA_Data));
+        return;
+    }
+
     // Smooth control parameters to prevent live zippering
-    plugin->depth_cur += 0.05f * (target_depth - plugin->depth_cur);
+    plugin->depth_cur +=0.05f * (target_depth - plugin->depth_cur);
     plugin->f_lo_cur += 0.05f * (target_f_lo - plugin->f_lo_cur);
     plugin->air_depth_cur += 0.05f * (target_air_depth - plugin->air_depth_cur);
     plugin->trans_prot_cur += 0.05f * (target_trans_prot - plugin->trans_prot_cur);

@@ -49,6 +49,7 @@ QtObject {
 
     readonly property int introMs: ${fmt tokens.intro.ms}
     readonly property int introEasing: Easing.${tokens.intro.easing}
+    readonly property int staggerMs: ${fmt tokens.stagger.ms}
 
     readonly property int flowMs: ${fmt tokens.flow.ms}
     readonly property int flowEasing: Easing.${tokens.flow.easing}

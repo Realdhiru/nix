@@ -285,6 +285,17 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
             artReady: $artReady
         }'
 
+elif STREAM=$(pw-dump 2>/dev/null | jq -c 'first(.[] | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == "Stream/Output/Audio" and .info.state == "running" and .info.props["application.name"] != null) | {id, app: .info.props["application.name"]})') && [ -n "$STREAM" ]; then
+    # No MPRIS player, but an app (e.g. a Wine game) is playing audio. It cannot be paused from
+    # outside, so the widget's play/pause mutes the stream instead (playerName "stream:<id>").
+    sid=$(jq -r .id <<< "$STREAM"); app=$(jq -r .app <<< "$STREAM"); app="${app%.exe}"
+    muted=$(wpctl get-volume "$sid" 2>/dev/null | grep -q MUTED && echo 1 || echo 0)
+    IFS='|' read -r dev_icon dev_name < <(get_active_playback_device)
+    jq -n -c --arg title "$app" --arg status "$([ "$muted" = 1 ] && echo Paused || echo Playing)" \
+        --arg pname "stream:$sid" --arg art "$PLACEHOLDER" --arg devIcon "$dev_icon" --arg devName "$dev_name" \
+        '{ title: $title, artist: "", status: $status, percent: "0", lengthStr: "", positionStr: "", timeStr: "",
+           source: "App audio", playerName: $pname, blur: $art, grad: "", textColor: "", deviceIcon: $devIcon,
+           deviceName: $devName, artUrl: $art, artReady: "false" }'
 else
     if [ -f "$STATE_FILE" ]; then
         last_pos_sec=$(jq -r '.pos_sec' "$STATE_FILE" 2>/dev/null)

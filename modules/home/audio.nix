@@ -1,4 +1,4 @@
-{ lib, pkgs, user, ... }:
+{ config, lib, pkgs, user, ... }:
 
 let
   suspendTimeout = if user.audio.keepInternalSpeakerAwake then 0 else 5;
@@ -190,8 +190,27 @@ in
       }
     '';
   };
-  # Native Unified 10-band Equalizer and Mid-Side Karaoke filter-chain for PipeWire
-  xdg.configFile."pipewire/pipewire.conf.d/99-equalizer-sink.conf".text = ''
+  # Equalizer + karaoke filter-chain (default sink). Signal path per channel:
+  # dry delay | spectral karaoke -> mode mixer -> bass shelf -> 10 bands -> protection high-pass -> limiter.
+  # Runtime controls (bands, shelf, high-pass, limiter gain, karaoke) are set by music/equalizer.sh.
+  xdg.configFile."pipewire/pipewire.conf.d/99-equalizer-sink.conf".text =
+    let
+      bands = [ 31 63 125 250 500 1000 2000 4000 8000 16000 ];
+      ch = [ "l" "r" ];
+      bq = name: label: freq: q: ''{ type = builtin name = ${name} label = ${label} control = { "Freq" = ${toString freq}.0 "Q" = ${q} "Gain" = 0.0 } }'';
+      chainNodes = c: [ "bass_${c}" ] ++ lib.imap1 (i: _: "eq_band_${toString i}_${c}") bands ++ [ "hpf_${c}" ];
+      chainLinks = c: lib.concatStringsSep "\n              " (lib.zipListsWith
+        (a: b: ''{ output = "${a}:Out" input = "${b}:In" }'')
+        (lib.init (chainNodes c)) (lib.tail (chainNodes c)));
+      perChannel = c: ''
+              { type = builtin label = delay name = delay${lib.toUpper c} config = { "max-delay" = 0.1 } control = { "Delay (s)" = 0.0 } }
+              { type = builtin label = mixer name = final${lib.toUpper c} control = { "Gain 1" = 1.0 "Gain 2" = 0.0 } }
+              ${bq "bass_${c}" "bq_lowshelf" 80 "0.707"}
+              ${lib.concatStringsSep "\n              " (lib.imap1 (i: f: bq "eq_band_${toString i}_${c}" "bq_peaking" f "1.414") bands)}
+              ${bq "hpf_${c}" "bq_highpass" 20 "0.707"}
+'';
+    in
+    ''
     context.modules = [
       { name = libpipewire-module-filter-chain
         args = {
@@ -201,109 +220,34 @@ in
             nodes = [
               { type = builtin label = copy name = inL }
               { type = builtin label = copy name = inR }
-
-              # Dry path delay compensation to match spectral karaoke (1024 samples = 21.33ms)
-              { type = builtin label = delay name = delayL
-                config = { "max-delay" = 0.1 }
-                control = { "Delay (s)" = 0.021333 } }
-              { type = builtin label = delay name = delayR
-                config = { "max-delay" = 0.1 }
-                control = { "Delay (s)" = 0.021333 } }
-
-              # Native C Spectral Per-Bin Karaoke LADSPA Plugin
-              { type = ladspa
-                name = spectral_karaoke
+              ${lib.concatMapStrings perChannel ch}
+              # Depth 0 = bypass (no FFT work); equalizer.sh sets it in Karaoke mode.
+              { type = ladspa name = spectral_karaoke
                 plugin = "${pkgs.ladspa-spectral-karaoke}/lib/ladspa/spectral_karaoke.so"
                 label = spectral_karaoke
-                control = {
-                  "Depth"                = 0.94
-                  "Low Cutoff (Hz)"      = 150.0
-                  "Air Depth"            = 0.20
-                  "Transient Protection" = 0.0
-                  "Release (ms)"         = 40.0
-                  "Reverb Duck (dB)"     = 0.0
-                }
-              }
-
-              # Fast Lookahead Limiter (Steve Harris SWH LADSPA 1913) - Master Output Speaker Protection
-              { type = ladspa
-                name = limiter
+                control = { "Depth" = 0.0 "Low Cutoff (Hz)" = 150.0 "Air Depth" = 0.20
+                            "Transient Protection" = 0.0 "Release (ms)" = 40.0 "Reverb Duck (dB)" = 0.0 } }
+              # -1 dB ceiling leaves inter-sample headroom; 0.2 s release avoids audible pumping.
+              { type = ladspa name = limiter
                 plugin = "${pkgs.ladspaPlugins}/lib/ladspa/fast_lookahead_limiter_1913.so"
                 label = fastLookaheadLimiter
-                control = {
-                  "Input gain (dB)"  = 0.0
-                  "Limit (dB)"       = -0.2
-                  "Release time (s)" = 0.10
-                }
-              }
-
-              # Mode selector mixers: In 1 = dry, In 2 = wet karaoke
-              { type = builtin label = mixer name = finalL control = { "Gain 1" = 1.0 "Gain 2" = 0.0 } }
-              { type = builtin label = mixer name = finalR control = { "Gain 1" = 1.0 "Gain 2" = 0.0 } }
-
-              # 10-Band Equalizer stages (Stereo left & right)
-              { type = builtin name = eq_band_1_l  label = bq_peaking control = { "Freq" = 31.0   "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_2_l  label = bq_peaking control = { "Freq" = 63.0   "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_3_l  label = bq_peaking control = { "Freq" = 125.0  "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_4_l  label = bq_peaking control = { "Freq" = 250.0  "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_5_l  label = bq_peaking control = { "Freq" = 500.0  "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_6_l  label = bq_peaking control = { "Freq" = 1000.0 "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_7_l  label = bq_peaking control = { "Freq" = 2000.0 "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_8_l  label = bq_peaking control = { "Freq" = 4000.0 "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_9_l  label = bq_peaking control = { "Freq" = 8000.0 "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_10_l label = bq_peaking control = { "Freq" = 16000.0 "Q" = 1.414 "Gain" = 0.0 } }
-
-              { type = builtin name = eq_band_1_r  label = bq_peaking control = { "Freq" = 31.0   "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_2_r  label = bq_peaking control = { "Freq" = 63.0   "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_3_r  label = bq_peaking control = { "Freq" = 125.0  "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_4_r  label = bq_peaking control = { "Freq" = 250.0  "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_5_r  label = bq_peaking control = { "Freq" = 500.0  "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_6_r  label = bq_peaking control = { "Freq" = 1000.0 "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_7_r  label = bq_peaking control = { "Freq" = 2000.0 "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_8_r  label = bq_peaking control = { "Freq" = 4000.0 "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_9_r  label = bq_peaking control = { "Freq" = 8000.0 "Q" = 1.414 "Gain" = 0.0 } }
-              { type = builtin name = eq_band_10_r label = bq_peaking control = { "Freq" = 16000.0 "Q" = 1.414 "Gain" = 0.0 } }
+                control = { "Input gain (dB)" = 0.0 "Limit (dB)" = -1.0 "Release time (s)" = 0.20 } }
             ]
             links = [
-              # Dry path to delay
               { output = "inL:Out" input = "delayL:In" }
               { output = "inR:Out" input = "delayR:In" }
-
-              # Wet path through Spectral Karaoke plugin
               { output = "inL:Out" input = "spectral_karaoke:Input L" }
               { output = "inR:Out" input = "spectral_karaoke:Input R" }
-
-              # Selectors: In 1 = delayed dry, In 2 = wet karaoke
-              { output = "delayL:Out"                input = "finalL:In 1" }
+              { output = "delayL:Out" input = "finalL:In 1" }
+              { output = "delayR:Out" input = "finalR:In 1" }
               { output = "spectral_karaoke:Output L" input = "finalL:In 2" }
-              { output = "delayR:Out"                input = "finalR:In 1" }
               { output = "spectral_karaoke:Output R" input = "finalR:In 2" }
-
-              # Left Equalizer Chain
-              { output = "finalL:Out"        input = "eq_band_1_l:In" }
-              { output = "eq_band_1_l:Out"   input = "eq_band_2_l:In" }
-              { output = "eq_band_2_l:Out"   input = "eq_band_3_l:In" }
-              { output = "eq_band_3_l:Out"   input = "eq_band_4_l:In" }
-              { output = "eq_band_4_l:Out"   input = "eq_band_5_l:In" }
-              { output = "eq_band_5_l:Out"   input = "eq_band_6_l:In" }
-              { output = "eq_band_6_l:Out"   input = "eq_band_7_l:In" }
-              { output = "eq_band_7_l:Out"   input = "eq_band_8_l:In" }
-              { output = "eq_band_8_l:Out"   input = "eq_band_9_l:In" }
-              { output = "eq_band_9_l:Out"   input = "eq_band_10_l:In" }
-              { output = "eq_band_10_l:Out"  input = "limiter:Input 1" }
-
-              # Right Equalizer Chain
-              { output = "finalR:Out"        input = "eq_band_1_r:In" }
-              { output = "eq_band_1_r:Out"   input = "eq_band_2_r:In" }
-              { output = "eq_band_2_r:Out"   input = "eq_band_3_r:In" }
-              { output = "eq_band_3_r:Out"   input = "eq_band_4_r:In" }
-              { output = "eq_band_4_r:Out"   input = "eq_band_5_r:In" }
-              { output = "eq_band_5_r:Out"   input = "eq_band_6_r:In" }
-              { output = "eq_band_6_r:Out"   input = "eq_band_7_r:In" }
-              { output = "eq_band_7_r:Out"   input = "eq_band_8_r:In" }
-              { output = "eq_band_8_r:Out"   input = "eq_band_9_r:In" }
-              { output = "eq_band_9_r:Out"   input = "eq_band_10_r:In" }
-              { output = "eq_band_10_r:Out"  input = "limiter:Input 2" }
+              { output = "finalL:Out" input = "bass_l:In" }
+              { output = "finalR:Out" input = "bass_r:In" }
+              ${chainLinks "l"}
+              ${chainLinks "r"}
+              { output = "hpf_l:Out" input = "limiter:Input 1" }
+              { output = "hpf_r:Out" input = "limiter:Input 2" }
             ]
             inputs  = [ "inL:In" "inR:In" ]
             outputs = [ "limiter:Output 1" "limiter:Output 2" ]
@@ -349,6 +293,23 @@ ${lib.optionalString (user.audio.echoCancelInput != null) "            target.ob
     ]
   '';
   services.playerctld.enable = true;
+  # Re-applies the saved equalizer mode whenever PipeWire recreates the graph
+  # (restart exits pw-link, systemd restarts this) and when the output device changes.
+  systemd.user.services.eq-restore = {
+    Unit = {
+      Description = "Restore equalizer mode";
+      After = [ "pipewire.service" "wireplumber.service" ];
+      PartOf = [ "pipewire.service" ];
+    };
+    Service = {
+      ExecStart = "${pkgs.bash}/bin/bash ${config.xdg.configHome}/hypr/scripts/quickshell/music/equalizer.sh watch";
+      Environment = [ "PATH=/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin" ];
+      Restart = "always";
+      RestartSec = 1;
+    };
+    Install.WantedBy = [ "pipewire.service" ];
+  };
+
   systemd.user.services.playerctld = {
     Unit = {
       StartLimitIntervalSec = "60s";

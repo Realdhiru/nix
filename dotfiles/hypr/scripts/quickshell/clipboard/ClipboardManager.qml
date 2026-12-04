@@ -687,6 +687,7 @@ FocusScope {
                         radius: window.s(6)
                         
                         color: index === clipList.currentIndex ? window.crust : Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.85)
+                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                         
                         Text {
                             anchors.centerIn: parent
@@ -695,6 +696,7 @@ FocusScope {
                             font.pixelSize: window.s(11)
                             font.weight: Font.Bold
                             color: index === clipList.currentIndex ? window.mauve : window.text
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                         }
                     }
 
@@ -898,7 +900,7 @@ FocusScope {
                     ParallelAnimation {
                         NumberAnimation { properties: "x,y,width,height,radius"; duration: Motion.moveMs; easing.type: Motion.moveEasing } 
                         SequentialAnimation {
-                            PauseAnimation { duration: 150 }
+                            PauseAnimation { duration: Motion.staggerMs * 2 }
                             NumberAnimation { target: previewMorph; property: "opacity"; to: 0; duration: Motion.fadeMs }
                         }
                     }

@@ -133,36 +133,36 @@ FocusScope {
 
         // Header drops down
         SequentialAnimation {
-            PauseAnimation { duration: 100 }
+            PauseAnimation { duration: Motion.staggerMs * 1 }
             NumberAnimation { target: window; property: "introHeader"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
 
         // Stats Row scales and springs up
         SequentialAnimation {
-            PauseAnimation { duration: 250 }
+            PauseAnimation { duration: Motion.staggerMs * 3 }
             NumberAnimation { target: window; property: "introStats"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
 
         // Mid Charts slide in from opposite sides
         SequentialAnimation {
-            PauseAnimation { duration: 350 }
+            PauseAnimation { duration: Motion.staggerMs * 4 }
             NumberAnimation { target: window; property: "introMidLeft"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
         
         // Universal Bar Fill starts early, runs slow and smooth
         SequentialAnimation {
-            PauseAnimation { duration: 300 } // Starts slightly before the charts finish entering
+            PauseAnimation { duration: Motion.staggerMs * 3 } // Starts slightly before the charts finish entering
             NumberAnimation { target: window; property: "introAppBars"; from: 0; to: 1.0; duration: 1300; easing.type: Motion.moveEasing }
         }
         
         SequentialAnimation {
-            PauseAnimation { duration: 450 }
+            PauseAnimation { duration: Motion.staggerMs * 5 }
             NumberAnimation { target: window; property: "introMidRight"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
 
         // Bottom List / Chart sweeps up with internal cascading
         SequentialAnimation {
-            PauseAnimation { duration: 550 }
+            PauseAnimation { duration: Motion.staggerMs * 6 }
             NumberAnimation { target: window; property: "introBottom"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
     }
@@ -590,7 +590,7 @@ FocusScope {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: window.s(20)
-                                color: backMa.containsMouse ? window.surface0 : "transparent"
+                                color: backMa.containsMouse ? window.surface1 : "transparent"
                                 opacity: (window.selectedAppClass !== "" || window.isWeekView) ? 1.0 : 0.0
                                 visible: opacity > 0
                                 Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
@@ -616,7 +616,7 @@ FocusScope {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: window.s(20)
-                                color: weekMa.containsMouse ? window.surface0 : "transparent"
+                                color: weekMa.containsMouse ? window.surface1 : "transparent"
                                 opacity: (window.selectedAppClass === "" && !window.isWeekView) ? 1.0 : 0.0
                                 visible: opacity > 0
                                 Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
@@ -635,7 +635,7 @@ FocusScope {
                             Layout.preferredWidth: window.s(40)
                             Layout.preferredHeight: window.s(40)
                             radius: window.s(20)
-                            color: prevWeekMa.containsMouse ? window.surface0 : "transparent"
+                            color: prevWeekMa.containsMouse ? window.surface1 : "transparent"
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                             Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰅁"; color: window.text; font.pixelSize: window.s(18) }
                             MouseArea { id: prevWeekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: changeDay(window.isWeekView ? -7 : -1) }
@@ -684,7 +684,7 @@ FocusScope {
                         Layout.preferredWidth: window.s(40)
                         Layout.preferredHeight: window.s(40)
                         radius: window.s(20)
-                        color: nextWeekMa.containsMouse ? window.surface0 : "transparent"
+                        color: nextWeekMa.containsMouse ? window.surface1 : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰅂"; color: window.text; font.pixelSize: window.s(18) }
                         MouseArea { id: nextWeekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: changeDay(window.isWeekView ? 7 : 1) }
@@ -913,6 +913,7 @@ FocusScope {
                                                     color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
                                                     visible: !model.isTarget
                                                     opacity: barMa.containsMouse ? 0.7 : 1.0
+                                                    Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                                     Behavior on color { ColorAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
                                                 }
 
@@ -921,6 +922,7 @@ FocusScope {
                                                     radius: window.s(4) 
                                                     visible: model.isTarget
                                                     opacity: barMa.containsMouse ? 0.7 : 1.0
+                                                    Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                                     color: window.primary
                                                 }
                                             }
@@ -1068,7 +1070,7 @@ FocusScope {
                                         Rectangle {
                                             anchors.fill: parent
                                             radius: window.s(10)
-                                            color: rowMa.containsMouse ? window.surface0 : "transparent"
+                                            color: rowMa.containsMouse ? window.surface1 : "transparent"
                                             Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                         }
 
@@ -1465,7 +1467,7 @@ FocusScope {
                                     Rectangle {
                                         anchors.fill: parent
                                         radius: window.s(10)
-                                        color: weekRowMa.containsMouse ? window.surface0 : "transparent"
+                                        color: weekRowMa.containsMouse ? window.surface1 : "transparent"
                                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                     }
 

@@ -96,14 +96,9 @@ Variants {
             Theme {
                 id: mocha
             }
+            // Palette roles are contrast-safe (wallust/roles.awk), so the bar uses them as-is like the popups.
             function ensureBright(col) {
                 if (!col) return mocha.subtext0;
-                if (mocha.isLightMode) return col;
-                let lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
-                if (lum < 0.50) {
-                    let f = 0.50 / Math.max(0.08, lum);
-                    return Qt.rgba(Math.min(1.0, col.r * f + 0.2), Math.min(1.0, col.g * f + 0.2), Math.min(1.0, col.b * f + 0.2), 1.0);
-                }
                 return col;
             }
 
@@ -487,6 +482,7 @@ Variants {
                             x: actualLeft
                             width: actualWidth
                             opacity: (workspacesModel.count > 0 && activePill && activePill.visible) ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                         }
 
                         Row {
@@ -614,6 +610,7 @@ Variants {
                             height: parent.height
                             width: infoLayout.implicitWidth
                             opacity: parent.activeNow ? 1.0 : 0.0
+                            Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                 Row {
                                     id: infoLayout
@@ -1109,6 +1106,7 @@ Variants {
                                                 height: parent.height
                                                 radius: height / 2
                                                 color: sliderContainer.isMuted ? mocha.subtext1 : barWindow.wsActiveColor
+                                                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                             }
                                         }
                                     }

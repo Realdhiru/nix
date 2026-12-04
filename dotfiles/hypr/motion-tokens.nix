@@ -20,7 +20,9 @@
   settle = { ms = 300; easing = "OutCubic"; };
 
   # Popup entrance choreography (staggered intro sequences).
-  intro = { ms = 480; easing = "OutQuart"; };
+  intro = { ms = 300; easing = "OutQuart"; };
+  # Delay between staggered entrance sections.
+  stagger = { ms = 35; };
 
   # Rare large-surface morphs (power toggle, core state change). Ease-out.
   hero = { ms = 360; easing = "OutCubic"; };

@@ -59,11 +59,9 @@
     protonup-qt      # GUI for installing GE-Proton/Wine-GE builds into Steam/Lutris
     bubblewrap
     gameclean        # Wine/Proton/Lutris leftover scanner & janitor (see docs/gameclean.md)
+    umu-launcher     # `umu-run` for manual Proton runs outside Lutris
 
-    # Iris Xe-specific: internal-resolution render + FSR upscale, and a
-    # standalone sharpening/upscale Vulkan layer for games gamescope
-    # doesn't wrap (e.g. borderless-windowed titles).
-    # Usage: Steam launch options -> gamescope -w <internal> -h <internal> -W <output> -H <output> --fsr -- %command%
+    # gamescope stays installed but off: windows paint then vanish on this iGPU (see ~/Games/AGENTS.md).
     gamescope
     vkbasalt
 

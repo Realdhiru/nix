@@ -342,27 +342,27 @@ FocusScope {
         running: false
         NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         SequentialAnimation {
-            PauseAnimation { duration: 100 }
+            PauseAnimation { duration: Motion.staggerMs * 1 }
             NumberAnimation { target: window; property: "introTop"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 150 }
+            PauseAnimation { duration: Motion.staggerMs * 2 }
             NumberAnimation { target: window; property: "introNotifs"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 250 }
+            PauseAnimation { duration: Motion.staggerMs * 3 }
             NumberAnimation { target: window; property: "introCore"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 350 }
+            PauseAnimation { duration: Motion.staggerMs * 4 }
             NumberAnimation { target: window; property: "introSliders"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 450 }
+            PauseAnimation { duration: Motion.staggerMs * 5 }
             NumberAnimation { target: window; property: "introActions"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 550 }
+            PauseAnimation { duration: Motion.staggerMs * 6 }
             NumberAnimation { target: window; property: "introProfiles"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
     }
@@ -458,6 +458,7 @@ FocusScope {
                         radius: width / 2
                         color: centralCore.isDangerState ? window.red : window.ambientPrimary
                         opacity: centralCore.isDangerState ? 0.25 : 0.0
+                        Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                         z: 0 
                         Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                         SequentialAnimation on scale {

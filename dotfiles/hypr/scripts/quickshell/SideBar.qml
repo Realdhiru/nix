@@ -98,14 +98,9 @@ Variants {
                 id: mocha
             }
 
+            // Palette roles are contrast-safe (wallust/roles.awk), so the bar uses them as-is like the popups.
             function ensureBright(col) {
                 if (!col) return mocha.subtext0;
-                if (mocha.isLightMode) return col;
-                let lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
-                if (lum < 0.50) {
-                    let f = 0.50 / Math.max(0.08, lum);
-                    return Qt.rgba(Math.min(1.0, col.r * f + 0.2), Math.min(1.0, col.g * f + 0.2), Math.min(1.0, col.b * f + 0.2), 1.0);
-                }
                 return col;
             }
 
@@ -514,6 +509,7 @@ Variants {
                         color: barWindow.cardBg
                         border.width: Config.effectiveBorderWidth
                         border.color: clockMouse.containsMouse ? barWindow.accentColor : barWindow.cardBorder
+                        Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         clip: true
 
                         Rectangle {
@@ -699,6 +695,7 @@ Variants {
                                 y: actualTop
                                 height: actualHeight
                                 opacity: (workspacesModel.count > 0 && activePill && activePill.visible) ? 1 : 0
+                                Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             }
 
                             Column {
@@ -814,6 +811,7 @@ Variants {
                         color: barWindow.cardBg
                         border.width: Config.effectiveBorderWidth
                         border.color: recMouse.containsMouse ? barWindow.accentColor : barWindow.cardBorder
+                        Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         opacity: barWindow.isRecording ? 1.0 : 0.0
                         clip: true
 
@@ -1008,6 +1006,7 @@ Variants {
                         color: barWindow.cardBg
                         border.width: Config.effectiveBorderWidth
                         border.color: (sunsetMouse.containsMouse || volMouse.containsMouse || wifiMouse.containsMouse) ? barWindow.accentColor : barWindow.cardBorder
+                        Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         clip: true
 
                         Rectangle {
@@ -1130,6 +1129,7 @@ Variants {
                         color: barWindow.cardBg
                         border.width: Config.effectiveBorderWidth
                         border.color: batMouse.containsMouse ? barWindow.accentColor : barWindow.cardBorder
+                        Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         clip: true
 
                         Rectangle {

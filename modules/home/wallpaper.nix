@@ -1,4 +1,4 @@
-{ config, pkgs, user, ... }:
+{ config, lib, pkgs, user, ... }:
 
 {
   home.sessionVariables = {
@@ -38,6 +38,9 @@
     Service = {
       EnvironmentFile = "%h/.local/state/mpvpaper/%i.env";
       ExecStart = "${pkgs.mpvpaper}/bin/mpvpaper -p -o \"no-audio --load-scripts=no --loop-file=inf --loop-playlist=inf --hwdec=auto-safe --panscan=1.0 --input-ipc-server=%t/mpvpaper-%i.sock\" %i \${WALLPAPER_VIDEO}";
+      # Caps playback at 10 fps on battery (see backend/video_fps.sh).
+      ExecStartPost = "${pkgs.bash}/bin/bash ${config.xdg.configHome}/wallpaper/backend/video_fps.sh wait %i";
+      Environment = [ "PATH=${lib.makeBinPath [ pkgs.socat pkgs.inotify-tools pkgs.coreutils ]}" ];
       Restart = "on-failure";
       # Started from wallpaper.sh during session bring-up; give the compositor
       # socket time to appear instead of burning the 5-in-10s start limit.
