@@ -603,7 +603,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true
                     height: s(6)
-                    radius: s(3)
+                    radius: s(4)
                     color: Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.1)
 
                     Rectangle {
@@ -839,7 +839,7 @@ Item {
                         text: "Hex"
                         color: Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.6)
                         anchors.verticalCenter: parent.verticalCenter
-                        font.pixelSize: s(13)
+                        font.pixelSize: s(14)
                         font.bold: true
                     }
 
@@ -849,7 +849,7 @@ Item {
                         color: _theme.surface0
                         border.width: 1
                         border.color: _theme.surface1
-                        radius: s(6)
+                        radius: s(8)
 
                         TextInput {
                             id: hexInput

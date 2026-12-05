@@ -476,8 +476,8 @@ Variants {
                             property real actualLeft: targetLeft
                             property real actualWidth: targetWidth
 
-                            Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
-                            Behavior on actualWidth { NumberAnimation { id: widthAnim; duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
+                            Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: barWindow.isStartupReady ? Motion.moveMs : 0; easing.type: Motion.moveEasing } }
+                            Behavior on actualWidth { NumberAnimation { id: widthAnim; duration: barWindow.isStartupReady ? Motion.moveMs : 0; easing.type: Motion.moveEasing } }
 
                             x: actualLeft
                             width: actualWidth
@@ -711,7 +711,7 @@ Variants {
                                                         text: barWindow.displayTitle
                                                         font.family: "JetBrains Mono"
                                                         font.weight: Font.Black
-                                                        font.pixelSize: barWindow.s(11)
+                                                        font.pixelSize: barWindow.s(12)
                                                         color: mocha.text
 
                                                         onTextChanged: {
@@ -728,7 +728,7 @@ Variants {
                                                         text: barWindow.displayTitle
                                                         font.family: "JetBrains Mono"
                                                         font.weight: Font.Black
-                                                        font.pixelSize: barWindow.s(11)
+                                                        font.pixelSize: barWindow.s(12)
                                                         color: mocha.text
                                                         visible: titleClipRect.isOver
                                                     }
@@ -759,7 +759,7 @@ Variants {
                                             text: barWindow.displayTime
                                             font.family: "JetBrains Mono"
                                             font.weight: Font.Bold
-                                            font.pixelSize: barWindow.s(10.5)
+                                            font.pixelSize: barWindow.s(10)
                                             color: mocha.text
                                             width: parent.width
                                             elide: Text.ElideRight
@@ -947,7 +947,7 @@ Variants {
                                     text: notifLayout.n ? notifLayout.n.appName : ""
                                     font.family: "JetBrains Mono"
                                     font.weight: Font.Bold
-                                    font.pixelSize: barWindow.s(10.5)
+                                    font.pixelSize: barWindow.s(10)
                                     color: mocha.subtext0
                                 }
                                 Text {
@@ -961,7 +961,7 @@ Variants {
                                     text: notifLayout.n ? notifLayout.n.summary : ""
                                     font.family: "JetBrains Mono"
                                     font.weight: Font.Bold
-                                    font.pixelSize: barWindow.s(13)
+                                    font.pixelSize: barWindow.s(14)
                                     color: mocha.text
                                 }
                                 Text {
@@ -970,7 +970,7 @@ Variants {
                                     text: notifLayout.n ? notifLayout.n.body : ""
                                     font.family: "JetBrains Mono"
                                     font.weight: Font.Medium
-                                    font.pixelSize: barWindow.s(13)
+                                    font.pixelSize: barWindow.s(14)
                                     color: mocha.subtext0
                                 }
 
@@ -984,7 +984,7 @@ Variants {
                                         delegate: Rectangle {
                                             height: barWindow.s(24)
                                             width: actLabel.implicitWidth + barWindow.s(14)
-                                            radius: barWindow.s(7)
+                                            radius: barWindow.s(8)
                                             property bool isPrimary: index === 0
                                             color: isPrimary ? (actMa.containsMouse ? Qt.lighter(barWindow.wsActiveColor, 1.15) : barWindow.wsActiveColor) : (actMa.containsMouse ? Qt.rgba(barWindow.wsActiveColor.r, barWindow.wsActiveColor.g, barWindow.wsActiveColor.b, 0.30) : Qt.rgba(barWindow.wsActiveColor.r, barWindow.wsActiveColor.g, barWindow.wsActiveColor.b, 0.15))
                                             Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
@@ -1014,7 +1014,7 @@ Variants {
                                     Layout.alignment: Qt.AlignVCenter
                                     height: barWindow.s(22)
                                     width: barWindow.s(22)
-                                    radius: barWindow.s(11)
+                                    radius: barWindow.s(10)
                                     color: closeMa.containsMouse ? Qt.rgba(barWindow.wsActiveColor.r, barWindow.wsActiveColor.g, barWindow.wsActiveColor.b, 0.20) : "transparent"
                                     Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
 
@@ -1022,7 +1022,7 @@ Variants {
                                         anchors.centerIn: parent
                                         text: "󰅖"
                                         font.family: "Iosevka Nerd Font"
-                                        font.pixelSize: barWindow.s(11)
+                                        font.pixelSize: barWindow.s(12)
                                         color: closeMa.containsMouse ? mocha.red : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.5)
                                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                     }
@@ -1203,7 +1203,7 @@ Variants {
                                             visible: !barWindow.isDesktop
                                             text: sysBatPill.isHovered && SysData.batRuntimeText !== "" ? SysData.batRuntimeText : barWindow.batPercent
                                             font.family: "JetBrains Mono"
-                                            font.pixelSize: barWindow.s(13)
+                                            font.pixelSize: barWindow.s(14)
                                             font.weight: Font.Black
                                             color: mocha.crust
                                             Behavior on color { ColorAnimation { duration: Motion.settleMs } }

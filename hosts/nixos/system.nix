@@ -28,6 +28,8 @@
     "i915.enable_fbc=1"
     "i915.enable_psr=0"
     "resume_offset=39880704"
+    # Webcam drops off USB when streaming starts; test: disable USB link power management (LPM) for it.
+    "usbcore.quirks=3277:0022:k"
   ];
 
   # Charge ceiling: asusd (below) owns the 80% end threshold on this ASUS host and

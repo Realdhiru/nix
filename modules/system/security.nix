@@ -1,17 +1,34 @@
-{ ... }:
+{ lib, ... }:
 
-# Outbound application firewall. Windows programs (Wine/Proton games) get no network
-# unless allowed per game in the OpenSnitch UI; Nix-installed software is trusted;
-# anything else prompts. Blocks miners/trackers in cracked games from phoning home.
+# Outbound application firewall without a tray app: Windows programs (Wine/Proton games)
+# get no network, everything else is allowed. Blocks miners/trackers in cracked games.
+# To give a game network access, add its .exe name (e.g. "osu!.exe") to allowedWindowsPrograms.
+let
+  allowedWindowsPrograms = [ ];
+in
 {
   services.opensnitch = {
     enable = true;
     settings = {
-      DefaultAction = "deny";
+      DefaultAction = "allow";
       DefaultDuration = "once";
       InterceptUnknown = true;
     };
-    rules = {
+    rules = lib.optionalAttrs (allowedWindowsPrograms != [ ]) {
+      "000-allow-listed-windows-programs" = {
+        name = "000-allow-listed-windows-programs";
+        enabled = true;
+        precedence = true;
+        action = "allow";
+        duration = "always";
+        operator = {
+          type = "regexp";
+          operand = "process.command";
+          sensitive = false;
+          data = "(" + lib.concatMapStringsSep "|" lib.escapeRegex allowedWindowsPrograms + ")";
+        };
+      };
+    } // {
       "000-deny-windows-programs" = {
         name = "000-deny-windows-programs";
         enabled = true;

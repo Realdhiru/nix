@@ -771,7 +771,7 @@ FocusScope {
                             Rectangle {
                                 width: window.s(10)
                                 height: window.s(30)
-                                radius: window.s(5)
+                                radius: window.s(4)
                                 anchors.centerIn: parent
                                 color: window.base
                             }
@@ -797,7 +797,7 @@ FocusScope {
                             anchors.bottom: standNeck.top
                             anchors.bottomMargin: window.s(-10)
                             anchors.horizontalCenter: parent.horizontalCenter
-                            radius: window.s(12)
+                            radius: window.s(14)
                             color: window.crust
                             border.color: window.surface2
                             border.width: window.s(2)
@@ -808,7 +808,7 @@ FocusScope {
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: window.s(10)
-                                radius: window.s(6)
+                                radius: window.s(8)
                                 color: window.surface0
                                 clip: true
 
@@ -1041,7 +1041,7 @@ FocusScope {
                                                     Layout.alignment: Qt.AlignHCenter
                                                     font.family: "JetBrains Mono"
                                                     font.weight: Font.Black
-                                                    font.pixelSize: window.s(13)
+                                                    font.pixelSize: window.s(14)
                                                     color: window.text
                                                     text: model.name
                                                 }
@@ -1377,7 +1377,7 @@ Item {
                                     id: knob
                                     width: window.s(18)
                                     height: window.s(18)
-                                    radius: window.s(9)
+                                    radius: window.s(10)
                                     color: sliderMa.containsPress ? window.selectedRateAccent : window.text
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: (sliderContainer.visualPct * parent.width) - width / 2
@@ -1506,7 +1506,7 @@ Item {
                                     id: scaleKnob
                                     width: window.s(18)
                                     height: window.s(18)
-                                    radius: window.s(9)
+                                    radius: window.s(10)
                                     color: scaleSliderMa.containsPress ? window.selectedScaleAccent : window.text
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: (scaleSliderContainer.visualPct * parent.width) - width / 2
@@ -1607,7 +1607,7 @@ Item {
                             delegate: Rectangle {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: window.s(24)
-                                radius: window.s(7)
+                                radius: window.s(8)
 
                                 property bool isSelected: window.displayMode === modelData.mode
 
@@ -1775,7 +1775,7 @@ Item {
                             Rectangle {
                                 id: applyBtn
                                 anchors.fill: parent
-                                radius: window.s(16)
+                                radius: window.s(14)
                                 color: window.primary
                                 Behavior on color { ColorAnimation { duration: Motion.moveMs } }
 
@@ -1789,7 +1789,7 @@ Item {
                                 Rectangle {
                                     id: flashRect
                                     anchors.fill: parent
-                                    radius: window.s(16)
+                                    radius: window.s(14)
                                     color: window.text
                                     opacity: 0.0
                                     PropertyAnimation on opacity {
@@ -1806,7 +1806,7 @@ Item {
 
                                     Text {
                                         font.family: "Iosevka Nerd Font"
-                                        font.pixelSize: window.s(15)
+                                        font.pixelSize: window.s(16)
                                         color: window.crust
                                         text: "󰸵"
                                     }

@@ -3,6 +3,7 @@
 # - accent: wallpaper hue/saturation, lightness moved until contrast vs base >= 4.5.
 # - mauve/primary/lavender = accent; blue/sapphire/teal/pink keep their hues with the accent's saturation.
 # - red/peach/yellow/green/maroon keep their meaning (fixed hues), matched to the accent's saturation.
+# - term0..15: wallpaper ANSI colors lifted to 4.5:1.
 # - overlay0..2: muted text tiers (contrast 4.5 / 5.0 / 5.6); surface0..2: visible card steps (1.10 / 1.22 / 1.36).
 function hexv(h, i) { return strtonum("0x" substr(h, 2 + 2 * i, 2)) / 255.0 }
 function lin(c) { return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4 }
@@ -49,5 +50,8 @@ BEGIN {
     print "overlay0 " fit(ah, 0.06, bl, 4.5); print "overlay1 " fit(ah, 0.06, bl, 5.0); print "overlay2 " fit(ah, 0.06, bl, 5.6)
     ss = bs > 0.10 ? 0.10 : bs
     print "surface0 " fit(bh, ss, bl, 1.10); print "surface1 " fit(bh, ss, bl, 1.22); print "surface2 " fit(bh, ss, bl, 1.36)
+    # Terminal ANSI: the wallpaper palette itself, each color made readable on the background.
+    n = split(ansi, A, " ")
+    for (i = 1; i <= n; i++) { hsl(A[i]); print "term" (i - 1) " " fit(HH, (SS > 0.7 ? 0.7 : SS), LL, 4.5) }
     print "on_accent " (lum(acc) > 0.18 ? (mode == "light" ? tohex(ah, 0.05, 0.08) : base) : "#FFFFFF")
 }

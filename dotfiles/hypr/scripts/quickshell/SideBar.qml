@@ -444,8 +444,9 @@ Variants {
             }
 
             // ── Audio / Volume Service ──
+            // Track only the sink shown in the bar; tracking every node woke QuickShell on each stream update.
             PwObjectTracker {
-                objects: Pipewire.nodes.values
+                objects: [Pipewire.defaultAudioSink]
             }
 
             readonly property var currentAudioSink: Pipewire.defaultAudioSink
@@ -529,7 +530,7 @@ Variants {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: barWindow.timeStr.split(":")[0] || "00"
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: barWindow.s(19)
+                                font.pixelSize: barWindow.s(20)
                                 font.weight: Font.Black
                                 color: barWindow.wsActiveColor
                             }
@@ -539,7 +540,7 @@ Variants {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: barWindow.timeStr.split(":")[1] || "00"
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: barWindow.s(19)
+                                font.pixelSize: barWindow.s(20)
                                 font.weight: Font.Black
                                 color: mocha.text
                             }
@@ -617,7 +618,7 @@ Variants {
                         height: barWindow.isModuleActive("workspaces")
                                 ? (clampedCount * barWindow.s(32) + Math.max(0, clampedCount - 1) * barWindow.s(6) + barWindow.s(20))
                                 : 0
-                        Behavior on height { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
+                        Behavior on height { NumberAnimation { duration: barWindow.isStartupReady ? Motion.moveMs : 0; easing.type: Motion.moveEasing } }
 
                         function toKanji(num) {
                             let n = parseInt(num);
@@ -689,8 +690,8 @@ Variants {
                                 property real actualTop: targetTop
                                 property real actualHeight: targetHeight
 
-                                Behavior on actualTop { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
-                                Behavior on actualHeight { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
+                                Behavior on actualTop { NumberAnimation { duration: barWindow.isStartupReady ? Motion.moveMs : 0; easing.type: Motion.moveEasing } }
+                                Behavior on actualHeight { NumberAnimation { duration: barWindow.isStartupReady ? Motion.moveMs : 0; easing.type: Motion.moveEasing } }
 
                                 y: actualTop
                                 height: actualHeight
@@ -721,7 +722,7 @@ Variants {
 
                                         property real targetHeight: isItemVisible ? barWindow.s(32) : 0
                                         height: targetHeight
-                                        Behavior on targetHeight { NumberAnimation { duration: barWindow.isStartupReady ? 250 : 0; easing.type: Motion.moveEasing } }
+                                        Behavior on targetHeight { NumberAnimation { duration: barWindow.isStartupReady ? Motion.moveMs : 0; easing.type: Motion.moveEasing } }
 
                                         width: isItemVisible ? barWindow.s(32) : 0
                                         radius: barWindow.s(10)
@@ -1102,7 +1103,7 @@ Variants {
                                     anchors.centerIn: parent
                                     text: "󰤨"
                                     font.family: barWindow.iconFont
-                                    font.pixelSize: barWindow.s(15)
+                                    font.pixelSize: barWindow.s(16)
                                     color: wifiMouse.containsMouse ? mocha.text : barWindow.wifiColor
                                     Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 }
@@ -1164,7 +1165,7 @@ Variants {
                             visible: batMouse.containsMouse && !barWindow.isDesktop
                             text: SysData.batRuntimeText
                             font.family: "JetBrains Mono Nerd Font, JetBrains Mono"
-                            font.pixelSize: barWindow.s(11)
+                            font.pixelSize: barWindow.s(12)
                             font.weight: Font.Bold
                             font.letterSpacing: -0.3
                             color: mocha.text

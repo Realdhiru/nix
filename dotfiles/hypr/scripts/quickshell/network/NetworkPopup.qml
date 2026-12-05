@@ -445,6 +445,15 @@ FocusScope {
 
     ListModel { id: orbitListModel }
 
+    function toggleInfoView() {
+        window.showInfoView = !window.showInfoView;
+        if (!window.showInfoView) {
+            if (window.activeMode === "wifi") { wifiPoller.running = false; wifiPoller.running = true; }
+            else if (window.activeMode === "bt") { btPoller.running = false; btPoller.running = true; }
+        }
+        window.refreshOrbitModel(true);
+    }
+
     // Saved/paired first, then signal in 20-point tiers (stable against small fluctuations), then name.
     function rankList(list, strength) {
         list.sort((a, b) => (!!b.saved - !!a.saved)
@@ -747,7 +756,8 @@ FocusScope {
             }
 
             if (JSON.stringify(window.wifiList) !== JSON.stringify(newNetworks)) {
-                if (window.isListLocked) window.nextWifiList = newNetworks;
+                // Hover lock defers reordering, but a connect/disconnect must show immediately.
+                if (window.isListLocked && wasWifiConn === isNowWifiConn) window.nextWifiList = newNetworks;
                 else { window.wifiList = newNetworks; window.nextWifiList = null; window.refreshOrbitModel(); }
             }
 
@@ -879,7 +889,7 @@ FocusScope {
             }
 
             if (JSON.stringify(window.btList) !== JSON.stringify(newDevices)) {
-                if (window.isListLocked) window.nextBtList = newDevices;
+                if (window.isListLocked && newBtConnected.length === oldBtLen) window.nextBtList = newDevices;
                 else { window.btList = newDevices; window.nextBtList = null; window.refreshOrbitModel(); }
             }
 
@@ -968,20 +978,39 @@ FocusScope {
             }
         }
     }
-
-    Timer {
-        interval: (Object.keys(window.busyTasks).length > 0 || Object.keys(window.disconnectingDevices).length > 0) ? 1000 : 6000
-        // Gate polling: do not run background polls while popup is hidden or a connection handshake is active
-        running: window.isPopupActive && window.connectingId === "" && !connectProcess.running; repeat: true
-        onTriggered: {
-            if (window.activeMode === "eth") {
-                if (!ethPoller.running) ethPoller.running = true;
-            } else if (window.activeMode === "wifi") {
-                if (!wifiPoller.running) wifiPoller.running = true;
-            } else if (window.activeMode === "bt") {
-                if (!btPoller.running) btPoller.running = true;
+    // Live updates while open: NetworkManager and BlueZ D-Bus signals (state, access points,
+    // devices) trigger a debounced refresh of the visible tab. Nothing runs while closed.
+    Process {
+        id: netEvents
+        running: window.isPopupActive
+        command: ["dbus-monitor", "--system", "type='signal',sender='org.freedesktop.NetworkManager'", "type='signal',sender='org.bluez'"]
+        stdout: SplitParser {
+            onRead: (line) => {
+                if (line.indexOf("path=/org/bluez") !== -1) btRefresh.restart();
+                else if (line.indexOf("path=/org/freedesktop/NetworkManager") !== -1) netRefresh.restart();
             }
         }
+    }
+    Timer {
+        id: netRefresh
+        interval: 300
+        onTriggered: {
+            if (window.activeMode === "eth" && !ethPoller.running) ethPoller.running = true;
+            else if (window.activeMode === "wifi" && !wifiPoller.running) wifiPoller.running = true;
+        }
+    }
+    Timer {
+        id: btRefresh
+        interval: 300
+        onTriggered: { if (window.activeMode === "bt" && !btPoller.running) btPoller.running = true; }
+    }
+    // Radios never announce a newly switched-on hotspot; only a scan finds it. Scan while the
+    // Wi-Fi tab is visible so new networks appear (and saved ones auto-connect) within ~10 s.
+    Timer {
+        interval: 10000
+        repeat: true
+        running: window.isPopupActive && window.activeMode === "wifi" && window.wifiPower === "on"
+        onTriggered: Quickshell.execDetached(["nmcli", "device", "wifi", "rescan"])
     }
 
     property real globalOrbitAngle: 0
@@ -998,7 +1027,7 @@ FocusScope {
         Repeater {
             model: 3
             Rectangle {
-                width: window.s(6); height: window.s(6); radius: window.s(3); color: dotCol
+                width: window.s(6); height: window.s(6); radius: window.s(4); color: dotCol
                 SequentialAnimation on y {
                     loops: Animation.Infinite
                     running: window.visible && Config.animationsEnabled
@@ -1502,14 +1531,14 @@ FocusScope {
 
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: pwdLayer.width - window.s(40)
-                                        font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(13)
+                                        font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(14)
                                         color: window.crust; text: window.pendingWifiSsid; elide: Text.ElideRight
                                     }
 
                                     Rectangle {
                                         Layout.alignment: Qt.AlignHCenter
                                         Layout.preferredWidth: pwdLayer.width - window.s(40); height: window.s(36)
-                                        radius: window.s(18)
+                                        radius: window.s(20)
                                         color: Qt.rgba(window.crust.r, window.crust.g, window.crust.b, 0.12)
                                         border.color: wifiPasswordField.activeFocus ? window.crust : "transparent"
                                         border.width: Config.borderWidth
@@ -1520,7 +1549,7 @@ FocusScope {
                                             anchors.fill: parent
                                             anchors.leftMargin: window.s(15); anchors.rightMargin: window.s(15)
                                             verticalAlignment: TextInput.AlignVCenter
-                                            font.family: "JetBrains Mono"; font.pixelSize: window.s(13); color: window.crust
+                                            font.family: "JetBrains Mono"; font.pixelSize: window.s(14); color: window.crust
                                             echoMode: TextInput.Password; clip: true
                                             onAccepted: {
                                                 if (text.trim() !== "") {
@@ -1573,7 +1602,7 @@ FocusScope {
                                     }
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
-                                        font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(11)
+                                        font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(12)
                                         color: isMyDisconnecting ? window.overlay1 : (coreMa.containsMouse ? window.crust : Qt.rgba(window.crust.r, window.crust.g, window.crust.b, 0.60))
                                         text: isMyDisconnecting ? "Disconnecting..." : (centralCore.disconnectFill > 0.01 ? "Hold..." : "Connected")
                                         Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -1614,7 +1643,7 @@ FocusScope {
                                         }
                                         Text {
                                             Layout.alignment: Qt.AlignHCenter
-                                            font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(11)
+                                            font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(12)
                                             color: window.text
                                             text: isMyDisconnecting ? "Disconnecting..." : (centralCore.disconnectFill > 0.01 ? "Hold..." : "Connected")
                                         }
@@ -1948,7 +1977,7 @@ FocusScope {
                                     Rectangle {
                                         anchors.fill: parent
                                         anchors.margins: floatCard.isHighlighted && !floatCard.locksList ? 1 : window.s(2)
-                                        radius: window.s(12)
+                                        radius: window.s(14)
                                         color: window.base
                                         opacity: floatCard.locksList ? 0.9 : 1.0
                                         Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -2094,7 +2123,7 @@ FocusScope {
                                                 text: floatCard.itemName
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Bold
-                                                font.pixelSize: window.s(13)
+                                                font.pixelSize: window.s(14)
                                                 color: floatCard.isFailed ? window.red : (floatCard.isHighlighted ? window.activeColor : window.text)
                                                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                             }
@@ -2106,7 +2135,7 @@ FocusScope {
                                                 text: floatCard.itemName
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Bold
-                                                font.pixelSize: window.s(13)
+                                                font.pixelSize: window.s(14)
                                                 color: floatCard.isFailed ? window.red : (floatCard.isHighlighted ? window.activeColor : window.text)
                                                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                             }
@@ -2151,7 +2180,7 @@ FocusScope {
                                                     anchors.leftMargin: floatCard.textOffset
                                                     anchors.verticalCenter: parent.verticalCenter
                                                     text: floatCard.itemName
-                                                    font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(13); color: window.crust
+                                                    font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(14); color: window.crust
                                                 }
                                                 Text {
                                                     anchors.left: filledNameText.right
@@ -2159,7 +2188,7 @@ FocusScope {
                                                     anchors.verticalCenter: parent.verticalCenter
                                                     visible: floatCard.doMarquee
                                                     text: floatCard.itemName
-                                                    font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(13); color: window.crust
+                                                    font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(14); color: window.crust
                                                 }
                                             }
                                             Text {
@@ -2183,18 +2212,10 @@ FocusScope {
                                         floatCard.triggered = false;
                                         window.isInteractingWithCard = false;
                                         window.hoveredCardCount = 0;
-                                        window.showInfoView = !window.showInfoView;
-                                        if (!window.showInfoView) {
-                                            if (window.activeMode === "wifi") {
-                                                if (wifiPoller.running) wifiPoller.running = false;
-                                                wifiPoller.running = true;
-                                            } else if (window.activeMode === "bt") {
-                                                if (btPoller.running) btPoller.running = false;
-                                                btPoller.running = true;
-                                            }
-                                        }
-                                        window.refreshOrbitModel(true);
                                         drainAnim.start();
+                                        // Toggling rebuilds the orbit model and destroys this delegate; run it after the handler returns.
+                                        const w = window;
+                                        Qt.callLater(() => w.toggleInfoView());
                                     } else if (isInfoNode && action === "IP Address") {
                                         if (name && name !== "No IP" && name !== "Unknown") {
                                             window.playSfx("switch.wav");
@@ -2380,7 +2401,7 @@ FocusScope {
                             anchors.centerIn: parent
                             spacing: window.s(8)
                             Text { font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18); color: window.activeMode === "eth" ? window.crust : window.text; text: "󰈀"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
-                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13); color: window.activeMode === "eth" ? window.crust : window.text; text: "Ethernet"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
+                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(14); color: window.activeMode === "eth" ? window.crust : window.text; text: "Ethernet"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
                         }
                         MouseArea {
                             id: ethTabMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -2413,7 +2434,7 @@ FocusScope {
                             anchors.centerIn: parent
                             spacing: window.s(8)
                             Text { font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18); color: window.activeMode === "wifi" ? window.crust : window.text; text: "󰤨"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
-                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13); color: window.activeMode === "wifi" ? window.crust : window.text; text: "Wi-Fi"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
+                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(14); color: window.activeMode === "wifi" ? window.crust : window.text; text: "Wi-Fi"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
                         }
                         MouseArea {
                             id: wifiTabMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -2445,7 +2466,7 @@ FocusScope {
                             anchors.centerIn: parent
                             spacing: window.s(8)
                             Text { font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18); color: window.activeMode === "bt" ? window.crust : window.text; text: "󰂯"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
-                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13); color: window.activeMode === "bt" ? window.crust : window.text; text: "Bluetooth"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
+                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(14); color: window.activeMode === "bt" ? window.crust : window.text; text: "Bluetooth"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
                         }
                         MouseArea {
                             id: btTabMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

@@ -195,7 +195,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: root.s(12)
+            radius: root.s(14)
             color: ls.colorBase
             border.color: root.alpha(root.cText, 0.12)
             border.width: 1

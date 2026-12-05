@@ -192,22 +192,24 @@ in
   };
   # Equalizer + karaoke filter-chain (default sink). Signal path per channel:
   # dry delay | spectral karaoke -> mode mixer -> bass shelf -> 10 bands -> protection high-pass -> limiter.
-  # Runtime controls (bands, shelf, high-pass, limiter gain, karaoke) are set by music/equalizer.sh.
-  xdg.configFile."pipewire/pipewire.conf.d/99-equalizer-sink.conf".text =
+  # Template: music/equalizer.sh replaces each @node:control@ with the saved mode and writes
+  # pipewire.conf.d/99-equalizer-sink.conf, so PipeWire starts with the last mode (no restore daemon).
+  xdg.configFile."pipewire/equalizer.conf.in".text =
     let
       bands = [ 31 63 125 250 500 1000 2000 4000 8000 16000 ];
       ch = [ "l" "r" ];
-      bq = name: label: freq: q: ''{ type = builtin name = ${name} label = ${label} control = { "Freq" = ${toString freq}.0 "Q" = ${q} "Gain" = 0.0 } }'';
+      p = key: "@${key}@";
+      bq = name: label: freq: q: ''{ type = builtin name = ${name} label = ${label} control = { "Freq" = ${freq} "Q" = ${q} "Gain" = ${p "${name}:Gain"} } }'';
       chainNodes = c: [ "bass_${c}" ] ++ lib.imap1 (i: _: "eq_band_${toString i}_${c}") bands ++ [ "hpf_${c}" ];
       chainLinks = c: lib.concatStringsSep "\n              " (lib.zipListsWith
         (a: b: ''{ output = "${a}:Out" input = "${b}:In" }'')
         (lib.init (chainNodes c)) (lib.tail (chainNodes c)));
       perChannel = c: ''
-              { type = builtin label = delay name = delay${lib.toUpper c} config = { "max-delay" = 0.1 } control = { "Delay (s)" = 0.0 } }
-              { type = builtin label = mixer name = final${lib.toUpper c} control = { "Gain 1" = 1.0 "Gain 2" = 0.0 } }
-              ${bq "bass_${c}" "bq_lowshelf" 80 "0.707"}
-              ${lib.concatStringsSep "\n              " (lib.imap1 (i: f: bq "eq_band_${toString i}_${c}" "bq_peaking" f "1.414") bands)}
-              ${bq "hpf_${c}" "bq_highpass" 20 "0.707"}
+              { type = builtin label = delay name = delay${lib.toUpper c} config = { "max-delay" = 0.1 } control = { "Delay (s)" = ${p "delay${lib.toUpper c}:Delay (s)"} } }
+              { type = builtin label = mixer name = final${lib.toUpper c} control = { "Gain 1" = ${p "final${lib.toUpper c}:Gain 1"} "Gain 2" = ${p "final${lib.toUpper c}:Gain 2"} } }
+              ${bq "bass_${c}" "bq_lowshelf" (p "bass_${c}:Freq") "0.707"}
+              ${lib.concatStringsSep "\n              " (lib.imap1 (i: f: bq "eq_band_${toString i}_${c}" "bq_peaking" "${toString f}.0" "1.414") bands)}
+              ${bq "hpf_${c}" "bq_highpass" (p "hpf_${c}:Freq") "0.707"}
 '';
     in
     ''
@@ -225,13 +227,13 @@ in
               { type = ladspa name = spectral_karaoke
                 plugin = "${pkgs.ladspa-spectral-karaoke}/lib/ladspa/spectral_karaoke.so"
                 label = spectral_karaoke
-                control = { "Depth" = 0.0 "Low Cutoff (Hz)" = 150.0 "Air Depth" = 0.20
-                            "Transient Protection" = 0.0 "Release (ms)" = 40.0 "Reverb Duck (dB)" = 0.0 } }
+                control = { "Depth" = ${p "spectral_karaoke:Depth"} "Low Cutoff (Hz)" = ${p "spectral_karaoke:Low Cutoff (Hz)"} "Air Depth" = ${p "spectral_karaoke:Air Depth"}
+                            "Transient Protection" = 0.0 "Release (ms)" = 40.0 "Reverb Duck (dB)" = ${p "spectral_karaoke:Reverb Duck (dB)"} } }
               # -1 dB ceiling leaves inter-sample headroom; 0.2 s release avoids audible pumping.
               { type = ladspa name = limiter
                 plugin = "${pkgs.ladspaPlugins}/lib/ladspa/fast_lookahead_limiter_1913.so"
                 label = fastLookaheadLimiter
-                control = { "Input gain (dB)" = 0.0 "Limit (dB)" = -1.0 "Release time (s)" = 0.20 } }
+                control = { "Input gain (dB)" = ${p "limiter:Input gain (dB)"} "Limit (dB)" = -1.0 "Release time (s)" = 0.20 } }
             ]
             links = [
               { output = "inL:Out" input = "delayL:In" }
@@ -293,22 +295,11 @@ ${lib.optionalString (user.audio.echoCancelInput != null) "            target.ob
     ]
   '';
   services.playerctld.enable = true;
-  # Re-applies the saved equalizer mode whenever PipeWire recreates the graph
-  # (restart exits pw-link, systemd restarts this) and when the output device changes.
-  systemd.user.services.eq-restore = {
-    Unit = {
-      Description = "Restore equalizer mode";
-      After = [ "pipewire.service" "wireplumber.service" ];
-      PartOf = [ "pipewire.service" ];
-    };
-    Service = {
-      ExecStart = "${pkgs.bash}/bin/bash ${config.xdg.configHome}/hypr/scripts/quickshell/music/equalizer.sh watch";
-      Environment = [ "PATH=/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin" ];
-      Restart = "always";
-      RestartSec = 1;
-    };
-    Install.WantedBy = [ "pipewire.service" ];
-  };
+  # Writes 99-equalizer-sink.conf from the template and the saved mode after every switch.
+  home.activation.renderEqualizer = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    PATH="${lib.makeBinPath [ pkgs.jq pkgs.gnused pkgs.coreutils pkgs.pipewire pkgs.util-linux ]}:$PATH" \
+      ${pkgs.bash}/bin/bash ${config.xdg.configHome}/hypr/scripts/quickshell/music/equalizer.sh render || true
+  '';
 
   systemd.user.services.playerctld = {
     Unit = {

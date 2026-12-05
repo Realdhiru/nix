@@ -73,6 +73,25 @@ Item {
         function onValuesChanged() { root.refreshMusic(); }
     }
 
+    // Equalizer speaker/headphone tuning follows the device the EQ output is linked to.
+    // Runs equalizer.sh only when that target changes (also once at startup).
+    property string _eqTarget: ""
+    function _checkEqTarget() {
+        let t = "";
+        for (const g of Pipewire.linkGroups.values) {
+            if (g.source && g.source.name === "effect_output.eq10" && g.target) { t = g.target.name; break; }
+        }
+        if (t !== "" && t !== root._eqTarget) {
+            root._eqTarget = t;
+            Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/music/equalizer.sh", "output-changed"]);
+        }
+    }
+    Connections {
+        target: Pipewire.linkGroups
+        function onValuesChanged() { root._checkEqTarget(); }
+    }
+    Component.onCompleted: root._checkEqTarget()
+
     // --- music_info.sh one-shot (cold-start fetch + retriggered) ---
     // Background script writes atomically to music_info.json; musicFileView is the passive consumer
     Process {
@@ -116,7 +135,7 @@ Item {
     // 1s timeline advance (Playing only)
     Timer {
         interval: 1000
-        running: root.musicData !== null && root.musicData.status === "Playing"
+        running: root.musicData !== null && root.musicData.status === "Playing" && !String(root.musicData.playerName).startsWith("stream:")
         repeat: true
         onTriggered: {
             if (!root.musicData || root.musicData.status !== "Playing") return;

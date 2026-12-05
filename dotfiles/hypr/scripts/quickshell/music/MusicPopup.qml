@@ -709,7 +709,7 @@ FocusScope {
 
                                     Rectangle {
                                         anchors.fill: parent
-                                        radius: root.s(6)
+                                        radius: root.s(8)
                                         color: Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.7)
 
                                         layer.enabled: true
@@ -736,7 +736,7 @@ FocusScope {
                                             id: sliderFillMask
                                             width: parent.width
                                             height: parent.height
-                                            radius: root.s(6)
+                                            radius: root.s(8)
                                             visible: false
                                             layer.enabled: true
                                         }
@@ -765,7 +765,7 @@ FocusScope {
                                     implicitWidth: root.s(18)
                                     implicitHeight: root.s(18)
                                     width: root.s(18); height: root.s(18)
-                                    radius: root.s(9); color: root.text
+                                    radius: root.s(10); color: root.text
                                     scale: progBar.pressed ? 1.3 : 1.0
                                     Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.heroEasing } }
                                 }
@@ -773,9 +773,9 @@ FocusScope {
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: root.musicData.positionStr || "00:00"; color: root.overlay2; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(13) }
+                                Text { text: root.musicData.positionStr || "00:00"; color: root.overlay2; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(14) }
                                 Item { Layout.fillWidth: true }
-                                Text { text: root.musicData.lengthStr || "00:00"; color: root.overlay2; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(13) }
+                                Text { text: root.musicData.lengthStr || "00:00"; color: root.overlay2; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(14) }
                             }
                         }
 
@@ -1147,7 +1147,7 @@ FocusScope {
                                                 implicitWidth: root.s(18)
                                                 implicitHeight: root.s(18)
                                                 width: root.s(18); height: root.s(18)
-                                                radius: root.s(9); color: root.text
+                                                radius: root.s(10); color: root.text
 
                                                 property var catColors: [root.mauve, root.pink, root.lavender, root.mauve, root.primary]
 

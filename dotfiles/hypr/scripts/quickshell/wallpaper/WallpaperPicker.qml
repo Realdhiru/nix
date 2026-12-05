@@ -2090,7 +2090,7 @@ FocusScope {
         z: 20
         height: window.s(56)
         width: filterRow.width + window.s(24)
-        radius: window.s(16)
+        radius: window.s(14)
         clip: true
         color: Qt.rgba(_theme.base.r, _theme.base.g, _theme.base.b, Config.effectivePopupOpacity)
         border.color: Config.isSolidMode ? Config.effectiveBorderColor : (Config.borderWidth > 0 ? Qt.rgba(255, 255, 255, Config.borderOpacity) : Qt.rgba(255, 255, 255, Config.glassSpecular))
@@ -2117,7 +2117,7 @@ FocusScope {
                 property real targetWidth: window.showNotification ? Math.min(notifTextDrawer.implicitWidth + paddingLeft + window.s(20), window.s(300)) : 0
                 width: targetWidth
                 visible: width > 0.1
-                radius: window.s(12)
+                radius: window.s(14)
                 clip: true
                 anchors.verticalCenter: parent.verticalCenter
                 color: window.showNotification ? Qt.rgba(_theme.surface0.r, _theme.surface0.g, _theme.surface0.b, Config.effectiveCardOpacity > 0 ? Config.effectiveCardOpacity : 0.75) : "transparent"
@@ -2191,7 +2191,7 @@ FocusScope {
                 height: window.s(44)
                 property real expandedWidth: window.s(44) + monitorListRow.width + window.s(8)
                 width: visible ? (window.isMonitorSelectorOpen ? expandedWidth : window.s(44)) : 0
-                radius: window.s(12)
+                radius: window.s(14)
                 clip: true
                 anchors.verticalCenter: parent.verticalCenter
                 color: window.isMonitorSelectorOpen ? Qt.rgba(_theme.surface0.r, _theme.surface0.g, _theme.surface0.b, 0.85) : "transparent"
@@ -2261,7 +2261,7 @@ FocusScope {
                             
                             Rectangle {
                                 anchors.fill: parent
-                                radius: window.s(6)
+                                radius: window.s(8)
                                 color: model.selected ? _theme.text : _theme.surface1
                                 border.color: model.selected ? _theme.text : _theme.surface2
                                 border.width: 1
@@ -2499,7 +2499,7 @@ FocusScope {
                 id: searchBox
                 height: window.s(44)
                 width: window.currentFilter === "Search" ? window.s(450) : window.s(44)
-                radius: window.s(12)
+                radius: window.s(14)
                 clip: true
                 anchors.verticalCenter: parent.verticalCenter
                 color: window.currentFilter === "Search" ? Qt.rgba(_theme.surface0.r, _theme.surface0.g, _theme.surface0.b, 0.90) : "transparent"
@@ -2624,7 +2624,7 @@ FocusScope {
                             id: formatPill
                             width: pillText.implicitWidth + window.s(12)
                             height: window.s(26)
-                            radius: window.s(6)
+                            radius: window.s(8)
                             anchors.verticalCenter: parent.verticalCenter
                             
                             readonly property bool isSelected: window.searchType === modelData.id
@@ -2641,7 +2641,7 @@ FocusScope {
                                 anchors.centerIn: parent
                                 color: formatPill.isSelected ? _theme.base : (pillMouse.containsMouse ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7))
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: window.s(11)
+                                font.pixelSize: window.s(12)
                                 font.bold: formatPill.isSelected
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             }

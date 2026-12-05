@@ -386,7 +386,7 @@ EOF
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.s(64)
-                radius: root.s(12)
+                radius: root.s(14)
                 color: root.selectedControl === 0 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
@@ -413,7 +413,7 @@ EOF
                         Rectangle {
                             width: root.s(6)
                             height: root.s(6)
-                            radius: root.s(3)
+                            radius: root.s(4)
                             color: root.selectedControl === 0 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
                             Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 0
@@ -432,7 +432,7 @@ EOF
                         Rectangle {
                             width: tempValText.implicitWidth + root.s(12)
                             height: root.s(18)
-                            radius: root.s(5)
+                            radius: root.s(4)
                             color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
                             border.width: 0
 
@@ -441,7 +441,7 @@ EOF
                                 anchors.centerIn: parent
                                 text: `${root.currentTemp}K`
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(11)
+                                font.pixelSize: root.s(12)
                                 font.weight: Font.Bold
                                 color: root.text
                             }
@@ -473,14 +473,14 @@ EOF
                             y: tempSlider.topPadding + (tempSlider.availableHeight - height) / 2
                             width: tempSlider.availableWidth
                             height: root.s(6)
-                            radius: root.s(3)
+                            radius: root.s(4)
                             color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
                             border.width: 0
 
                             Rectangle {
                                 width: tempSlider.visualPosition * parent.width
                                 height: parent.height
-                                radius: root.s(3)
+                                radius: root.s(4)
                                 color: root.primary
                                 border.width: 0
                             }
@@ -504,7 +504,7 @@ EOF
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.s(64)
-                radius: root.s(12)
+                radius: root.s(14)
                 color: root.selectedControl === 1 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
@@ -531,7 +531,7 @@ EOF
                         Rectangle {
                             width: root.s(6)
                             height: root.s(6)
-                            radius: root.s(3)
+                            radius: root.s(4)
                             color: root.selectedControl === 1 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
                             Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 0
@@ -550,7 +550,7 @@ EOF
                         Rectangle {
                             width: gammaValText.implicitWidth + root.s(12)
                             height: root.s(18)
-                            radius: root.s(5)
+                            radius: root.s(4)
                             color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
                             border.width: 0
 
@@ -559,7 +559,7 @@ EOF
                                 anchors.centerIn: parent
                                 text: `${root.currentGamma}%`
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(11)
+                                font.pixelSize: root.s(12)
                                 font.weight: Font.Bold
                                 color: root.text
                             }
@@ -591,14 +591,14 @@ EOF
                             y: gammaSlider.topPadding + (gammaSlider.availableHeight - height) / 2
                             width: gammaSlider.availableWidth
                             height: root.s(6)
-                            radius: root.s(3)
+                            radius: root.s(4)
                             color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
                             border.width: 0
 
                             Rectangle {
                                 width: gammaSlider.visualPosition * parent.width
                                 height: parent.height
-                                radius: root.s(3)
+                                radius: root.s(4)
                                 color: root.primary
                                 border.width: 0
                             }
@@ -622,7 +622,7 @@ EOF
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.s(64)
-                radius: root.s(12)
+                radius: root.s(14)
                 color: root.selectedControl === 2 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
@@ -649,7 +649,7 @@ EOF
                         Rectangle {
                             width: root.s(6)
                             height: root.s(6)
-                            radius: root.s(3)
+                            radius: root.s(4)
                             color: root.selectedControl === 2 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
                             Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 0
@@ -668,7 +668,7 @@ EOF
                         Rectangle {
                             width: satValText.implicitWidth + root.s(12)
                             height: root.s(18)
-                            radius: root.s(5)
+                            radius: root.s(4)
                             color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
                             border.width: 0
 
@@ -677,7 +677,7 @@ EOF
                                 anchors.centerIn: parent
                                 text: `${root.currentSat}%`
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(11)
+                                font.pixelSize: root.s(12)
                                 font.weight: Font.Bold
                                 color: root.text
                             }
@@ -709,14 +709,14 @@ EOF
                             y: satSlider.topPadding + (satSlider.availableHeight - height) / 2
                             width: satSlider.availableWidth
                             height: root.s(6)
-                            radius: root.s(3)
+                            radius: root.s(4)
                             color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
                             border.width: 0
 
                             Rectangle {
                                 width: satSlider.visualPosition * parent.width
                                 height: parent.height
-                                radius: root.s(3)
+                                radius: root.s(4)
                                 color: root.primary
                                 border.width: 0
                             }
@@ -740,7 +740,7 @@ EOF
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.s(64)
-                radius: root.s(12)
+                radius: root.s(14)
                 color: root.selectedControl === 3 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
@@ -767,7 +767,7 @@ EOF
                         Rectangle {
                             width: root.s(6)
                             height: root.s(6)
-                            radius: root.s(3)
+                            radius: root.s(4)
                             color: root.selectedControl === 3 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
                             Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 0
@@ -786,7 +786,7 @@ EOF
                         Rectangle {
                             width: grainValText.implicitWidth + root.s(12)
                             height: root.s(18)
-                            radius: root.s(5)
+                            radius: root.s(4)
                             color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
                             border.width: 0
 
@@ -795,7 +795,7 @@ EOF
                                 anchors.centerIn: parent
                                 text: `${root.currentGrain}%`
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(11)
+                                font.pixelSize: root.s(12)
                                 font.weight: Font.Bold
                                 color: root.text
                             }
@@ -827,14 +827,14 @@ EOF
                             y: grainSlider.topPadding + (grainSlider.availableHeight - height) / 2
                             width: grainSlider.availableWidth
                             height: root.s(6)
-                            radius: root.s(3)
+                            radius: root.s(4)
                             color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
                             border.width: 0
 
                             Rectangle {
                                 width: grainSlider.visualPosition * parent.width
                                 height: parent.height
-                                radius: root.s(3)
+                                radius: root.s(4)
                                 color: root.primary
                                 border.width: 0
                             }
@@ -858,7 +858,7 @@ EOF
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.s(64)
-                radius: root.s(12)
+                radius: root.s(14)
                 color: root.selectedControl === 4 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
@@ -885,7 +885,7 @@ EOF
                         Rectangle {
                             width: root.s(6)
                             height: root.s(6)
-                            radius: root.s(3)
+                            radius: root.s(4)
                             color: root.selectedControl === 4 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
                             Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 0
@@ -904,7 +904,7 @@ EOF
                         Rectangle {
                             width: crtValText.implicitWidth + root.s(12)
                             height: root.s(18)
-                            radius: root.s(5)
+                            radius: root.s(4)
                             color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
                             border.width: 0
 
@@ -913,7 +913,7 @@ EOF
                                 anchors.centerIn: parent
                                 text: `${root.currentCrt}%`
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(11)
+                                font.pixelSize: root.s(12)
                                 font.weight: Font.Bold
                                 color: root.text
                             }
@@ -945,14 +945,14 @@ EOF
                             y: crtSlider.topPadding + (crtSlider.availableHeight - height) / 2
                             width: crtSlider.availableWidth
                             height: root.s(6)
-                            radius: root.s(3)
+                            radius: root.s(4)
                             color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
                             border.width: 0
 
                             Rectangle {
                                 width: crtSlider.visualPosition * parent.width
                                 height: parent.height
-                                radius: root.s(3)
+                                radius: root.s(4)
                                 color: root.primary
                                 border.width: 0
                             }

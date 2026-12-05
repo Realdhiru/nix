@@ -848,13 +848,13 @@ Item {
                                     width: root.s(240)
                                     Text { text: modelData.label; color: root.cSubtext0; font.family: "JetBrains Mono"; font.pixelSize: root.s(12); Layout.fillWidth: true }
                                     Rectangle {
-                                        width: root.s(24); height: root.s(24); radius: root.s(6); color: root.alpha(root.cSurface1, 0.60)
+                                        width: root.s(24); height: root.s(24); radius: root.s(8); color: root.alpha(root.cSurface1, 0.60)
                                         Text { anchors.centerIn: parent; text: "-"; color: root.cText; font.family: "JetBrains Mono"; font.pixelSize: root.s(14) }
                                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: (mouse) => stateCache[modelData.target] = Math.max(modelData.min, stateCache[modelData.target] - modelData.step) }
                                     }
                                     Text { text: stateCache[modelData.target]; color: root.cText; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(14); Layout.minimumWidth: root.s(24); horizontalAlignment: Text.AlignHCenter }
                                     Rectangle {
-                                        width: root.s(24); height: root.s(24); radius: root.s(6); color: root.alpha(root.cSurface1, 0.60)
+                                        width: root.s(24); height: root.s(24); radius: root.s(8); color: root.alpha(root.cSurface1, 0.60)
                                         Text { anchors.centerIn: parent; text: "+"; color: root.cText; font.family: "JetBrains Mono"; font.pixelSize: root.s(14) }
                                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: (mouse) => stateCache[modelData.target] = Math.min(modelData.max, stateCache[modelData.target] + modelData.step) }
                                     }

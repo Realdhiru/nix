@@ -234,7 +234,7 @@ Variants {
                         text: toastWindow.n ? toastWindow.n.body : ""
                         font.family: "JetBrains Mono"
                         font.weight: Font.Bold
-                        font.pixelSize: toastWindow.s(13)
+                        font.pixelSize: toastWindow.s(14)
                         color: mocha.text
                     }
                 }
@@ -259,7 +259,7 @@ Variants {
                         text: toastWindow.n ? toastWindow.n.appName : ""
                         font.family: "JetBrains Mono"
                         font.weight: Font.Bold
-                        font.pixelSize: toastWindow.s(10.5)
+                        font.pixelSize: toastWindow.s(10)
                         color: mocha.subtext0
                     }
 
@@ -275,7 +275,7 @@ Variants {
                         text: toastWindow.n ? toastWindow.n.summary : ""
                         font.family: "JetBrains Mono"
                         font.weight: Font.Bold
-                        font.pixelSize: toastWindow.s(13)
+                        font.pixelSize: toastWindow.s(14)
                         color: mocha.text
                     }
 
@@ -285,7 +285,7 @@ Variants {
                         text: toastWindow.n ? toastWindow.n.body : ""
                         font.family: "JetBrains Mono"
                         font.weight: Font.Medium
-                        font.pixelSize: toastWindow.s(13)
+                        font.pixelSize: toastWindow.s(14)
                         color: mocha.subtext0
                         Layout.maximumWidth: toastWindow.s(360)
                         elide: Text.ElideRight
@@ -302,7 +302,7 @@ Variants {
                             delegate: Rectangle {
                                 height: toastWindow.s(24)
                                 width: actLabel.implicitWidth + toastWindow.s(14)
-                                radius: toastWindow.s(7)
+                                radius: toastWindow.s(8)
                                 property bool isPrimary: index === 0
                                 color: isPrimary ? (actMa.containsMouse ? Qt.lighter(toastWindow.notifAccent, 1.15) : toastWindow.notifAccent) : (actMa.containsMouse ? Qt.rgba(toastWindow.notifAccent.r, toastWindow.notifAccent.g, toastWindow.notifAccent.b, 0.30) : Qt.rgba(toastWindow.notifAccent.r, toastWindow.notifAccent.g, toastWindow.notifAccent.b, 0.15))
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -333,7 +333,7 @@ Variants {
                         Layout.alignment: Qt.AlignVCenter
                         height: toastWindow.s(22)
                         width: toastWindow.s(22)
-                        radius: toastWindow.s(11)
+                        radius: toastWindow.s(10)
                         color: closeMa.containsMouse ? Qt.rgba(toastWindow.notifAccent.r, toastWindow.notifAccent.g, toastWindow.notifAccent.b, 0.20) : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
@@ -341,7 +341,7 @@ Variants {
                             anchors.centerIn: parent
                             text: "󰅖"
                             font.family: "Iosevka Nerd Font"
-                            font.pixelSize: toastWindow.s(11)
+                            font.pixelSize: toastWindow.s(12)
                             color: closeMa.containsMouse ? mocha.red : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.5)
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         }

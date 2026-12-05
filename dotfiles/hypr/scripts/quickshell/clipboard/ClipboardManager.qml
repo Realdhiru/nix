@@ -408,7 +408,7 @@ FocusScope {
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
 
-        radius: window.s(16)
+        radius: window.s(14)
         color: Qt.rgba(window.base.r, window.base.g, window.base.b, Config.effectivePopupOpacity)
         border.color: Config.effectiveBorderColor
         border.width: Config.effectiveBorderWidth
@@ -684,7 +684,7 @@ FocusScope {
                         y: window.s(8)
                         width: window.s(22)
                         height: window.s(22)
-                        radius: window.s(6)
+                        radius: window.s(8)
                         
                         color: index === clipList.currentIndex ? window.crust : Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.85)
                         Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -693,7 +693,7 @@ FocusScope {
                             anchors.centerIn: parent
                             text: (index + 1)
                             font.family: "JetBrains Mono"
-                            font.pixelSize: window.s(11)
+                            font.pixelSize: window.s(12)
                             font.weight: Font.Bold
                             color: index === clipList.currentIndex ? window.mauve : window.text
                             Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -705,7 +705,7 @@ FocusScope {
                         anchors.margins: window.s(4)
                         visible: model.type === "image"
                         color: "transparent"
-                        radius: window.s(6)
+                        radius: window.s(8)
                         clip: true
                         
                         Image {
@@ -731,7 +731,7 @@ FocusScope {
                             anchors.fill: parent
                             text: model.content
                             font.family: "JetBrains Mono"
-                            font.pixelSize: window.s(13)
+                            font.pixelSize: window.s(14)
                             font.weight: index === clipList.currentIndex ? Font.Bold : Font.Medium
                             color: index === clipList.currentIndex ? window.base : window.text
                             wrapMode: Text.Wrap
@@ -879,7 +879,7 @@ FocusScope {
                         y: previewMorph.gridY; 
                         width: previewMorph.gridW; 
                         height: previewMorph.gridH; 
-                        radius: window.s(12) 
+                        radius: window.s(14) 
                     }
                 }
             ]

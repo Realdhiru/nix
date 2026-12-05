@@ -739,7 +739,7 @@ Variants {
                 id: peekBar
                 width: floatingWidget.activeEdge === "bottom" ? Math.max(floatingWidget.s(20), floatingWidget.baseSidebarH - floatingWidget.s(20)) : floatingWidget.s(12)
                 height: floatingWidget.activeEdge === "bottom" ? floatingWidget.s(12) : Math.max(floatingWidget.s(20), floatingWidget.baseSidebarH - floatingWidget.s(20))
-                radius: floatingWidget.s(6)
+                radius: floatingWidget.s(8)
 
                 color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
                 border.width: Config.effectiveBorderWidth
@@ -900,7 +900,7 @@ Variants {
                         y: 0
                         width: floatingWidget.s(15) + parent.width
                         height: parent.height
-                        radius: floatingWidget.s(15)
+                        radius: floatingWidget.s(14)
                         color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
                         border.width: Config.effectiveBorderWidth
                         border.color: Config.effectiveBorderColor
@@ -952,7 +952,7 @@ Variants {
                         clip: true
 
                         component EmptyBlock : Rectangle {
-                            radius: floatingWidget.s(12)
+                            radius: floatingWidget.s(14)
                             color: Qt.rgba(mocha.surface0.r, mocha.surface0.g, mocha.surface0.b, 0.25)
                             border.width: 1
                             border.color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.08)
@@ -1272,7 +1272,7 @@ Variants {
                                 x: 0
                                 width: parent.width
                                 z: 0
-                                radius: floatingWidget.s(7)
+                                radius: floatingWidget.s(8)
                                 color: mocha.mauve
 
                                 property int prevIdx: 0
@@ -1307,7 +1307,7 @@ Variants {
 
                                     x: 0
                                     width: parent.width
-                                    radius: floatingWidget.s(7)
+                                    radius: floatingWidget.s(8)
                                     z: 1
 
                                     y: floatingWidget.barOffsetY + floatingWidget.getTargetY(index, floatingWidget.activeIndex)

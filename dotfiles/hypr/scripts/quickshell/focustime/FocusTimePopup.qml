@@ -841,7 +841,7 @@ FocusScope {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(15)
+                                        font.pixelSize: window.s(16)
                                         color: window.overlay0
                                         text: (window.totalSeconds === 0 && window.yesterdaySeconds === 0) ? "No data" : "Same time"
                                         visible: (window.totalSeconds === 0 && window.yesterdaySeconds === 0) || window.totalSeconds === window.yesterdaySeconds
@@ -1114,7 +1114,7 @@ FocusScope {
                                                     Layout.fillWidth: true
                                                     font.family: "JetBrains Mono"
                                                     font.weight: Font.DemiBold
-                                                    font.pixelSize: window.s(15)
+                                                    font.pixelSize: window.s(16)
                                                     color: window.text
                                                     text: model.name
                                                     elide: Text.ElideRight
@@ -1131,12 +1131,12 @@ FocusScope {
                                             Item {
                                                 Layout.fillWidth: true
                                                 height: window.s(10)
-                                                Rectangle { anchors.fill: parent; radius: window.s(5); color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08) }
+                                                Rectangle { anchors.fill: parent; radius: window.s(4); color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08) }
                                                 Rectangle {
                                                     height: parent.height
                                                     // Tied to the synchronized app bars state
                                                     width: Math.max(window.s(10), parent.width * (model.percent / 100.0) * window.introAppBars)
-                                                    radius: window.s(5)
+                                                    radius: window.s(4)
                                                     color: window.primary
                                                     Behavior on width { 
                                                         enabled: window.introAppBars === 1.0
@@ -1208,15 +1208,15 @@ FocusScope {
                                     // X-Axis Labels 24h
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "00:00" }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "00:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "06:00" }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "06:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "12:00" }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "12:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "18:00" }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "18:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "23:00" }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "23:00" }
                                     }
                                 }
                             }
@@ -1344,15 +1344,15 @@ FocusScope {
                                         // Spacer matches the day-name label width + spacing exactly
                                         Item { Layout.preferredWidth: window.s(75 + 8) }
 
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "00:00"; Layout.alignment: Qt.AlignLeft }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "00:00"; Layout.alignment: Qt.AlignLeft }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "06:00"; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "06:00"; Layout.alignment: Qt.AlignHCenter }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "12:00"; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "12:00"; Layout.alignment: Qt.AlignHCenter }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "18:00"; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "18:00"; Layout.alignment: Qt.AlignHCenter }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "23:00"; Layout.alignment: Qt.AlignRight }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "23:00"; Layout.alignment: Qt.AlignRight }
                                     }
                                 }
 
@@ -1512,7 +1512,7 @@ FocusScope {
                                                 Layout.fillWidth: true
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.DemiBold
-                                                font.pixelSize: window.s(15)
+                                                font.pixelSize: window.s(16)
                                                 color: window.text
                                                 text: model.name
                                                 elide: Text.ElideRight
@@ -1529,11 +1529,11 @@ FocusScope {
                                         Item {
                                             Layout.fillWidth: true
                                             height: window.s(10)
-                                            Rectangle { anchors.fill: parent; radius: window.s(5); color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08) }
+                                            Rectangle { anchors.fill: parent; radius: window.s(4); color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08) }
                                             Rectangle {
                                                 height: parent.height
                                                 width: Math.max(window.s(10), parent.width * (model.percent / 100.0) * window.introAppBars)
-                                                radius: window.s(5)
+                                                radius: window.s(4)
                                                 color: window.primary
                                                 Behavior on width { 
                                                     enabled: window.introAppBars === 1.0

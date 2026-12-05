@@ -125,10 +125,16 @@ cmd_lock() {
         exit 0
     fi
 
+    local lock_snap="/dev/shm/lock_snap.jpg"
+    if command -v grim >/dev/null 2>&1; then
+        ( umask 077 && grim -t jpeg -q 65 "$lock_snap" 2>/dev/null || true )
+    fi
+
     if command -v hyprlock >/dev/null 2>&1; then
         flock -u 9 2>/dev/null || true
         exec 9>&- 2>/dev/null || true
         hyprlock --no-fade-in "$@" || true
+        rm -f "$lock_snap" 2>/dev/null || true
         exit 0
     fi
 

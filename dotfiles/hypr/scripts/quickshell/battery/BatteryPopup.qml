@@ -75,6 +75,8 @@ FocusScope {
     }
 
     Theme { id: _theme }
+    // Volume slider reads the default sink; keep it tracked even when the sidebar is not loaded.
+    PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
     readonly property color base: _theme.base
     readonly property color mantle: _theme.mantle
     readonly property color crust: _theme.crust
@@ -662,7 +664,7 @@ FocusScope {
                                     Text {
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.Bold
-                                        font.pixelSize: window.s(13)
+                                        font.pixelSize: window.s(14)
                                         
                                         color: window.isCharging 
                                                 ? Qt.tint(window.primary, Qt.rgba(1, 1, 1, parent.textPulse * 0.4)) 
@@ -688,7 +690,7 @@ FocusScope {
                                             Text {
                                                 text: "󰛊"
                                                 font.family: "Iosevka Nerd Font"
-                                                font.pixelSize: window.s(11)
+                                                font.pixelSize: window.s(12)
                                                 color: window.peach
                                                 anchors.verticalCenter: parent.verticalCenter
                                             }
@@ -696,7 +698,7 @@ FocusScope {
                                                 text: "COFFEE"
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Black
-                                                font.pixelSize: window.s(9)
+                                                font.pixelSize: window.s(10)
                                                 color: window.peach
                                                 anchors.verticalCenter: parent.verticalCenter
                                             }
@@ -717,7 +719,7 @@ FocusScope {
                                     visible: true
 
                                     Rectangle {
-                                        radius: window.s(6)
+                                        radius: window.s(8)
                                         color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
                                         border.color: Qt.alpha(window.surface1, 0.3)
                                         border.width: Config.borderWidth
@@ -742,7 +744,7 @@ FocusScope {
                                             Text {
                                                 visible: (window.upHours > 0 || window.upMins > 0)
                                                 text: (window.batStatus === "Charging" || window.isCharging) ? "FULL" : "LEFT"
-                                                font.pixelSize: window.s(9)
+                                                font.pixelSize: window.s(10)
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Bold
                                                 color: window.subtext0
@@ -751,7 +753,7 @@ FocusScope {
 
                                             Text {
                                                 text: ((window.upHours > 0 || window.upMins > 0) ? "• " : "") + (SysData.batPowerWatts > 0 ? SysData.batPowerWatts : "0.0") + "W"
-                                                font.pixelSize: window.s(9)
+                                                font.pixelSize: window.s(10)
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Bold
                                                 color: window.subtext0
@@ -807,7 +809,7 @@ FocusScope {
                                                 anchors.centerIn: parent
                                                 text: window.sysBrightness > 66 ? "󰃠" : (window.sysBrightness > 33 ? "󰃟" : "󰃞")
                                                 font.family: "Iosevka Nerd Font"
-                                                font.pixelSize: window.s(22)
+                                                font.pixelSize: window.s(24)
                                                 color: window.ambientPrimary
                                                 Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                             }
@@ -849,7 +851,7 @@ FocusScope {
 
                                             Rectangle {
                                                 anchors.fill: parent
-                                                radius: window.s(9)
+                                                radius: window.s(10)
                                                 color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.10)
                                                 border.color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.14)
                                                 border.width: Math.max(1, Config.borderWidth)
@@ -858,7 +860,7 @@ FocusScope {
                                                 Rectangle {
                                                     height: parent.height
                                                     width: parent.width * (window.sysBrightness / 100)
-                                                    radius: window.s(9)
+                                                    radius: window.s(10)
                                                     opacity: briMa.containsMouse ? 1.0 : 0.85
                                                     Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
                                                     Behavior on width { enabled: !window.isDraggingBri; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -900,7 +902,7 @@ FocusScope {
                                         Rectangle {
                                             Layout.preferredWidth: window.s(32)
                                             Layout.preferredHeight: window.s(32)
-                                            radius: window.s(16)
+                                            radius: window.s(14)
                                             color: volIconMa.containsMouse ? window.surface1 : "transparent"
                                             border.color: volIconMa.containsMouse ? window.profileStart : "transparent"
                                             Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
@@ -910,7 +912,7 @@ FocusScope {
                                                 anchors.centerIn: parent
                                                 text: window.sysMuted || window.sysVolume === 0 ? "󰖁" : (window.sysVolume > 50 ? "󰕾" : "󰖀")
                                                 font.family: "Iosevka Nerd Font"
-                                                font.pixelSize: window.s(22)
+                                                font.pixelSize: window.s(24)
                                                 color: window.sysMuted ? window.overlay0 : window.profileStart
                                                 Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                             }
@@ -969,7 +971,7 @@ FocusScope {
 
                                             Rectangle {
                                                 anchors.fill: parent
-                                                radius: window.s(9)
+                                                radius: window.s(10)
                                                 color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.10)
                                                 border.color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.14)
                                                 border.width: Math.max(1, Config.borderWidth)
@@ -978,7 +980,7 @@ FocusScope {
                                                 Rectangle {
                                                     height: parent.height
                                                     width: parent.width * Math.min(1.0, (window.sysVolume / 100))
-                                                    radius: window.s(9)
+                                                    radius: window.s(10)
                                                     opacity: window.sysMuted ? 0.5 : (volMa.containsMouse ? 1.0 : 0.85)
                                                     Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
                                                     Behavior on width { enabled: !window.isDraggingVol; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -1272,7 +1274,7 @@ FocusScope {
                                                     Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                                 }
                                                 Text {
-                                                    font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(13)
+                                                    font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(14)
                                                     color: window.powerProfile === name ? _theme.contrastColor(window.profileStart) : (profileMa.containsMouse ? window.primary : window.text)
                                                     text: label
                                                     Behavior on color { ColorAnimation { duration: Motion.moveMs } }

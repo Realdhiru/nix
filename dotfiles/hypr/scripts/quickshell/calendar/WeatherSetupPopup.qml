@@ -119,7 +119,7 @@ FocusScope {
             Text {
                 Layout.fillWidth: true
                 font.family: "JetBrains Mono"
-                font.pixelSize: s(11)
+                font.pixelSize: s(12)
                 color: window.subtext0
                 text: "Please enter your OpenWeatherMap API key and search for a default city."
                 wrapMode: Text.WordWrap
@@ -140,7 +140,7 @@ FocusScope {
                     placeholderTextColor: window.overlay0
                     background: Rectangle {
                         color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
-                        radius: s(18)
+                        radius: s(20)
                         border.color: apiKeyInput.activeFocus ? window.lavender : "transparent"
                         Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         border.width: Config.borderWidth
@@ -160,7 +160,7 @@ FocusScope {
                     placeholderTextColor: window.overlay0
                     background: Rectangle {
                         color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
-                        radius: s(18)
+                        radius: s(20)
                         border.color: citySearchInput.activeFocus ? window.lavender : "transparent"
                         Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         border.width: Config.borderWidth
@@ -214,7 +214,7 @@ FocusScope {
                 Rectangle {
                     Layout.preferredWidth: s(80)
                     Layout.preferredHeight: s(36)
-                    radius: s(18)
+                    radius: s(20)
                     color: saveMa.containsMouse ? window.primary : window.lavender
                     Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 

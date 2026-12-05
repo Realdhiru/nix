@@ -135,7 +135,7 @@ Curves live in `dotfiles/hypr/scripts/quickshell/music/presets.json` (bands, bas
 - **Master Speaker Protection**: Steve Harris LADSPA 1913 (`fast_lookahead_limiter_1913.so`) with -1 dB ceiling and 0.2 s release; input gain is the per-preset loudness.
 - **Microphone Enhancement**: PipeWire `libpipewire-module-echo-cancel` with WebRTC AEC, AGC, and noise suppression (`60-echo-cancel.conf`).
 - **Control Interface**:
-  - `equalizer.sh`: sole owner of EQ/karaoke state and node controls; `equalizer.sh watch` (user service `eq-restore`) re-applies the saved mode on graph creation and output changes.
+  - `equalizer.sh`: sole owner of EQ/karaoke state and node controls; `equalizer.sh` renders `pipewire.conf.d/99-equalizer-sink.conf` from the Nix template `equalizer.conf.in` on every change and at activation, so PipeWire starts in the saved mode; QuickShell (MusicState) calls `equalizer.sh output-changed` when the EQ output moves to another device.
   - `MusicPopup.qml`: QuickShell QML user interface featuring animated biquad EQ sliders, glowing multi-band canvas lightning effects, optimistic UI updates, and keyboard shortcuts (`Left`/`Right` arrow keys to cycle presets).
 
 ### 4.2 Why this Stack was Chosen (vs Alternatives)

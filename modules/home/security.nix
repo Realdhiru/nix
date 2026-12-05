@@ -34,16 +34,6 @@ in
 {
   home.packages = [ virusScan ];
 
-  systemd.user.services.opensnitch-ui = {
-    Unit = sessionUnit "OpenSnitch connection prompts";
-    Service = {
-      ExecStart = "${pkgs.opensnitch-ui}/bin/opensnitch-ui --background";
-      Restart = "on-failure";
-      RestartSec = 5;
-    };
-    Install.WantedBy = [ "graphical-session.target" ];
-  };
-
   systemd.user.services.auth-alerts = {
     Unit = sessionUnit "Failed-password notifications";
     Service = {

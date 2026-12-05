@@ -80,8 +80,8 @@ hl.window_rule({
 -- Global Rules
 -- ======================================================
 
--- Ignore maximize requests from applications
-hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
+-- Apps (incl. games) cannot maximize or fullscreen themselves; SHIFT+F1 toggles fullscreen manually.
+hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize fullscreen fullscreenoutput" })
 
 -- Automatically center all modal dialogs ("Are you sure?", file prompts, confirmation boxes)
 hl.window_rule({ match = { modal = true }, float = true, center = true })
