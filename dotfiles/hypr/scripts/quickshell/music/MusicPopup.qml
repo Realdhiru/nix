@@ -127,6 +127,16 @@ FocusScope {
     }
 
     property bool userIsSeeking: false
+
+    // Colour ramp for the cover: the cover's own dominant colours, darkest to brightest. Falls back
+    // to wallpaper palette tokens when there is no cover.
+    readonly property var accentStops: {
+        var a = root.musicData && root.musicData.accents ? root.musicData.accents : [];
+        if (a.length < 2) return [_theme.overlay0, _theme.blue, _theme.mauve, _theme.pink, _theme.peach, _theme.yellow, _theme.text];
+        return a.map(function (h) { return Qt.color(h); }).sort(function (p, q) {
+            return (p.r * 0.3 + p.g * 0.59 + p.b * 0.11) - (q.r * 0.3 + q.g * 0.59 + q.b * 0.11);
+        });
+    }
     // Track info and timeline show only while something is playing or paused.
     readonly property bool hasMedia: !!musicData && (musicData.status === "Playing" || musicData.status === "Paused")
     property bool userToggledPlay: false
@@ -484,6 +494,24 @@ FocusScope {
                         scale: root.musicData.status === "Playing" ? 1.0 : 0.90
                         Behavior on scale { enabled: root.visible; NumberAnimation { duration: Motion.introMs; easing.type: Motion.heroEasing } }
 
+                        // Soft glow in the cover's main colour, behind the disc (blurred).
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: parent.width * 1.3
+                            height: width
+                            radius: width / 2
+                            color: root.accentStops[Math.floor(root.accentStops.length / 2)]
+                            opacity: root.musicData.status === "Playing" ? 0.45 : 0.2
+                            Behavior on color { ColorAnimation { duration: Motion.heroMs } }
+                            Behavior on opacity { NumberAnimation { duration: Motion.heroMs } }
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                blurEnabled: true
+                                blurMax: 48
+                                blur: 1.0
+                            }
+                        }
+
                         Rectangle {
                             anchors.fill: parent
                             radius: root.s(150)
@@ -534,6 +562,10 @@ FocusScope {
                                     onPhaseChanged: requestPaint()
                                     onCoverSrcChanged: { cells = []; if (coverSrc !== "") sampler.loadImage(coverSrc); else requestPaint(); }
                                     Component.onCompleted: requestPaint()
+                                    Connections {
+                                        target: root
+                                        function onAccentStopsChanged() { asciiDisc.requestPaint(); }
+                                    }
 
                                     function mix(a, b, t) {
                                         return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1).toString();
@@ -543,7 +575,7 @@ FocusScope {
                                     // along a ramp of the wallpaper palette. Dark cells keep a faint dot.
                                     function paintCover(ctx) {
                                         var cw = width / cols, ch = height / rows;
-                                        var stops = [_theme.overlay0, _theme.blue, _theme.mauve, _theme.pink, _theme.peach, _theme.yellow, _theme.text];
+                                        var stops = root.accentStops;
                                         var faint = mix(_theme.base, _theme.overlay0, 0.6);
                                         for (var y = 0; y < rows; y++) {
                                             for (var x = 0; x < cols; x++) {
