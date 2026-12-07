@@ -86,9 +86,6 @@ hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize fullscreen
 -- Automatically center all modal dialogs ("Are you sure?", file prompts, confirmation boxes)
 hl.window_rule({ match = { modal = true }, float = true, center = true })
 
--- Settings window: floating, centred, fixed size.
-hl.window_rule({ match = { title = "^Settings$" }, float = true, center = true, size = { 960, 640 } })
-
 -- Automatically center all floating XWayland popups/dialogs
 hl.window_rule({ match = { xwayland = true, float = true }, center = true })
 
