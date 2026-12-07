@@ -155,7 +155,7 @@ cmd_lock() {
     if command -v hyprlock >/dev/null 2>&1; then
         flock -u 9 2>/dev/null || true
         exec 9>&- 2>/dev/null || true
-        hyprlock --no-fade-in "$@" || true
+        hyprlock "$@" || true
         rm -f "$lock_snap" 2>/dev/null || true
         exit 0
     fi
