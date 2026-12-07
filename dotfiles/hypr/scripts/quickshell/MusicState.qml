@@ -126,6 +126,7 @@ Item {
                     oldData.deviceName !== newData.deviceName || oldData.deviceIcon !== newData.deviceIcon ||
                     oldData.grad !== newData.grad || oldData.textColor !== newData.textColor ||
                     JSON.stringify(oldData.accents) !== JSON.stringify(newData.accents) ||
+                    oldData.grid !== newData.grid ||
                     posDiff > 3) {
                     root.musicData = newData;
                 }

@@ -222,6 +222,25 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
         ) </dev/null >/dev/null 2>&1 &
     fi
 
+    # 64x64 luminance grid of the cover (centre square crop, 2nd-98th percentile stretch), one hex digit
+    # per cell. The popup draws this grid, so the rendering matches what is verified here.
+    gridPath="$TMP_DIR/${trackHash}_grid.txt"
+    if [ -f "$finalArt" ] && [ ! -s "$gridPath" ]; then
+        vals=$(magick "$finalArt" -gravity center -crop "%[fx:min(w,h)]x%[fx:min(w,h)]+0+0" +repage -colorspace Gray -equalize -unsharp 0x2 -resize 64x64! -depth 8 gray:- 2>/dev/null \
+            | od -An -v -tu1 | tr -s " \n" "\n" | grep -E "^[0-9]+$")
+        if [ -n "$vals" ]; then
+            n=$(printf "%s\n" "$vals" | wc -l)
+            lo=$(printf "%s\n" "$vals" | sort -n | sed -n "$((n * 2 / 100 + 1))p")
+            hi=$(printf "%s\n" "$vals" | sort -n | sed -n "$((n * 98 / 100 + 1))p")
+            printf "%s\n" "$vals" | awk -v lo="$lo" -v hi="$hi" 'BEGIN { s = hi - lo; if (s < 8) s = 8; H = "0123456789abcdef" }
+                { t = ($1 - lo) / s; if (t < 0) t = 0; if (t > 1) t = 1; printf "%s", substr(H, int(t * 15) + 1, 1) }
+                END { printf "\n" }' > "$gridPath.tmp.$$" && mv -f "$gridPath.tmp.$$" "$gridPath"
+        fi
+        rm -f "$gridPath.tmp.$$"
+    fi
+    grid=""
+    [ -s "$gridPath" ] && grid=$(tr -d "\n" < "$gridPath")
+
     # Dominant colours of the cover (5 most common, cached per track). Drives the glow and dot ramp.
     accentPath="$TMP_DIR/${trackHash}_accents.json"
     if [ -f "$finalArt" ] && [ ! -s "$accentPath" ]; then
@@ -300,6 +319,7 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
         --arg finalArt "$finalArtUrl" \
         --arg artReady "$artReady" \
         --argjson accents "$accents_json" \
+        --arg grid "$grid" \
         '{
             title: $title,
             artist: $artist,
@@ -319,7 +339,8 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
             deviceName: $devName,
             artUrl: $finalArt,
             artReady: $artReady,
-            accents: $accents
+            accents: $accents,
+            grid: $grid
         }'
 
 elif STREAM=$(pw-dump 2>/dev/null | jq -c 'first(.[] | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == "Stream/Output/Audio" and .info.state == "running" and .info.props["application.name"] != null) | {id, app: .info.props["application.name"]})') && [ -n "$STREAM" ]; then

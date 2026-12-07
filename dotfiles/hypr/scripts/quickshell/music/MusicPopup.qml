@@ -549,9 +549,18 @@ FocusScope {
                                     renderTarget: Canvas.Image
                                     readonly property int cols: 64
                                     readonly property int rows: 64
-                                    readonly property string coverSrc: (root.musicData.artReady === "true" && root.musicData.artUrl) ? "file://" + root.musicData.artUrl : ""
                                     property real phase: 0.0
+                                    // 64x64 luminance grid from music_info.sh (one hex digit per cell); empty when there is no cover.
+                                    readonly property string gridStr: root.musicData.grid || ""
                                     property var cells: []
+                                    onGridStrChanged: {
+                                        var g = gridStr, out = [];
+                                        if (g.length === cols * rows) {
+                                            for (var i = 0; i < g.length; i++) out.push(parseInt(g.charAt(i), 16) / 15);
+                                        }
+                                        cells = out;
+                                        requestPaint();
+                                    }
 
                                     NumberAnimation on phase {
                                         from: 0; to: 1
@@ -560,7 +569,6 @@ FocusScope {
                                         running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
                                     }
                                     onPhaseChanged: requestPaint()
-                                    onCoverSrcChanged: { cells = []; if (coverSrc !== "") sampler.loadImage(coverSrc); else requestPaint(); }
                                     Component.onCompleted: requestPaint()
                                     Connections {
                                         target: root
@@ -586,7 +594,7 @@ FocusScope {
                                                 var f = v * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(f));
                                                 ctx.fillStyle = v < 0.08 ? faint : mix(stops[i], stops[i + 1], f - i);
                                                 ctx.beginPath();
-                                                ctx.arc(x * cw + cw / 2, y * ch + ch / 2, cw * (0.10 + 0.40 * v), 0, 2 * Math.PI);
+                                                ctx.arc(x * cw + cw / 2, y * ch + ch / 2, cw * (0.18 + 0.42 * Math.pow(v, 0.8)), 0, 2 * Math.PI);
                                                 ctx.fill();
                                             }
                                         }
@@ -626,47 +634,6 @@ FocusScope {
                                     }
                                 }
 
-                                // Reads the cover's natural size (for a centre square crop).
-                                Image {
-                                    id: coverSize
-                                    source: asciiDisc.coverSrc
-                                    visible: false
-                                    asynchronous: true
-                                    onStatusChanged: if (status === Image.Ready) sampler.requestPaint()
-                                }
-
-                                // Off-screen sampler: centre-crops the cover to a square, scales it to
-                                // cols x rows, and stretches luminance between its 2nd and 98th percentile
-                                // so faces and edges keep contrast on any cover.
-                                Canvas {
-                                    id: sampler
-                                    width: asciiDisc.cols
-                                    height: asciiDisc.rows
-                                    visible: false
-                                    renderTarget: Canvas.Image
-                                    onImageLoaded: requestPaint()
-                                    onPaint: {
-                                        var ctx = getContext("2d");
-                                        ctx.reset();
-                                        if (asciiDisc.coverSrc === "" || !isImageLoaded(asciiDisc.coverSrc)) return;
-                                        var iw = coverSize.sourceSize.width, ih = coverSize.sourceSize.height;
-                                        if (!iw || !ih) return;
-                                        var side = Math.min(iw, ih);
-                                        ctx.drawImage(asciiDisc.coverSrc, (iw - side) / 2, (ih - side) / 2, side, side, 0, 0, width, height);
-                                        var px = ctx.getImageData(0, 0, width, height).data;
-                                        var lum = [];
-                                        for (var i = 0; i < width * height; i++) {
-                                            var k = i * 4;
-                                            lum.push((0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]) / 255);
-                                        }
-                                        var sorted = lum.slice().sort(function (a, b) { return a - b; });
-                                        var lo = sorted[Math.floor(sorted.length * 0.02)];
-                                        var hi = sorted[Math.floor(sorted.length * 0.98)];
-                                        var span = Math.max(0.02, hi - lo);
-                                        asciiDisc.cells = lum.map(function (l) { return Math.max(0, Math.min(1, (l - lo) / span)); });
-                                        asciiDisc.requestPaint();
-                                    }
-                                }
 
                                 Rectangle {
                                     id: maskRect
