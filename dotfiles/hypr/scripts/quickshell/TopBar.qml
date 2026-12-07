@@ -390,12 +390,15 @@ Variants {
                 }
             }
 
-            Timer {
-                id: typewriterTimer
-                interval: 40
+            // Typewriter: one character every 40 ms, driven by an animation (no timer).
+            NumberAnimation {
+                id: typewriterAnim
+                target: barWindow
+                property: "typeInIndex"
+                to: barWindow.fullDateStr.length
+                duration: Math.max(1, barWindow.fullDateStr.length - barWindow.typeInIndex) * 40
+                easing.type: Motion.flowEasing
                 running: barWindow.isStartupReady && barWindow.typeInIndex < barWindow.fullDateStr.length
-                repeat: true
-                onTriggered: barWindow.typeInIndex += 1
             }
 
             Item {
