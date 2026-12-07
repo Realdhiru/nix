@@ -245,4 +245,7 @@
     };
   };
   services.displayManager.defaultSession = "hyprland";
+  # Home Manager activation gates systemd-user-sessions (login) by ~1 s; the
+  # password prompt takes longer than that, so let login proceed without waiting.
+  systemd.services."home-manager-${user.username}".before = lib.mkForce [ ];
 }
