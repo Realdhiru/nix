@@ -51,7 +51,10 @@
   ];
 
   # Hyprlock PAM session verification & instant authentication (<20ms)
-  security.pam.services.hyprlock = {};
+  # Fingerprint at the lock screen; typing the password still works as fallback.
+  services.fprintd.enable = true;
+  security.pam.services.hyprlock.fprintAuth = true;
+  security.pam.services.sudo.fprintAuth = true;
   programs.hyprlock.enable = true;
 
   # D-Bus thumbnailer service for low-priority asynchronous thumbnail caching
