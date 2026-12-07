@@ -38,6 +38,10 @@ esac
 
 mkdir -p "${cache_dir}"
 
+# Palette colours from the active Wallust theme. Fallback only when the palette file is missing.
+THEME_JSON="$HOME/.cache/theme/colors.json"
+theme_hex() { jq -r --arg k "$1" '.[$k] // "#808080"' "$THEME_JSON" 2>/dev/null || echo "#808080"; }
+
 get_data() {
     local url="https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,precipitation_probability_max,wind_speed_10m_max&timezone=auto&${UNIT_PARAMS}"
     local raw_api
@@ -46,14 +50,14 @@ get_data() {
     if [ -z "$raw_api" ] || ! echo "$raw_api" | jq -e '.current' >/dev/null 2>&1; then
         if [ ! -f "$json_file" ]; then
             local tmp="${json_file}.tmp.$$"
-            echo '{ "timezone": "0", "current_temp": "--", "current_icon": "", "current_hex": "#bac2de", "forecast": [] }' > "$tmp"
+            echo "{ \"timezone\": \"0\", \"current_temp\": \"--\", \"current_icon\": \"\", \"current_hex\": \"$(theme_hex subtext1)\", \"forecast\": [] }" > "$tmp"
             mv -f "$tmp" "$json_file"
         fi
         return
     fi
 
     local tmp="${json_file}.tmp.$$"
-    echo "$raw_api" | jq --arg unit "$UNIT" '
+    echo "$raw_api" | jq --arg unit "$UNIT" --arg c_yellow "$(theme_hex yellow)" --arg c_sub "$(theme_hex subtext1)" --arg c_blue "$(theme_hex blue)" --arg c_sapphire "$(theme_hex sapphire)" --arg c_text "$(theme_hex text)" '
       def wmo_icon(code):
         if code == 0 then ""
         elif code <= 3 then ""
@@ -64,13 +68,13 @@ get_data() {
         else "" end;
 
       def wmo_hex(code):
-        if code == 0 then "#f9e2af"
-        elif code <= 3 then "#bac2de"
-        elif code == 45 or code == 48 then "#84afdb"
-        elif (code >= 51 and code <= 67) or (code >= 80 and code <= 82) then "#74c7ec"
-        elif (code >= 71 and code <= 77) or (code >= 85 and code <= 86) then "#cdd6f4"
-        elif code >= 95 then "#f9e2af"
-        else "#cdd6f4" end;
+        if code == 0 then $c_yellow
+        elif code <= 3 then $c_sub
+        elif code == 45 or code == 48 then $c_blue
+        elif (code >= 51 and code <= 67) or (code >= 80 and code <= 82) then $c_sapphire
+        elif (code >= 71 and code <= 77) or (code >= 85 and code <= 86) then $c_text
+        elif code >= 95 then $c_yellow
+        else $c_text end;
 
       def wmo_desc(code):
         if code == 0 then "Clear Sky"
@@ -192,7 +196,8 @@ elif [[ "$action" == "--current-hex" ]]; then
     hex=$(cat "$json_file" | jq -r '.current_hex // empty' 2>/dev/null || echo "")
     if [[ -z "$hex" || "$hex" == "null" ]]; then
         get_data
-        hex=$(cat "$json_file" | jq -r '.current_hex // "#bac2de"')
+        hex=$(cat "$json_file" | jq -r '.current_hex // empty')
+        hex=${hex:-$(theme_hex subtext1)}
     fi
     echo "$hex"
 fi
