@@ -1,0 +1,1 @@
+../quickshell/Motion.qml
