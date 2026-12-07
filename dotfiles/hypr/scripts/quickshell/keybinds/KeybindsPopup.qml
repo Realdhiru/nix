@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -26,7 +25,6 @@ FocusScope {
     Theme { id: _theme }
     readonly property color base: _theme.base
     readonly property color crust: _theme.crust
-    readonly property color mantle: _theme.mantle
     readonly property color surface0: _theme.surface0
     readonly property color surface1: _theme.surface1
     readonly property color text: _theme.text
@@ -40,8 +38,7 @@ FocusScope {
         "Modes", "Mouse & gestures", "Other"
     ]
 
-    // First match wins. Order matters: mouse and screenshot words are checked before
-    // generic words such as "window" or "app".
+    // First match wins.
     readonly property var sectionRules: [
         { name: "Mouse & gestures", re: /mouse|zoom|wheel|gesture/i },
         { name: "Screenshots & recording", re: /screenshot|capture|ocr|record/i },
@@ -81,9 +78,6 @@ FocusScope {
     function keyLabel(key) {
         if (!key) return "";
         if (keyNames[key] !== undefined) return keyNames[key];
-        if (key.indexOf("XF86") === 0) {
-            return key.substring(4).replace(/([a-z])([A-Z])/g, "$1 $2");
-        }
         if (key.length === 1) return key.toUpperCase();
         return key;
     }
@@ -133,7 +127,7 @@ FocusScope {
                 desc: desc,
                 submap: b.submap || "",
                 dup: counts[k] > 1,
-                section: sectionFor(desc),
+                section: sectionFor(desc)
             };
         });
 
@@ -157,7 +151,7 @@ FocusScope {
         root.sections.forEach(function (sec) {
             let items = visible.filter(function (b) { return b.section === sec; });
             if (items.length === 0) return;
-            rows.push({ kind: "header", title: sec, count: items.length });
+            rows.push({ kind: "header", title: sec });
             items.forEach(function (b) { rows.push({ kind: "bind", bind: b }); });
         });
 
@@ -241,55 +235,68 @@ FocusScope {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: root.s(22)
-            spacing: root.s(12)
+            anchors.margins: root.s(16)
+            spacing: root.s(10)
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: root.s(12)
 
                 Text {
                     text: "Keybinds"
                     color: root.text
-                    font.pixelSize: root.s(22)
+                    font.pixelSize: root.s(18)
                     font.weight: Font.DemiBold
                 }
 
                 Item { Layout.fillWidth: true }
 
                 Text {
-                    text: root.shownCount + " of " + root.allBinds.length
+                    text: root.shownCount + " / " + root.allBinds.length
                     color: root.subtext0
-                    font.pixelSize: root.s(13)
+                    font.pixelSize: root.s(12)
                 }
             }
 
-            TextField {
-                id: search
+            Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: root.s(44)
-                placeholderText: "Search by key or action"
-                placeholderTextColor: root.overlay0
-                color: root.text
-                font.pixelSize: root.s(15)
-                leftPadding: root.s(14)
-                rightPadding: root.s(14)
-                background: Rectangle {
-                    radius: root.s(12)
-                    color: root.mantle
+                Layout.preferredHeight: root.s(36)
+                radius: root.s(10)
+                color: root.surface0
+
+                TextInput {
+                    id: search
+                    anchors.fill: parent
+                    anchors.leftMargin: root.s(12)
+                    anchors.rightMargin: root.s(12)
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: root.text
+                    selectionColor: root.surface1
+                    selectedTextColor: root.text
+                    font.pixelSize: root.s(14)
+                    clip: true
+
+                    Text {
+                        anchors.fill: parent
+                        verticalAlignment: Text.AlignVCenter
+                        visible: search.text.length === 0
+                        text: "Search keys or actions"
+                        color: root.overlay0
+                        font.pixelSize: root.s(14)
+                    }
+
+                    onTextChanged: {
+                        root.query = text;
+                        root.applyFilter();
+                    }
+                    Keys.onUpPressed: root.moveSel(-1)
+                    Keys.onDownPressed: root.moveSel(1)
+                    Keys.onReturnPressed: root.copyCurrent()
+                    Keys.onEnterPressed: root.copyCurrent()
+                    Keys.onPressed: (event) => {
+                        if (event.key === Qt.Key_PageUp) { root.moveSel(-8); event.accepted = true; }
+                        else if (event.key === Qt.Key_PageDown) { root.moveSel(8); event.accepted = true; }
+                    }
                 }
-                onTextChanged: {
-                    root.query = text;
-                    root.applyFilter();
-                }
-                Keys.onUpPressed: root.moveSel(-1)
-                Keys.onDownPressed: root.moveSel(1)
-                Keys.onPressed: (event) => {
-                    if (event.key === Qt.Key_PageUp) { root.moveSel(-8); event.accepted = true; }
-                    else if (event.key === Qt.Key_PageDown) { root.moveSel(8); event.accepted = true; }
-                }
-                Keys.onReturnPressed: root.copyCurrent()
-                Keys.onEnterPressed: root.copyCurrent()
             }
 
             ListView {
@@ -300,9 +307,6 @@ FocusScope {
                 model: root.model
                 currentIndex: root.cur
                 boundsBehavior: Flickable.StopAtBounds
-                spacing: 0
-
-                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                 delegate: Item {
                     id: rowItem
@@ -313,50 +317,56 @@ FocusScope {
                     readonly property bool isHeader: row.kind === "header"
 
                     width: list.width
-                    height: isHeader ? root.s(38) : root.s(46)
+                    height: isHeader ? root.s(28) : root.s(34)
 
                     Text {
                         visible: rowItem.isHeader
                         anchors.left: parent.left
-                        anchors.leftMargin: root.s(6)
                         anchors.bottom: parent.bottom
-                        anchors.bottomMargin: root.s(6)
-                        text: rowItem.isHeader ? (rowItem.row.title + "  " + rowItem.row.count) : ""
+                        anchors.bottomMargin: root.s(4)
+                        text: rowItem.isHeader ? rowItem.row.title : ""
                         color: root.subtext0
                         font.pixelSize: root.s(12)
                         font.weight: Font.DemiBold
-                        font.capitalization: Font.AllUppercase
-                        font.letterSpacing: root.s(1)
                     }
 
                     Rectangle {
                         visible: !rowItem.isHeader
                         anchors.fill: parent
-                        anchors.topMargin: root.s(2)
-                        anchors.bottomMargin: root.s(2)
-                        radius: root.s(10)
+                        radius: root.s(8)
                         color: index === root.cur ? root.surface0 : "transparent"
+
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onEntered: root.cur = index
+                            onClicked: {
+                                root.cur = index;
+                                root.copyCurrent();
+                            }
+                        }
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: root.s(12)
-                            anchors.rightMargin: root.s(12)
-                            spacing: root.s(14)
+                            anchors.leftMargin: root.s(10)
+                            anchors.rightMargin: root.s(10)
+                            spacing: root.s(12)
 
                             RowLayout {
-                                Layout.preferredWidth: root.s(300)
-                                Layout.maximumWidth: root.s(300)
-                                spacing: root.s(5)
+                                Layout.preferredWidth: root.s(280)
+                                Layout.maximumWidth: root.s(280)
+                                spacing: root.s(4)
 
                                 Repeater {
                                     model: rowItem.isHeader ? [] : rowItem.row.bind.parts
                                     delegate: Rectangle {
                                         required property string modelData
+                                        required property int index
                                         readonly property bool isKey: index === rowItem.row.bind.parts.length - 1
-                                        implicitWidth: capText.implicitWidth + root.s(14)
-                                        implicitHeight: root.s(24)
-                                        radius: root.s(6)
-                                        color: root.surface1
+                                        implicitWidth: capText.implicitWidth + root.s(12)
+                                        implicitHeight: root.s(22)
+                                        radius: root.s(5)
+                                        color: isKey ? root.surface1 : root.surface0
 
                                         Text {
                                             id: capText
@@ -364,8 +374,7 @@ FocusScope {
                                             text: modelData
                                             color: root.text
                                             font.family: "JetBrains Mono"
-                                            font.pixelSize: root.s(12)
-                                            font.weight: isKey ? Font.DemiBold : Font.Normal
+                                            font.pixelSize: root.s(11)
                                         }
                                     }
                                 }
@@ -376,32 +385,21 @@ FocusScope {
                                 text: rowItem.isHeader ? "" : rowItem.row.bind.desc
                                 color: root.text
                                 elide: Text.ElideRight
-                                font.pixelSize: root.s(14)
+                                font.pixelSize: root.s(13)
                             }
 
                             Text {
                                 visible: !rowItem.isHeader && rowItem.row.bind.submap !== ""
-                                text: rowItem.isHeader ? "" : ("mode: " + rowItem.row.bind.submap)
+                                text: rowItem.isHeader ? "" : rowItem.row.bind.submap
                                 color: root.subtext0
-                                font.pixelSize: root.s(12)
+                                font.pixelSize: root.s(11)
                             }
 
                             Text {
                                 visible: !rowItem.isHeader && rowItem.row.bind.dup
                                 text: "duplicate"
                                 color: root.yellow
-                                font.pixelSize: root.s(12)
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: root.cur = index
-                            onClicked: {
-                                root.cur = index;
-                                root.copyCurrent();
+                                font.pixelSize: root.s(11)
                             }
                         }
                     }
@@ -410,23 +408,17 @@ FocusScope {
                 Text {
                     anchors.centerIn: parent
                     visible: root.model.length === 0
-                    text: root.loadFailed ? "Could not read keybinds from Hyprland" : "No matching keybinds"
+                    text: root.loadFailed ? "Could not read keybinds from Hyprland" : "No matches"
                     color: root.subtext0
-                    font.pixelSize: root.s(15)
+                    font.pixelSize: root.s(13)
                 }
             }
 
-            RowLayout {
+            Text {
                 Layout.fillWidth: true
-                spacing: root.s(16)
-
-                Text {
-                    text: root.notice !== "" ? root.notice : "Up/Down move    Enter copy    Esc close"
-                    color: root.subtext0
-                    font.pixelSize: root.s(12)
-                }
-
-                Item { Layout.fillWidth: true }
+                text: root.notice !== "" ? root.notice : "Up/Down move   Enter copy   Esc close"
+                color: root.subtext0
+                font.pixelSize: root.s(11)
             }
         }
     }
