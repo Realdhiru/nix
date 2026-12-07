@@ -51,6 +51,7 @@
   ];
 
   # Hyprlock PAM session verification & instant authentication (<20ms)
+  security.pam.services.hyprlock = {};
   programs.hyprlock.enable = true;
 
   # D-Bus thumbnailer service for low-priority asynchronous thumbnail caching
