@@ -1,6 +1,6 @@
 # Settings App Plan
 
-Status: plan. No code yet.
+Status: phase 1 scaffold in `dotfiles/hypr/scripts/settings/`.
 
 ## Goals
 - One place to configure the system, for any user of this distro.
@@ -18,7 +18,7 @@ Status: plan. No code yet.
 - Floating, centered, ~960x640, uses Wallust surface tokens.
 - Left: sidebar with category list and search.
 - Right: page for the selected category.
-- Escape closes. Opens from a keybind and the top bar.
+- Escape closes. Opens with Super+Shift+Escape (`settings/settings.sh toggle`).
 
 ## Routing rule
 - If a widget already owns a control, the settings row opens that widget.
@@ -40,7 +40,7 @@ Status: plan. No code yet.
 
 ## Categories and what the app owns
 Owned by the settings app (no existing widget):
-- Account and security: password change, lock behaviour, biometric status.
+- Account and security: password change, lock behaviour.
 - Keyboard: layout and options (source: `user.nix` keyboard block, `hyprctl`).
 - Shortcuts: read-only list parsed from `dotfiles/hypr/keybinds.lua`.
 - Date and time: timezone and clock format (`timedatectl`).
@@ -49,34 +49,27 @@ Owned by the settings app (no existing widget):
 - Updates: current generation and the `rebuild` command. It never runs rebuild.
 - About: hostname, NixOS version, CPU, GPU, memory from `/sys` and `/proc`.
 
-## Biometrics (universal)
-- Fingerprint: a page shows reader status from `fprintd`.
-  - No reader or no libfprint driver: show "not supported on this hardware".
-  - Supported reader: show enrolled fingers and an Enroll action (`fprintd-enroll`).
-- Face: not shipped. Only IR cameras are secure. The page is hidden unless an IR device is detected and a supported stack exists.
-- Enabling fingerprint for PAM stays a host option, not a settings toggle, until the page can verify it works.
-
 ## Architecture
-- `dotfiles/settings/shell.qml`: window and routing.
-- `dotfiles/settings/Sidebar.qml`: categories and search.
-- `dotfiles/settings/pages/*.qml`: one file per category.
-- `dotfiles/settings/components/*.qml`: rows, toggles, status chips.
-- `dotfiles/settings/backends/*.sh`: one script per data source.
+- `dotfiles/hypr/scripts/settings/shell.qml`: window and routing.
+- `dotfiles/hypr/scripts/settings/settings.sh`: toggle launcher, bound to Super+Shift+Escape.
+- `dotfiles/hypr/scripts/settings/pages/*.qml`: one file per category (later phases).
+- `dotfiles/hypr/scripts/settings/backends/*.sh`: one script per data source (later phases).
+- Shared Theme and Motion are symlinks to `scripts/quickshell/`, because Quickshell needs them inside the config folder.
 - Data is event-driven: `Process` output, Hyprland socket2, D-Bus, inotify. No polling loops.
 - Colors from Wallust tokens. Motion from `Motion.qml` tokens. No overshoot easings.
 
 ## Phases
 1. Scaffold: window, sidebar, routing to existing widgets, Escape to close.
-2. Account and security: biometric status, password change, lock behaviour.
+2. Account and security: password change, lock behaviour.
 3. Keyboard, shortcuts, date and time.
 4. Notifications, appearance link, About.
 5. Updates page and search across all categories.
 
 ## Acceptance per phase
 - Open the window and check each row.
-- Compare each value with its live source (`hyprctl`, `timedatectl`, `fprintd-list`).
+- Compare each value with its live source (`hyprctl`, `timedatectl`).
 - Commit each phase with a one-line message.
 
-## Open decisions
-- Build path: `qs` with a separate config directory, or a window inside the main shell.
-- Keybind for opening the app.
+## Decided
+- Build path: separate Quickshell config folder, launched by `settings.sh`.
+- Keybind: Super+Shift+Escape.
