@@ -26,7 +26,15 @@ Variants {
             anchors {
                 top: false; bottom: true; left: true; right: true
             }
-            implicitHeight: floatingWidget.screen.height - 60
+            // Top clearance follows the bar: its margin plus its height, only while it sits on top and is shown.
+            Scaler {
+                id: overlayScaler
+                currentWidth: floatingWidget.screen.width
+                currentHeight: floatingWidget.screen.height
+            }
+            readonly property int topClear: (Config.topBarVisible && Config.topBarPosition !== "left")
+                ? overlayScaler.s(Config.barEdgeMargin) + overlayScaler.s(46) : 0
+            implicitHeight: floatingWidget.screen.height - floatingWidget.topClear
 
             // =========================================================
             // --- FOCUS TRACKING (FALLBACK CLOSER)

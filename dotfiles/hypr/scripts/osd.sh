@@ -66,6 +66,36 @@ get_volume_ceiling() {
 }
 
 case "${1:-}" in
+    vol-set)
+        # Slider drag from the audio widget: absolute 0.00-1.00 on one node id, same ceiling as the keys.
+        node="${2:?node id}"; want="${3:?volume}"
+        limit=$(get_volume_ceiling)
+        val=$(awk -v v="$want" -v l="$limit" 'BEGIN { if (v > l) v = l; if (v < 0) v = 0; printf "%.2f", v }')
+        wpctl set-mute "$node" 0
+        wpctl set-volume "$node" "$val"
+        read -r pct mute < <(get_audio_info "$node")
+        icon="audio-volume-high"
+        (( pct < 30 )) && icon="audio-volume-low"
+        (( pct >= 30 && pct < 70 )) && icon="audio-volume-medium"
+        notify_osd 9990 "$icon" "Volume" "${pct}%"
+        ;;
+    vol-live)
+        # While a slider is dragged: set volume only, no OSD (the release sends vol-set).
+        node="${2:?node id}"; want="${3:?volume}"
+        limit=$(get_volume_ceiling)
+        val=$(awk -v v="$want" -v l="$limit" 'BEGIN { if (v > l) v = l; if (v < 0) v = 0; printf "%.2f", v }')
+        wpctl set-volume "$node" "$val"
+        ;;
+    node-mute)
+        node="${2:?node id}"
+        wpctl set-mute "$node" toggle
+        read -r pct mute < <(get_audio_info "$node")
+        if [ "$mute" = "muted" ]; then
+            notify_osd 9990 "audio-volume-muted" "Volume" "${pct}% (Muted)"
+        else
+            notify_osd 9990 "audio-volume-medium" "Volume" "${pct}%"
+        fi
+        ;;
     vol-up)
         wpctl set-mute @DEFAULT_AUDIO_SINK@ 0
         limit=$(get_volume_ceiling)

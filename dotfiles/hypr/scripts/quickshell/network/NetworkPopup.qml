@@ -232,7 +232,7 @@ FocusScope {
     readonly property color maroon: _theme.maroon
     readonly property color peach: _theme.peach
 
-    readonly property string scriptsDir: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/network"
+    readonly property string scriptsDir: Config.qsScriptsDir + "/network"
 
     readonly property color sharedAccent: window.primary
     readonly property color btAccent: window.mauve
@@ -254,9 +254,18 @@ FocusScope {
     Timer { id: btPendingReset; interval: 8000; onTriggered: { window.btPowerPending = false; window.expectedBtPower = ""; } }
 
     property bool showInfoView: false
+    // Orbit content fades out, swaps model, fades back in: the view change reads as a transition.
+    property real viewSwapP: 1.0
+    SequentialAnimation {
+        id: viewSwapAnim
+        NumberAnimation { target: window; property: "viewSwapP"; to: 0.0; duration: Motion.fadeMs; easing.type: Motion.fadeEasing }
+        ScriptAction { script: window.refreshOrbitModel(true) }
+        NumberAnimation { target: window; property: "viewSwapP"; to: 1.0; duration: Motion.settleMs; easing.type: Motion.settleEasing }
+    }
     onShowInfoViewChanged: {
         if (showInfoView) updateInfoNodes();
-        refreshOrbitModel(true);
+        if (Config.animationsEnabled && window.isPopupActive) viewSwapAnim.restart();
+        else refreshOrbitModel(true);
     }
 
     property string pendingWifiSsid: ""
@@ -451,7 +460,6 @@ FocusScope {
             if (window.activeMode === "wifi") { wifiPoller.running = false; wifiPoller.running = true; }
             else if (window.activeMode === "bt") { btPoller.running = false; btPoller.running = true; }
         }
-        window.refreshOrbitModel(true);
     }
 
     // Saved/paired first, then signal in 20-point tiers (stable against small fluctuations), then name.
@@ -1155,7 +1163,7 @@ FocusScope {
 
                     for (var i = 0; i < orbitRepeater.count; i++) {
                         var item = orbitRepeater.itemAt(i);
-                        if (!item || !item.isLoaded) continue;
+                        if (!item || item.introP < 0.5) continue;
 
                         var targetX = item.x + item.width / 2;
                         var targetY = item.y + item.height / 2;
@@ -1732,7 +1740,8 @@ FocusScope {
 
                 Item {
                     anchors.fill: parent
-                    opacity: window.currentPower ? 1.0 : 0.0
+                    opacity: (window.currentPower ? 1.0 : 0.0) * (0.4 + 0.6 * window.viewSwapP)
+                    scale: 0.97 + 0.03 * window.viewSwapP
                     visible: opacity > 0.01
                     Behavior on opacity { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
 
@@ -1744,10 +1753,15 @@ FocusScope {
                             id: floatCardDelegateContainer
                             width: window.s(170); height: window.s(60)
 
-                            property bool isLoaded: true
-                            opacity: isLoaded ? 1.0 : 0.0
+                            // Staggered intro for every node that enters the orbit (new or swapped in).
+                            property real introP: Config.animationsEnabled ? 0.0 : 1.0
+                            opacity: introP
                             visible: opacity > 0.01
-                            Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                            SequentialAnimation {
+                                running: Config.animationsEnabled
+                                PauseAnimation { duration: Math.min(index, 8) * Motion.staggerMs }
+                                NumberAnimation { target: floatCardDelegateContainer; property: "introP"; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
+                            }
 
                             property bool animReady: false
                             Component.onCompleted: Qt.callLater(() => { animReady = true; })
@@ -1851,7 +1865,7 @@ FocusScope {
                             x: targetX
                             y: targetY + liveBob
 
-                            scale: (!isLoaded ? 0.92 : (floatMa.pressed ? dynamicScale * 0.95 : (floatCard.locksList ? dynamicScale * 1.08 : dynamicScale))) * floatCard.bumpScale
+                            scale: (0.92 + 0.08 * introP) * (floatMa.pressed ? dynamicScale * 0.95 : (floatCard.locksList ? dynamicScale * 1.08 : dynamicScale)) * floatCard.bumpScale
                             Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             z: floatCard.locksList ? 10 : 1
 

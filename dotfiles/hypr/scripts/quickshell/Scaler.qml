@@ -9,7 +9,7 @@ Item {
 
     property real currentWidth: Screen.width
     property real currentHeight: Screen.height
-    property real uiScale: 1.0
+    property real uiScale: Config.uiScale
 
     property real baseScale: LayoutMath.getScale(currentWidth, currentHeight, uiScale)
 

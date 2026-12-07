@@ -1,7 +1,21 @@
 # CHANGELOG
 
 ## Unreleased
+- Power: sleep uses s2idle (was deep); hypridle gets a full PATH so resume and dim hooks run; refresh-rate changes wait for screen-off, suspend or lid close.
+- Quickshell: floating overlay reserves top space only while the top bar is shown; audio widget redesigned (larger text, shared slider width).
+- Quickshell: all popups set position and size from one placement function (fixes stale size, NaN x for top-right).
 
+- QuickShell: script paths come from Config.scriptsDir and Config.qsScriptsDir (were hardcoded in 20 files); Lock.qml unchanged.
+- QuickShell: volume slider glides on device changes and the knob grows while dragging; audio rows fade colors.
+- Shell: popup Y is recomputed from the bottom edge whenever its height changes (was fixed at open, so it floated); input mask uses the bar's scaled size and reserves nothing while the bar is hidden (was a hard 48 px strip).
+- Audio: chosen output is saved and restored after Quickshell or PipeWire restarts; only a newly plugged device triggers auto-pick. Super+F6 and Super+F7 removed; broadcast and audio recovery are buttons in the audio widget. Widget placement uses one scale (Config.uiScale) and the bar's real footprint, zero when the bar is hidden; popup height follows its content.
+- Network: orbit nodes fade and stagger in; view switch (Scan Devices) fades the orbit out and back in.
+- Audio: equalizer keeps the last chosen mode (unreadable state falls back to a last-good copy, never Off); output re-picks only when the device list changes, not on app streams; audio widget gets a multi-output toggle and sizes to its content; theme opacity matches other widgets.
+- Equalizer: arrow keys no longer cycle presets in the music popup (Right from Karaoke wrapped to Off). Audio widget lists only outputs that can play (route_output.sh list), sliders drag without jumping (vol-live/vol-set in osd.sh), Escape closes the widget, routing stands down while pw-broadcast is on.
+- Audio: equalizer stays the default sink (WirePlumber stored a hardware default that bypassed it). Output switching relinks the equalizer output (music/route_output.sh); auto-picks on device add/remove. Audio widget slider and mute use osd.sh (OSD shown). Super+Shift+V opens the audio widget.
+- QuickShell audio popup: outputs, inputs, apps and media players (wpctl/playerctl). Sidebar volume icon and top-bar right-click open it; sidebar bottom or top-centre placement.
+- Equalizer karaoke plugin comes from the acapellaminus repo (flake input); the duplicate pkgs/ladspa-karaoke copy is removed.
+- Hypr: empty special workspaces (Super+S) show again; the workspace.special_active focus hook focused a normal-workspace window and hid them.
 - Power: Balanced on battery uses EPP balance_power, no HWP dyn boost, iGPU ≤1100 MHz; Power Saver uses `quiet`; Performance uses EPP performance; USB autosuspend on (webcam excluded); zram VM tuning.
 - `rebuild "msg"` commits only after build + switch + health check; `sudo nixos-rebuild` needs a password.
 - hypridle and battery-audit run as systemd user services; battery-audit waits on udev events instead of polling.

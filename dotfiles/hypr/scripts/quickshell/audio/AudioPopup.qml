@@ -1,0 +1,477 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Window
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Pipewire
+import "../"
+
+// Audio widget: the output you hear, other real outputs, the microphone,
+// apps that are playing, and media players. Devices come from the PipeWire
+// model; output switching goes through music/route_output.sh so the
+// equalizer stays in the path.
+FocusScope {
+    id: root
+    focus: true
+
+    property real layoutWidth
+    property real layoutHeight
+    width: layoutWidth
+    height: targetMasterHeight
+
+    Scaler {
+        id: scaler
+        currentWidth: Screen.width
+    }
+
+    function s(val) { return scaler.s(val); }
+
+    Theme { id: _theme }
+
+    readonly property string routeScript: Config.qsScriptsDir + "/music/route_output.sh"
+
+    // ── PipeWire model ──────────────────────────────────────────────
+    readonly property var allNodes: Pipewire.nodes.values
+
+    PwObjectTracker {
+        objects: root.allNodes
+    }
+
+    // Outputs that can play right now, from route_output.sh list (plugged-in ports, connected Bluetooth).
+    property var usable: []
+
+    Process {
+        id: usableProc
+        command: ["bash", root.routeScript, "list"]
+        stdout: StdioCollector {
+            onStreamFinished: root.usable = (this.text || "").split("\n").filter(s => s.length > 0)
+        }
+    }
+
+    function refreshUsable() {
+        usableProc.running = false;
+        usableProc.running = true;
+    }
+
+    onAllNodesChanged: refreshUsable()
+
+    readonly property var outputs: allNodes.filter(n => n.isSink && !n.isStream && n.audio && root.usable.indexOf(n.name) !== -1)
+    readonly property var microphones: allNodes.filter(n => !n.isSink && !n.isStream && n.audio && /^(alsa|bluez)_input\./.test(n.name))
+    readonly property var apps: allNodes.filter(n => n.isStream && !n.isSink && n.audio)
+
+    // The output the equalizer currently feeds.
+    property string routedName: ""
+
+    Process {
+        id: currentProc
+        command: ["bash", root.routeScript, "current"]
+        stdout: StdioCollector {
+            onStreamFinished: root.routedName = (this.text || "").trim()
+        }
+    }
+
+    function refreshRouted() {
+        currentProc.running = false;
+        currentProc.running = true;
+    }
+
+    function useOutput(name) {
+        Quickshell.execDetached(["bash", root.routeScript, "set", name]);
+        routeDelay.restart();
+    }
+
+    Timer {
+        id: routeDelay
+        interval: 300
+        onTriggered: root.refreshRouted()
+    }
+
+    // ── MPRIS players (playerctl) ──────────────────────────────────
+    property var players: []
+
+    function parsePlayers(text) {
+        let list = [];
+        const lines = text.split("\n");
+        for (let i = 0; i < lines.length; i++) {
+            const f = lines[i].split("\t");
+            if (f.length < 5 || f[0] === "") continue;
+            list.push({ name: f[0], status: f[1], title: f[2], artist: f[3], volume: parseFloat(f[4]) || 0 });
+        }
+        root.players = list;
+    }
+
+    function refreshPlayers() {
+        playersProc.running = false;
+        playersProc.running = true;
+    }
+
+    function playerAction(name, action) {
+        Quickshell.execDetached(["playerctl", "-p", name, action]);
+        refreshDelay.restart();
+    }
+
+    function playerVolume(name, v) {
+        Quickshell.execDetached(["playerctl", "-p", name, "volume", v.toFixed(2)]);
+    }
+
+    Process {
+        id: playersProc
+        command: ["bash", "-c",
+            "for p in $(playerctl -l 2>/dev/null); do " +
+            "printf '%s\\t%s\\t%s\\t%s\\t%s\\n' \"$p\" " +
+            "\"$(playerctl -p \"$p\" status 2>/dev/null)\" " +
+            "\"$(playerctl -p \"$p\" metadata title 2>/dev/null)\" " +
+            "\"$(playerctl -p \"$p\" metadata artist 2>/dev/null)\" " +
+            "\"$(playerctl -p \"$p\" volume 2>/dev/null)\"; done"]
+        stdout: StdioCollector {
+            onStreamFinished: root.parsePlayers(this.text || "")
+        }
+    }
+
+    // Live status changes; runs only while the widget is open.
+    Process {
+        running: root.visible
+        command: ["playerctl", "-a", "--follow", "metadata", "--format", "{{status}}"]
+        stdout: SplitParser {
+            onRead: root.refreshPlayers()
+        }
+    }
+
+    Timer {
+        id: refreshDelay
+        interval: 300
+        onTriggered: root.refreshPlayers()
+    }
+
+    property real introMain: 1.0
+
+    // Size the window to the content (Main uses this instead of the fixed registry height).
+    // Real content height: implicitHeight can lag behind delegates that are still laying out,
+    // so take the larger of it and the measured children.
+    readonly property real contentH: Math.max(column.implicitHeight, column.childrenRect.height)
+    readonly property real targetMasterHeight: Math.min(
+        root.layoutHeight > 0 ? root.layoutHeight : 640,
+        root.contentH + root.s(40))
+
+    // Multi-output broadcast (pw-broadcast, Super+F6) as a toggle here too.
+    property bool broadcastOn: false
+    readonly property string broadcastScript: Config.scriptsDir + "/pw-broadcast"
+
+    Process {
+        id: broadcastStateProc
+        command: ["sh", "-c", "test -f \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pw_broadcast_active\" && echo on || echo off"]
+        stdout: StdioCollector {
+            onStreamFinished: root.broadcastOn = (this.text || "").trim() === "on"
+        }
+    }
+
+    function refreshBroadcast() {
+        broadcastStateProc.running = false;
+        broadcastStateProc.running = true;
+    }
+
+    function toggleBroadcast() {
+        Quickshell.execDetached(["bash", root.broadcastScript, "toggle"]);
+        broadcastDelay.restart();
+    }
+
+    Timer {
+        id: broadcastDelay
+        interval: 400
+        onTriggered: root.refreshBroadcast()
+    }
+
+    onVisibleChanged: {
+        if (visible) {
+            root.forceActiveFocus();
+            root.refreshRouted();
+            root.refreshUsable();
+            root.refreshPlayers();
+            root.refreshBroadcast();
+        }
+    }
+
+    // Escape closes the widget. Arrow keys deliberately do nothing here.
+    Keys.onPressed: (event) => {
+        if (event.key === Qt.Key_Escape) {
+            Config.requestWidgetCommand("close", "", "");
+            event.accepted = true;
+        }
+    }
+
+    // ── Layout ─────────────────────────────────────────────────────
+    Item {
+        id: mainWrapper
+        anchors.fill: parent
+
+        scale: 0.92 + (0.08 * root.introMain)
+        opacity: root.introMain
+        transform: Translate { y: root.s(15) * (1 - root.introMain) }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: root.s(20)
+            color: Qt.rgba(_theme.base.r, _theme.base.g, _theme.base.b, Config.effectivePopupOpacity)
+            border.width: Config.effectiveBorderWidth
+            border.color: Config.effectiveBorderColor
+        }
+
+        Flickable {
+            id: flick
+            anchors.fill: parent
+            anchors.margins: root.s(20)
+            contentWidth: width
+            contentHeight: root.contentH
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            ColumnLayout {
+                id: column
+                width: flick.width
+                spacing: root.s(6)
+
+                Text {
+                    text: "Audio"
+                    color: _theme.text
+                    font.family: _theme.fontMono
+                    font.pixelSize: root.s(24)
+                    font.weight: Font.DemiBold
+                    Layout.bottomMargin: root.s(8)
+                }
+
+                // ── Output ──
+                Text {
+                    text: "OUTPUT"
+                    color: _theme.overlay2
+                    font.family: _theme.fontMono
+                    font.pixelSize: root.s(12)
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: root.s(1)
+                }
+
+                Repeater {
+                    model: root.outputs
+                    delegate: AudioNodeRow {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        px: scaler.baseScale
+                        node: modelData
+                        isActive: modelData.name === root.routedName
+                        onActivated: root.useOutput(modelData.name)
+                    }
+                }
+
+                Text {
+                    visible: root.outputs.length === 0
+                    text: "No output device connected"
+                    color: _theme.overlay1
+                    font.family: _theme.fontMono
+                    font.pixelSize: root.s(14)
+                    Layout.topMargin: root.s(4)
+                }
+
+                // ── Microphone ──
+                Text {
+                    visible: root.microphones.length > 0
+                    text: "MICROPHONE"
+                    color: _theme.overlay2
+                    font.family: _theme.fontMono
+                    font.pixelSize: root.s(12)
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: root.s(1)
+                    Layout.topMargin: root.s(14)
+                }
+
+                Repeater {
+                    model: root.microphones.length > 0 ? [root.microphones[0]] : []
+                    delegate: AudioNodeRow {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        px: scaler.baseScale
+                        node: modelData
+                        isActive: true
+                        selectable: false
+                    }
+                }
+
+                // ── Apps ──
+                Text {
+                    visible: root.apps.length > 0
+                    text: "APPS PLAYING"
+                    color: _theme.overlay2
+                    font.family: _theme.fontMono
+                    font.pixelSize: root.s(12)
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: root.s(1)
+                    Layout.topMargin: root.s(14)
+                }
+
+                Repeater {
+                    model: root.apps
+                    delegate: AudioNodeRow {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        px: scaler.baseScale
+                        node: modelData
+                        selectable: false
+                    }
+                }
+
+                // ── Media players ──
+                Text {
+                    visible: root.players.length > 0
+                    text: "MEDIA"
+                    color: _theme.overlay2
+                    font.family: _theme.fontMono
+                    font.pixelSize: root.s(12)
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: root.s(1)
+                    Layout.topMargin: root.s(14)
+                }
+
+                Repeater {
+                    model: root.players
+                    delegate: ColumnLayout {
+                        id: playerDelegate
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: root.s(4)
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: root.s(10)
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: playerDelegate.modelData.name + "  ·  " + playerDelegate.modelData.status
+                                elide: Text.ElideRight
+                                color: _theme.text
+                                font.family: _theme.fontMono
+                                font.pixelSize: root.s(16)
+                                font.weight: Font.DemiBold
+                            }
+
+                            Repeater {
+                                model: [
+                                    { label: "⏮", action: "previous" },
+                                    { label: playerDelegate.modelData.status === "Playing" ? "⏸" : "▶", action: "play-pause" },
+                                    { label: "⏭", action: "next" }
+                                ]
+                                delegate: Text {
+                                    required property var modelData
+                                    text: modelData.label
+                                    color: btnMouse.containsMouse ? _theme.text : _theme.subtext0
+                                    font.family: _theme.fontMono
+                                    font.pixelSize: root.s(18)
+
+                                    MouseArea {
+                                        id: btnMouse
+                                        anchors.fill: parent
+                                        anchors.margins: -root.s(4)
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.playerAction(playerDelegate.modelData.name, modelData.action)
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: playerDelegate.modelData.title !== ""
+                            text: playerDelegate.modelData.title + (playerDelegate.modelData.artist ? "  —  " + playerDelegate.modelData.artist : "")
+                            elide: Text.ElideRight
+                            color: _theme.subtext1
+                            font.family: _theme.fontMono
+                            font.pixelSize: root.s(14)
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: root.s(10)
+
+                            Item { Layout.fillWidth: true }
+
+                            VolSlider {
+                                Layout.preferredWidth: scaler.baseScale * 160
+                                px: scaler.baseScale
+                                value: playerDelegate.modelData.volume
+                                onMoved: (v) => root.playerVolume(playerDelegate.modelData.name, v)
+                                onReleased: (v) => root.playerVolume(playerDelegate.modelData.name, v)
+                            }
+
+                            Text {
+                                Layout.preferredWidth: root.s(52)
+                                horizontalAlignment: Text.AlignRight
+                                text: Math.round(playerDelegate.modelData.volume * 100) + "%"
+                                color: _theme.subtext0
+                                font.family: _theme.fontMono
+                                font.pixelSize: root.s(14)
+                            }
+                        }
+                    }
+                }
+
+                // ── Actions ──
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: root.s(18)
+                    spacing: root.s(12)
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.broadcastOn ? "Multi-output on" : "Multi-output off"
+                        color: root.broadcastOn ? _theme.green : _theme.subtext0
+                        font.family: _theme.fontMono
+                        font.pixelSize: root.s(14)
+                    }
+
+                    Text {
+                        text: root.broadcastOn ? "turn off" : "turn on"
+                        color: broadcastMouse.containsMouse ? _theme.text : _theme.blue
+                        font.family: _theme.fontMono
+                        font.pixelSize: root.s(14)
+
+                        MouseArea {
+                            id: broadcastMouse
+                            anchors.fill: parent
+                            anchors.margins: -root.s(4)
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.toggleBroadcast()
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: root.s(12)
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Audio stuck?"
+                        color: _theme.subtext0
+                        font.family: _theme.fontMono
+                        font.pixelSize: root.s(14)
+                    }
+
+                    Text {
+                        text: "recover"
+                        color: recoverMouse.containsMouse ? _theme.text : _theme.blue
+                        font.family: _theme.fontMono
+                        font.pixelSize: root.s(14)
+
+                        MouseArea {
+                            id: recoverMouse
+                            anchors.fill: parent
+                            anchors.margins: -root.s(4)
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Quickshell.execDetached([Config.scriptsDir + "/fix_audio.sh"])
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

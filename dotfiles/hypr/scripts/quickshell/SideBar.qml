@@ -339,7 +339,7 @@ Variants {
 
             Process {
                 id: weatherRefreshProc
-                command: ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/calendar/weather.sh", "--getdata"]
+                command: ["bash", Config.qsScriptsDir + "/calendar/weather.sh", "--getdata"]
                 running: false
             }
 
@@ -855,7 +855,7 @@ Variants {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 barWindow.isRecording = false;
-                                Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/record.sh"]);
+                                Quickshell.execDetached(["bash", "-c", Config.scriptsDir + "/record.sh"]);
                             }
                         }
                     }
@@ -1044,7 +1044,7 @@ Variants {
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     onClicked: mouse => {
                                         if (mouse.button === Qt.RightButton) {
-                                            Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/sunset/toggle_sunset.sh"]);
+                                            Quickshell.execDetached(["bash", Config.qsScriptsDir + "/sunset/toggle_sunset.sh"]);
                                         } else {
                                             Config.requestWidgetCommand("toggle", "sunset", "");
                                         }
@@ -1079,16 +1079,16 @@ Variants {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: (mouse) => {
                                         if (mouse.button === Qt.RightButton) {
-                                            Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/osd.sh vol-mute"]);
+                                            Quickshell.execDetached(["bash", "-c", Config.scriptsDir + "/osd.sh vol-mute"]);
                                         } else {
-                                            Config.requestWidgetCommand("toggle", "music", "");
+                                            Config.requestWidgetCommand("toggle", "audio", "");
                                         }
                                     }
                                     onWheel: (wheel) => {
                                         if (wheel.angleDelta.y > 0) {
-                                            Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/osd.sh vol-up"]);
+                                            Quickshell.execDetached(["bash", "-c", Config.scriptsDir + "/osd.sh vol-up"]);
                                         } else if (wheel.angleDelta.y < 0) {
-                                            Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/osd.sh vol-down"]);
+                                            Quickshell.execDetached(["bash", "-c", Config.scriptsDir + "/osd.sh vol-down"]);
                                         }
                                     }
                                 }

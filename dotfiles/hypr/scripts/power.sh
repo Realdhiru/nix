@@ -22,6 +22,17 @@ DESKTOP_STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/de
 # Bound all compositor IPC paths, including lid/display handlers.
 hyprctl() { timeout 3 env hyprctl "$@"; }
 
+refresh_script_path() {
+    local s="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/refresh_monitor.sh"
+    [ -x "$s" ] || s="$HOME/.config/hypr/scripts/refresh_monitor.sh"
+    printf '%s\n' "$s"
+}
+
+# Blocking: runs right before the screen goes dark, so the deferred modeset is hidden.
+apply_pending_refresh() {
+    timeout 5 "$(refresh_script_path)" --if-pending >/dev/null 2>&1 || true
+}
+
 keyboard_backlight_device() {
     local path
     for path in /sys/class/leds/*kbd_backlight/brightness; do
@@ -195,6 +206,7 @@ cmd_suspend() {
     if ! is_locked; then
         cmd_lock >/dev/null 2>&1 &
     fi
+    apply_pending_refresh
     systemctl suspend
 }
 
@@ -220,7 +232,8 @@ cmd_lid() {
             if ! is_locked; then
                 cmd_lock >/dev/null 2>&1 &
             fi
-            # 1. Turn off OLED display immediately
+            # 1. Apply a deferred refresh change, then turn off the OLED display
+            apply_pending_refresh
             hyprctl eval "hl.dispatch(hl.dsp.dpms({action='off'}))" >/dev/null 2>&1 || true
 
             # 2. Save and turn off any detected keyboard backlight.
@@ -386,11 +399,11 @@ cmd_profile() {
 
     # Dispatch monitor refresh rate modeset immediately so hardware link retraining
     # runs concurrently with background TLP and mode state operations.
-    local refresh_script="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/refresh_monitor.sh"
-    [ -x "$refresh_script" ] || refresh_script="$HOME/.config/hypr/scripts/refresh_monitor.sh"
-    local refresh_pid=""
+    local refresh_script refresh_pid="" refresh_args=()
+    refresh_script="$(refresh_script_path)"
+    [ "${REFRESH_DEFER:-0}" = 1 ] && refresh_args=(--defer)
     if [ -x "$refresh_script" ]; then
-        "$refresh_script" &
+        "$refresh_script" "${refresh_args[@]}" &
         refresh_pid=$!
     fi
 
@@ -444,6 +457,8 @@ cmd_profile() {
 }
 
 cmd_auto() {
+    # Power-supply events: refresh change waits for the screen-off (see apply_pending_refresh).
+    export REFRESH_DEFER=1
     local on_ac=0 p cur
     for p in /sys/class/power_supply/*/online; do
         if [ -f "$p" ] && [ "$(cat "$p" 2>/dev/null)" = "1" ]; then
@@ -472,6 +487,7 @@ cmd_display() {
 
     case "$action" in
         off)
+            apply_pending_refresh
             touch "$marker" 2>/dev/null || true
             cmd_keyboard_backlight off
             hyprctl eval "hl.dispatch(hl.dsp.dpms({action='off'}))" >/dev/null 2>&1 || true
@@ -523,6 +539,7 @@ case "$CMD" in
     lid)      cmd_lid "$@" ;;
     inhibit)  cmd_inhibit "$@" ;;
     display)  cmd_display "$@" ;;
+    pending-refresh) apply_pending_refresh ;;
     keyboard-backlight) cmd_keyboard_backlight "$@" ;;
     dpms)     cmd_display "$@" ;;
     profile)  cmd_profile "$@" ;;

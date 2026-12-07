@@ -91,7 +91,7 @@ FocusScope {
 
     readonly property color primary: _theme.primary
 
-    readonly property string scriptsDir: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/calendar"
+    readonly property string scriptsDir: Config.qsScriptsDir + "/calendar"
 
     // -------------------------------------------------------------------------
     // DYNAMIC THEME HARMONIZED COLORS

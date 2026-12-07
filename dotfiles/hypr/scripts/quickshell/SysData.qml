@@ -8,7 +8,7 @@ Item {
     id: root
 
 
-    readonly property string scriptPath: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/watchers/sys_fetcher.sh"
+    readonly property string scriptPath: Config.qsScriptsDir + "/watchers/sys_fetcher.sh"
 
     // --- Centralized Properties (CPU/RAM/temp/net -- subscribe-gated, unchanged) ---
     readonly property bool onBattery: !root.acOnline
@@ -59,7 +59,7 @@ Item {
 
     function setCoffee(on) {
         root.coffeeActive = on ? true : false;
-        Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh inhibit " + (on ? "on" : "off")]);
+        Quickshell.execDetached(["bash", "-c", Config.scriptsDir + "/power.sh inhibit " + (on ? "on" : "off")]);
     }
 
     FileView {
@@ -470,7 +470,7 @@ Item {
             root.powerProfile = cached;
             root._applyVisualOverrides(cached);
             let tlpCmd = (cached === "performance") ? "performance" : (cached === "power-saver") ? "power-saver" : "balanced";
-            Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh", "profile", tlpCmd]);
+            Quickshell.execDetached(["bash", Config.scriptsDir + "/power.sh", "profile", tlpCmd]);
             return;
         }
 
@@ -479,7 +479,7 @@ Item {
         root.requestedProfile = defaultProf;
         root.powerProfile = defaultProf;
         root._applyVisualOverrides(defaultProf);
-        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh", "profile", defaultProf]);
+        Quickshell.execDetached(["bash", Config.scriptsDir + "/power.sh", "profile", defaultProf]);
     }
 
     function _handleAcTransition(wasOnline, isOnline) {
@@ -518,7 +518,7 @@ Item {
         root._applyVisualOverrides(name);
 
         let tlpCmd = (name === "performance") ? "performance" : (name === "power-saver") ? "power-saver" : "balanced";
-        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh", "profile", tlpCmd]);
+        Quickshell.execDetached(["bash", Config.scriptsDir + "/power.sh", "profile", tlpCmd]);
         profileRefreshTimer.restart();
     }
 }

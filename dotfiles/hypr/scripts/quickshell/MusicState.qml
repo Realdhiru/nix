@@ -83,7 +83,7 @@ Item {
         }
         if (t !== "" && t !== root._eqTarget) {
             root._eqTarget = t;
-            Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/music/equalizer.sh", "output-changed"]);
+            Quickshell.execDetached(["bash", Config.qsScriptsDir + "/music/equalizer.sh", "output-changed"]);
         }
     }
     Connections {
@@ -97,7 +97,7 @@ Item {
     Process {
         id: musicForceRefresh
         running: true
-        command: ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/music/music_info.sh"]
+        command: ["bash", Config.qsScriptsDir + "/music/music_info.sh"]
     }
 
     FileView {
@@ -251,7 +251,7 @@ Item {
     Process {
         id: cavaProcess
         running: root.visualizerVisible
-        command: ["nice", "-n", "10", "cava", "-p", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/watchers/cava_topbar.conf"]
+        command: ["nice", "-n", "10", "cava", "-p", Config.qsScriptsDir + "/watchers/cava_topbar.conf"]
         stdout: SplitParser {
             splitMarker: "\n"
             onRead: (line) => {

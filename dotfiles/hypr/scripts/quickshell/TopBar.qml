@@ -584,8 +584,13 @@ Variants {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: (event) => {
-                                Config.requestWidgetCommand("toggle", "music", "")
+                                if (event.button === Qt.RightButton) {
+                                    Config.requestWidgetCommand("toggle", "audio", "")
+                                } else {
+                                    Config.requestWidgetCommand("toggle", "music", "")
+                                }
                             }
 
 
@@ -595,9 +600,9 @@ Variants {
                                 if (now - lastWheelTime < 50) return;
                                 lastWheelTime = now;
                                 if (wheel.angleDelta.y > 0) {
-                                    Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/osd.sh vol-up"]);
+                                    Quickshell.execDetached(["bash", "-c", Config.scriptsDir + "/osd.sh vol-up"]);
                                 } else if (wheel.angleDelta.y < 0) {
-                                    Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/osd.sh vol-down"]);
+                                    Quickshell.execDetached(["bash", "-c", Config.scriptsDir + "/osd.sh vol-down"]);
                                 }
                             }
                         }
@@ -1280,7 +1285,7 @@ Variants {
                                 hoverEnabled: true
                                 onClicked: (event) => {
                                     barWindow.isRecording = false;
-                                    Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/record.sh"]);
+                                    Quickshell.execDetached(["bash", "-c", Config.scriptsDir + "/record.sh"]);
                                 }
                             }
                         }

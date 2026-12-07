@@ -16,11 +16,19 @@ node_id() {
     pw-cli ls Node 2>/dev/null | awk '/id [0-9]+/ {id=$2} /node.name = "effect_input.eq10"/ {gsub(/,/, "", id); print id; exit}'
 }
 
-state() { jq -c . "$STATE_FILE" 2>/dev/null || echo "$DEFAULT_STATE"; }
+# Last saved mode. An unreadable file falls back to the last good copy, never to Off,
+# so a bad read can't overwrite the chosen mode.
+LAST_GOOD="$STATE_FILE.good"
+state() {
+    jq -c . "$STATE_FILE" 2>/dev/null \
+        || jq -c . "$LAST_GOOD" 2>/dev/null \
+        || echo "$DEFAULT_STATE"
+}
 
 write_state() {
     local tmp="$STATE_FILE.tmp.$$"
-    printf '%s\n' "$1" > "$tmp" && mv -f "$tmp" "$STATE_FILE"
+    jq -e . >/dev/null 2>&1 <<< "$1" || return 1
+    printf '%s\n' "$1" > "$tmp" && mv -f "$tmp" "$STATE_FILE" && cp -f "$STATE_FILE" "$LAST_GOOD"
 }
 
 # Preset key in presets.json for the current state ("Custom" has none).

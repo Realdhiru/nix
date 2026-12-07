@@ -53,6 +53,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Standalone repo: https://github.com/Realdhiru/acapellaminus (LADSPA vocal reduction).
+    acapellaminus = {
+      url = "github:Realdhiru/acapellaminus";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Standalone repo: https://github.com/Realdhiru/budslink-flake.
     budslink = {
       url = "github:Realdhiru/budslink-flake";
@@ -88,7 +94,7 @@
                   hypr-kdeconnect-portal = prev.callPackage ./pkgs/hypr-kdeconnect-portal.nix { };
                   gameclean = prev.callPackage ./pkgs/gameclean.nix { };
                   tesseract-fast = prev.callPackage ./pkgs/tesseract-fast.nix { };
-                  ladspa-spectral-karaoke = prev.callPackage ./pkgs/ladspa-karaoke { };
+                  ladspa-spectral-karaoke = inputs.acapellaminus.packages.${prev.stdenv.hostPlatform.system}.default;
                   focustime = prev.callPackage ./pkgs/focustime.nix { };
                   pcmanfm-qt = prev.pcmanfm-qt.overrideAttrs (old: {
                     patches = (old.patches or [ ]) ++ [ ./pkgs/pcmanfm-qt-appid.patch ];

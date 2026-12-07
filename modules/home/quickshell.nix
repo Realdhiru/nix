@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   hyprScripts = "${config.xdg.configHome}/hypr/scripts";
@@ -35,6 +35,15 @@ in
     Unit = sessionUnit "Hyprland idle daemon";
     Service = {
       ExecStart = "${pkgs.hypridle}/bin/hypridle";
+      # hypridle runs power.sh, brightnessctl, bash and sudo from its listeners
+      # and resume hook; without this PATH the resume hook fails silently.
+      Environment = [
+        "PATH=${lib.makeBinPath [
+          pkgs.bash pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.gnused pkgs.gawk
+          pkgs.procps pkgs.util-linux pkgs.jq pkgs.brightnessctl pkgs.bluez
+          pkgs.hyprland pkgs.hyprlock pkgs.systemd pkgs.libnotify
+        ]}:/run/wrappers/bin:/run/current-system/sw/bin"
+      ];
       Restart = "on-failure";
       RestartSec = 2;
     };

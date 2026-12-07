@@ -701,7 +701,7 @@ FocusScope {
         filterAnimationTimer.restart();
         let returningFromSearch = (window._lastFilter === "Search" && window.currentFilter !== "Search");
         window._lastFilter = window.currentFilter;
-        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/state_ctl.sh", "set", "ui.wallpaperFilter", window.currentFilter]);
+        Quickshell.execDetached(["bash", Config.qsScriptsDir + "/state_ctl.sh", "set", "ui.wallpaperFilter", window.currentFilter]);
         if (window.currentFilter !== "" && window.currentFilter !== "Search") {
             Quickshell.execDetached(["bash", "-c", "mkdir -p '" + Caching.wallpaperStateDir + "' && echo '" + window.currentFilter + "' > '" + Caching.wallpaperStateDir + "/picker_filter.txt'"]);
         }

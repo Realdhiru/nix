@@ -1203,7 +1203,7 @@ FocusScope {
                                             id: exitTimer; interval: 500 
                                             onTriggered: { 
                                                 if (index === 0) {
-                                                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/power.sh", "exit"]);
+                                                    Quickshell.execDetached(["bash", Config.scriptsDir + "/power.sh", "exit"]);
                                                 } else {
                                                     Quickshell.execDetached(["bash", "-c", cmd]); 
                                                     Config.requestWidgetCommand("close", "", "");

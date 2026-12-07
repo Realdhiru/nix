@@ -202,10 +202,6 @@ hl.bind(mainMod .. " + F4", hl.dsp.exec_cmd(scripts .. "kdeconnect_toggle.sh"),
     { description = "toggle kde connect daemon & tray" })
 hl.bind(mainMod .. " + F5", hl.dsp.exec_cmd(scripts .. "mode_ctl.sh toggle power-saver"),
     { description = "toggle power-saver mode" })
-hl.bind(mainMod .. " + F6", hl.dsp.exec_cmd(scripts .. "pw-broadcast toggle"),
-    { description = "toggle multi-sink audio broadcast" })
-hl.bind(mainMod .. " + F7", hl.dsp.exec_cmd(scripts .. "fix_audio.sh"),
-    { description = "recover audio subsystem" })
 hl.bind(mainMod .. " + F8", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle quickshell"),
     { description = "toggle/kill quickshell processes" })
 hl.bind(mainMod .. " + F10", hl.dsp.exec_cmd(scripts .. "toggle_layout.sh"),
@@ -234,6 +230,7 @@ hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(scripts .. "reload.sh"), { descriptio
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle network"), { description = "toggle network widget" })
 hl.bind(mainMod .. " + U", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle battery"), { description = "toggle battery widget" })
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle clipboard"), { description = "toggle clipboard widget" })
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle audio"), { description = "toggle audio widget" })
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle music"), { description = "toggle music widget" })
 hl.bind(mainMod .. " + F", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle focustime"), { description = "toggle focustime widget" })
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(scripts .. "quickshell/toggle_theme_mode.sh"), { description = "toggle quickshell theme mode" })

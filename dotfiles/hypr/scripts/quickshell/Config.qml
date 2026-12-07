@@ -11,6 +11,8 @@ Item {
     // =========================================================================
     readonly property string homeDir: Quickshell.env("HOME")
     readonly property string hyprDir: homeDir + "/.config/hypr"
+    readonly property string scriptsDir: hyprDir + "/scripts"
+    readonly property string qsScriptsDir: scriptsDir + "/quickshell"
     readonly property string cacheDir: Caching.cacheDir
 
     readonly property string settingsJsonPath: hyprDir + "/settings.json"

@@ -196,7 +196,7 @@ FocusScope {
     Process {
         id: clipFetcher
         running: false
-        command: ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.sh", window.currentOffset.toString(), window.fetchLimit.toString(), Caching.getCacheDir("clipboard")]
+        command: ["bash", Config.qsScriptsDir + "/clipboard/clip_fetcher.sh", window.currentOffset.toString(), window.fetchLimit.toString(), Caching.getCacheDir("clipboard")]
         
         stdout: StdioCollector {
             onStreamFinished: {
@@ -245,7 +245,7 @@ FocusScope {
         if (isLoading || !hasMore) return;
         isLoading = true;
         currentOffset += fetchLimit;
-        clipFetcher.command = ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.sh", window.currentOffset.toString(), window.fetchLimit.toString(), Caching.getCacheDir("clipboard")];
+        clipFetcher.command = ["bash", Config.qsScriptsDir + "/clipboard/clip_fetcher.sh", window.currentOffset.toString(), window.fetchLimit.toString(), Caching.getCacheDir("clipboard")];
         clipFetcher.running = true;
     }
 
@@ -336,7 +336,7 @@ FocusScope {
         if (clipFetcher.running) {
             clipFetcher.running = false;
         }
-        clipFetcher.command = ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.sh", "0", window.fetchLimit.toString(), Caching.getCacheDir("clipboard")];
+        clipFetcher.command = ["bash", Config.qsScriptsDir + "/clipboard/clip_fetcher.sh", "0", window.fetchLimit.toString(), Caching.getCacheDir("clipboard")];
         clipFetcher.running = true;
     }
 

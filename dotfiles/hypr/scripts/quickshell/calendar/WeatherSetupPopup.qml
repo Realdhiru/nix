@@ -33,7 +33,7 @@ FocusScope {
     }
     function s(val) { return scaler.s(val); }
 
-    readonly property string scriptsDir: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/calendar"
+    readonly property string scriptsDir: Config.qsScriptsDir + "/calendar"
 
     // Colors (Dynamic Wallust Theme)
     Theme { id: _theme }

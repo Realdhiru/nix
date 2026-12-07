@@ -5,7 +5,23 @@ hyprctl_bin="$(command -v hyprctl)"
 jq_bin="$(command -v jq)"
 flock_bin="$(command -v flock)"
 
+# Usage: refresh_monitor.sh [--defer | --if-pending]
+#   (none)        apply the power-source refresh rate now
+#   --defer       apply now only if the screen is off or this login has not applied yet
+#   --if-pending  apply only a change that --defer postponed
+mode=apply
+case "${1:-}" in
+    --defer) mode=defer ;;
+    --if-pending) mode=if-pending ;;
+esac
+
 runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+pending_file="$runtime_dir/desktop-refresh-pending"
+applied_file="$runtime_dir/desktop-refresh-applied"
+if [ "$mode" = if-pending ]; then
+    [ -e "$pending_file" ] || exit 0
+    mode=apply
+fi
 exec 8>"$runtime_dir/desktop-monitor-refresh.lock"
 "$flock_bin" -w 5 8 || { echo "refresh_monitor.sh: another refresh is still running" >&2; exit 1; }
 
@@ -17,6 +33,7 @@ IFS=$'\t' read -r output_name description current_width current_height current_r
     "$jq_bin" -r '[.name, (.description // ""), .width, .height, .refreshRate, .scale, .transform, .x, .y] | @tsv' <<< "$monitor_json"
 )
 [ -n "$output_name" ] || exit 0
+dpms_on="$(jq -r '.dpmsStatus // true' <<< "$monitor_json")"
 
 state_dir="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
 intent_dir="$state_dir/monitors"
@@ -88,9 +105,24 @@ same_resolution=0
 same_rate=0
 awk -v current="$current_rate" -v target="$target_rate_actual" 'BEGIN { d=current-target; if (d<0) d=-d; exit(d<0.1 ? 0 : 1) }' && same_rate=1
 
+# A modeset blinks the panel, so while the screen is on it is deferred to the
+# next screen-off (pending-refresh / lid / suspend). Intent is still written now.
+needs_change=0
+if [ "$same_resolution" -ne 1 ] || [ "$same_rate" -ne 1 ]; then needs_change=1; fi
+apply_now=1
+if [ "$needs_change" -eq 1 ] && [ "$mode" = defer ] && [ -e "$applied_file" ] && [ "$dpms_on" = "true" ]; then
+    apply_now=0
+    : > "$pending_file"
+fi
+
+if [ "$apply_now" -eq 1 ]; then
+    rm -f "$pending_file"
+    : > "$applied_file"
+fi
+
 # Resolve all monitor data before entering Hyprland's Lua IPC. Running another
 # `hyprctl` from inside `hyprctl eval` can block the compositor on nested IPC.
-if [ "$same_resolution" -ne 1 ] || [ "$same_rate" -ne 1 ]; then
+if [ "$apply_now" -eq 1 ] && [ "$needs_change" -eq 1 ]; then
     lua_quote() {
         local value="$1"
         value="${value//\\/\\\\}"

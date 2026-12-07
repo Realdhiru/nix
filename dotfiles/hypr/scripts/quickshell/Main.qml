@@ -15,7 +15,7 @@ PanelWindow {
 
     Process {
         id: startupStateRestorer
-        command: ["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/restore_state.sh"]
+        command: ["bash", Config.qsScriptsDir + "/restore_state.sh"]
         running: true
     }
 
@@ -143,13 +143,14 @@ PanelWindow {
         x: (!isVertical && masterWindow.currentActive !== "hidden" && masterWindow.animX < 10 && masterWindow.animY < height) ? masterWindow.animW : 0
         y: 0
         width: {
-            if (isVertical) return 48;
+            if (!Config.topBarVisible) return 0;
+            if (isVertical) return masterWindow.barThicknessPx;
             let w = masterWindow.width;
-            if (masterWindow.currentActive !== "hidden" && masterWindow.animX < 10 && masterWindow.animY < 48) w -= masterWindow.animW;
-            if (masterWindow.currentActive !== "hidden" && (masterWindow.animX + masterWindow.animW) > (masterWindow.width - 10) && masterWindow.animY < 48) w -= masterWindow.animW;
+            if (masterWindow.currentActive !== "hidden" && masterWindow.animX < 10 && masterWindow.animY < masterWindow.barThicknessPx) w -= masterWindow.animW;
+            if (masterWindow.currentActive !== "hidden" && (masterWindow.animX + masterWindow.animW) > (masterWindow.width - 10) && masterWindow.animY < masterWindow.barThicknessPx) w -= masterWindow.animW;
             return Math.max(0, w);
         }
-        height: isVertical ? masterWindow.height : 48
+        height: !Config.topBarVisible ? 0 : (isVertical ? masterWindow.height : masterWindow.barThicknessPx)
 
         Behavior on x {
             enabled: !topBarHole.isVertical && masterWindow.currentActive !== "hidden"
@@ -233,6 +234,60 @@ PanelWindow {
     property real targetW: 1
     property real targetH: 1
 
+    // Bottom-aligned popups keep their bottom edge: Y is always bottomEdge - height.
+    // null for widgets that are not bottom-aligned.
+    property var bottomEdge: null
+
+    // The bar's real thickness, from the same scale the bar itself uses.
+    readonly property int barThicknessPx: Registry.s(46, Registry.getScale(width, height, globalUiScale))
+
+    // Re-applies the widget's content height. Without this, a popup whose height
+    // changes after it opens (its rows load later) keeps the old Y and floats.
+    // The one place that sets a popup's position and size. t is the registry layout.
+    // x/y/w/h always come out of the same layout, so nothing can drift apart.
+    function placementFor(name, t, obj) {
+        let w = (obj && obj.targetMasterWidth !== undefined) ? obj.targetMasterWidth : t.w;
+        let h = (obj && obj.targetMasterHeight !== undefined) ? obj.targetMasterHeight : t.h;
+        let cfg = Registry.WIDGETS[name];
+        let x = t.rx;
+        if (w !== t.w && cfg) {
+            let a = cfg.anchor;
+            if (a === "top-center" || a === "center" || a === "bottom-center" || a === "bar-audio") {
+                x = t.rx + Math.floor((t.w - w) / 2);
+            } else if (a === "top-right") {
+                x = t.rx + t.w - w;
+            }
+        }
+        return { x: x, y: Registry.placeY(t, h), w: w, h: h, bottomEdge: t.bottomEdge };
+    }
+
+    function applyPlacement(name, t, obj) {
+        let p = placementFor(name, t, obj);
+        masterWindow._activeName = name;
+        masterWindow._activeLayout = t;
+        masterWindow.bottomEdge = p.bottomEdge;
+        masterWindow.animX = p.x;
+        masterWindow.animY = p.y;
+        masterWindow.animW = p.w;
+        masterWindow.animH = p.h;
+        masterWindow.targetW = p.w;
+        masterWindow.targetH = p.h;
+    }
+
+    property string _activeName: ""
+    property var _activeLayout: null
+
+    function applyContentHeight() {
+        if (masterWindow.currentActive === "hidden" || !masterWindow._activeLayout) return;
+        applyPlacement(masterWindow._activeName, masterWindow._activeLayout, widgetStack.currentItem);
+    }
+
+    Connections {
+        target: widgetStack.currentItem
+        ignoreUnknownSignals: true
+        function onTargetMasterHeightChanged() { masterWindow.applyContentHeight(); }
+    }
+
     property real globalUiScale: Config.uiScale
 
     // Notification state/model now lives in the NotifTicker singleton, so
@@ -292,7 +347,7 @@ PanelWindow {
 
         let key = name + "|" + mw + "|" + mh + "|" + masterWindow.globalUiScale + "|" + Config.topBarPosition + "|" + Config.gapsOut;
         if (_layoutCacheKey === key) return _layoutCache[key];
-        let result = Registry.getLayout(name, 0, 0, mw, mh, masterWindow.globalUiScale, Config.topBarPosition, Config.gapsOut);
+        let result = Registry.getLayout(name, 0, 0, mw, mh, masterWindow.globalUiScale, Config.topBarPosition, Config.gapsOut, Config.topBarVisible);
 
         if (result && result.comp && typeof result.comp === "string") {
             result.comp = resolveComponent(result.comp);
@@ -337,24 +392,11 @@ PanelWindow {
 
         masterWindow.disableMorph = true;
         let currentItem = widgetStack.currentItem;
-        let finalW = (currentItem && currentItem.targetMasterWidth  !== undefined) ? currentItem.targetMasterWidth  : t.w;
-        let finalH = (currentItem && currentItem.targetMasterHeight !== undefined) ? currentItem.targetMasterHeight : t.h;
-        let finalX = t.rx;
-        if (currentItem && currentItem.targetMasterWidth !== undefined && finalW !== t.w) {
-            finalX = Math.floor((masterWindow.width / 2) - (finalW / 2));
-        }
-
-        masterWindow.animX = finalX;
-        masterWindow.animY = t.ry;
-        masterWindow.animW = finalW;
-        masterWindow.animH = finalH;
-        masterWindow.targetW = finalW;
-        masterWindow.targetH = finalH;
-
         if (currentItem) {
             if (currentItem.layoutWidth !== undefined) currentItem.layoutWidth = t.w;
             if (currentItem.layoutHeight !== undefined) currentItem.layoutHeight = t.h;
         }
+        applyPlacement(masterWindow.currentActive, t, currentItem);
         morphReenableTimer.restart();
     }
 
@@ -514,26 +556,7 @@ PanelWindow {
                 masterWindow.disableMorph = true;
 
                 let t = getLayout(newWidget);
-                let cachedWidget = widgetCache[newWidget];
-                let initW = (cachedWidget && cachedWidget.targetMasterWidth !== undefined) ? cachedWidget.targetMasterWidth : t.w;
-                let initH = (cachedWidget && cachedWidget.targetMasterHeight !== undefined) ? cachedWidget.targetMasterHeight : t.h;
-                let initX = t.rx;
-                if (cachedWidget && cachedWidget.targetMasterWidth !== undefined && initW !== t.w) {
-                    let cfg = Registry.WIDGETS[newWidget];
-                    if (cfg && (cfg.anchor === "top-center" || cfg.anchor === "center" || cfg.anchor === "bottom-center")) {
-                        initX = Math.floor((masterWindow.width / 2) - (initW / 2));
-                    } else if (cfg && cfg.anchor === "top-right") {
-                        let scale = Registry.getScale(masterWindow.width, masterWindow.height, masterWindow.globalUiScale);
-                        initX = masterWindow.width - initW - Registry.s(cfg.mr, scale);
-                    }
-                }
-
-                masterWindow.animX = initX;
-                masterWindow.animY = t.ry;
-                masterWindow.animW = initW;
-                masterWindow.animH = initH;
-                masterWindow.targetW = initW;
-                masterWindow.targetH = initH;
+                applyPlacement(newWidget, t, widgetCache[newWidget]);
 
                 masterWindow._pendingWidget = newWidget;
                 masterWindow._pendingArg = arg;
@@ -592,25 +615,7 @@ PanelWindow {
             }
         }
 
-        let finalW = (targetObj && targetObj.targetMasterWidth  !== undefined) ? targetObj.targetMasterWidth  : t.w;
-        let finalH = (targetObj && targetObj.targetMasterHeight !== undefined) ? targetObj.targetMasterHeight : t.h;
-        let finalX = t.rx;
-        if (targetObj && targetObj.targetMasterWidth !== undefined && finalW !== t.w) {
-            let cfg = Registry.WIDGETS[newWidget];
-            if (cfg && (cfg.anchor === "top-center" || cfg.anchor === "center" || cfg.anchor === "bottom-center")) {
-                finalX = Math.floor((masterWindow.width / 2) - (finalW / 2));
-            } else if (cfg && cfg.anchor === "top-right") {
-                let scale = Registry.getScale(masterWindow.width, masterWindow.height, masterWindow.globalUiScale);
-                finalX = masterWindow.width - finalW - Registry.s(cfg.mr, scale);
-            }
-        }
-
-        masterWindow.animX = finalX;
-        masterWindow.animY = t.ry;
-        masterWindow.animW = finalW;
-        masterWindow.animH = finalH;
-        masterWindow.targetW = finalW;
-        masterWindow.targetH = finalH;
+        applyPlacement(newWidget, t, targetObj);
 
         masterWindow.isVisible = true;
         masterWindow.isWindowActive = true;

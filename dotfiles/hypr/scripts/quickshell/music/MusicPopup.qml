@@ -34,17 +34,11 @@ FocusScope {
 
     property var presetList: ["Off", "Stage", "Bass", "Karaoke"]
 
+    // Arrow keys must not change the equalizer: a stray Right press from Karaoke wrapped to Off.
+    // Presets change only from the buttons, so Escape is the only key handled here.
     Keys.onPressed: (event) => {
-        if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
-            let currentIdx = root.presetList.indexOf(root.eqData.preset);
-            if (currentIdx === -1) currentIdx = 0;
-
-            if (event.key === Qt.Key_Left) {
-                currentIdx = (currentIdx - 1 + root.presetList.length) % root.presetList.length;
-            } else {
-                currentIdx = (currentIdx + 1) % root.presetList.length;
-            }
-            root.applyPresetOptimistically(root.presetList[currentIdx]);
+        if (event.key === Qt.Key_Escape) {
+            Config.requestWidgetCommand("close", "", "");
             event.accepted = true;
         }
     }
@@ -267,7 +261,7 @@ FocusScope {
         repeat: false
         onTriggered: {
             if (root.pendingPreset) {
-                root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh preset ${root.pendingPreset}`);
+                root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh preset ${root.pendingPreset}`);
             }
         }
     }
@@ -335,7 +329,7 @@ FocusScope {
     }
 
     // Preset curves come from presets.json (shared with equalizer.sh).
-    FileView { id: presetsFile; path: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/music/presets.json"; printErrors: false }
+    FileView { id: presetsFile; path: Config.qsScriptsDir + "/music/presets.json"; printErrors: false }
     function presetCurve(name, level) {
         try {
             var all = JSON.parse(presetsFile.text());
@@ -633,7 +627,7 @@ FocusScope {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            root.execCmd("bash " + Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/music/cycle_audio_sink.sh");
+                                            root.execCmd("bash " + Config.qsScriptsDir + "/music/cycle_audio_sink.sh");
                                             refreshDeviceTimer.restart();
                                         }
                                     }
@@ -695,7 +689,7 @@ FocusScope {
                                         root.musicData = temp;
 
                                         var safePlayer = root.musicData.playerName ? root.musicData.playerName : "";
-                                        root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/player_control.sh seek ${value.toFixed(2)} ${root.musicData.length} "${safePlayer}"`);
+                                        root.execCmd(`${Config.qsScriptsDir}/music/player_control.sh seek ${value.toFixed(2)} ${root.musicData.length} "${safePlayer}"`);
 
                                         seekDebounceTimer.restart();
                                     }
@@ -809,7 +803,7 @@ FocusScope {
                                     var temp = Object.assign({}, root.musicData);
                                     temp.status = (temp.status === "Playing" ? "Paused" : "Playing");
                                     root.musicData = temp;
-                                    root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh play-pause");
+                                    root.execCmd(Config.qsScriptsDir + "/music/player_control.sh play-pause");
                                 }
 
                                 Rectangle {
@@ -935,7 +929,7 @@ FocusScope {
                                         root.lastEqUpdate = Date.now();
 
                                         root.triggerEqLightning();
-                                        root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh apply");
+                                        root.execCmd(Config.qsScriptsDir + "/music/equalizer.sh apply");
                                     }
                                 }
                             }
@@ -1043,7 +1037,7 @@ FocusScope {
 
                                                     root.lastEqUpdate = Date.now();
 
-                                                    root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh set_band ${modelData.idx} ${Math.round(value)}`);
+                                                    root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh set_band ${modelData.idx} ${Math.round(value)}`);
                                                 }
                                             }
 
@@ -1354,7 +1348,7 @@ FocusScope {
                     temp.pending = false;
                     root.eqData = temp;
                     root.lastEqUpdate = Date.now();
-                    root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh karaoke-level ${nextLvl}`);
+                    root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh karaoke-level ${nextLvl}`);
                     root.triggerEqLightning();
                 } else if (mouse.button === Qt.LeftButton) {
                     root.applyPresetOptimistically(parent.name);

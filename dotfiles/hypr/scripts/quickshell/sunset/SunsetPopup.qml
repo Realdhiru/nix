@@ -330,7 +330,7 @@ EOF
             fi
 
             # 3. Save persistent state in canonical state.json
-            bash "${Quickshell.env("HOME")}/.config/hypr/scripts/quickshell/state_ctl.sh" sunset ${p.temp} ${p.gamma} ${p.sat} ${p.grain} ${p.crt} true
+            bash "${Config.qsScriptsDir}/state_ctl.sh" sunset ${p.temp} ${p.gamma} ${p.sat} ${p.grain} ${p.crt} true
         `;
 
         sunsetProcess.command = ["bash", "-c", script];
@@ -352,7 +352,7 @@ EOF
             timeout 3 hyprctl hyprsunset gamma 100 >/dev/null 2>&1 || true
             timeout 3 hyprctl eval "hl.config({ decoration = { screen_shader = '' } })" >/dev/null 2>&1 || true
             rm -f "${root.shaderFile}" "${root.satShaderFile}"
-            bash "${Quickshell.env("HOME")}/.config/hypr/scripts/quickshell/state_ctl.sh" sunset 6500 100 100 0 0 false
+            bash "${Config.qsScriptsDir}/state_ctl.sh" sunset 6500 100 100 0 0 false
         `;
 
         Quickshell.execDetached(["bash", "-c", script]);

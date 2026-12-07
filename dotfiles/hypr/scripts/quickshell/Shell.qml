@@ -17,6 +17,7 @@ ShellRoot {
     }
 
     Main {}
+    AudioRouter {}
     TopBar {}
     SideBar {}
     Floating {}

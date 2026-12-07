@@ -15,6 +15,7 @@ const WIDGETS = {
     "calendar":      { w: 1450, h: 510, anchor: "top-center",    path: "calendar/CalendarPopup.qml" },
     "wallpaper":     { w: -1,   h: 650, anchor: "center-fill",   path: "wallpaper/WallpaperPicker.qml" },
     "music":         { w: 700,  h: 650, anchor: "top-left",      path: "music/MusicPopup.qml" },
+    "audio":         { w: 520,  h: 640, anchor: "bar-audio",     path: "audio/AudioPopup.qml" },
     "sunset":        { w: 320,  h: 390, anchor: "bottom-left",   path: "sunset/SunsetPopup.qml" }
 };
 
@@ -45,7 +46,9 @@ function s(val, scale) {
     return Math.round(val * scale);
 }
 
-function getLayout(name, mx, my, mw, mh, userScale, barPos, gapsOut) {
+// barVisible: false when the bar is hidden. Widgets keep following barPos, but no
+// space is reserved for a bar that isn't on screen.
+function getLayout(name, mx, my, mw, mh, userScale, barPos, gapsOut, barVisible) {
     if (name === "hidden") {
         return { 
             w: 1, 
@@ -64,18 +67,21 @@ function getLayout(name, mx, my, mw, mh, userScale, barPos, gapsOut) {
     let isLeftBar = (barPos === "left");
     let gap = (gapsOut !== undefined && gapsOut !== null && gapsOut >= 0) ? gapsOut : 12;
 
-    // Reserve the bar's 46px content footprint; the edge margin is already
-    // supplied by Hyprland's outer gap and must not be counted twice.
-    const BAR_FOOTPRINT = 46;
-    let usableLeft = isLeftBar ? (BAR_FOOTPRINT + gap) : gap;
+    // One scale for everything: the bar, the popups and the registry all use getScale().
+    let scale = getScale(mw, mh, userScale);
+
+    // Space the bar takes on its edge, scaled like the bar itself (46 at scale 1).
+    // The outer gap is already supplied by Hyprland and is not counted twice.
+    const BAR_THICKNESS = 46;
+    let footprint = (barVisible === false) ? 0 : s(BAR_THICKNESS, scale);
+    let usableLeft = isLeftBar ? (footprint + gap) : gap;
     let usableRight = mw - gap;
-    let usableTop = isLeftBar ? gap : (BAR_FOOTPRINT + gap);
+    let usableTop = isLeftBar ? gap : (footprint + gap);
     let usableBottom = mh - gap;
 
     let usableW = Math.max(0, usableRight - usableLeft);
     let usableH = Math.max(0, usableBottom - usableTop);
 
-    let scale = getScale(mw, mh, userScale);
     let finalW = config.w === -1 ? mw : s(config.w, scale);
     let finalH = s(config.h, scale);
 
@@ -91,6 +97,9 @@ function getLayout(name, mx, my, mw, mh, userScale, barPos, gapsOut) {
 
     let rx = 0;
     let ry = 0;
+    // Bottom-aligned widgets keep their bottom edge fixed when their height changes
+    // (content-sized popups), so Main computes their Y with placeY().
+    let bottomAligned = false;
 
     switch (config.anchor) {
         case "top-left":
@@ -100,12 +109,14 @@ function getLayout(name, mx, my, mw, mh, userScale, barPos, gapsOut) {
         case "bottom-left":
             rx = usableLeft;
             ry = usableBottom - finalH;
+            bottomAligned = true;
             break;
         case "top-right":
             if (isLeftBar) {
                 // Dock alongside sidebar icons at bottom-left
                 rx = usableLeft;
                 ry = (name === "battery" || name === "network") ? (usableBottom - finalH) : usableTop;
+                bottomAligned = (name === "battery" || name === "network");
             } else {
                 rx = usableRight - finalW;
                 ry = usableTop;
@@ -114,6 +125,18 @@ function getLayout(name, mx, my, mw, mh, userScale, barPos, gapsOut) {
         case "top-center":
             rx = usableLeft + Math.floor((usableW - finalW) / 2);
             ry = usableTop;
+            break;
+        case "bar-audio":
+            // Sidebar: beside the bottom zone where the volume icon sits.
+            // Top bar: centred just below the bar.
+            if (isLeftBar) {
+                rx = usableLeft;
+                ry = usableBottom - finalH;
+                bottomAligned = true;
+            } else {
+                rx = usableLeft + Math.floor((usableW - finalW) / 2);
+                ry = usableTop;
+            }
             break;
         case "center":
             rx = usableLeft + Math.floor((usableW - finalW) / 2);
@@ -139,10 +162,17 @@ function getLayout(name, mx, my, mw, mh, userScale, barPos, gapsOut) {
         h: finalH,
         rx: rx,
         ry: ry,
+        bottomEdge: bottomAligned ? usableBottom : null,
         comp: config.path,
         x: mx + rx,
         y: my + ry
     };
+}
+
+// Y for a popup of height h. Bottom-aligned popups keep their bottom edge, so a
+// content-sized popup sits on the bar instead of floating at the registry height.
+function placeY(t, h) {
+    return (t.bottomEdge !== null && t.bottomEdge !== undefined) ? (t.bottomEdge - h) : t.ry;
 }
 
 function getPopupLayout(mw, mh, userScale) {

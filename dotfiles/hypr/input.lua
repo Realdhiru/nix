@@ -34,12 +34,15 @@ hl.config({
 -- Keyboard workspace switches leave focus on the workspace's last window even when the
 -- cursor rests on another one (no_warps keeps the cursor still), so a close keybind hit the
 -- wrong window. After any switch, focus the window under the cursor (special, then floating, first).
-local function focus_under_cursor()
+-- special_only: when a special workspace opens, only consider its own windows. Focusing a
+-- window on a normal workspace would hide the special workspace again (empty ones included).
+local function focus_under_cursor(special_only)
     local c = hl.get_cursor_pos()
     if not c then return end
     local best, best_rank
     for _, w in ipairs(hl.get_windows()) do
         if w.mapped and not w.hidden and w.workspace and w.workspace.visible and w.at and w.size
+            and (not special_only or w.workspace.special)
             and c.x >= w.at.x and c.x < w.at.x + w.size.x
             and c.y >= w.at.y and c.y < w.at.y + w.size.y then
             local rank = (w.workspace.special and 2 or 0) + (w.floating and 1 or 0)
@@ -50,5 +53,5 @@ local function focus_under_cursor()
         hl.dispatch(hl.dsp.focus({ window = "address:" .. best.address }))
     end
 end
-hl.on("workspace.active", focus_under_cursor)
-hl.on("workspace.special_active", focus_under_cursor)
+hl.on("workspace.active", function() focus_under_cursor(false) end)
+hl.on("workspace.special_active", function() focus_under_cursor(true) end)

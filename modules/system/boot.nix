@@ -18,7 +18,7 @@
     "bgrt_disable"
     "video=efifb:nobgrt"
     "fbcon=nodefer"
-    "mem_sleep_default=deep"
+    "mem_sleep_default=s2idle"
     "rd.systemd.show_status=auto"
     "rd.udev.log_level=3"
   ]
