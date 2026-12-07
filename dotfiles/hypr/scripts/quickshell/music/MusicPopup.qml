@@ -519,8 +519,8 @@ FocusScope {
                                     anchors.fill: parent
                                     visible: false
                                     renderTarget: Canvas.Image
-                                    readonly property int cols: 26
-                                    readonly property int rows: 26
+                                    readonly property int cols: 32
+                                    readonly property int rows: 32
                                     readonly property string coverSrc: (root.musicData.artReady === "true" && root.musicData.artUrl) ? "file://" + root.musicData.artUrl : ""
                                     readonly property var ramp: [" ", ".", ":", "-", "=", "+", "*", "#", "%", "@"]
                                     property real phase: 0.0
@@ -548,9 +548,9 @@ FocusScope {
                                         for (var y = 0; y < rows; y++) {
                                             for (var x = 0; x < cols; x++) {
                                                 var lum = cells[y * cols + x];
-                                                var wave = 0.88 + 0.12 * Math.sin(2 * Math.PI * (phase - (x / cols + y / rows) * 0.5));
+                                                var wave = 0.94 + 0.06 * Math.sin(2 * Math.PI * (phase - (x / cols + y / rows) * 0.5));
                                                 var v = Math.max(0, Math.min(1, lum * wave));
-                                                ctx.fillStyle = mix(root.surface2, root.mauve, v);
+                                                ctx.fillStyle = mix(root.overlay1, root.text, v);
                                                 ctx.fillText(ramp[Math.floor(v * (ramp.length - 1))], x * cw + cw / 2, y * ch + ch / 2);
                                             }
                                         }
@@ -570,7 +570,7 @@ FocusScope {
                                                 var th = 2 * Math.PI * i / n + dir * sweep * 0.5;
                                                 var d = Math.abs(Math.atan2(Math.sin(th - sweep), Math.cos(th - sweep)));
                                                 var hot = d < 0.5;
-                                                ctx.fillStyle = hot ? root.mauve.toString() : root.surface2.toString();
+                                                ctx.fillStyle = hot ? root.mauve.toString() : root.overlay1.toString();
                                                 ctx.fillText(hot ? "●" : "·", cx + rr * Math.cos(th), cy + rr * Math.sin(th));
                                             }
                                         }
@@ -590,7 +590,18 @@ FocusScope {
                                     }
                                 }
 
-                                // Off-screen sampler: scales the cover to cols x rows and reads luminance.
+                                // Reads the cover's natural size (for a centre square crop).
+                                Image {
+                                    id: coverSize
+                                    source: asciiDisc.coverSrc
+                                    visible: false
+                                    asynchronous: true
+                                    onStatusChanged: if (status === Image.Ready) sampler.requestPaint()
+                                }
+
+                                // Off-screen sampler: centre-crops the cover to a square, scales it to
+                                // cols x rows, and stretches luminance between its 2nd and 98th percentile
+                                // so faces and edges keep contrast on any cover.
                                 Canvas {
                                     id: sampler
                                     width: asciiDisc.cols
@@ -602,14 +613,21 @@ FocusScope {
                                         var ctx = getContext("2d");
                                         ctx.reset();
                                         if (asciiDisc.coverSrc === "" || !isImageLoaded(asciiDisc.coverSrc)) return;
-                                        ctx.drawImage(asciiDisc.coverSrc, 0, 0, width, height);
+                                        var iw = coverSize.sourceSize.width, ih = coverSize.sourceSize.height;
+                                        if (!iw || !ih) return;
+                                        var side = Math.min(iw, ih);
+                                        ctx.drawImage(asciiDisc.coverSrc, (iw - side) / 2, (ih - side) / 2, side, side, 0, 0, width, height);
                                         var px = ctx.getImageData(0, 0, width, height).data;
-                                        var out = [];
+                                        var lum = [];
                                         for (var i = 0; i < width * height; i++) {
                                             var k = i * 4;
-                                            out.push((0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]) / 255);
+                                            lum.push((0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]) / 255);
                                         }
-                                        asciiDisc.cells = out;
+                                        var sorted = lum.slice().sort(function (a, b) { return a - b; });
+                                        var lo = sorted[Math.floor(sorted.length * 0.02)];
+                                        var hi = sorted[Math.floor(sorted.length * 0.98)];
+                                        var span = Math.max(0.02, hi - lo);
+                                        asciiDisc.cells = lum.map(function (l) { return Math.max(0, Math.min(1, (l - lo) / span)); });
                                         asciiDisc.requestPaint();
                                     }
                                 }
