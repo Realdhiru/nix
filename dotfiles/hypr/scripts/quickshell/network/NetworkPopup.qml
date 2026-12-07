@@ -1012,10 +1012,10 @@ FocusScope {
         interval: 300
         onTriggered: { if (window.activeMode === "bt" && !btPoller.running) btPoller.running = true; }
     }
-    // Radios never announce a newly switched-on hotspot; only a scan finds it. Scan while the
-    // Wi-Fi tab is visible so new networks appear (and saved ones auto-connect) within ~10 s.
+    // Radios never announce a newly switched-on hotspot; only a scan finds it. Scan every 5 s while
+    // the popup is open on the Wi-Fi tab, so new networks appear and saved ones connect quickly.
     Timer {
-        interval: 10000
+        interval: 5000
         repeat: true
         running: window.isPopupActive && window.activeMode === "wifi" && window.wifiPower === "on"
         onTriggered: Quickshell.execDetached(["nmcli", "device", "wifi", "rescan"])
@@ -1133,12 +1133,15 @@ FocusScope {
                 property real scaleTrigger: window.s(1)
                 onScaleTriggerChanged: requestPaint()
 
-                Timer {
-                    id: lightningTimer
-                    interval: 45
+                // Lightning phase driven by an animation (repaints per frame while running).
+                property real lightningPhase: 0.0
+                onLightningPhaseChanged: requestPaint()
+                NumberAnimation on lightningPhase {
+                    id: lightningAnim
+                    from: 0; to: 1
+                    duration: Motion.flowMs
+                    loops: Animation.Infinite
                     running: window.visible && nodeLinesCanvas.opacity > 0.01 && window.currentPower && (window.showInfoView || window.isValidatingMode)
-                    repeat: true
-                    onTriggered: nodeLinesCanvas.requestPaint()
                 }
 
                 Connections {
