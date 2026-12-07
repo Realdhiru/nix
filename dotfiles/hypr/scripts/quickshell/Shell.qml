@@ -22,4 +22,5 @@ ShellRoot {
     SideBar {}
     Floating {}
     NotifToast {}
+    Overview {}
 }

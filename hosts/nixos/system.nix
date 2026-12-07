@@ -103,15 +103,6 @@
           CURRENT_CON=$(nmcli -g GENERAL.CONNECTION device show "$WIFI_IFACE" 2>/dev/null | head -n1)
           CURRENT_SSID=$(nmcli -g 802-11-wireless.ssid connection show "$CURRENT_CON" 2>/dev/null | head -n1)
 
-          # Networks that failed to give internet are remembered for 30 min (runtime
-          # state only), so a captive portal is not retried on every event.
-          tag_of() { printf '%s' "$1" | sha1sum | cut -c1-40; }
-          recently_failed() {
-            local f="$LOCK_DIR/bad-$(tag_of "$1")"
-            [ -f "$f" ] && [ $((NOW - $(stat -c %Y "$f"))) -lt 1800 ]
-          }
-          : > "$LOCK_DIR/bad-$(tag_of "$CURRENT_CON")"
-
           # Saved Wi-Fi profiles as "ssid<TAB>profile-name" (names/SSIDs may contain spaces).
           SAVED=$(nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}' |
             while IFS= read -r name; do
@@ -130,18 +121,17 @@
             done)
           [ -n "$CANDIDATES" ] || exit 0
 
-          # Try each candidate in order. A hop counts only if the connectivity check
-          # reports FULL; otherwise that network is marked and the next one is tried.
+          # Try candidates strongest first; keep the first one whose connectivity check
+          # reports FULL. If none does, return to the original network.
           echo "$NOW" > "$STAMP_FILE"
           while IFS= read -r cand; do
             [ -n "$cand" ] || continue
-            recently_failed "$cand" && continue
             if nmcli -w 8 connection up "$cand" >/dev/null 2>&1 &&
                [ "$(nmcli -w 8 networking connectivity check 2>/dev/null)" = full ]; then
               exit 0
             fi
-            : > "$LOCK_DIR/bad-$(tag_of "$cand")"
           done <<< "$CANDIDATES"
+          [ -n "$CURRENT_CON" ] && nmcli -w 15 connection up "$CURRENT_CON" >/dev/null 2>&1
         '';
         type = "basic";
       }
