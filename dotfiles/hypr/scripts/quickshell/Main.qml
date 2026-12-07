@@ -651,26 +651,22 @@ PanelWindow {
         visible: false
     }
 
-    Timer {
+    // One check 100 ms after a close starts. It hides the window only if no newer switch started
+    // meanwhile. Animation-based, so it needs no timer.
+    SequentialAnimation {
         id: delayedClear
-        interval: 100
-        repeat: true
-
-        onTriggered: {
-            if (masterWindow._pendingGen !== masterWindow.switchGeneration) {
-                stop();
-                return;
-            }
-            if (!masterWindow.isWindowActive) {
-                stop();
-                masterWindow.isVisible = false;
-                masterWindow.currentActive = "hidden";
-                try {
-                    widgetStack.replace(blankContainer, {}, StackView.Immediate);
-                } catch(e) {}
-                masterWindow.disableMorph = false;
-            } else {
-                stop();
+        PauseAnimation { duration: 100 }
+        ScriptAction {
+            script: {
+                if (masterWindow._pendingGen !== masterWindow.switchGeneration) return;
+                if (!masterWindow.isWindowActive) {
+                    masterWindow.isVisible = false;
+                    masterWindow.currentActive = "hidden";
+                    try {
+                        widgetStack.replace(blankContainer, {}, StackView.Immediate);
+                    } catch(e) {}
+                    masterWindow.disableMorph = false;
+                }
             }
         }
     }
