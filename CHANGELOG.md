@@ -1,7 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
-- Network: Wi-Fi rescans every 5 s while the popup is open; after boot a systemd timer rescans for 60 s, then stops.
+- Network: Wi-Fi rescans every 5 s while the popup is open; after boot a systemd timer rescans for 60 s, then stops. A Wi-Fi connection that comes up without internet is dropped and the next saved network is tried.
 - Weather: 15-minute refresh moved from a QML timer to the weather-refresh systemd user timer.
 - QuickShell: typewriter date and network lightning use animations instead of timers.
 - Music: playback progress animates from the reported position; the 1 s timer is removed. The 45 s resync stays.
