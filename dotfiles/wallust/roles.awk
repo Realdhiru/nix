@@ -57,9 +57,22 @@ BEGIN {
     print "on_accent " (lum(acc) > 0.18 ? (dark ? surf : tohex(ah, 0, 0.08)) : "#FFFFFF")
 
     # Terminal ANSI 0-15, from the wallpaper. Chromatic slots keep their extracted hue.
+    # Extraction order is arbitrary, so each slot takes the extracted color nearest its own hue; magenta is the accent.
     n = split(ansi, A, " ")
+    split("0 0.3333 0.1667 0.6667 0.8333 0.5", CH, " ")
+    for (hf = 0; hf < 2; hf++) for (k = 1; k <= 6; k++) {
+        if (k == 5) { SRC[hf * 8 + k] = accent; continue }
+        best = 9
+        for (j = 1; j <= 6; j++) {
+            idx = hf * 8 + j + 1; if (idx > n) continue
+            hsl(A[idx]); d = HH - CH[k]; if (d < 0) d = -d; if (d > 0.5) d = 1 - d
+            if (SS < 0.12) d += 1
+            if (d < best) { best = d; SRC[hf * 8 + k] = A[idx] }
+        }
+    }
     for (i = 1; i <= n && i <= 16; i++) {
-        hsl(A[i]); k = (i - 1) % 8
+        k = (i - 1) % 8
+        hsl(SRC[i - 1] != "" ? SRC[i - 1] : A[i])
         if (mono == 1 || k == 0 || k == 7) {
             if (i <= 8) v = (k == 0) ? (dark ? 0.16 : 0.20) : (dark ? 0.80 : 0.36)
             else        v = (k == 0) ? (dark ? 0.45 : 0.55) : (dark ? 0.94 : 0.12)
