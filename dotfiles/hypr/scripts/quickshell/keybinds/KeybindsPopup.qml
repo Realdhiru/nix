@@ -25,6 +25,7 @@ FocusScope {
 
     Theme { id: _theme }
     readonly property color base: _theme.base
+    readonly property color crust: _theme.crust
     readonly property color mantle: _theme.mantle
     readonly property color surface0: _theme.surface0
     readonly property color surface1: _theme.surface1
@@ -225,8 +226,18 @@ FocusScope {
 
     Rectangle {
         anchors.fill: parent
-        radius: root.s(18)
-        color: root.base
+        radius: root.s(14)
+        color: Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity)
+        border.color: Config.effectiveBorderColor
+        border.width: Config.effectiveBorderWidth
+        clip: true
+
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: Qt.rgba(root.crust.r, root.crust.g, root.crust.b, Config.antiBleedOpacity)
+            z: -1
+        }
 
         ColumnLayout {
             anchors.fill: parent
