@@ -14,7 +14,7 @@ const WIDGETS = {
     "weather_setup": { w: 500,  h: 350, anchor: "center",        path: "calendar/WeatherSetupPopup.qml" },
     "calendar":      { w: 1450, h: 510, anchor: "top-center",    path: "calendar/CalendarPopup.qml" },
     "wallpaper":     { w: -1,   h: 650, anchor: "center-fill",   path: "wallpaper/WallpaperPicker.qml" },
-    "music":         { w: 700,  h: 650, anchor: "top-left",      path: "music/MusicPopup.qml" },
+    "music":         { w: 700,  h: 740, anchor: "top-left",      path: "music/MusicPopup.qml" },
     "audio":         { w: 520,  h: 640, anchor: "bar-audio",     path: "audio/AudioPopup.qml" },
     "sunset":        { w: 320,  h: 390, anchor: "bottom-left",   path: "sunset/SunsetPopup.qml" }
 };

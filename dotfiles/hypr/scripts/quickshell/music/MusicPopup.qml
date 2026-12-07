@@ -470,12 +470,12 @@ FocusScope {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: root.s(220)
+                    Layout.preferredHeight: root.s(300)
                     spacing: root.s(25)
 
                     Item {
-                        Layout.preferredWidth: root.s(220)
-                        Layout.preferredHeight: root.s(220)
+                        Layout.preferredWidth: root.s(300)
+                        Layout.preferredHeight: root.s(300)
                         Layout.alignment: Qt.AlignVCenter
 
                         opacity: root.introCover
@@ -486,7 +486,7 @@ FocusScope {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: root.s(110)
+                            radius: root.s(150)
                             color: root.surface1
                             border.width: root.s(4)
                             border.color: root.musicData.status === "Playing" ? root.mauve : root.overlay0
@@ -519,10 +519,10 @@ FocusScope {
                                     anchors.fill: parent
                                     visible: false
                                     renderTarget: Canvas.Image
-                                    readonly property int cols: 32
-                                    readonly property int rows: 32
+                                    readonly property int cols: 56
+                                    readonly property int rows: 56
                                     readonly property string coverSrc: (root.musicData.artReady === "true" && root.musicData.artUrl) ? "file://" + root.musicData.artUrl : ""
-                                    readonly property var ramp: [" ", ".", ":", "-", "=", "+", "*", "#", "%", "@"]
+                                    readonly property var ramp: ["  ", ".", ":", ";", "+", "=", "x", "X", "$", "&", "#", "@"]
                                     property real phase: 0.0
                                     property var cells: []
 
@@ -542,13 +542,13 @@ FocusScope {
 
                                     function paintCover(ctx) {
                                         var cw = width / cols, ch = height / rows;
-                                        ctx.font = Math.round(ch) + "px Iosevka Nerd Font";
+                                        ctx.font = (ch * 1.15).toFixed(2) + "px Iosevka Nerd Font";
                                         ctx.textAlign = "center";
                                         ctx.textBaseline = "middle";
                                         for (var y = 0; y < rows; y++) {
                                             for (var x = 0; x < cols; x++) {
-                                                var lum = cells[y * cols + x];
-                                                var wave = 0.94 + 0.06 * Math.sin(2 * Math.PI * (phase - (x / cols + y / rows) * 0.5));
+                                                var lum = cells[y * cols + Math.max(0, Math.min(cols - 1, x + Math.round(Math.sin(2 * Math.PI * phase + y * 0.35))))];
+                                                var wave = 0.90 + 0.10 * Math.sin(2 * Math.PI * (phase - (x / cols + y / rows) * 0.5));
                                                 var v = Math.max(0, Math.min(1, lum * wave));
                                                 ctx.fillStyle = mix(root.overlay1, root.text, v);
                                                 ctx.fillText(ramp[Math.floor(v * (ramp.length - 1))], x * cw + cw / 2, y * ch + ch / 2);
