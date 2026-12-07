@@ -1,7 +1,6 @@
 # CHANGELOG
 
 ## Unreleased
-- Hyprland: scrolling layout uses native layout messages (width presets SUPER+SHIFT+Tab, consume/expel, fit); workspace overview on SUPER+O (QuickShell).
 - Theme: palette uses only colors extracted from the wallpaper (wallust saliencedark16); monochrome wallpapers get gray only; no fixed hues.
 - Network: wifi-failover also acts on PORTAL, tries saved networks in signal order until connectivity is full, and remembers failed ones for 30 min (runtime state only).
 - Theme: terminal ANSI from wallpaper hues (wallust ansidark16 + lchansi, ADR-023); roles.awk keeps the committed named-color logic.

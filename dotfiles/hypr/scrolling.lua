@@ -49,13 +49,9 @@ hl.bind(mainMod .. " + SHIFT + Left", resize_x(-30, "colresize -0.05"), { repeat
 hl.bind(mainMod .. " + SHIFT + Up", hl.dsp.window.resize({ x = 0, y = -30, relative = true }), { repeating = true, description = "shrink window height" })
 hl.bind(mainMod .. " + SHIFT + Down", hl.dsp.window.resize({ x = 0, y = 30, relative = true }), { repeating = true, description = "grow window height" })
 
--- Column and window movement
-hl.bind(mainMod .. " + CTRL + SHIFT + Left", layout("swapcol l"), { description = "swap column left" })
-hl.bind(mainMod .. " + CTRL + SHIFT + Right", layout("swapcol r"), { description = "swap column right" })
-hl.bind(mainMod .. " + bracketleft", layout("consume_or_expel prev"), { description = "consume or expel left" })
-hl.bind(mainMod .. " + bracketright", layout("consume_or_expel next"), { description = "consume or expel right" })
-hl.bind(mainMod .. " + period", layout("expel"), { description = "expel window to own column" })
-hl.bind(mainMod .. " + comma", layout("consume"), { description = "consume into previous column" })
+hl.bind(mainMod .. " + SHIFT + mouse_down", resize_x(-30, "colresize -0.05"), { description = "shrink window or column with mouse wheel" })
+hl.bind(mainMod .. " + SHIFT + mouse_up", resize_x(30, "colresize +0.05"), { description = "expand window or column with mouse wheel" })
+hl.bind(mainMod .. " + X", hl.dsp.window.resize(), { mouse = true, description = "hold to resize window" })
 
 -- Ribbon navigation and fitting
 hl.bind(mainMod .. " + ALT + mouse_down", layout("move +col"), { description = "scroll ribbon right" })

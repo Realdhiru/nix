@@ -206,8 +206,6 @@ hl.bind(mainMod .. " + F8", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle qui
     { description = "toggle/kill quickshell processes" })
 hl.bind(mainMod .. " + F10", hl.dsp.exec_cmd(scripts .. "toggle_layout.sh"),
     { description = "toggle dwindle and scrolling layout" })
-hl.bind(mainMod .. " + O", hl.dsp.exec_cmd(scripts .. "overview.sh toggle"),
-    { description = "toggle workspace overview" })
 
 hl.bind("SHIFT + escape", hl.dsp.exec_cmd(scripts .. "power.sh suspend"), { description = "suspend system" })
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd(scripts .. "power.sh display toggle"), { locked = true, description = "toggle display power" })

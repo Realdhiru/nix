@@ -1,89 +1,57 @@
 #!/usr/bin/env bash
-# Fast atomic layout toggle between dwindle (tiling) and scrolling (Niri ribbon)
-# Preserves and restores custom window proportions, splits, and layout memory across toggles.
+# Toggle dwindle <-> scrolling on the active workspace.
+# Each tiled window's last size is kept by address until the window closes,
+# and re-applied after every switch.
 set -euo pipefail
 
 hyprctl() { timeout 3 env hyprctl "$@"; }
+hl_eval() { hyprctl eval "$1" >/dev/null 2>&1 || true; }
 
 STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}/layout"
 mkdir -p "$STATE_DIR"
-STATE_FILE="$STATE_DIR/current_layout.txt"
+SIZES="$STATE_DIR/sizes.json"
 exec 9>"$STATE_DIR/layout.lock"
 flock -w 5 9 || { echo "toggle_layout.sh: layout operation lock timed out" >&2; exit 1; }
 
-cur=$(hyprctl getoption general:layout -j 2>/dev/null | jq -r '.str // "dwindle"')
-if [ "$cur" = "scrolling" ]; then
-    next="dwindle"
-else
-    next="scrolling"
+cur=$(hyprctl getoption general:layout -j | jq -r '.str // "dwindle"')
+if [ "$cur" = "scrolling" ]; then next="dwindle"; else next="scrolling"; fi
+
+ws_id=$(hyprctl activeworkspace -j | jq -r '.id')
+clients=$(hyprctl clients -j)
+tiled=$(jq -n --argjson c "$clients" --argjson ws "$ws_id" \
+    '[$c[] | select(.mapped and (.floating | not) and .workspace.id == $ws and .size[0] > 50)]
+     | sort_by(.at[0], .at[1])')
+
+# 1. Save: drop closed windows, record current size of every tiled window here
+live=$(jq -n --argjson c "$clients" '[$c[].address]')
+# Sizes are kept per layout: {"<layout>": {"<address>": {w, h}}}
+old=$(cat "$SIZES" 2>/dev/null || echo '{}')
+jq -n --argjson old "$old" --argjson live "$live" --argjson t "$tiled" --arg cur "$cur" '
+    ($old | with_entries(.value |= with_entries(select(.key as $k | $live | any(. == $k))))) as $o
+    | $o | .[$cur] = (reduce $t[] as $w (($o[$cur] // {}); .[$w.address] = {w: $w.size[0], h: $w.size[1]}))' > "$SIZES.tmp"
+mv -f "$SIZES.tmp" "$SIZES"
+
+# 2. Switch
+hl_eval "hl.config({ general = { layout = \"$next\" } })"
+echo "$next" > "$STATE_DIR/current_layout.txt.tmp" && mv -f "$STATE_DIR/current_layout.txt.tmp" "$STATE_DIR/current_layout.txt"
+
+# 3. Restore column widths when entering scrolling. colresize takes a fraction
+#    of the usable width (monitor width minus 94px margins). Dwindle is not
+#    restored: its splits cannot hold full-height columns.
+active=$(hyprctl activewindow -j | jq -r '.address // empty')
+if [ "$next" = "scrolling" ]; then
+    usable=$(hyprctl monitors -j | jq -r '[.[] | select(.focused)][0] // .[0] | ((.width / .scale) | floor) - 94')
+    while read -r addr; do
+        [ -n "$addr" ] || continue
+        w=$(jq -r --arg l "$next" --arg a "$addr" '.[$l][$a].w // empty' "$SIZES")
+        [ -n "$w" ] || continue
+        frac=$(awk -v w="$w" -v u="$usable" 'BEGIN { f = w / u; if (f < 0.2) f = 0.2; if (f > 1.0) f = 1.0; printf "%0.3f", f }')
+        hl_eval "hl.dispatch(hl.dsp.focus({ window = \"address:$addr\" })); hl.dispatch(hl.dsp.layout(\"colresize $frac\"))"
+    done < <(echo "$tiled" | jq -r '.[].address')
 fi
 
-# 1. Snapshot active workspace tiled windows before switching
-ws_json=$(hyprctl activeworkspace -j 2>/dev/null || echo "{}")
-ws_id=$(echo "$ws_json" | jq -r '.id // empty')
-
-count=0
-if [ -n "$ws_id" ]; then
-    clients_json=$(hyprctl clients -j 2>/dev/null || echo "[]")
-    ws_windows=$(echo "$clients_json" | jq --argjson wsid "$ws_id" \
-        '[.[] | select(.workspace.id == $wsid and .mapped == true and .floating == false and (.size[0] > 50))] | sort_by(.at[0])')
-    count=$(echo "$ws_windows" | jq 'length')
-    
-    if [ "$count" -ge 1 ]; then
-        echo "$ws_windows" > "$STATE_DIR/ws_${ws_id}_${cur}.json"
-    fi
-fi
-
-# 2. Switch layout atomically
-hyprctl eval "hl.config({ general = { layout = \"$next\" } })" >/dev/null 2>&1
-echo "$next" > "$STATE_FILE.tmp" && mv -f "$STATE_FILE.tmp" "$STATE_FILE"
-
-# 3. Restore layout state for target layout ($next)
-if [ -n "$ws_id" ] && [ "$count" -ge 2 ]; then
-    next_state="$STATE_DIR/ws_${ws_id}_${next}.json"
-    cur_state="$STATE_DIR/ws_${ws_id}_${cur}.json"
-
-    if [ "$count" -eq 2 ]; then
-        # Query post-switch window layout on active workspace
-        post_clients=$(hyprctl clients -j 2>/dev/null || echo "[]")
-        post_wins=$(echo "$post_clients" | jq --argjson wsid "$ws_id" \
-            '[.[] | select(.workspace.id == $wsid and .mapped == true and .floating == false and (.size[0] > 50))] | sort_by(.at[0])')
-        
-        left_addr=$(echo "$post_wins" | jq -r '.[0].address // empty')
-        right_addr=$(echo "$post_wins" | jq -r '.[1].address // empty')
-        cur_left_w=$(echo "$post_wins" | jq -r '.[0].size[0] // 683')
-
-        if [ -n "$left_addr" ] && [ -n "$right_addr" ]; then
-            target_left_w=""
-            # Check if saved target state exists for this layout
-            if [ -f "$next_state" ]; then
-                target_left_w=$(jq -r --arg a "$left_addr" '.[] | select(.address == $a) | .size[0]' "$next_state" 2>/dev/null || true)
-            fi
-
-            # Fallback: preserve the size from the previous layout mode ($cur)
-            if [ -z "$target_left_w" ] || [ "$target_left_w" = "null" ]; then
-                if [ -f "$cur_state" ]; then
-                    target_left_w=$(jq -r --arg a "$left_addr" '.[] | select(.address == $a) | .size[0]' "$cur_state" 2>/dev/null || true)
-                fi
-            fi
-
-            if [ -n "$target_left_w" ] && [ "$target_left_w" != "null" ]; then
-                delta=$(( target_left_w - cur_left_w ))
-                if [ "$delta" -ne 0 ] && [ "$delta" -gt -450 ] && [ "$delta" -lt 450 ]; then
-                    if [ "$next" = "dwindle" ]; then
-                        hyprctl eval "hl.dispatch(hl.dsp.focus({ window = \"address:$left_addr\" })); hl.dispatch(hl.dsp.window.resize({ x = $delta, y = 0, relative = true }))" >/dev/null 2>&1
-                    elif [ "$next" = "scrolling" ]; then
-                        mon_w=$(hyprctl monitors -j 2>/dev/null | jq -r '.[0] | (.width / .scale) | floor' 2>/dev/null || echo "1440")
-                        mon_w=${mon_w:-1440}
-                        usable_w=$(( mon_w - 74 ))
-                        left_frac=$(awk -v w="$target_left_w" -v uw="$usable_w" 'BEGIN { f = w / uw; if (f < 0.2) f = 0.2; if (f > 0.8) f = 0.8; printf "%0.02f", f }')
-                        right_frac=$(awk -v lf="$left_frac" 'BEGIN { printf "%0.02f", 1.0 - lf }')
-                        hyprctl eval "hl.dispatch(hl.dsp.focus({ window = \"address:$left_addr\" })); hl.dispatch(hl.dsp.layout(\"colresize $left_frac\")); hl.dispatch(hl.dsp.focus({ window = \"address:$right_addr\" })); hl.dispatch(hl.dsp.layout(\"colresize $right_frac\")); hl.dispatch(hl.dsp.focus({ window = \"address:$left_addr\" }))" >/dev/null 2>&1
-                    fi
-                fi
-            fi
-        fi
-    fi
+if [ -n "$active" ]; then
+    hl_eval "hl.dispatch(hl.dsp.focus({ window = \"address:$active\" }))"
 fi
 
 if [ "$next" = "scrolling" ]; then
