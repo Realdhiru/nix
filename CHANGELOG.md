@@ -4,6 +4,8 @@
 - Network: Wi-Fi rescans every 5 s while the popup is open; after boot a systemd timer rescans for 60 s, then stops.
 - Weather: 15-minute refresh moved from a QML timer to the weather-refresh systemd user timer.
 - QuickShell: typewriter date and network lightning use animations instead of timers.
+- Music: playback progress animates from the reported position; the 1 s timer is removed. The 45 s resync stays.
+- Lock screen clock updates once per minute. Main's 100 ms switch check is a one-shot animation.
 - Power: power-supply events apply the refresh rate immediately; wake (lid open, DPMS on, hypridle resume) applies it before the panel turns on; deferred-refresh state removed.
 - Music popup: cover is a palette-coloured ASCII disc; vinyl groove animation when no cover. Track text and gradient use Wallust colours (were hardcoded Catppuccin).
 - Weather: condition colours use Wallust tokens (were hardcoded Catppuccin).
