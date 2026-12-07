@@ -401,6 +401,9 @@ IS_LIGHT_VAL=$([ "$MODE" = "light" ] && echo "true" || echo "false")
 # 2. Run Wallust natively to generate all template outputs
 # The palette always comes from the wallpaper the same way. Mode only changes the roles
 # (roles.awk), so Super+L never changes the wallpaper-derived colors.
+# Wallpaper saturation decides whether any color may appear. A monochrome wallpaper gets gray only.
+SAT=$(magick "$WALL_INPUT" -resize 64x64\! -colorspace HSL -channel G -separate -format "%[fx:mean]" info: 2>/dev/null || echo 1)
+MONO=$(awk -v s="$SAT" 'BEGIN { print (s + 0 < 0.03) ? 1 : 0 }')
 PALETTE="saliencedark16"
 COLORSPACE="salience"
 
@@ -639,7 +642,7 @@ if [ -f "$RAW_COLORS" ]; then
 
     # 6. Contrast-safe, consistent UI roles (see roles.awk).
     ROLE_BASE=$(jq -r '.base' "$TARGET_CACHE/colors.json")
-    if awk -v base="$ROLE_BASE" -v accent="$ACCENT" -v mode="$MODE" -v ansi="$(jq -r '(.ansi + .brights) | join(" ")' "$TARGET_CACHE/colors.json")" -f "$SCRIPT_DIR/roles.awk" > "$TARGET_CACHE/roles.txt" 2>/dev/null; then
+    if awk -v mono="$MONO" -v accent="$ACCENT" -v mode="$MODE" -v ansi="$(jq -r '(.ansi + .brights) | join(" ")' "$TARGET_CACHE/colors.json")" -f "$SCRIPT_DIR/roles.awk" > "$TARGET_CACHE/roles.txt" 2>/dev/null; then
         jq --rawfile r "$TARGET_CACHE/roles.txt" '. + ($r | split("\n") | map(select(length > 0) | split(" ") | {(.[0]): .[1]}) | add)' \
             "$TARGET_CACHE/colors.json" > "$TARGET_CACHE/colors.json.tmp" && mv -f "$TARGET_CACHE/colors.json.tmp" "$TARGET_CACHE/colors.json"
         ACCENT=$(jq -r '.accent' "$TARGET_CACHE/colors.json")

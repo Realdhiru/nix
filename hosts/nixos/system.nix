@@ -80,7 +80,7 @@
           # cooldown that re-triggers this script in a tight reconnect loop.
           [ "$2" = "connectivity-change" ] || exit 0
           case "$CONNECTIVITY_STATE" in
-            LIMITED|NONE) ;;
+            PORTAL|LIMITED|NONE) ;;
             *) exit 0 ;;
           esac
 
@@ -103,6 +103,15 @@
           CURRENT_CON=$(nmcli -g GENERAL.CONNECTION device show "$WIFI_IFACE" 2>/dev/null | head -n1)
           CURRENT_SSID=$(nmcli -g 802-11-wireless.ssid connection show "$CURRENT_CON" 2>/dev/null | head -n1)
 
+          # Networks that failed to give internet are remembered for 30 min (runtime
+          # state only), so a captive portal is not retried on every event.
+          tag_of() { printf '%s' "$1" | sha1sum | cut -c1-40; }
+          recently_failed() {
+            local f="$LOCK_DIR/bad-$(tag_of "$1")"
+            [ -f "$f" ] && [ $((NOW - $(stat -c %Y "$f"))) -lt 1800 ]
+          }
+          : > "$LOCK_DIR/bad-$(tag_of "$CURRENT_CON")"
+
           # Saved Wi-Fi profiles as "ssid<TAB>profile-name" (names/SSIDs may contain spaces).
           SAVED=$(nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}' |
             while IFS= read -r name; do
@@ -111,19 +120,28 @@
             done)
           [ -n "$SAVED" ] || exit 0
 
-          # Strongest visible saved SSID. -g escapes ':' in SSIDs as '\:'.
-          MATCH=$(nmcli -g SIGNAL,SSID device wifi list --rescan no 2>/dev/null | sort -t: -k1,1 -nr |
+          # Visible saved networks, strongest first. -g escapes ':' in SSIDs as '\:'.
+          CANDIDATES=$(nmcli -g SIGNAL,SSID device wifi list --rescan no 2>/dev/null | sort -t: -k1,1 -nr |
             while IFS= read -r line; do
               ssid=''${line#*:}
               ssid=''${ssid//\\:/:}
               [ -n "$ssid" ] || continue
-              m=$(printf '%s\n' "$SAVED" | awk -F'\t' -v s="$ssid" '$1==s {print $2; exit}')
-              [ -n "$m" ] && { printf '%s\n' "$m"; break; }
+              printf '%s\n' "$SAVED" | awk -F'\t' -v s="$ssid" '$1==s {print $2; exit}'
             done)
-          [ -n "$MATCH" ] || exit 0
+          [ -n "$CANDIDATES" ] || exit 0
 
+          # Try each candidate in order. A hop counts only if the connectivity check
+          # reports FULL; otherwise that network is marked and the next one is tried.
           echo "$NOW" > "$STAMP_FILE"
-          nmcli -w 8 connection up "$MATCH" >/dev/null 2>&1 || true
+          while IFS= read -r cand; do
+            [ -n "$cand" ] || continue
+            recently_failed "$cand" && continue
+            if nmcli -w 8 connection up "$cand" >/dev/null 2>&1 &&
+               [ "$(nmcli -w 8 networking connectivity check 2>/dev/null)" = full ]; then
+              exit 0
+            fi
+            : > "$LOCK_DIR/bad-$(tag_of "$cand")"
+          done <<< "$CANDIDATES"
         '';
         type = "basic";
       }

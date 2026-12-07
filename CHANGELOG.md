@@ -1,8 +1,11 @@
 # CHANGELOG
 
 ## Unreleased
+- Theme: palette uses only colors extracted from the wallpaper (wallust saliencedark16); monochrome wallpapers get gray only; no fixed hues.
+- Network: wifi-failover also acts on PORTAL, tries saved networks in signal order until connectivity is full, and remembers failed ones for 30 min (runtime state only).
+- Theme: terminal ANSI from wallpaper hues (wallust ansidark16 + lchansi, ADR-023); roles.awk keeps the committed named-color logic.
 - Theme: Super+L switches light/dark through state.json only; roles.awk maps hue-true terminal colors per mode; terminal opacity matches popup opacity; palette is mode-independent.
-- Power: lid close/open is driven by logind LidClosed (lid-switch user service); lock snapshot is taken before DPMS off and before suspend.
+- Power: lid close/open is driven by Hyprland switch binds (keybinds.lua); lock snapshot is taken before DPMS off and before suspend. hyprlock immediate_render on.
 - Quickshell: popup, card and backing opacities for light/dark mode come from Design.qml; focus-time card follows the same mode.
 - Power: sleep uses s2idle (was deep); hypridle gets a full PATH so resume and dim hooks run; refresh-rate changes wait for screen-off, suspend or lid close.
 - Quickshell: floating overlay reserves top space only while the top bar is shown; audio widget redesigned (larger text, shared slider width).

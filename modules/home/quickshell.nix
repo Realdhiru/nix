@@ -49,28 +49,6 @@ in
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
-  # Lid events. logind keeps LidClosed updated even with HandleLidSwitch=ignore and
-  # emits PropertiesChanged on every change, so this is event-driven (no polling).
-  systemd.user.services.lid-switch = {
-    Unit = sessionUnit "Lid close/open to power.sh";
-    Service = {
-      Environment = [ "PATH=${hyprPath}" ];
-      ExecStart = pkgs.writeShellScript "lid-switch" ''
-        gdbus monitor --system --dest org.freedesktop.login1 \
-          --object-path /org/freedesktop/login1 |
-        while IFS= read -r line; do
-          case "$line" in
-            *"'LidClosed': <true>"*) ${hyprScripts}/power.sh lid close ;;
-            *"'LidClosed': <false>"*) ${hyprScripts}/power.sh lid open ;;
-          esac
-        done
-      '';
-      Restart = "on-failure";
-      RestartSec = 2;
-    };
-    Install.WantedBy = [ "graphical-session.target" ];
-  };
-
   # Pairing agent for the network popup: BlueZ needs a registered agent or pairing times out.
   # NoInputNoOutput accepts "Just Works" pairing; the agent lives as long as bluetoothctl's stdin stays open.
   systemd.user.services.bt-agent = {
