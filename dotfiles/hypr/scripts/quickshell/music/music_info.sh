@@ -202,6 +202,37 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
         fi
     fi
 
+    # No local cover: look one up online by artist and title (iTunes Search, public, no key).
+    # Only the title and artist are sent. A miss is remembered per track so it is not retried.
+    if [ ! -f "$finalArt" ] && [ ! -f "$lockFile" ] && [ ! -f "$TMP_DIR/${trackHash}.miss" ] && [ -n "$title" ]; then
+        touch "$lockFile"
+        (
+            q=$(printf "%s %s" "$artist" "$title" | jq -sRr @uri)
+            url=$(curl -sf -m 4 "https://itunes.apple.com/search?term=$q&media=music&entity=song&limit=1" 2>/dev/null \
+                | jq -r '.results[0].artworkUrl100 // empty' 2>/dev/null | sed "s/100x100bb/600x600bb/")
+            online="$TMP_DIR/${trackHash}_online.jpg"
+            if [ -n "$url" ] && curl -sSL -m 6 "$url" -o "$online" 2>/dev/null && [ -s "$online" ]; then
+                mv -f "$online" "$finalArt"
+                cp -f "$finalArt" "$blurPath"
+                dbus-send --session --type=signal /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Seeked int64:0 2>/dev/null
+            else
+                : > "$TMP_DIR/${trackHash}.miss"
+            fi
+            rm -f "$lockFile"
+        ) </dev/null >/dev/null 2>&1 &
+    fi
+
+    # Dominant colours of the cover (5 most common, cached per track). Drives the glow and dot ramp.
+    accentPath="$TMP_DIR/${trackHash}_accents.json"
+    if [ -f "$finalArt" ] && [ ! -s "$accentPath" ]; then
+        magick "$finalArt" -resize 96x96! -colors 5 -depth 8 -format "%c" histogram:info:- 2>/dev/null \
+            | sort -rn | grep -oE "#[0-9A-Fa-f]{6}" | jq -R -s -c 'split("\n") | map(select(length > 0)) | unique' > "$accentPath.tmp.$$" 2>/dev/null \
+            && mv -f "$accentPath.tmp.$$" "$accentPath"
+        rm -f "$accentPath.tmp.$$"
+    fi
+    accents_json='[]'
+    [ -s "$accentPath" ] && accents_json=$(cat "$accentPath")
+
     # Retrieve length safely
     len_micro=$($PT metadata mpris:length 2>/dev/null)
     if [[ -n "$len_micro" && "$len_micro" =~ ^[0-9]+$ ]]; then
@@ -268,6 +299,7 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
         --arg devName "$dev_name" \
         --arg finalArt "$finalArtUrl" \
         --arg artReady "$artReady" \
+        --argjson accents "$accents_json" \
         '{
             title: $title,
             artist: $artist,
@@ -286,7 +318,8 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
             deviceIcon: $devIcon,
             deviceName: $devName,
             artUrl: $finalArt,
-            artReady: $artReady
+            artReady: $artReady,
+            accents: $accents
         }'
 
 elif STREAM=$(pw-dump 2>/dev/null | jq -c 'first(.[] | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == "Stream/Output/Audio" and .info.state == "running" and .info.props["application.name"] != null) | {id, app: .info.props["application.name"]})') && [ -n "$STREAM" ]; then

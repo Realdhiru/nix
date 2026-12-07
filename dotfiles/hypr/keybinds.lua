@@ -62,30 +62,30 @@ hl.bind(mainMod .. " + ALT + V", hl.dsp.exec_cmd("pwvucontrol"), { description =
 -- 2. Daily Audio, Brightness & Media
 -- ======================================================
 
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(scripts .. "osd.sh vol-up"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(scripts .. "osd.sh vol-down"), { locked = true, repeating = true })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(scripts .. "osd.sh vol-up"), { locked = true, repeating = true, description = "volume up" })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(scripts .. "osd.sh vol-down"), { locked = true, repeating = true, description = "volume down" })
 
 -- The keyboard knob reports XF86Audio volume keys. With Super held, turn
 -- those events into pointer-wheel input through ydotool's uinput device.
-hl.bind(mainMod .. " + XF86AudioRaiseVolume", hl.dsp.exec_cmd("ydotool mousemove --wheel -x 0 -y 1"), { locked = true })
-hl.bind(mainMod .. " + XF86AudioLowerVolume", hl.dsp.exec_cmd("ydotool mousemove --wheel -x 0 -y -1"), { locked = true })
+hl.bind(mainMod .. " + XF86AudioRaiseVolume", hl.dsp.exec_cmd("ydotool mousemove --wheel -x 0 -y 1"), { locked = true, description = "scroll up (keyboard wheel)" })
+hl.bind(mainMod .. " + XF86AudioLowerVolume", hl.dsp.exec_cmd("ydotool mousemove --wheel -x 0 -y -1"), { locked = true, description = "scroll down (keyboard wheel)" })
 
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd(scripts .. "osd.sh vol-mute"), { locked = true })
-hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "osd.sh mic-mute"), { locked = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd(scripts .. "osd.sh vol-mute"), { locked = true, description = "mute output" })
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "osd.sh mic-mute"), { locked = true, description = "mute microphone" })
 
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(scripts .. "osd.sh bright-up"), { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(scripts .. "osd.sh bright-down"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(scripts .. "osd.sh bright-up"), { locked = true, repeating = true, description = "brightness up" })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(scripts .. "osd.sh bright-down"), { locked = true, repeating = true, description = "brightness down" })
 
 -- Fn-row hardware keys (decoded from the Asus WMI hotkeys / AT keyboard keymaps).
-hl.bind("XF86AudioPlay", hl.dsp.exec_cmd(scripts .. "quickshell/music/player_control.sh play-pause"), { locked = true })
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl pause"), { locked = true })
-hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
-hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
-hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"), { locked = true })
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd(scripts .. "quickshell/music/player_control.sh play-pause"), { locked = true, description = "play or pause media" })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl pause"), { locked = true, description = "pause media" })
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true, description = "next track" })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true, description = "previous track" })
+hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"), { locked = true, description = "stop media" })
 -- asus-wmi usually steps the keyboard backlight in-kernel and never forwards
 -- these; the binds cover firmware that does forward them.
-hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd(scripts .. "power.sh keyboard-backlight up"), { locked = true })
-hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd(scripts .. "power.sh keyboard-backlight down"), { locked = true })
+hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd(scripts .. "power.sh keyboard-backlight up"), { locked = true, description = "keyboard backlight up" })
+hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd(scripts .. "power.sh keyboard-backlight down"), { locked = true, description = "keyboard backlight down" })
 hl.bind("XF86Display", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle monitors"), { description = "toggle monitors widget" })
 
 hl.bind("SHIFT + F3", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true, description = "pause media" })
@@ -182,13 +182,13 @@ hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd(scripts .. "record.sh"), { de
 hl.bind("CTRL + ALT + SHIFT + Delete", function()
     hl.exec_cmd('notify-send -a "System" -u critical "ON"')
     hl.dispatch(hl.dsp.submap("locked"))
-end)
+end, { description = "lock all keybinds" })
 
 hl.define_submap("locked", function()
     hl.bind("CTRL + ALT + SHIFT + Delete", function()
         hl.exec_cmd('notify-send -a "System" "OFF"')
         hl.dispatch(hl.dsp.submap("reset"))
-    end)
+    end, { description = "unlock keybinds" })
 end)
 
 -- Desktop Modes & Hardware Services (SUPER + F1..F10)
@@ -215,8 +215,8 @@ hl.bind("SHIFT + F2", hl.dsp.exec_cmd(scripts .. "power.sh lock"), { description
 
 -- Fault-isolated Lid Switch Events
 pcall(function()
-    hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "power.sh lid close"), { locked = true })
-    hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd(scripts .. "power.sh lid open"), { locked = true })
+    hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "power.sh lid close"), { locked = true, description = "lid closed: lock and power off display" })
+    hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd(scripts .. "power.sh lid open"), { locked = true, description = "lid opened: restore display" })
 end)
 
 -- Reload Compositor, Quickshell, and System
@@ -397,10 +397,10 @@ end
 -- Mouse wheel zoom remains unchanged; the virtual ydotool pointer is excluded
 -- because it injects wheel events for the external keyboard volume knob.
 hl.bind(mainMod .. " + mouse_up", zoom_in, {
-    device = { inclusive = false, list = { "ydotoold-virtual-device-1" } },
+    device = { inclusive = false, list = { "ydotoold-virtual-device-1" } }, description = "zoom in (mouse wheel)",
 })
 hl.bind(mainMod .. " + mouse_down", zoom_out, {
-    device = { inclusive = false, list = { "ydotoold-virtual-device-1" } },
+    device = { inclusive = false, list = { "ydotoold-virtual-device-1" } }, description = "zoom out (mouse wheel)",
 })
 
 local gesture_base_zoom = 1.0

@@ -35,6 +35,8 @@ ShellRoot {
     // Warm porcelain instead of pure white — stays readable without
     // blending into bright wallpaper regions.
     readonly property color lockText: "#F5EFE6"
+    readonly property color glassIdle: Qt.rgba(lockText.r, lockText.g, lockText.b, 0.07)
+    readonly property color glassActive: Qt.rgba(lockText.r, lockText.g, lockText.b, 0.14)
 
     function safeFileText(fv) {
         if (!fv) return "";
@@ -315,13 +317,23 @@ ShellRoot {
                 }
 
                 Image {
+                    id: snapImage
+                    anchors.fill: parent
+                    source: "file:///dev/shm/lock_snap.jpg"
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: false
+                    cache: false
+                    visible: status === Image.Ready
+                }
+
+                Image {
                     id: bgImage
                     anchors.fill: parent
                     source: screenRoot.isStaticWallpaper ? screenRoot.currentWallpaperPath : ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: false
                     cache: true
-                    visible: screenRoot.isStaticWallpaper
+                    visible: screenRoot.isStaticWallpaper && snapImage.status !== Image.Ready
                 }
 
                 AnimatedImage {
@@ -329,9 +341,9 @@ ShellRoot {
                     anchors.fill: parent
                     source: screenRoot.isGifWallpaper ? screenRoot.currentWallpaperPath : ""
                     fillMode: Image.PreserveAspectCrop
-                    playing: screenRoot.isGifWallpaper
+                    playing: screenRoot.isGifWallpaper && snapImage.status !== Image.Ready
                     cache: false
-                    visible: screenRoot.isGifWallpaper
+                    visible: screenRoot.isGifWallpaper && snapImage.status !== Image.Ready
                 }
 
                 Image {
@@ -341,14 +353,14 @@ ShellRoot {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: false
                     cache: true
-                    visible: screenRoot.isVideoWallpaper && screenRoot.currentWallpaperThumb !== ""
+                    visible: screenRoot.isVideoWallpaper && screenRoot.currentWallpaperThumb !== "" && snapImage.status !== Image.Ready
                 }
 
                 VideoOutput {
                     id: bgVideo
                     anchors.fill: parent
                     fillMode: VideoOutput.PreserveAspectCrop
-                    visible: screenRoot.isVideoWallpaper
+                    visible: screenRoot.isVideoWallpaper && snapImage.status !== Image.Ready
                 }
 
                 MediaPlayer {
@@ -365,9 +377,9 @@ ShellRoot {
                 }
 
                 MultiEffect {
-                    source: screenRoot.isGifWallpaper ? bgGif : bgImage
+                    source: snapImage.status === Image.Ready ? snapImage : (screenRoot.isGifWallpaper ? bgGif : bgImage)
                     anchors.fill: parent
-                    visible: !screenRoot.isVideoWallpaper
+                    visible: !screenRoot.isVideoWallpaper || snapImage.status === Image.Ready
                     blurEnabled: true
                     blurMax: 64 * screenRoot.sc
                     blur: 1.0 * screenRoot.introState
@@ -377,7 +389,7 @@ ShellRoot {
                     id: dimmer
                     anchors.fill: parent
                     color: "black"
-                    opacity: 0.40 * screenRoot.introState
+                    opacity: 0.12 * screenRoot.introState
                 }
 
                 MouseArea {
@@ -515,22 +527,12 @@ ShellRoot {
                             color: mediaMouse.pressed
                                 ? Qt.rgba(root.primary.r, root.primary.g, root.primary.b, 0.35)
                                 : (mediaMouse.containsMouse
-                                    ? Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.35)
+                                    ? root.glassActive
                                     : Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity))
-                            border.width: Config.effectiveBorderWidth
-                            border.color: Config.isSolidMode ? Config.effectiveBorderColor : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(255, 255, 255, Config.borderOpacity) : "transparent")
 
                             scale: mediaMouse.pressed ? 0.94 : (mediaMouse.containsMouse ? 1.05 : 1.0)
                             Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-
-                            // Anti-bleed base
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: parent.radius
-                                color: Qt.rgba(root.crust.r, root.crust.g, root.crust.b, Config.antiBleedOpacity)
-                                z: -1
-                            }
 
                             Text {
                                 anchors.centerIn: parent
@@ -563,26 +565,16 @@ ShellRoot {
                             clip: true
 
                             color: lockUI.failed
-                                ? Qt.rgba(root.red.r, root.red.g, root.red.b, 0.28)
+                                ? Qt.rgba(root.red.r, root.red.g, root.red.b, 0.16)
                                 : (lockUI.authenticating
-                                    ? Qt.rgba(root.peach.r, root.peach.g, root.peach.b, 0.22)
+                                    ? Qt.rgba(root.peach.r, root.peach.g, root.peach.b, 0.12)
                                     : (passModel.count > 0
-                                        ? Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.32)
-                                        : Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity)))
-                            border.width: Config.effectiveBorderWidth
-                            border.color: Config.isSolidMode ? Config.effectiveBorderColor : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(255, 255, 255, Config.borderOpacity) : "transparent")
+                                        ? root.glassActive
+                                        : root.glassIdle))
 
                             scale: pinMouse.containsMouse ? 1.02 : (lockUI.authenticating ? 0.98 : 1.0)
                             Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-
-                            // Anti-bleed base
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: parent.radius
-                                color: Qt.rgba(root.crust.r, root.crust.g, root.crust.b, Config.antiBleedOpacity)
-                                z: -1
-                            }
 
                             transform: Translate { x: shaker.offset }
 
@@ -811,17 +803,7 @@ ShellRoot {
                             radius: height / 2
                             clip: true
 
-                            color: Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity)
-                            border.width: Config.effectiveBorderWidth
-                            border.color: Config.isSolidMode ? Config.effectiveBorderColor : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(255, 255, 255, Config.borderOpacity) : "transparent")
-
-                            // Anti-bleed base
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: parent.radius
-                                color: Qt.rgba(root.crust.r, root.crust.g, root.crust.b, Config.antiBleedOpacity)
-                                z: -1
-                            }
+                            color: root.glassIdle
 
                             Row {
                                 id: batInnerRow

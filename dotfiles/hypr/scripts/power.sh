@@ -203,6 +203,7 @@ cmd_lock() {
 
     "$qs_bin" -p "$lock_qml" 2> >(tee -a "$crash_log" >&2)
     local exit_code=$?
+    rm -f "$lock_snap" 2>/dev/null || true
     if [ $exit_code -ne 0 ]; then
         hyprctl eval 'hl.clear_crashed_lockscreen()' >/dev/null 2>&1 || true
     fi

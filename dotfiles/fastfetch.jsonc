@@ -3,7 +3,7 @@
 
   // Palette roles via the terminal ANSI map (wallust/generate.sh): magenta = accent, 90 = muted grey.
   "logo": {
-    "color": { "1": "magenta", "2": "white" }
+    "color": { "1": "magenta", "2": "white", "3": "magenta", "4": "white", "5": "magenta", "6": "white" }
   },
 
   "display": {
