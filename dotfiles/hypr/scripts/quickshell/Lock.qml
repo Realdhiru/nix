@@ -458,8 +458,10 @@ ShellRoot {
                             }
                         }
 
+                        // Shows HH:mm only: fires once per minute, re-armed just past each boundary.
                         Timer {
-                            interval: 1000
+                            id: clockTimer
+                            interval: 0
                             running: true
                             repeat: true
                             triggeredOnStart: true
@@ -468,6 +470,8 @@ ShellRoot {
                                 clockHours.text = Qt.formatDateTime(d, "hh");
                                 clockMinutes.text = Qt.formatDateTime(d, "mm");
                                 dateText.text = Qt.formatDateTime(d, "ddd, MMM d");
+                                interval = 60000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + 50;
+                                restart();
                             }
                         }
                     }
