@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
+- Music popup: with nothing playing, track info, timeline and playback controls hide; a centred icon, "Nothing playing" and a hint line fill the header.
 - Theme: palette uses only colors extracted from the wallpaper (wallust saliencedark16); monochrome wallpapers get gray only; no fixed hues.
 - Network: wifi-failover also acts on PORTAL, tries saved networks in signal order until connectivity is full, and remembers failed ones for 30 min (runtime state only).
 - Theme: terminal ANSI from wallpaper hues (wallust ansidark16 + lchansi, ADR-023); roles.awk keeps the committed named-color logic.

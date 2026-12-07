@@ -88,6 +88,8 @@ FocusScope {
     }
 
     property bool userIsSeeking: false
+    // Track info and timeline show only while something is playing or paused.
+    readonly property bool hasMedia: !!musicData && (musicData.status === "Playing" || musicData.status === "Paused")
     property bool userToggledPlay: false
     property real lastEqUpdate: 0
 
@@ -429,7 +431,7 @@ FocusScope {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: root.s(220)
+                    Layout.preferredHeight: root.hasMedia ? root.s(220) : root.s(150)
                     spacing: root.s(25)
 
                     Item {
@@ -526,6 +528,39 @@ FocusScope {
                         spacing: root.s(15)
 
                         ColumnLayout {
+                            visible: !root.hasMedia
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.fillWidth: true
+                            spacing: root.s(6)
+
+                            Text {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: "󰎈"
+                                color: root.mauve
+                                font.family: "Iosevka Nerd Font"
+                                font.pixelSize: root.s(48)
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Nothing playing"
+                                color: root.text
+                                font.family: "JetBrains Mono"
+                                font.pixelSize: root.s(20)
+                                font.bold: true
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Start a player to see it here"
+                                color: root.overlay2
+                                font.family: "JetBrains Mono"
+                                font.pixelSize: root.s(13)
+                            }
+                        }
+
+                        ColumnLayout {
+                            visible: root.hasMedia
                             spacing: root.s(6)
                             opacity: root.introText
                             transform: Translate { x: root.s(30) * (1 - root.introText) }
@@ -650,6 +685,7 @@ FocusScope {
                         }
 
                         ColumnLayout {
+                            visible: root.hasMedia
                             Layout.fillWidth: true
                             spacing: root.s(5)
                             opacity: root.introControls
@@ -774,6 +810,7 @@ FocusScope {
                         }
 
                         RowLayout {
+                            visible: root.hasMedia
                             Layout.alignment: Qt.AlignHCenter
                             spacing: root.s(20)
                             opacity: root.introControls
