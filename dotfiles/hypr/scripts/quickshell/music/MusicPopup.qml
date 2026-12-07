@@ -821,31 +821,21 @@ FocusScope {
                                 focusPolicy: Qt.NoFocus
                                 from: 0; to: 100
 
+                                // Progress follows the animated playback position (MusicState.livePercent).
                                 Connections {
-                                    target: root
-                                    function onMusicDataChanged() {
-                                        if (!progBar.pressed && !root.userIsSeeking) {
-                                            if (root.musicData && root.musicData.percent !== undefined) {
-                                                var p = Number(root.musicData.percent);
-                                                if (!isNaN(p)) progBar.value = p;
-                                            }
-                                        }
+                                    target: MusicState
+                                    function onLivePercentChanged() {
+                                        if (!progBar.pressed && !root.userIsSeeking) progBar.value = MusicState.livePercent;
                                     }
                                 }
-
-                                Behavior on value {
-                                    enabled: !progBar.pressed && !root.userIsSeeking
-                                    NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing }
-                                }
+                                Component.onCompleted: progBar.value = MusicState.livePercent
 
                                 onPressedChanged: {
                                     if (pressed) {
                                         root.userIsSeeking = true;
                                         seekDebounceTimer.stop();
                                     } else {
-                                        var temp = Object.assign({}, root.musicData);
-                                        temp.percent = value;
-                                        root.musicData = temp;
+                                        MusicState.setPosition(value / 100 * MusicState.liveLenSecs);
 
                                         var safePlayer = root.musicData.playerName ? root.musicData.playerName : "";
                                         root.execCmd(`${Config.qsScriptsDir}/music/player_control.sh seek ${value.toFixed(2)} ${root.musicData.length} "${safePlayer}"`);
@@ -926,7 +916,7 @@ FocusScope {
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: root.musicData.positionStr || "00:00"; color: root.overlay2; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(14) }
+                                Text { text: MusicState.livePositionStr || "00:00"; color: root.overlay2; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(14) }
                                 Item { Layout.fillWidth: true }
                                 Text { text: root.musicData.lengthStr || "00:00"; color: root.overlay2; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(14) }
                             }

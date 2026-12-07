@@ -132,54 +132,61 @@ Item {
         }
     }
 
-    // 1s timeline advance (Playing only)
-    Timer {
-        interval: 1000
-        running: root.musicData !== null && root.musicData.status === "Playing" && !String(root.musicData.playerName).startsWith("stream:")
-        repeat: true
-        onTriggered: {
-            if (!root.musicData || root.musicData.status !== "Playing") return;
-            if (!root.musicData.timeStr || root.musicData.timeStr === "") return;
+    // Playback position is animated from the last reported position to the track end, so the
+    // progress bar and time text move without a timer. Every script refresh (musicData change)
+    // re-syncs the animation.
+    property real livePosSecs: 0
+    property real liveLenSecs: 0
+    property bool _timeHasHours: false
+    readonly property int livePosWhole: Math.floor(livePosSecs)
+    readonly property real livePercent: liveLenSecs > 0 ? Math.min(100, livePosSecs / liveLenSecs * 100) : 0
+    readonly property string livePositionStr: root._formatTime(livePosWhole, root._timeHasHours)
 
-            let parts = root.musicData.timeStr.split(" / ");
-            if (parts.length !== 2) return;
+    function _formatTime(secs, hours) {
+        let h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
+        let mm = (m < 10 ? "0" : "") + m, ss = (s < 10 ? "0" : "") + s;
+        return hours ? h + ":" + mm + ":" + ss : mm + ":" + ss;
+    }
 
-            let posParts = parts[0].split(":").map(Number);
-            let lenParts = parts[1].split(":").map(Number);
+    function _parseSecs(str) {
+        let p = String(str).split(":").map(Number);
+        if (p.some(isNaN)) return NaN;
+        return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1];
+    }
 
-            let posSecs = (posParts.length === 3)
-                ? (posParts[0] * 3600 + posParts[1] * 60 + posParts[2])
-                : (posParts[0] * 60 + posParts[1]);
+    function _syncLive() {
+        progressAnim.stop();
+        let d = root.musicData;
+        if (!d || !d.timeStr) return;
+        let parts = String(d.timeStr).split(" / ");
+        if (parts.length !== 2) return;
+        let pos = root._parseSecs(parts[0]), len = root._parseSecs(parts[1]);
+        if (isNaN(pos) || isNaN(len)) return;
+        root._timeHasHours = parts[1].split(":").length === 3;
+        root.liveLenSecs = len;
+        root.livePosSecs = Math.min(pos, len);
+        if (d.status === "Playing" && !String(d.playerName).startsWith("stream:") && len > pos) progressAnim.start();
+    }
 
-            let lenSecs = (lenParts.length === 3)
-                ? (lenParts[0] * 3600 + lenParts[1] * 60 + lenParts[2])
-                : (lenParts[0] * 60 + lenParts[1]);
+    // Seek: jump to secs and continue from there.
+    function setPosition(secs) {
+        progressAnim.stop();
+        root.livePosSecs = Math.max(0, Math.min(secs, root.liveLenSecs));
+        if (root.musicData && root.musicData.status === "Playing" && root.liveLenSecs > root.livePosSecs) progressAnim.start();
+    }
 
-            if (isNaN(posSecs) || isNaN(lenSecs)) return;
+    NumberAnimation {
+        id: progressAnim
+        target: root
+        property: "livePosSecs"
+        to: root.liveLenSecs
+        duration: Math.max(0, root.liveLenSecs - root.livePosSecs) * 1000
+        easing.type: Motion.flowEasing
+    }
 
-            posSecs++;
-            if (posSecs > lenSecs) posSecs = lenSecs;
-
-            let newPosStr = "";
-            if (posParts.length === 3) {
-                let h = Math.floor(posSecs / 3600);
-                let m = Math.floor((posSecs % 3600) / 60);
-                let s = posSecs % 60;
-                newPosStr = h + ":" + (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
-            } else {
-                let m = Math.floor(posSecs / 60);
-                let s = posSecs % 60;
-                newPosStr = (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
-            }
-
-            let newData = Object.assign({}, root.musicData);
-            newData.timeStr = newPosStr + " / " + parts[1];
-            newData.positionStr = newPosStr;
-            newData.position = posSecs;
-            if (lenSecs > 0) newData.percent = (posSecs / lenSecs) * 100;
-
-            root.musicData = newData;
-        }
+    Connections {
+        target: root
+        function onMusicDataChanged() { root._syncLive(); }
     }
 
     // Position drift correction ONLY (Playing only). MPRIS emits no
