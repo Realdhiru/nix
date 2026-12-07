@@ -1,6 +1,10 @@
 # CHANGELOG
 
 ## Unreleased
+- Power: power-supply events apply the refresh rate immediately; wake (lid open, DPMS on, hypridle resume) applies it before the panel turns on; deferred-refresh state removed.
+- Battery popup: charging/danger text pulse read a property from its RowLayout parent (undefined, so NaN colour); now reads the owning Item.
+- Music popup: header height fixed (no jump on play/pause); marquee starts only when the title overflows and resets on stop.
+- Music popup: equalizer mode reset on open because the widget read eq_state.json from a different directory than equalizer.sh wrote; Caching.getStateDir now matches caching.sh. Keys: Left/Right step presets (no wrap), 1-4 pick a preset, Up/Down set Karaoke level.
 - Music popup: with nothing playing, track info, timeline and playback controls hide; a centred icon, "Nothing playing" and a hint line fill the header.
 - Theme: palette uses only colors extracted from the wallpaper (wallust saliencedark16); monochrome wallpapers get gray only; no fixed hues.
 - Network: wifi-failover also acts on PORTAL, tries saved networks in signal order until connectivity is full, and remembers failed ones for 30 min (runtime state only).
