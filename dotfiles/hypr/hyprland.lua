@@ -12,6 +12,16 @@ require("scrolling")
 -- 1. Universal catch-all rule: any unknown monitor works with zero config
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto", bitdepth = 10, cm = "srgb" })
 
+-- Start the internal panel at the refresh power.sh would pick, so login does not modeset (60 -> 120 blink).
+local function ac_online()
+    local p = io.popen("cat /sys/class/power_supply/*/online 2>/dev/null")
+    if not p then return false end
+    local out = p:read("*a") or ""
+    p:close()
+    return out:find("1", 1, true) ~= nil
+end
+hl.monitor({ output = "eDP-1", mode = ac_online() and "2880x1620@120" or "2880x1620@60", position = "auto", scale = "auto", bitdepth = 10, cm = "srgb" })
+
 -- 2. Dynamic layout intent manager (persisted in $DESKTOP_STATE_DIR/monitors/intent.json)
 local connected_monitors = {}
 local known_internal_name = nil
