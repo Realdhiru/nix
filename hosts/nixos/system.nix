@@ -13,10 +13,6 @@
     ../../modules/system/fingerprint.nix
   ];
 
-  # Focaltech 2808:a553 (FT9365) is listed as unsupported in libfprint 1.94.x
-  # (fprint-list-udev-hwdb.c); enrollment fails with NoSuchDevice. Enable once a driver exists.
-  hardware.fingerprint.enable = false;
-
   # Host-specific Intel GPU early KMS (i915 fastboot is always on in current kernels;
   # the old i915.fastboot= parameter was removed and is rejected by the driver).
   boot.initrd.kernelModules = [ "i915" ];
