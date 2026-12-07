@@ -731,7 +731,7 @@ FocusScope {
                                 Layout.fillHeight: true
                                 Layout.preferredWidth: window.s(200)
                                 radius: window.s(14)
-                                color: Config.cardOpacity > 0 ? Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, Config.cardOpacity) : "transparent"
+                                color: Config.effectiveCardOpacity > 0 ? Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, Config.effectiveCardOpacity) : "transparent"
                                 border.color: Qt.alpha(window.surface1, 0.3)
                                 border.width: Config.borderWidth
 

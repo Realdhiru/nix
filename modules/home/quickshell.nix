@@ -7,6 +7,13 @@ let
     PartOf = [ "graphical-session.target" ];
     After = [ "graphical-session.target" ];
   };
+  # power.sh, hypridle hooks and the lid listener run with systemd's minimal PATH;
+  # every tool they call must be listed here.
+  hyprPath = lib.makeBinPath [
+    pkgs.bash pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.gnused pkgs.gawk
+    pkgs.procps pkgs.util-linux pkgs.jq pkgs.brightnessctl pkgs.bluez pkgs.grim
+    pkgs.hyprland pkgs.hyprlock pkgs.systemd pkgs.libnotify pkgs.glib
+  ] + ":/run/wrappers/bin:/run/current-system/sw/bin";
 in
 {
   home.packages = [ pkgs.focustime ];
@@ -35,15 +42,29 @@ in
     Unit = sessionUnit "Hyprland idle daemon";
     Service = {
       ExecStart = "${pkgs.hypridle}/bin/hypridle";
-      # hypridle runs power.sh, brightnessctl, bash and sudo from its listeners
-      # and resume hook; without this PATH the resume hook fails silently.
-      Environment = [
-        "PATH=${lib.makeBinPath [
-          pkgs.bash pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.gnused pkgs.gawk
-          pkgs.procps pkgs.util-linux pkgs.jq pkgs.brightnessctl pkgs.bluez
-          pkgs.hyprland pkgs.hyprlock pkgs.systemd pkgs.libnotify
-        ]}:/run/wrappers/bin:/run/current-system/sw/bin"
-      ];
+      Environment = [ "PATH=${hyprPath}" ];
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
+  # Lid events. logind keeps LidClosed updated even with HandleLidSwitch=ignore and
+  # emits PropertiesChanged on every change, so this is event-driven (no polling).
+  systemd.user.services.lid-switch = {
+    Unit = sessionUnit "Lid close/open to power.sh";
+    Service = {
+      Environment = [ "PATH=${hyprPath}" ];
+      ExecStart = pkgs.writeShellScript "lid-switch" ''
+        gdbus monitor --system --dest org.freedesktop.login1 \
+          --object-path /org/freedesktop/login1 |
+        while IFS= read -r line; do
+          case "$line" in
+            *"'LidClosed': <true>"*) ${hyprScripts}/power.sh lid close ;;
+            *"'LidClosed': <false>"*) ${hyprScripts}/power.sh lid open ;;
+          esac
+        done
+      '';
       Restart = "on-failure";
       RestartSec = 2;
     };

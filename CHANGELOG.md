@@ -1,6 +1,9 @@
 # CHANGELOG
 
 ## Unreleased
+- Theme: Super+L switches light/dark through state.json only; roles.awk maps hue-true terminal colors per mode; terminal opacity matches popup opacity; palette is mode-independent.
+- Power: lid close/open is driven by logind LidClosed (lid-switch user service); lock snapshot is taken before DPMS off and before suspend.
+- Quickshell: popup, card and backing opacities for light/dark mode come from Design.qml; focus-time card follows the same mode.
 - Power: sleep uses s2idle (was deep); hypridle gets a full PATH so resume and dim hooks run; refresh-rate changes wait for screen-off, suspend or lid close.
 - Quickshell: floating overlay reserves top space only while the top bar is shown; audio widget redesigned (larger text, shared slider width).
 - Quickshell: all popups set position and size from one placement function (fixes stale size, NaN x for top-right).

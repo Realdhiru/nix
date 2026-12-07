@@ -8,7 +8,6 @@ This entire folder (`dotfiles/wallust/`) can be copied to ANY Linux machine runn
 
 ### Prerequisites
 - `wallust` (Rust-based color generator)
-- `python3` with `Pillow` (for luminance calculation)
 - `jq` (JSON manipulation)
 
 ### Usage

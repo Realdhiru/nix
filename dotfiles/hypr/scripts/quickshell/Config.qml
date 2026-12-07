@@ -131,8 +131,6 @@ Item {
     // =========================================================================
     // Centralized QuickShell Appearance & Theme Controls (Bound to settings.json)
     // =========================================================================
-    // Options: themeMode = "dark" | "light"
-    property string themeMode: config.getSetting("themeMode", "dark")
     // Popup & Card Appearance
     property string popupBackgroundSource: config.getSetting("popupBackgroundSource", "base")
     // Opacity options: 0.0 (transparent glass) to 1.0 (solid)
@@ -156,11 +154,11 @@ Item {
 
     Theme { id: _theme }
     property bool isSolidMode: false
-    property real effectivePopupOpacity: config.isSolidMode ? 1.0 : (_theme.isLightMode ? 0.30 : config.popupOpacity)
+    property real effectivePopupOpacity: Design.panelOpacity
 
-    property real effectiveCardOpacity: config.isSolidMode ? 1.0 : config.cardOpacity
+    property real effectiveCardOpacity: Design.cardSurfaceOpacity
 
-    property real antiBleedOpacity: config.isSolidMode ? 0.0 : (_theme.isLightMode ? 0.18 : 0.04)
+    property real antiBleedOpacity: Design.backingOpacity
 
     // Dynamic border properties: in solid/wallpaper-killed black mode, enforce a 1px subtle hairline
     // matching the Wallust dark theme (surface1 @ 0.40 alpha) so widgets have clean edge definition
@@ -255,7 +253,6 @@ Item {
         config.rawSettings = cleanedSettings;
 
         if (config.rawSettings.uiScale !== undefined) config.uiScale = config.rawSettings.uiScale;
-        if (config.rawSettings.themeMode !== undefined) config.themeMode = config.rawSettings.themeMode;
         if (config.rawSettings.popupBackgroundSource !== undefined) config.popupBackgroundSource = config.rawSettings.popupBackgroundSource;
         if (config.rawSettings.popupOpacity !== undefined) config.popupOpacity = config.rawSettings.popupOpacity;
         if (config.rawSettings.cardOpacity !== undefined) config.cardOpacity = config.rawSettings.cardOpacity;

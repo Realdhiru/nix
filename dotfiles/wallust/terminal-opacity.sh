@@ -1,30 +1,29 @@
 #!/usr/bin/env bash
-# Keep terminal background translucency in sync with the QuickShell visibility mode.
+# Terminal background opacity. Matches the Quickshell popup opacity for the current mode:
+# solid or power/gaming/wallpaper-killed = 1.0, light = 0.30, dark = popupOpacity from settings.
 
 apply_terminal_opacity() {
-    local opacity="0.30"
     local desktop_state="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
     local state_file="$desktop_state/quickshell/state.json"
+    local settings_file="$HOME/.config/hypr/settings.json"
     local alacritty_colors="$HOME/.cache/theme/alacritty-colors.toml"
-    local power_profile
-    power_profile="$(cat "$desktop_state/power/profile" 2>/dev/null || echo "")"
-
-    # Check modes.json computed opacity_solid as single source of truth
     local modes_json="$desktop_state/modes/modes.json"
-    if [ -f "$modes_json" ]; then
-        if [ "$(jq -r '.computed.opacity_solid // false' "$modes_json" 2>/dev/null || true)" = "true" ]; then
-            opacity="1.0"
-        elif [ -f "$state_file" ] && [ "$(jq -r '.ui.themeMode // "dark"' "$state_file" 2>/dev/null || true)" = "light" ]; then
-            opacity="0.60"
-        fi
+    local power_profile opacity mode popup
+
+    power_profile="$(cat "$desktop_state/power/profile" 2>/dev/null || echo "")"
+    mode="$(jq -r '.ui.themeMode // "dark"' "$state_file" 2>/dev/null || echo "dark")"
+    popup="$(jq -r '.popupOpacity // 0.14' "$settings_file" 2>/dev/null || echo "0.14")"
+
+    if [ "$(jq -r '.computed.opacity_solid // false' "$modes_json" 2>/dev/null || echo false)" = "true" ]; then
+        opacity="1.0"
+    elif [ -f "$desktop_state/modes/wallpaper_killed" ] || [ -f "$desktop_state/modes/gaming_mode" ] || [ "$power_profile" = "power-saver" ] \
+        || [ "$(jq -r '.modes.wallpaperKilled // false' "$state_file" 2>/dev/null || echo false)" = "true" ] \
+        || [ "$(jq -r '.modes.gaming // false' "$state_file" 2>/dev/null || echo false)" = "true" ]; then
+        opacity="1.0"
+    elif [ "$mode" = "light" ]; then
+        opacity="0.30"
     else
-        if [ -f "$state_file" ] && { [ "$(jq -r '.modes.wallpaperKilled // false' "$state_file" 2>/dev/null || true)" = "true" ] || [ "$(jq -r '.modes.gaming // false' "$state_file" 2>/dev/null || true)" = "true" ]; }; then
-            opacity="1.0"
-        elif [ -f "$desktop_state/modes/wallpaper_killed" ] || [ -f "$desktop_state/modes/gaming_mode" ] || [ "$power_profile" = "power-saver" ]; then
-            opacity="1.0"
-        elif [ -f "$state_file" ] && [ "$(jq -r '.ui.themeMode // "dark"' "$state_file" 2>/dev/null || true)" = "light" ]; then
-            opacity="0.60"
-        fi
+        opacity="$popup"
     fi
 
     if [ -f "$alacritty_colors" ]; then

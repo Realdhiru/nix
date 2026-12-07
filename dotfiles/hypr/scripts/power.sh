@@ -28,6 +28,17 @@ refresh_script_path() {
     printf '%s\n' "$s"
 }
 
+# Lock background. Must run while the panel is on; a DPMS-off panel captures black.
+take_lock_snapshot() {
+    command -v grim >/dev/null 2>&1 || return 0
+    local tmp="/dev/shm/lock_snap.$$.tmp.jpg"
+    if ( umask 077 && timeout 3 grim -t jpeg -q 65 "$tmp" ) 2>/dev/null; then
+        mv -f "$tmp" /dev/shm/lock_snap.jpg
+    else
+        rm -f "$tmp"
+    fi
+}
+
 # Blocking: runs right before the screen goes dark, so the deferred modeset is hidden.
 apply_pending_refresh() {
     timeout 5 "$(refresh_script_path)" --if-pending >/dev/null 2>&1 || true
@@ -137,8 +148,8 @@ cmd_lock() {
     fi
 
     local lock_snap="/dev/shm/lock_snap.jpg"
-    if command -v grim >/dev/null 2>&1; then
-        ( umask 077 && grim -t jpeg -q 65 "$lock_snap" 2>/dev/null || true )
+    if [ "${LOCK_SNAP_READY:-0}" != 1 ]; then
+        take_lock_snapshot
     fi
 
     if command -v hyprlock >/dev/null 2>&1; then
@@ -204,7 +215,8 @@ cmd_lock() {
 # -----------------------------------------------------------------------------
 cmd_suspend() {
     if ! is_locked; then
-        cmd_lock >/dev/null 2>&1 &
+        take_lock_snapshot
+        LOCK_SNAP_READY=1 cmd_lock >/dev/null 2>&1 &
     fi
     apply_pending_refresh
     systemctl suspend
@@ -229,8 +241,11 @@ cmd_lid() {
     local action="${1:-close}"
     case "$action" in
         close)
+            # Order matters: the lock background is captured while the panel is
+            # still lit. After DPMS off, grim returns black and the lock shows blank.
             if ! is_locked; then
-                cmd_lock >/dev/null 2>&1 &
+                take_lock_snapshot
+                LOCK_SNAP_READY=1 cmd_lock >/dev/null 2>&1 &
             fi
             # 1. Apply a deferred refresh change, then turn off the OLED display
             apply_pending_refresh

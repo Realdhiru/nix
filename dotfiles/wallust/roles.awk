@@ -1,10 +1,13 @@
-# Normalizes UI color roles so every widget gets readable, consistent colors.
-# Input vars: base, accent, mode (dark|light). Output: "key hex" lines.
-# - accent: wallpaper hue/saturation, lightness moved until contrast vs base >= 4.5.
-# - mauve/primary/lavender = accent; blue/sapphire/teal/pink keep their hues with the accent's saturation.
-# - red/peach/yellow/green/maroon keep their meaning (fixed hues), matched to the accent's saturation.
-# - term0..15: wallpaper ANSI colors lifted to 4.5:1.
-# - overlay0..2: muted text tiers (contrast 4.5 / 5.0 / 5.6); surface0..2: visible card steps (1.10 / 1.22 / 1.36).
+# Role palette for every widget and terminal.
+# Inputs: base (wallpaper background), accent (wallpaper accent), mode (dark|light).
+# Output: "key hex" lines merged over colors.json.
+#
+# Rules:
+# - Surfaces and text share the accent's hue, so the whole UI reads as one color family.
+# - Chromatic colors keep fixed hues (red, green, ...) and a saturation band (0.50-0.75).
+#   Wallpaper saturation is ignored on purpose: it made the terminal colors gray.
+# - Lightness is picked per mode (dark: light colors on dark; light: dark colors on light),
+#   then nudged only until the color reaches 4.5:1 against the surface. It is never pushed to white.
 function hexv(h, i) { return strtonum("0x" substr(h, 2 + 2 * i, 2)) / 255.0 }
 function lin(c) { return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4 }
 function lum(h) { return 0.2126 * lin(hexv(h, 0)) + 0.7152 * lin(hexv(h, 1)) + 0.0722 * lin(hexv(h, 2)) }
@@ -27,31 +30,82 @@ function tohex(h, s, l,   q, p) {
     q = l < 0.5 ? l * (1 + s) : l + s - l * s; p = 2 * l - q
     return sprintf("#%02X%02X%02X", int(hue2(p, q, h + 1/3) * 255 + 0.5), int(hue2(p, q, h) * 255 + 0.5), int(hue2(p, q, h - 1/3) * 255 + 0.5))
 }
-# Lightness closest to `start` (moving away from the base) that reaches `target` contrast.
+# Walk lightness from `start` toward the readable end of the surface until `target` contrast is met.
 function fit(h, s, start, target,   l, c, step) {
     step = (mode == "light") ? -0.01 : 0.01
-    for (l = start; l >= 0 && l <= 1; l += step) { c = tohex(h, s, l); if (contrast(c, base) >= target) return c }
+    for (l = start; l >= 0 && l <= 1; l += step) { c = tohex(h, s, l); if (contrast(c, surf) >= target) return c }
     return (mode == "light") ? "#000000" : "#FFFFFF"
 }
+function clamp(x, a, b) { return x < a ? a : (x > b ? b : x) }
 BEGIN {
     hsl(accent); ah = HH; as = SS; al = LL
-    hsl(base); bh = HH; bs = SS; bl = LL
-    if (as < 0.05) { s = 0.55 } else { s = as < 0.40 ? 0.40 : (as > 0.62 ? 0.62 : as) }
-    acc = fit(ah, (as > 0.65 ? 0.65 : as), al, 4.5)  # >65% saturation reads as neon on large UI areas
+    cs = clamp(as, 0.50, 0.75)
+    tint = clamp(as, 0.04, 0.10)
+    dark = (mode != "light")
+
+    # Surface and text: one hue family, dark or light by mode.
+    if (dark) { bg = tohex(ah, tint, 0.07); fg = tohex(ah, 0.06, 0.90); crust = tohex(ah, tint, 0.04); mantle = tohex(ah, tint, 0.055) }
+    else      { bg = tohex(ah, tint, 0.97); fg = tohex(ah, 0.10, 0.14); crust = tohex(ah, tint, 0.92); mantle = tohex(ah, tint, 0.945) }
+    surf = bg
+    print "base " bg; print "text " fg; print "crust " crust; print "mantle " mantle
+    print "subtext0 " (dark ? tohex(ah, 0.05, 0.74) : tohex(ah, 0.08, 0.30))
+    print "subtext1 " (dark ? tohex(ah, 0.05, 0.84) : tohex(ah, 0.08, 0.22))
+
+    # Accent: contrast-checked against the new surface.
+    acc = fit(ah, (as > 0.65 ? 0.65 : as), al, 4.5)
     print "accent " acc; print "primary " acc; print "mauve " acc; print "lavender " acc
     print "cursor_bg " acc; print "cursor_border " acc; print "selection_bg " acc; print "active_border_1 " acc
-    hsl(acc); l0 = LL
-    sl = (mode == "light") ? 0.42 : 0.62
-    print "blue " fit(0.61, s, sl, 4.5); print "sapphire " fit(0.555, s, sl, 4.5)
-    print "teal " fit(0.486, s * 0.85, sl, 4.5); print "pink " fit(0.917, s, sl, 4.5)
-    print "red " fit(0.995, s, sl, 4.5); print "maroon " fit(0.97, s * 0.8, sl, 4.5)
-    print "peach " fit(0.07, s, sl, 4.5); print "yellow " fit(0.125, s, sl, 4.5)
-    print "green " fit(0.36, s * 0.85, sl, 4.5)
-    print "overlay0 " fit(ah, 0.06, bl, 4.5); print "overlay1 " fit(ah, 0.06, bl, 5.0); print "overlay2 " fit(ah, 0.06, bl, 5.6)
-    ss = bs > 0.10 ? 0.10 : bs
-    print "surface0 " fit(bh, ss, bl, 1.10); print "surface1 " fit(bh, ss, bl, 1.22); print "surface2 " fit(bh, ss, bl, 1.36)
-    # Terminal ANSI: the wallpaper palette itself, each color made readable on the background.
-    n = split(ansi, A, " ")
-    for (i = 1; i <= n; i++) { hsl(A[i]); print "term" (i - 1) " " fit(HH, (SS > 0.7 ? 0.7 : SS), LL, 4.5) }
-    print "on_accent " (lum(acc) > 0.18 ? (mode == "light" ? tohex(ah, 0.05, 0.08) : base) : "#FFFFFF")
+    print "on_accent " (lum(acc) > 0.18 ? (dark ? bg : tohex(ah, 0.05, 0.08)) : "#FFFFFF")
+
+    # Muted text and surfaces.
+    print "overlay0 " fit(ah, 0.06, dark ? 0.40 : 0.62, 4.5)
+    print "overlay1 " fit(ah, 0.06, dark ? 0.48 : 0.56, 5.0)
+    print "overlay2 " fit(ah, 0.06, dark ? 0.58 : 0.46, 5.6)
+    print "surface0 " fit(ah, tint, dark ? 0.07 : 0.97, 1.10)
+    print "surface1 " fit(ah, tint, dark ? 0.07 : 0.97, 1.22)
+    print "surface2 " fit(ah, tint, dark ? 0.07 : 0.97, 1.36)
+
+    # Named hues (fixed hue, wallpaper saturation band, mode lightness).
+    Ln = dark ? 0.70 : 0.40
+    Lb = dark ? 0.82 : 0.28
+    print "red "      chroma(0.000, Ln)
+    print "peach "    chroma(0.070, Ln)
+    print "yellow "   chroma(0.130, Ln)
+    print "green "    chroma(0.333, Ln)
+    print "teal "     chroma(0.472, Ln)
+    print "blue "     chroma(0.611, Ln)
+    print "sapphire " chroma(0.555, Ln)
+    print "pink "     chroma(0.930, Ln)
+    print "maroon "   chroma(0.980, Ln)
+
+    # Terminal ANSI 0-15. Normal 0-7 and bright 8-15 differ by lightness only.
+    print "term0 "  tohex(ah, tint, dark ? 0.16 : 0.20)
+    print "term1 "  chroma(0.000, Ln)
+    print "term2 "  chroma(0.333, Ln)
+    print "term3 "  chroma(0.130, Ln)
+    print "term4 "  chroma(0.611, Ln)
+    print "term5 "  chroma(0.833, Ln)
+    print "term6 "  chroma(0.472, Ln)
+    print "term7 "  tohex(ah, tint, dark ? 0.80 : 0.36)
+    print "term8 "  tohex(ah, tint, dark ? 0.45 : 0.55)
+    print "term9 "  chroma(0.000, Lb)
+    print "term10 " chroma(0.333, Lb)
+    print "term11 " chroma(0.130, Lb)
+    print "term12 " chroma(0.611, Lb)
+    print "term13 " chroma(0.833, Lb)
+    print "term14 " chroma(0.472, Lb)
+    print "term15 " tohex(ah, tint, dark ? 0.94 : 0.12)
+}
+
+function chroma(h, L,   c) {
+    c = tohex(h, cs, L)
+    return fit_chroma(c, h, L)
+}
+
+# Keep a chromatic color readable on the surface without pushing it toward white.
+function fit_chroma(c, h, L,   i, step, cur) {
+    step = dark ? 0.01 : -0.01
+    cur = L
+    for (i = 0; i < 20 && contrast(tohex(h, cs, cur), surf) < 4.5; i++) cur += step
+    return tohex(h, cs, cur)
 }

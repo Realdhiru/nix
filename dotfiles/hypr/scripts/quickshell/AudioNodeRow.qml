@@ -16,7 +16,7 @@ Item {
 
     readonly property real vol: (node && node.audio) ? node.audio.volume : 0
     readonly property bool muted: (node && node.audio) ? node.audio.muted : false
-    readonly property string label: node ? (node.description || node.nickname || node.name || "") : ""
+    readonly property string label: (node) ? (node.description || node.nickname || node.name || "") : ""
     readonly property string osd: Config.scriptsDir + "/osd.sh"
 
     signal activated()

@@ -152,7 +152,7 @@ EOF
 # Terminal ANSI = wallpaper palette lifted to 4.5:1 (roles.awk term0..15); neutral text, magenta = accent.
 emit_terminal_palette() {
     local out="$TARGET_CACHE/alacritty-colors.toml"
-    jq -r '"[colors.primary]\nbackground = \"\(.base)\"\nforeground = \"\(.text)\"\n\n[colors.cursor]\ntext = \"\(.base)\"\ncursor = \"\(.accent)\"\n\n[colors.selection]\ntext = \"\(.on_accent)\"\nbackground = \"\(.accent)\"\n\n[colors.normal]\nblack = \"\(.surface2)\"\nred = \"\(.term1)\"\ngreen = \"\(.term2)\"\nyellow = \"\(.term3)\"\nblue = \"\(.term4)\"\nmagenta = \"\(.accent)\"\ncyan = \"\(.term6)\"\nwhite = \"\(.subtext0)\"\n\n[colors.bright]\nblack = \"\(.overlay1)\"\nred = \"\(.term9)\"\ngreen = \"\(.term10)\"\nyellow = \"\(.term11)\"\nblue = \"\(.term12)\"\nmagenta = \"\(.term13)\"\ncyan = \"\(.term14)\"\nwhite = \"\(.text)\"\n\n[window]\nopacity = 0.30"' \
+    jq -r '"[colors.primary]\nbackground = \"\(.base)\"\nforeground = \"\(.text)\"\n\n[colors.cursor]\ntext = \"\(.base)\"\ncursor = \"\(.accent)\"\n\n[colors.selection]\ntext = \"\(.on_accent)\"\nbackground = \"\(.accent)\"\n\n[colors.normal]\nblack = \"\(.term0)\"\nred = \"\(.term1)\"\ngreen = \"\(.term2)\"\nyellow = \"\(.term3)\"\nblue = \"\(.term4)\"\nmagenta = \"\(.term5)\"\ncyan = \"\(.term6)\"\nwhite = \"\(.term7)\"\n\n[colors.bright]\nblack = \"\(.term8)\"\nred = \"\(.term9)\"\ngreen = \"\(.term10)\"\nyellow = \"\(.term11)\"\nblue = \"\(.term12)\"\nmagenta = \"\(.term13)\"\ncyan = \"\(.term14)\"\nwhite = \"\(.term15)\"\n\n[window]\nopacity = 0.30"' \
         "$TARGET_CACHE/colors.json" > "$out.tmp" && mv -f "$out.tmp" "$out"
 }
 
@@ -399,12 +399,10 @@ fi
 IS_LIGHT_VAL=$([ "$MODE" = "light" ] && echo "true" || echo "false")
 
 # 2. Run Wallust natively to generate all template outputs
+# The palette always comes from the wallpaper the same way. Mode only changes the roles
+# (roles.awk), so Super+L never changes the wallpaper-derived colors.
 PALETTE="saliencedark16"
 COLORSPACE="salience"
-if [ "$MODE" = "light" ]; then
-    PALETTE="light16"
-    COLORSPACE="lch"
-fi
 
 if ! wallust run \
     --config-dir "$SCRIPT_DIR" \
