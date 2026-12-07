@@ -515,8 +515,9 @@ FocusScope {
                         }
 
                         Item {
+                            id: textPulseHost
                             anchors.fill: parent
-                            
+
                             property real textPulse: 0.0
                             SequentialAnimation on textPulse {
                                 loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
@@ -666,9 +667,9 @@ FocusScope {
                                         font.weight: Font.Bold
                                         font.pixelSize: window.s(14)
                                         
-                                        color: window.isCharging 
-                                                ? Qt.tint(window.primary, Qt.rgba(1, 1, 1, parent.textPulse * 0.4)) 
-                                                : (centralCore.isDangerState ? Qt.tint(window.red, Qt.rgba(1, 1, 1, parent.textPulse * 0.3)) : window.subtext0)
+                                        color: window.isCharging
+                                                ? Qt.tint(window.primary, Qt.rgba(1, 1, 1, textPulseHost.textPulse * 0.4))
+                                                : (centralCore.isDangerState ? Qt.tint(window.red, Qt.rgba(1, 1, 1, textPulseHost.textPulse * 0.3)) : window.subtext0)
                                         
                                         text: (window.batStatus === "Not charging" && window.isCharging) ? "CHARGED" : window.batStatus.toUpperCase()
                                         Behavior on color { ColorAnimation { duration: Motion.settleMs } }
