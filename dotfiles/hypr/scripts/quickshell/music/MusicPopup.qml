@@ -519,10 +519,9 @@ FocusScope {
                                     anchors.fill: parent
                                     visible: false
                                     renderTarget: Canvas.Image
-                                    readonly property int cols: 56
-                                    readonly property int rows: 56
+                                    readonly property int cols: 64
+                                    readonly property int rows: 64
                                     readonly property string coverSrc: (root.musicData.artReady === "true" && root.musicData.artUrl) ? "file://" + root.musicData.artUrl : ""
-                                    readonly property var ramp: ["  ", ".", ":", ";", "+", "=", "x", "X", "$", "&", "#", "@"]
                                     property real phase: 0.0
                                     property var cells: []
 
@@ -540,18 +539,23 @@ FocusScope {
                                         return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1).toString();
                                     }
 
+                                    // Halftone: each cell is a dot whose radius follows brightness, coloured
+                                    // along a ramp of the wallpaper palette. Dark cells keep a faint dot.
                                     function paintCover(ctx) {
                                         var cw = width / cols, ch = height / rows;
-                                        ctx.font = (ch * 1.15).toFixed(2) + "px Iosevka Nerd Font";
-                                        ctx.textAlign = "center";
-                                        ctx.textBaseline = "middle";
+                                        var stops = [_theme.overlay0, _theme.blue, _theme.mauve, _theme.pink, _theme.peach, _theme.yellow, _theme.text];
+                                        var faint = mix(_theme.base, _theme.overlay0, 0.6);
                                         for (var y = 0; y < rows; y++) {
                                             for (var x = 0; x < cols; x++) {
-                                                var lum = cells[y * cols + Math.max(0, Math.min(cols - 1, x + Math.round(Math.sin(2 * Math.PI * phase + y * 0.35))))];
+                                                var sx = Math.max(0, Math.min(cols - 1, x + Math.round(Math.sin(2 * Math.PI * phase + y * 0.35))));
+                                                var lum = cells[y * cols + sx];
                                                 var wave = 0.90 + 0.10 * Math.sin(2 * Math.PI * (phase - (x / cols + y / rows) * 0.5));
                                                 var v = Math.max(0, Math.min(1, lum * wave));
-                                                ctx.fillStyle = mix(root.overlay1, root.text, v);
-                                                ctx.fillText(ramp[Math.floor(v * (ramp.length - 1))], x * cw + cw / 2, y * ch + ch / 2);
+                                                var f = v * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(f));
+                                                ctx.fillStyle = v < 0.08 ? faint : mix(stops[i], stops[i + 1], f - i);
+                                                ctx.beginPath();
+                                                ctx.arc(x * cw + cw / 2, y * ch + ch / 2, cw * (0.10 + 0.40 * v), 0, 2 * Math.PI);
+                                                ctx.fill();
                                             }
                                         }
                                     }
