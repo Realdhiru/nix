@@ -11,7 +11,7 @@ let
   # every tool they call must be listed here.
   hyprPath = lib.makeBinPath [
     pkgs.bash pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.gnused pkgs.gawk
-    pkgs.procps pkgs.util-linux pkgs.jq pkgs.brightnessctl pkgs.bluez pkgs.grim
+    pkgs.procps pkgs.util-linux pkgs.jq pkgs.curl pkgs.brightnessctl pkgs.bluez pkgs.grim
     pkgs.hyprland pkgs.hyprlock pkgs.systemd pkgs.libnotify pkgs.glib
   ] + ":/run/wrappers/bin:/run/current-system/sw/bin";
 in
@@ -47,6 +47,26 @@ in
       RestartSec = 2;
     };
     Install.WantedBy = [ "graphical-session.target" ];
+  };
+
+  # Weather data refresh every 15 min. A systemd timer keeps the cache fresh even when the shell is off.
+  systemd.user.services.weather-refresh = {
+    Unit = sessionUnit "Weather data refresh";
+    Service = {
+      Type = "oneshot";
+      Environment = [ "PATH=${hyprPath}" ];
+      ExecStart = "${pkgs.bash}/bin/bash ${hyprScripts}/quickshell/calendar/weather.sh --getdata";
+    };
+  };
+  systemd.user.timers.weather-refresh = {
+    Unit.Description = "Refresh weather data every 15 minutes";
+    Timer = {
+      OnActiveSec = "30s";
+      OnUnitActiveSec = "15min";
+      AccuracySec = "30s";
+      Unit = "weather-refresh.service";
+    };
+    Install.WantedBy = [ "timers.target" ];
   };
 
   # Pairing agent for the network popup: BlueZ needs a registered agent or pairing times out.

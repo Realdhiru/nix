@@ -343,15 +343,8 @@ Variants {
                 running: false
             }
 
-            Timer {
-                interval: 900000 // 15 mins
-                running: true
-                repeat: true
-                onTriggered: {
-                    weatherRefreshProc.running = false;
-                    weatherRefreshProc.running = true;
-                }
-            }
+            // Periodic weather refresh is the systemd user timer weather-refresh (modules/home/quickshell.nix),
+            // so it keeps running whether or not the shell is up.
 
             // Music/CAVA live in TopBar + MusicState singleton — this bar
             // shows no music UI by design (no aliases, no color helpers).
