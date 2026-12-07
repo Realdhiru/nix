@@ -78,13 +78,24 @@
           # cooldown: a failed hop makes NM reconnect the old network, whose
           # connectivity check briefly reads LIMITED again, and without the
           # cooldown that re-triggers this script in a tight reconnect loop.
-          [ "$2" = "connectivity-change" ] || exit 0
-          case "$CONNECTIVITY_STATE" in
-            PORTAL|LIMITED|NONE) ;;
+          PATH=${lib.makeBinPath [ pkgs.networkmanager pkgs.gawk pkgs.coreutils ]}
+
+          # Two triggers: a connectivity change to PORTAL/LIMITED/NONE, and a Wi-Fi connection
+          # coming up. On "up" the connection must prove internet (check reads FULL) or it is
+          # dropped and the next saved network is tried.
+          case "$2" in
+            up)
+              [ "$(nmcli -g GENERAL.TYPE device show "$1" 2>/dev/null)" = wifi ] || exit 0
+              [ "$(nmcli -w 8 networking connectivity check 2>/dev/null)" = full ] && exit 0
+              ;;
+            connectivity-change)
+              case "$CONNECTIVITY_STATE" in
+                PORTAL|LIMITED|NONE) ;;
+                *) exit 0 ;;
+              esac
+              ;;
             *) exit 0 ;;
           esac
-
-          PATH=${lib.makeBinPath [ pkgs.networkmanager pkgs.gawk pkgs.coreutils ]}
 
           LOCK_DIR=/run/nm-wifi-failover
           mkdir -p "$LOCK_DIR"
