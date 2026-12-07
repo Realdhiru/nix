@@ -49,7 +49,8 @@ QtObject {
 
     function getStateDir(widgetName) {
         var envPath = Quickshell.env("QS_STATE_" + widgetName.toUpperCase());
-        return _ensureDir(envPath ? envPath : (desktopStateDir + "/" + widgetName));
+        // Must match caching.sh (QS_STATE_DIR = $DESKTOP_STATE_DIR/quickshell); scripts write there.
+        return _ensureDir(envPath ? envPath : (desktopStateDir + "/quickshell/" + widgetName));
     }
 
     function getRunDir(widgetName) {

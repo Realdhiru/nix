@@ -6,12 +6,18 @@ TMP_DIR="$QS_RUN_MUSIC/covers"
 STATE_FILE="$QS_STATE_MUSIC/last_state.json"
 
 mkdir -p "$TMP_DIR"
-PLACEHOLDER="$TMP_DIR/placeholder_blank.png"
+
+# Colours always come from the active Wallust palette (never fixed values). The fallback is only used when the palette file is missing.
+THEME_JSON="$HOME/.cache/theme/colors.json"
+theme_hex() { jq -r --arg k "$1" '.[$k] // "#808080"' "$THEME_JSON" 2>/dev/null || echo "#808080"; }
+PALETTE_GRAD="linear-gradient(45deg, $(theme_hex mauve), $(theme_hex blue), $(theme_hex red), $(theme_hex mauve))"
+PALETTE_TEXT="$(theme_hex text)"
+PLACEHOLDER="$TMP_DIR/placeholder_$(theme_hex surface0 | tr -d '#').png"
 
 PT="timeout 1.5 playerctl"
 
 if [ ! -f "$PLACEHOLDER" ]; then
-    magick -size 500x500 xc:"#313244" "$PLACEHOLDER" 2>/dev/null || convert -size 500x500 xc:"#313244" "$PLACEHOLDER"
+    magick -size 500x500 xc:"$(theme_hex surface0)" "$PLACEHOLDER" 2>/dev/null || convert -size 500x500 xc:"$(theme_hex surface0)" "$PLACEHOLDER"
 fi
 
 # Detect active/current player name and status (prioritize playing > paused > any)
@@ -123,16 +129,14 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
 
     displayArt="$PLACEHOLDER"
     displayBlur="$PLACEHOLDER"
-    displayGrad="linear-gradient(45deg, #cba6f7, #89b4fa, #f38ba8, #cba6f7)"
-    displayText="#cdd6f4"
+    displayGrad="$PALETTE_GRAD"
+    displayText="$PALETTE_TEXT"
     artReady="false"
 
     if [ -f "$finalArt" ] && [ -s "$finalArt" ]; then
         displayArt="$finalArt"
         artReady="true"
         if [ -f "$blurPath" ]; then displayBlur="$blurPath"; fi
-        if [ -f "$colorPath" ]; then displayGrad=$(cat "$colorPath"); fi
-        if [ -f "$textPath" ]; then displayText=$(cat "$textPath"); fi
     else
         if [ ! -f "$lockFile" ] && [ -n "$rawUrl" ]; then
             touch "$lockFile"
@@ -180,8 +184,8 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
                         rm -f "$tempArt"
                     else
                         # Real track artwork succeeded
-                        echo "linear-gradient(45deg, #cba6f7, #89b4fa, #f38ba8, #cba6f7)" > "$colorPath"
-                        echo "#cdd6f4" > "$textPath"
+                        echo "$PALETTE_GRAD" > "$colorPath"
+                        echo "$PALETTE_TEXT" > "$textPath"
                         cp "$tempArt" "$blurPath"
                         mv "$tempArt" "$finalArt"
                         dbus-send --session --type=signal /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Seeked int64:0 2>/dev/null
@@ -334,8 +338,8 @@ else
         source: "Offline",
         playerName: "",
         blur: $placeholder,
-        grad: "linear-gradient(45deg, #cba6f7, #89b4fa, #f38ba8, #cba6f7)",
-        textColor: "#cdd6f4",
+        grad: "$PALETTE_GRAD",
+        textColor: "$PALETTE_TEXT",
         deviceIcon: $devIcon,
         deviceName: $devName,
         artUrl: $placeholder,

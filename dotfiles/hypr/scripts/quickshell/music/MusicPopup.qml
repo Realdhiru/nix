@@ -34,11 +34,50 @@ FocusScope {
 
     property var presetList: ["Off", "Stage", "Bass", "Karaoke"]
 
-    // Arrow keys must not change the equalizer: a stray Right press from Karaoke wrapped to Off.
-    // Presets change only from the buttons, so Escape is the only key handled here.
+    readonly property var eqPresetNames: ["Off", "Stage", "Bass", "Karaoke"]
+
+    // Left/Right step through presets and stop at the ends (no wrap, so a stray press
+    // can't jump Karaoke to Off). Up/Down change the Karaoke level, 1-4 pick a preset.
+    function stepPreset(delta) {
+        var cur = eqPresetNames.indexOf(root.eqData ? root.eqData.preset : "Off");
+        if (cur < 0) cur = 0;
+        var next = Math.max(0, Math.min(eqPresetNames.length - 1, cur + delta));
+        if (next !== cur) root.applyPresetOptimistically(eqPresetNames[next]);
+    }
+
+    function setKaraokeLevel(level) {
+        var lvl = Math.max(1, Math.min(3, level));
+        var temp = Object.assign({}, root.eqData);
+        temp.karaoke_level = lvl;
+        temp.preset = "Karaoke";
+        var kCurve = root.presetCurve("Karaoke", lvl) || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        for (var i = 0; i < 10; i++) {
+            temp["b" + (i + 1)] = kCurve[i];
+        }
+        temp.pending = false;
+        root.eqData = temp;
+        root.lastEqUpdate = Date.now();
+        root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh karaoke-level ${lvl}`);
+        root.triggerEqLightning();
+    }
+
     Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Escape) {
             Config.requestWidgetCommand("close", "", "");
+            event.accepted = true;
+        } else if (event.key === Qt.Key_Left) {
+            root.stepPreset(-1);
+            event.accepted = true;
+        } else if (event.key === Qt.Key_Right) {
+            root.stepPreset(1);
+            event.accepted = true;
+        } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_4) {
+            root.applyPresetOptimistically(root.eqPresetNames[event.key - Qt.Key_1]);
+            event.accepted = true;
+        } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+            if (root.eqData && root.eqData.preset === "Karaoke") {
+                root.setKaraokeLevel((root.eqData.karaoke_level || 1) + (event.key === Qt.Key_Up ? 1 : -1));
+            }
             event.accepted = true;
         }
     }
@@ -431,14 +470,12 @@ FocusScope {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: root.hasMedia ? root.s(220) : root.s(150)
+                    Layout.preferredHeight: root.s(220)
                     spacing: root.s(25)
 
                     Item {
-                        readonly property bool hasArtwork: root.musicData && root.musicData.artReady === "true" && root.musicData.artUrl && !root.musicData.artUrl.endsWith("placeholder_blank.png")
-                        visible: hasArtwork
-                        Layout.preferredWidth: hasArtwork ? root.s(220) : 0
-                        Layout.preferredHeight: hasArtwork ? root.s(220) : 0
+                        Layout.preferredWidth: root.s(220)
+                        Layout.preferredHeight: root.s(220)
                         Layout.alignment: Qt.AlignVCenter
 
                         opacity: root.introCover
@@ -475,13 +512,108 @@ FocusScope {
                             Item {
                                 anchors.fill: parent
                                 anchors.margins: root.s(4)
-                                Image {
-                                    id: artImg
+                                // Palette-coloured ASCII disc. With artwork: the track cover as a
+                                // luminance-mapped character field. Without: a rotating vinyl groove pattern.
+                                Canvas {
+                                    id: asciiDisc
                                     anchors.fill: parent
-                                    source: root.musicData.artUrl ? "file://" + root.musicData.artUrl : ""
-                                    fillMode: Image.PreserveAspectCrop
                                     visible: false
+                                    renderTarget: Canvas.Image
+                                    readonly property int cols: 26
+                                    readonly property int rows: 26
+                                    readonly property string coverSrc: (root.musicData.artReady === "true" && root.musicData.artUrl) ? "file://" + root.musicData.artUrl : ""
+                                    readonly property var ramp: [" ", ".", ":", "-", "=", "+", "*", "#", "%", "@"]
+                                    property real phase: 0.0
+                                    property var cells: []
+
+                                    NumberAnimation on phase {
+                                        from: 0; to: 1
+                                        duration: Motion.ambientMs * 2
+                                        loops: Animation.Infinite
+                                        running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
+                                    }
+                                    onPhaseChanged: requestPaint()
+                                    onCoverSrcChanged: { cells = []; if (coverSrc !== "") sampler.loadImage(coverSrc); else requestPaint(); }
+                                    Component.onCompleted: requestPaint()
+
+                                    function mix(a, b, t) {
+                                        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1).toString();
+                                    }
+
+                                    function paintCover(ctx) {
+                                        var cw = width / cols, ch = height / rows;
+                                        ctx.font = Math.round(ch) + "px Iosevka Nerd Font";
+                                        ctx.textAlign = "center";
+                                        ctx.textBaseline = "middle";
+                                        for (var y = 0; y < rows; y++) {
+                                            for (var x = 0; x < cols; x++) {
+                                                var lum = cells[y * cols + x];
+                                                var wave = 0.88 + 0.12 * Math.sin(2 * Math.PI * (phase - (x / cols + y / rows) * 0.5));
+                                                var v = Math.max(0, Math.min(1, lum * wave));
+                                                ctx.fillStyle = mix(root.surface2, root.mauve, v);
+                                                ctx.fillText(ramp[Math.floor(v * (ramp.length - 1))], x * cw + cw / 2, y * ch + ch / 2);
+                                            }
+                                        }
+                                    }
+
+                                    function paintVinyl(ctx) {
+                                        var cx = width / 2, cy = height / 2, R = Math.min(width, height) / 2;
+                                        var sweep = phase * 2 * Math.PI;
+                                        ctx.font = Math.round(R * 0.11) + "px Iosevka Nerd Font";
+                                        ctx.textAlign = "center";
+                                        ctx.textBaseline = "middle";
+                                        for (var ring = 0; ring < 6; ring++) {
+                                            var rr = R * (0.42 + ring * 0.1);
+                                            var n = Math.max(8, Math.round(2 * Math.PI * rr / (R * 0.13)));
+                                            var dir = ring % 2 ? -1 : 1;
+                                            for (var i = 0; i < n; i++) {
+                                                var th = 2 * Math.PI * i / n + dir * sweep * 0.5;
+                                                var d = Math.abs(Math.atan2(Math.sin(th - sweep), Math.cos(th - sweep)));
+                                                var hot = d < 0.5;
+                                                ctx.fillStyle = hot ? root.mauve.toString() : root.surface2.toString();
+                                                ctx.fillText(hot ? "●" : "·", cx + rr * Math.cos(th), cy + rr * Math.sin(th));
+                                            }
+                                        }
+                                        ctx.fillStyle = root.surface1.toString();
+                                        ctx.beginPath();
+                                        ctx.arc(cx, cy, R * 0.2, 0, 2 * Math.PI);
+                                        ctx.fill();
+                                        ctx.fillStyle = root.text.toString();
+                                        ctx.fillText("♪", cx, cy);
+                                    }
+
+                                    onPaint: {
+                                        var ctx = getContext("2d");
+                                        ctx.reset();
+                                        if (cells.length === cols * rows) paintCover(ctx);
+                                        else paintVinyl(ctx);
+                                    }
                                 }
+
+                                // Off-screen sampler: scales the cover to cols x rows and reads luminance.
+                                Canvas {
+                                    id: sampler
+                                    width: asciiDisc.cols
+                                    height: asciiDisc.rows
+                                    visible: false
+                                    renderTarget: Canvas.Image
+                                    onImageLoaded: requestPaint()
+                                    onPaint: {
+                                        var ctx = getContext("2d");
+                                        ctx.reset();
+                                        if (asciiDisc.coverSrc === "" || !isImageLoaded(asciiDisc.coverSrc)) return;
+                                        ctx.drawImage(asciiDisc.coverSrc, 0, 0, width, height);
+                                        var px = ctx.getImageData(0, 0, width, height).data;
+                                        var out = [];
+                                        for (var i = 0; i < width * height; i++) {
+                                            var k = i * 4;
+                                            out.push((0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]) / 255);
+                                        }
+                                        asciiDisc.cells = out;
+                                        asciiDisc.requestPaint();
+                                    }
+                                }
+
                                 Rectangle {
                                     id: maskRect
                                     anchors.fill: parent
@@ -491,34 +623,14 @@ FocusScope {
                                 }
                                 MultiEffect {
                                     anchors.fill: parent
-                                    source: artImg
+                                    source: asciiDisc
                                     maskEnabled: true
                                     maskSource: maskRect
-                                    opacity: artImg.status === Image.Ready ? 1.0 : 0.0
-                                    Behavior on opacity { NumberAnimation { duration: Motion.introMs } }
+                                    opacity: 1.0
                                 }
 
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: width / 2
-                                    color: Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.2)
-                                    opacity: artImg.status === Image.Ready ? 1.0 : 0.0
-                                    Behavior on opacity { NumberAnimation { duration: Motion.introMs } }
-                                }
-
-                                Rectangle {
-                                    width: root.s(40); height: root.s(40)
-                                    radius: root.s(20); color: "#000000"
-                                    opacity: 0.8; anchors.centerIn: parent
-                                }
                             }
 
-                            NumberAnimation on rotation {
-                                from: 0; to: 360; duration: 8000
-                                loops: Animation.Infinite
-                                running: root.visible && (root.musicData.status === "Playing" || root.musicData.status === "Paused") && Config.animationsEnabled
-                                paused: running && (root.musicData.status === "Paused")
-                            }
                         }
                     }
 
@@ -572,6 +684,7 @@ FocusScope {
                                 clip: true
 
                                 property int marqueeSpacing: root.s(60)
+                                readonly property bool overflows: titleTextMain.implicitWidth > width
 
                                 Item {
                                     id: marqueeContainer
@@ -587,15 +700,6 @@ FocusScope {
                                             font.pixelSize: root.s(20)
                                             font.bold: true
                                             Behavior on color { ColorAnimation { duration: Motion.heroMs } }
-
-                                            onTextChanged: {
-                                                marqueeContainer.x = 0;
-                                                if (implicitWidth > titleClipRect.width) {
-                                                    titleAnim.restart();
-                                                } else {
-                                                    titleAnim.stop();
-                                                }
-                                            }
                                         }
                                         Text {
                                             id: titleTextClone
@@ -604,14 +708,15 @@ FocusScope {
                                             font.family: "JetBrains Mono"
                                             font.pixelSize: root.s(20)
                                             font.bold: true
-                                            visible: titleTextMain.implicitWidth > titleClipRect.width
+                                            visible: titleClipRect.overflows
                                         }
                                     }
 
                                     SequentialAnimation on x {
                                         id: titleAnim
                                         loops: Animation.Infinite
-                                        running: root.visible && titleTextMain.implicitWidth > titleClipRect.width && Config.animationsEnabled
+                                        running: root.visible && titleClipRect.overflows && Config.animationsEnabled
+                                        onStopped: marqueeContainer.x = 0
 
                                         PauseAnimation { duration: 3000 }
 
@@ -628,7 +733,7 @@ FocusScope {
 
                             Text {
                                 text: root.musicData.artist ? "BY " + root.musicData.artist : ""
-                                color: root.subtext0 
+                                color: root.subtext0
                                 font.family: "JetBrains Mono"
                                 font.pixelSize: root.s(14)
                                 font.bold: true
@@ -1374,19 +1479,7 @@ FocusScope {
             onClicked: (mouse) => {
                 if (mouse.button === Qt.RightButton && parent.name === "Karaoke") {
                     var curLvl = (root.eqData && root.eqData.karaoke_level) ? root.eqData.karaoke_level : 1;
-                    var nextLvl = (curLvl % 3) + 1;
-                    var temp = Object.assign({}, root.eqData);
-                    temp.karaoke_level = nextLvl;
-                    temp.preset = "Karaoke";
-                    var kCurve = root.presetCurve("Karaoke", nextLvl) || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-                    for (var i = 0; i < 10; i++) {
-                        temp["b" + (i + 1)] = kCurve[i];
-                    }
-                    temp.pending = false;
-                    root.eqData = temp;
-                    root.lastEqUpdate = Date.now();
-                    root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh karaoke-level ${nextLvl}`);
-                    root.triggerEqLightning();
+                    root.setKaraokeLevel((curLvl % 3) + 1);
                 } else if (mouse.button === Qt.LeftButton) {
                     root.applyPresetOptimistically(parent.name);
                 }
