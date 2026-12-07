@@ -111,14 +111,22 @@ FocusScope {
         }
         root.loadFailed = false;
 
-        let counts = {};
+        // Identical combo + action merges into one row ("duplicate").
+        // Same combo with different actions is a "conflict".
+        let descsByCombo = {};
+        let merged = {};
         data.forEach(function (b) {
             let k = b.modmask + "|" + b.key + "|" + (b.submap || "");
-            counts[k] = (counts[k] || 0) + 1;
+            let d = b.description || "";
+            (descsByCombo[k] = descsByCombo[k] || {})[d] = true;
+            let mk = k + "|" + d;
+            if (!merged[mk]) merged[mk] = { bind: b, copies: 0, k: k };
+            merged[mk].copies += 1;
         });
 
-        let list = data.map(function (b) {
-            let k = b.modmask + "|" + b.key + "|" + (b.submap || "");
+        let list = Object.keys(merged).map(function (mk) {
+            let m = merged[mk];
+            let b = m.bind;
             let p = parts(b);
             let desc = b.description || "";
             return {
@@ -126,7 +134,8 @@ FocusScope {
                 combo: p.join(" + "),
                 desc: desc,
                 submap: b.submap || "",
-                dup: counts[k] > 1,
+                copies: m.copies,
+                conflict: Object.keys(descsByCombo[m.k]).length > 1,
                 section: sectionFor(desc)
             };
         });
@@ -219,7 +228,11 @@ FocusScope {
     }
 
     Rectangle {
-        anchors.fill: parent
+        id: card
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width
+        height: Math.min(parent.height, contentCol.implicitHeight + root.s(32))
         radius: root.s(14)
         color: Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity)
         border.color: Config.effectiveBorderColor
@@ -234,6 +247,7 @@ FocusScope {
         }
 
         ColumnLayout {
+            id: contentCol
             anchors.fill: parent
             anchors.margins: root.s(16)
             spacing: root.s(10)
@@ -302,7 +316,7 @@ FocusScope {
             ListView {
                 id: list
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.preferredHeight: Math.max(root.s(60), Math.min(list.contentHeight, root.s(460)))
                 clip: true
                 model: root.model
                 currentIndex: root.cur
@@ -396,8 +410,8 @@ FocusScope {
                             }
 
                             Text {
-                                visible: !rowItem.isHeader && rowItem.row.bind.dup
-                                text: "duplicate"
+                                visible: !rowItem.isHeader && (rowItem.row.bind.conflict || rowItem.row.bind.copies > 1)
+                                text: rowItem.isHeader ? "" : (rowItem.row.bind.conflict ? "conflict" : "duplicate")
                                 color: root.yellow
                                 font.pixelSize: root.s(11)
                             }

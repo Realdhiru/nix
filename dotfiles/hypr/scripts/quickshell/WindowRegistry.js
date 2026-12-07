@@ -17,7 +17,7 @@ const WIDGETS = {
     "music":         { w: 700,  h: 740, anchor: "top-left",      path: "music/MusicPopup.qml" },
     "audio":         { w: 520,  h: 640, anchor: "bar-audio",     path: "audio/AudioPopup.qml" },
     "sunset":        { w: 320,  h: 390, anchor: "bottom-left",   path: "sunset/SunsetPopup.qml" },
-    "keybinds":      { w: 900,  h: 640, anchor: "center",        path: "keybinds/KeybindsPopup.qml" }
+    "keybinds":      { w: 760,  h: 640, anchor: "center",        path: "keybinds/KeybindsPopup.qml" }
 };
 
 function getScale(mw, mh, userScale) {
