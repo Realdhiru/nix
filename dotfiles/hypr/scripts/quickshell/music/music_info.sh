@@ -202,55 +202,59 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
         fi
     fi
 
-    # No local cover: look one up online by artist and title (iTunes Search, public, no key).
-    # Only the title and artist are sent. A miss is remembered per track so it is not retried.
-    if [ ! -f "$finalArt" ] && [ ! -f "$lockFile" ] && [ ! -f "$TMP_DIR/${trackHash}.miss" ] && [ -n "$title" ]; then
-        touch "$lockFile"
+    # Record visual, tried in order: artist photo (Wikipedia page whose title matches the artist),
+    # then the title's own page (title must match), else a procedural pixel animation (kind "pixel").
+    # Only the artist and title are sent. The result is cached per artist and title.
+    vhash=$(printf '%s|%s' "$artist" "$title" | md5sum | cut -d" " -f1)
+    kindPath="$TMP_DIR/${vhash}_kind.txt"
+    visPath="$TMP_DIR/${vhash}_visual.jpg"
+    gridPath="$TMP_DIR/${vhash}_grid.txt"
+    if [ -n "$title" ] && [ ! -s "$kindPath" ] && [ ! -f "$TMP_DIR/${vhash}.lock" ]; then
+        touch "$TMP_DIR/${vhash}.lock"
         (
-            q=$(printf "%s %s" "$artist" "$title" | jq -sRr @uri)
-            url=$(curl -sf -m 4 "https://itunes.apple.com/search?term=$q&media=music&entity=song&limit=1" 2>/dev/null \
-                | jq -r '.results[0].artworkUrl100 // empty' 2>/dev/null | sed "s/100x100bb/600x600bb/")
-            online="$TMP_DIR/${trackHash}_online.jpg"
-            if [ -n "$url" ] && curl -sSL -m 6 "$url" -o "$online" 2>/dev/null && [ -s "$online" ]; then
-                mv -f "$online" "$finalArt"
-                cp -f "$finalArt" "$blurPath"
-                dbus-send --session --type=signal /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Seeked int64:0 2>/dev/null
-            else
-                : > "$TMP_DIR/${trackHash}.miss"
+            norm() { tr '[:upper:]' '[:lower:]' | sed -E 's/\([^)]*\)//g; s/[^a-z0-9]//g'; }
+            lookup() {
+                local q want
+                q=$(printf '%s' "$1" | jq -sRr @uri)
+                want=$(printf '%s' "$2" | norm)
+                curl -sf -m 5 "https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=$q&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=600" 2>/dev/null \
+                    | jq -r --arg want "$want" '[.query.pages // {} | .[]] | .[0] // empty
+                        | select((.title | ascii_downcase | gsub("\\([^)]*\\)"; "") | gsub("[^a-z0-9]"; "")) == $want)
+                        | .thumbnail.source // empty' 2>/dev/null
+            }
+            url=""; kind=""
+            if [ -n "$artist" ]; then
+                url=$(lookup "$artist" "$artist"); [ -n "$url" ] && kind=artist
             fi
-            rm -f "$lockFile"
+            if [ -z "$url" ]; then
+                url=$(lookup "$title $artist" "$title"); [ -n "$url" ] && kind=title
+            fi
+            if [ -n "$url" ] && curl -sSL -m 8 "$url" -o "$visPath.tmp" 2>/dev/null && [ -s "$visPath.tmp" ]; then
+                mv -f "$visPath.tmp" "$visPath"
+                magick "$visPath" -gravity north -crop "%[fx:min(w,h)]x%[fx:min(w,h)]+0+0" +repage \
+                    -colorspace Gray -equalize -unsharp 0x2 -resize 64x64! -depth 8 gray:- 2>/dev/null \
+                    | od -An -v -tu1 | tr -s " \n" "\n" | grep -E "^[0-9]+$" > "$TMP_DIR/${vhash}_vals.txt"
+                n=$(wc -l < "$TMP_DIR/${vhash}_vals.txt")
+                if [ "$n" -eq 4096 ]; then
+                    lo=$(sort -n "$TMP_DIR/${vhash}_vals.txt" | sed -n "$((n * 2 / 100 + 1))p")
+                    hi=$(sort -n "$TMP_DIR/${vhash}_vals.txt" | sed -n "$((n * 98 / 100 + 1))p")
+                    awk -v lo="$lo" -v hi="$hi" 'BEGIN { s = hi - lo; if (s < 8) s = 8; H = "0123456789abcdef" }
+                        { t = ($1 - lo) / s; if (t < 0) t = 0; if (t > 1) t = 1; printf "%s", substr(H, int(t * 15) + 1, 1) }
+                        END { printf "\n" }' "$TMP_DIR/${vhash}_vals.txt" > "$gridPath.tmp" && mv -f "$gridPath.tmp" "$gridPath"
+                    printf '%s' "$kind" > "$kindPath"
+                fi
+            fi
+            [ -s "$kindPath" ] || printf 'pixel' > "$kindPath"
+            rm -f "$TMP_DIR/${vhash}_vals.txt" "$TMP_DIR/${vhash}.lock"
+            dbus-send --session --type=signal /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Seeked int64:0 2>/dev/null
         ) </dev/null >/dev/null 2>&1 &
     fi
-
-    # 64x64 luminance grid of the cover (centre square crop, 2nd-98th percentile stretch), one hex digit
-    # per cell. The popup draws this grid, so the rendering matches what is verified here.
-    gridPath="$TMP_DIR/${trackHash}_grid.txt"
-    if [ -f "$finalArt" ] && [ ! -s "$gridPath" ]; then
-        vals=$(magick "$finalArt" -gravity center -crop "%[fx:min(w,h)]x%[fx:min(w,h)]+0+0" +repage -colorspace Gray -equalize -unsharp 0x2 -resize 64x64! -depth 8 gray:- 2>/dev/null \
-            | od -An -v -tu1 | tr -s " \n" "\n" | grep -E "^[0-9]+$")
-        if [ -n "$vals" ]; then
-            n=$(printf "%s\n" "$vals" | wc -l)
-            lo=$(printf "%s\n" "$vals" | sort -n | sed -n "$((n * 2 / 100 + 1))p")
-            hi=$(printf "%s\n" "$vals" | sort -n | sed -n "$((n * 98 / 100 + 1))p")
-            printf "%s\n" "$vals" | awk -v lo="$lo" -v hi="$hi" 'BEGIN { s = hi - lo; if (s < 8) s = 8; H = "0123456789abcdef" }
-                { t = ($1 - lo) / s; if (t < 0) t = 0; if (t > 1) t = 1; printf "%s", substr(H, int(t * 15) + 1, 1) }
-                END { printf "\n" }' > "$gridPath.tmp.$$" && mv -f "$gridPath.tmp.$$" "$gridPath"
-        fi
-        rm -f "$gridPath.tmp.$$"
-    fi
+    visual=$(cat "$kindPath" 2>/dev/null || echo pending)
     grid=""
-    [ -s "$gridPath" ] && grid=$(tr -d "\n" < "$gridPath")
+    if { [ "$visual" = artist ] || [ "$visual" = title ]; } && [ -s "$gridPath" ]; then grid=$(tr -d "\n" < "$gridPath"); fi
 
-    # Dominant colours of the cover (5 most common, cached per track). Drives the glow and dot ramp.
-    accentPath="$TMP_DIR/${trackHash}_accents.json"
-    if [ -f "$finalArt" ] && [ ! -s "$accentPath" ]; then
-        magick "$finalArt" -resize 96x96! -colors 5 -depth 8 -format "%c" histogram:info:- 2>/dev/null \
-            | sort -rn | grep -oE "#[0-9A-Fa-f]{6}" | jq -R -s -c 'split("\n") | map(select(length > 0)) | unique' > "$accentPath.tmp.$$" 2>/dev/null \
-            && mv -f "$accentPath.tmp.$$" "$accentPath"
-        rm -f "$accentPath.tmp.$$"
-    fi
+    # Palette only: the record uses wallpaper colours, so no per-cover colour extraction.
     accents_json='[]'
-    [ -s "$accentPath" ] && accents_json=$(cat "$accentPath")
 
     # Retrieve length safely
     len_micro=$($PT metadata mpris:length 2>/dev/null)
@@ -319,6 +323,7 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
         --arg finalArt "$finalArtUrl" \
         --arg artReady "$artReady" \
         --argjson accents "$accents_json" \
+        --arg visual "$visual" \
         --arg grid "$grid" \
         '{
             title: $title,
@@ -340,7 +345,8 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
             artUrl: $finalArt,
             artReady: $artReady,
             accents: $accents,
-            grid: $grid
+            grid: $grid,
+            visual: $visual
         }'
 
 elif STREAM=$(pw-dump 2>/dev/null | jq -c 'first(.[] | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == "Stream/Output/Audio" and .info.state == "running" and .info.props["application.name"] != null) | {id, app: .info.props["application.name"]})') && [ -n "$STREAM" ]; then

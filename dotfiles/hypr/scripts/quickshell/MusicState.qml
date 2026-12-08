@@ -127,6 +127,7 @@ Item {
                     oldData.grad !== newData.grad || oldData.textColor !== newData.textColor ||
                     JSON.stringify(oldData.accents) !== JSON.stringify(newData.accents) ||
                     oldData.grid !== newData.grid ||
+                    oldData.visual !== newData.visual ||
                     posDiff > 3) {
                     root.musicData = newData;
                 }
