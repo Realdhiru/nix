@@ -2039,7 +2039,11 @@ FocusScope {
                     enabled: delegateRoot.matchesFilter
                     onClicked: {
                         view.forceActiveFocus();
-                        view.currentIndex = index;
+                        if (view.currentIndex !== index) {
+                            // First click brings the card to the centre (preview); a second click applies it.
+                            view.currentIndex = index;
+                            return;
+                        }
                         window.applyWallpaper(delegateRoot.safeFileName, delegateRoot.isVideo);
                     }
                 }

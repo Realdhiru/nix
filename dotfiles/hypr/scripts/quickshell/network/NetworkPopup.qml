@@ -900,9 +900,9 @@ FocusScope {
                     nodes.push({ id: "mac", name: obj.mac || "Unknown", icon: "󰒋", action: "MAC Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                 } else if (window.activeMode === "hotspot") {
                     nodes.push({ id: "hs_name", name: obj.name || "NixOS", icon: "󰖩", action: "Network name", isInfoNode: true, isActionable: true, parentIndex: cIndex });
-                    nodes.push({ id: "hs_pass", name: "Password", icon: "󰌾", action: "Password", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    nodes.push({ id: "hs_pass", name: obj.password ? "••••••••" : "Not set", icon: "󰌾", action: "Password", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     nodes.push({ id: "hs_band", name: obj.band || "Unknown", icon: "󰖧", action: "Band", isInfoNode: true, isActionable: false, parentIndex: cIndex });
-                    nodes.push({ id: "hs_ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    nodes.push({ id: "hs_ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     (obj.devices || []).forEach(function (d) {
                         nodes.push({ id: "hs_dev_" + d.mac, name: d.name || d.mac, icon: "󰡉", action: "Device", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     });
