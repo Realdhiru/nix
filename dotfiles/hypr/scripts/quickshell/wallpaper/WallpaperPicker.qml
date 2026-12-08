@@ -31,7 +31,6 @@ FocusScope {
         return scaler.s(val); 
     }
 
-    Theme { id: _theme }
 
     property string widgetArg: ""
     property string targetWallName: ""
@@ -1298,7 +1297,7 @@ FocusScope {
             case "monochrome": case "slate": case "gray": return "#778899";
             case "dark": return "#1e1e2e";
             case "light": case "white": return "#f5f5f5";
-            default: return _theme.primary;
+            default: return Theme.primary;
         }
     }
 
@@ -2048,7 +2047,7 @@ FocusScope {
                 Item {
                     anchors.fill: parent
                     anchors.margins: window.borderWidth
-                    Rectangle { anchors.fill: parent; color: _theme.base }
+                    Rectangle { anchors.fill: parent; color: Theme.base }
                     clip: true
 
                     Image {
@@ -2092,7 +2091,7 @@ FocusScope {
         width: filterRow.width + window.s(24)
         radius: window.s(14)
         clip: true
-        color: Qt.rgba(_theme.base.r, _theme.base.g, _theme.base.b, Config.effectivePopupOpacity)
+        color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
         border.color: Config.isSolidMode ? Config.effectiveBorderColor : (Config.borderWidth > 0 ? Qt.rgba(255, 255, 255, Config.borderOpacity) : Qt.rgba(255, 255, 255, Config.glassSpecular))
         border.width: Config.effectiveBorderWidth
 
@@ -2100,7 +2099,7 @@ FocusScope {
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
-            color: Qt.rgba(_theme.crust.r, _theme.crust.g, _theme.crust.b, Config.antiBleedOpacity)
+            color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
             z: -1
         }
 
@@ -2120,8 +2119,8 @@ FocusScope {
                 radius: window.s(14)
                 clip: true
                 anchors.verticalCenter: parent.verticalCenter
-                color: window.showNotification ? Qt.rgba(_theme.surface0.r, _theme.surface0.g, _theme.surface0.b, Config.effectiveCardOpacity > 0 ? Config.effectiveCardOpacity : 0.75) : "transparent"
-                border.color: window.showNotification ? Qt.alpha(_theme.surface1, 0.4) : "transparent"
+                color: window.showNotification ? Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Config.effectiveCardOpacity > 0 ? Config.effectiveCardOpacity : 0.75) : "transparent"
+                border.color: window.showNotification ? Qt.alpha(Theme.surface1, 0.4) : "transparent"
                 border.width: Config.borderWidth
 
                 Behavior on width { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -2148,12 +2147,12 @@ FocusScope {
                             var s = window.s;
                             ctx.reset();
                             ctx.lineWidth = s(2);
-                            ctx.strokeStyle = Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.3);
+                            ctx.strokeStyle = Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.3);
                             ctx.beginPath();
                             ctx.arc(s(7), s(7), s(5), 0, Math.PI * 2);
                             ctx.stroke();
                             
-                            ctx.strokeStyle = Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.9);
+                            ctx.strokeStyle = Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.9);
                             ctx.beginPath();
                             ctx.arc(s(7), s(7), s(5), 0, Math.PI * 0.5);
                             ctx.stroke();
@@ -2174,7 +2173,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, window.s(300) - anchors.leftMargin - window.s(16))
                     text: window.currentNotification
-                    color: _theme.text
+                    color: Theme.text
                     font.family: "JetBrains Mono"
                     font.pixelSize: window.s(14)
                     font.bold: true
@@ -2194,8 +2193,8 @@ FocusScope {
                 radius: window.s(14)
                 clip: true
                 anchors.verticalCenter: parent.verticalCenter
-                color: window.isMonitorSelectorOpen ? Qt.rgba(_theme.surface0.r, _theme.surface0.g, _theme.surface0.b, 0.85) : "transparent"
-                border.color: window.isMonitorSelectorOpen ? _theme.text : Qt.alpha(_theme.surface1, 0.4)
+                color: window.isMonitorSelectorOpen ? Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, 0.85) : "transparent"
+                border.color: window.isMonitorSelectorOpen ? Theme.text : Qt.alpha(Theme.surface1, 0.4)
                 border.width: window.isMonitorSelectorOpen ? window.s(2) : Config.borderWidth
                 
                 Behavior on width { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -2219,7 +2218,7 @@ FocusScope {
                     width: window.s(18)
                     height: window.s(18)
                     anchors.centerIn: monitorIconMouse
-                    property string activeColor: window.isMonitorSelectorOpen ? _theme.text : (monitorIconMouse.containsMouse ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7))
+                    property string activeColor: window.isMonitorSelectorOpen ? Theme.text : (monitorIconMouse.containsMouse ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7))
                     onActiveColorChanged: requestPaint()
                     property real scaleTrigger: window.s(1)
                     onScaleTriggerChanged: requestPaint()
@@ -2262,8 +2261,8 @@ FocusScope {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: window.s(8)
-                                color: model.selected ? _theme.text : _theme.surface1
-                                border.color: model.selected ? _theme.text : _theme.surface2
+                                color: model.selected ? Theme.text : Theme.surface1
+                                border.color: model.selected ? Theme.text : Theme.surface2
                                 border.width: 1
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                 Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -2272,7 +2271,7 @@ FocusScope {
                                     id: monitorText
                                     text: model.name
                                     anchors.centerIn: parent
-                                    color: model.selected ? _theme.base : _theme.text
+                                    color: model.selected ? Theme.base : Theme.text
                                     font.family: "JetBrains Mono"
                                     font.pixelSize: window.s(12)
                                     font.bold: model.selected
@@ -2318,8 +2317,8 @@ FocusScope {
                         id: swatchCard
                         anchors.fill: parent
                         radius: window.s(10)
-                        color: window.currentFilter === modelData.name ? Qt.rgba(_theme.primary.r, _theme.primary.g, _theme.primary.b, 0.28) : (filterMouse.containsMouse ? Qt.rgba(_theme.surface1.r, _theme.surface1.g, _theme.surface1.b, 0.40) : Qt.rgba(_theme.surface0.r, _theme.surface0.g, _theme.surface0.b, Config.effectiveCardOpacity))
-                        border.color: window.currentFilter === modelData.name ? _theme.primary : (filterMouse.containsMouse ? Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.25) : Qt.alpha(_theme.surface1, 0.3))
+                        color: window.currentFilter === modelData.name ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.28) : (filterMouse.containsMouse ? Qt.rgba(Theme.surface1.r, Theme.surface1.g, Theme.surface1.b, 0.40) : Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Config.effectiveCardOpacity))
+                        border.color: window.currentFilter === modelData.name ? Theme.primary : (filterMouse.containsMouse ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.25) : Qt.alpha(Theme.surface1, 0.3))
                         border.width: window.currentFilter === modelData.name ? window.s(2) : Config.borderWidth
                         property real targetScale: filterMouse.pressed ? 0.90 : (window.currentFilter === modelData.name ? 1.08 : (filterMouse.containsMouse ? 1.04 : 1.0))
                         scale: targetScale
@@ -2335,7 +2334,7 @@ FocusScope {
                             radius: window.s(8)
                             anchors.centerIn: parent
                             color: window.getCategoryColor(modelData.name)
-                            border.color: window.currentFilter === modelData.name ? _theme.text : Qt.rgba(1, 1, 1, 0.20)
+                            border.color: window.currentFilter === modelData.name ? Theme.text : Qt.rgba(1, 1, 1, 0.20)
                             Behavior on border.color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 1
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -2345,7 +2344,7 @@ FocusScope {
                             visible: modelData.name === "GIFs" || modelData.name === "GIF"
                             text: "GIF"
                             anchors.centerIn: parent
-                            color: window.currentFilter === modelData.name ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7)
+                            color: window.currentFilter === modelData.name ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7)
                             Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             font.family: "JetBrains Mono"
                             font.pixelSize: window.s(12)
@@ -2357,7 +2356,7 @@ FocusScope {
                             width: window.s(14); height: window.s(16)
                             anchors.centerIn: parent
                             anchors.horizontalCenterOffset: window.s(2)
-                            property string activeColor: window.currentFilter === modelData.name ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7)
+                            property string activeColor: window.currentFilter === modelData.name ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7)
                             onActiveColorChanged: requestPaint()
 
                             onPaint: {
@@ -2378,7 +2377,7 @@ FocusScope {
                             visible: modelData.name === "All"
                             width: window.s(14); height: window.s(14)
                             anchors.centerIn: parent
-                            property string activeColor: window.currentFilter === modelData.name ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7)
+                            property string activeColor: window.currentFilter === modelData.name ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7)
                             onActiveColorChanged: requestPaint()
 
                             onPaint: {
@@ -2397,7 +2396,7 @@ FocusScope {
                             visible: modelData.name === "Favorites" || modelData.name === "Fav"
                             width: window.s(16); height: window.s(16)
                             anchors.centerIn: parent
-                            property string activeColor: window.currentFilter === modelData.name ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7)
+                            property string activeColor: window.currentFilter === modelData.name ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7)
                             onActiveColorChanged: requestPaint()
 
                             onPaint: {
@@ -2448,8 +2447,8 @@ FocusScope {
                 radius: window.s(10)
                 clip: true
                 anchors.verticalCenter: parent.verticalCenter
-                color: window.isSearchPaused ? _theme.surface2 : "transparent"
-                border.color: window.isSearchPaused ? _theme.text : _theme.surface1
+                color: window.isSearchPaused ? Theme.surface2 : "transparent"
+                border.color: window.isSearchPaused ? Theme.text : Theme.surface1
                 Behavior on border.color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: window.isSearchPaused ? window.s(2) : 1
                 
@@ -2469,7 +2468,7 @@ FocusScope {
                     width: window.s(44); height: window.s(44)
                     anchors.centerIn: parent
                     property bool paused: window.isSearchPaused
-                    property string activeColor: paused ? _theme.text : (scMouse.containsMouse ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7))
+                    property string activeColor: paused ? Theme.text : (scMouse.containsMouse ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7))
                     onActiveColorChanged: requestPaint()
                     onPausedChanged: requestPaint()
                     property real scaleTrigger: window.s(1)
@@ -2502,8 +2501,8 @@ FocusScope {
                 radius: window.s(14)
                 clip: true
                 anchors.verticalCenter: parent.verticalCenter
-                color: window.currentFilter === "Search" ? Qt.rgba(_theme.surface0.r, _theme.surface0.g, _theme.surface0.b, 0.90) : "transparent"
-                border.color: window.currentFilter === "Search" ? _theme.text : Qt.alpha(_theme.surface1, 0.4)
+                color: window.currentFilter === "Search" ? Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, 0.90) : "transparent"
+                border.color: window.currentFilter === "Search" ? Theme.text : Qt.alpha(Theme.surface1, 0.4)
                 border.width: window.currentFilter === "Search" ? window.s(2) : Config.borderWidth
                 
                 Behavior on width { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -2533,7 +2532,7 @@ FocusScope {
                     anchors.leftMargin: window.currentFilter === "Search" ? window.s(5) : 0
                     anchors.verticalCenter: parent.verticalCenter
                     Behavior on anchors.leftMargin { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                    property string activeColor: window.currentFilter === "Search" ? _theme.text : (searchMouseArea.containsMouse ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7))
+                    property string activeColor: window.currentFilter === "Search" ? Theme.text : (searchMouseArea.containsMouse ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7))
                     onActiveColorChanged: requestPaint()
 
                     onPaint: {
@@ -2559,7 +2558,7 @@ FocusScope {
                     anchors.rightMargin: window.s(8)
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Search..."
-                    color: Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.45)
+                    color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.45)
                     font.family: "JetBrains Mono"
                     font.pixelSize: window.s(14)
                     elide: Text.ElideRight
@@ -2575,7 +2574,7 @@ FocusScope {
                     opacity: window.currentFilter === "Search" ? 1.0 : 0.0
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                    color: _theme.text
+                    color: Theme.text
                     font.family: "JetBrains Mono"
                     font.pixelSize: window.s(14)
                     clip: true
@@ -2629,8 +2628,8 @@ FocusScope {
                             
                             readonly property bool isSelected: window.searchType === modelData.id
                             
-                            color: isSelected ? _theme.text : (pillMouse.containsMouse ? Qt.rgba(_theme.surface1.r, _theme.surface1.g, _theme.surface1.b, 0.6) : "transparent")
-                            border.color: isSelected ? _theme.text : Qt.rgba(_theme.surface2.r, _theme.surface2.g, _theme.surface2.b, 0.6)
+                            color: isSelected ? Theme.text : (pillMouse.containsMouse ? Qt.rgba(Theme.surface1.r, Theme.surface1.g, Theme.surface1.b, 0.6) : "transparent")
+                            border.color: isSelected ? Theme.text : Qt.rgba(Theme.surface2.r, Theme.surface2.g, Theme.surface2.b, 0.6)
                             border.width: 1
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -2639,7 +2638,7 @@ FocusScope {
                                 id: pillText
                                 text: modelData.label
                                 anchors.centerIn: parent
-                                color: formatPill.isSelected ? _theme.base : (pillMouse.containsMouse ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7))
+                                color: formatPill.isSelected ? Theme.base : (pillMouse.containsMouse ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7))
                                 font.family: "JetBrains Mono"
                                 font.pixelSize: window.s(12)
                                 font.bold: formatPill.isSelected
@@ -2674,8 +2673,8 @@ FocusScope {
                     opacity: window.currentFilter === "Search" ? 1.0 : 0.0
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                    color: submitMouseArea.containsMouse ? _theme.surface1 : "transparent"
-                    border.color: submitMouseArea.containsMouse ? _theme.text : _theme.surface2
+                    color: submitMouseArea.containsMouse ? Theme.surface1 : "transparent"
+                    border.color: submitMouseArea.containsMouse ? Theme.text : Theme.surface2
                     Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                     border.width: 1
                     Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -2693,7 +2692,7 @@ FocusScope {
                         width: window.s(16)
                         height: window.s(16)
                         anchors.centerIn: parent
-                        property string activeColor: submitMouseArea.containsMouse ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7)
+                        property string activeColor: submitMouseArea.containsMouse ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7)
                         onActiveColorChanged: requestPaint()
                         property real scaleTrigger: window.s(1)
                         onScaleTriggerChanged: requestPaint()

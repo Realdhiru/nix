@@ -21,16 +21,15 @@ FocusScope {
     }
     function s(val) { return scaler.s(val); }
 
-    Theme { id: _theme }
-    readonly property color base: _theme.base
-    readonly property color crust: _theme.crust
-    readonly property color surface0: _theme.surface0
-    readonly property color surface1: _theme.surface1
-    readonly property color text: _theme.text
-    readonly property color subtext0: _theme.subtext0
-    readonly property color overlay0: _theme.overlay0
-    readonly property color accent: _theme.accent
-    readonly property color red: _theme.red
+    readonly property color base: Theme.base
+    readonly property color crust: Theme.crust
+    readonly property color surface0: Theme.surface0
+    readonly property color surface1: Theme.surface1
+    readonly property color text: Theme.text
+    readonly property color subtext0: Theme.subtext0
+    readonly property color overlay0: Theme.overlay0
+    readonly property color accent: Theme.accent
+    readonly property color red: Theme.red
 
     readonly property string ctlScript: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/network/hotspot_ctl.sh"
 

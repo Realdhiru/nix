@@ -45,16 +45,15 @@ Item {
     function cellH(my, mh) { return (mh * orientedRoot.height) - ((my > 0 ? sp / 2 : 0) + ((my + mh) < 0.99 ? sp / 2 : 0)); }
 
     // Unified Wallust Theming (Strict Type Binding via Theme.qml)
-    Theme { id: _theme }
-    property color cBase: _theme.base
-    property color cCrust: _theme.crust
-    property color cSurface0: _theme.surface0
-    property color cSurface1: _theme.surface1
-    property color cText: _theme.text
-    property color cSubtext0: _theme.subtext0
-    property color cMauve: _theme.mauve
-    property color cGreen: _theme.green
-    property color cPeach: _theme.peach
+    property color cBase: Theme.base
+    property color cCrust: Theme.crust
+    property color cSurface0: Theme.surface0
+    property color cSurface1: Theme.surface1
+    property color cText: Theme.text
+    property color cSubtext0: Theme.subtext0
+    property color cMauve: Theme.mauve
+    property color cGreen: Theme.green
+    property color cPeach: Theme.peach
 
     property color accent: cMauve
     property color textPrimary: cText

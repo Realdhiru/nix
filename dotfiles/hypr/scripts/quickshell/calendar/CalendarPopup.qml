@@ -65,31 +65,30 @@ FocusScope {
     // -------------------------------------------------------------------------
     // COLORS (Dynamic Wallust Palette)
     // -------------------------------------------------------------------------
-    Theme { id: _theme }
-    readonly property color base: _theme.base
-    readonly property color mantle: _theme.mantle
-    readonly property color crust: _theme.crust
-    readonly property color text: _theme.text
-    readonly property color subtext1: _theme.subtext1
-    readonly property color subtext0: _theme.subtext0
-    readonly property color overlay2: _theme.overlay2
-    readonly property color overlay1: _theme.overlay1
-    readonly property color overlay0: _theme.overlay0
-    readonly property color surface2: _theme.surface2
-    readonly property color surface1: _theme.surface1
-    readonly property color surface0: _theme.surface0
+    readonly property color base: Theme.base
+    readonly property color mantle: Theme.mantle
+    readonly property color crust: Theme.crust
+    readonly property color text: Theme.text
+    readonly property color subtext1: Theme.subtext1
+    readonly property color subtext0: Theme.subtext0
+    readonly property color overlay2: Theme.overlay2
+    readonly property color overlay1: Theme.overlay1
+    readonly property color overlay0: Theme.overlay0
+    readonly property color surface2: Theme.surface2
+    readonly property color surface1: Theme.surface1
+    readonly property color surface0: Theme.surface0
     
-    readonly property color mauve: _theme.mauve
-    readonly property color pink: _theme.pink
-    readonly property color blue: _theme.blue
-    readonly property color sapphire: _theme.sapphire
-    readonly property color peach: _theme.peach
-    readonly property color yellow: _theme.yellow
-    readonly property color teal: _theme.teal
-    readonly property color green: _theme.green
-    readonly property color red: _theme.red
+    readonly property color mauve: Theme.mauve
+    readonly property color pink: Theme.pink
+    readonly property color blue: Theme.blue
+    readonly property color sapphire: Theme.sapphire
+    readonly property color peach: Theme.peach
+    readonly property color yellow: Theme.yellow
+    readonly property color teal: Theme.teal
+    readonly property color green: Theme.green
+    readonly property color red: Theme.red
 
-    readonly property color primary: _theme.primary
+    readonly property color primary: Theme.primary
 
     readonly property string scriptsDir: Config.qsScriptsDir + "/calendar"
 

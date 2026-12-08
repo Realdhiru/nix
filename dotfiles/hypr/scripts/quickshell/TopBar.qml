@@ -93,31 +93,28 @@ Variants {
             exclusiveZone: barWindow.isUnmappingForReload ? 0 : barHeight
             color: "transparent"
 
-            Theme {
-                id: mocha
-            }
             // Palette roles are contrast-safe (wallust/roles.awk), so the bar uses them as-is like the popups.
             function ensureBright(col) {
-                if (!col) return mocha.subtext0;
+                if (!col) return Theme.subtext0;
                 return col;
             }
 
-            readonly property color accentColor: ensureBright((Config.barAccentColorSource && mocha[Config.barAccentColorSource]) ? mocha[Config.barAccentColorSource] : mocha.text)
-            readonly property color wsActiveColor: ensureBright((Config.accentColorSource && mocha[Config.accentColorSource]) ? mocha[Config.accentColorSource] : mocha.primary)
+            readonly property color accentColor: ensureBright((Config.barAccentColorSource && Theme[Config.barAccentColorSource]) ? Theme[Config.barAccentColorSource] : Theme.text)
+            readonly property color wsActiveColor: ensureBright((Config.accentColorSource && Theme[Config.accentColorSource]) ? Theme[Config.accentColorSource] : Theme.primary)
 
             readonly property color pillBg: {
-                let baseCol = Config.topbarColorSource === "glass" ? Qt.rgba(1, 1, 1, 1) : (mocha[Config.topbarColorSource] || mocha.surface1);
+                let baseCol = Config.topbarColorSource === "glass" ? Theme.base : (Theme[Config.topbarColorSource] || Theme.surface1);
                 return Qt.rgba(baseCol.r, baseCol.g, baseCol.b, Config.topbarPillOpacity);
             }
 
             readonly property color pillBgHover: {
-                let baseCol = Config.topbarColorSource === "glass" ? Qt.rgba(1, 1, 1, 1) : (mocha[Config.topbarColorSource] || mocha.surface0);
+                let baseCol = Config.topbarColorSource === "glass" ? Theme.base : (Theme[Config.topbarColorSource] || Theme.surface0);
                 return Qt.rgba(baseCol.r, baseCol.g, baseCol.b, Config.topbarPillHoverOpacity);
             }
 
-            readonly property color pillBorder: Config.isSolidMode ? Config.effectiveBorderColor : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, Config.borderOpacity) : "transparent")
+            readonly property color pillBorder: Config.isSolidMode ? Config.effectiveBorderColor : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, Config.borderOpacity) : "transparent")
 
-            readonly property color pillBorderHover: Config.isSolidMode ? Qt.rgba(mocha.surface2.r, mocha.surface2.g, mocha.surface2.b, 0.60) : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, Config.borderOpacity * 2) : "transparent")
+            readonly property color pillBorderHover: Config.isSolidMode ? Qt.rgba(Theme.surface2.r, Theme.surface2.g, Theme.surface2.b, 0.60) : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, Config.borderOpacity * 2) : "transparent")
 
             property bool isRecording: false
 
@@ -217,13 +214,13 @@ Variants {
 
                 let bottomColor = topColor;
                 if (mode === "warm") {
-                    bottomColor = (mocha.peach && mocha.peach !== mocha.surface0) ? mocha.peach : (mocha.mauve || topColor);
+                    bottomColor = (Theme.peach && Theme.peach !== Theme.surface0) ? Theme.peach : (Theme.mauve || topColor);
                 } else if (mode === "ivory") {
-                    bottomColor = mocha.subtext0 || mocha.text;
+                    bottomColor = Theme.subtext0 || Theme.text;
                 } else if (mode === "sapphire") {
-                    bottomColor = (mocha.sapphire && mocha.sapphire !== mocha.surface0) ? mocha.sapphire : (mocha.blue || mocha.subtext0);
-                } else if (mocha[mode]) {
-                    bottomColor = mocha[mode];
+                    bottomColor = (Theme.sapphire && Theme.sapphire !== Theme.surface0) ? Theme.sapphire : (Theme.blue || Theme.subtext0);
+                } else if (Theme[mode]) {
+                    bottomColor = Theme[mode];
                 }
 
                 return Qt.rgba(
@@ -412,7 +409,7 @@ Variants {
 
                     Rectangle {
                         id: workspacesBox
-                        color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
+                        color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
                         radius: barWindow.s(14)
                         border.width: Config.effectiveBorderWidth
                         border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
@@ -425,7 +422,7 @@ Variants {
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius
-                            color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                            color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                             z: -1
                         }
 
@@ -515,7 +512,7 @@ Variants {
                                     height: isItemVisible ? barWindow.s(32) : 0
                                     radius: barWindow.s(10)
 
-                                    color: isHovered ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.1) : (stateLabel === "occupied" ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15) : "transparent")
+                                    color: isHovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.1) : (stateLabel === "occupied" ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.15) : "transparent")
 
                                     scale: isHovered && stateLabel !== "active" ? 1.08 : 1.0
                                     Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -534,7 +531,7 @@ Variants {
                                         horizontalAlignment: Text.AlignHCenter
                                         verticalAlignment: Text.AlignVCenter
 
-                                        color: index === workspacesModel.activeIndex ? mocha.crust : (isHovered ? mocha.text : (stateLabel === "occupied" ? mocha.text : mocha.subtext1))
+                                        color: index === workspacesModel.activeIndex ? Theme.crust : (isHovered ? Theme.text : (stateLabel === "occupied" ? Theme.text : Theme.subtext1))
 
                                         Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                     }
@@ -556,7 +553,7 @@ Variants {
 
                     Rectangle {
                         id: mediaBox
-                        color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
+                        color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
                         radius: barWindow.s(14)
                         border.width: Config.effectiveBorderWidth
                         border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
@@ -569,7 +566,7 @@ Variants {
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius
-                            color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                            color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                             z: -1
                         }
 
@@ -720,7 +717,7 @@ Variants {
                                                         font.family: "JetBrains Mono"
                                                         font.weight: Font.Black
                                                         font.pixelSize: barWindow.s(12)
-                                                        color: mocha.text
+                                                        color: Theme.text
 
                                                         onTextChanged: {
                                                             marqueeContainer.x = 0;
@@ -737,7 +734,7 @@ Variants {
                                                         font.family: "JetBrains Mono"
                                                         font.weight: Font.Black
                                                         font.pixelSize: barWindow.s(12)
-                                                        color: mocha.text
+                                                        color: Theme.text
                                                         visible: titleClipRect.isOver
                                                     }
                                                 }
@@ -768,7 +765,7 @@ Variants {
                                             font.family: "JetBrains Mono"
                                             font.weight: Font.Bold
                                             font.pixelSize: barWindow.s(10)
-                                            color: mocha.text
+                                            color: Theme.text
                                             width: parent.width
                                             elide: Text.ElideRight
                                             verticalAlignment: Text.AlignVCenter
@@ -784,7 +781,7 @@ Variants {
                             id: centerBox
                             property bool isHovered: centerMouse.containsMouse
                             property bool notifActive: NotifTicker.tickerVisible
-                            color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
+                            color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
                             radius: barWindow.s(14)
                             border.width: Config.effectiveBorderWidth
                             border.color: Config.isSolidMode ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : (Config.borderWidth > 0 ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : Qt.rgba(255, 255, 255, Config.glassSpecular))
@@ -795,7 +792,7 @@ Variants {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: parent.radius
-                                color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                                color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                                 z: -1
                             }
 
@@ -865,7 +862,7 @@ Variants {
                                     font.family: "JetBrains Mono"
                                     font.pixelSize: barWindow.s(18)
                                     font.weight: Font.Black
-                                    color: mocha.subtext1
+                                    color: Theme.subtext1
                                     opacity: 0.45
                                 }
 
@@ -875,7 +872,7 @@ Variants {
                                     font.family: "JetBrains Mono"
                                     font.pixelSize: barWindow.s(18)
                                     font.weight: Font.Black
-                                    color: mocha.text
+                                    color: Theme.text
                                 }
                             }
 
@@ -889,7 +886,7 @@ Variants {
                                     font.family: "JetBrains Mono"
                                     font.pixelSize: barWindow.s(10)
                                     font.weight: Font.Black
-                                    color: mocha.subtext0
+                                    color: Theme.subtext0
                                     horizontalAlignment: Text.AlignLeft
                                     Layout.fillWidth: true
                                 }
@@ -900,7 +897,7 @@ Variants {
                                     font.family: "JetBrains Mono"
                                     font.pixelSize: barWindow.s(10)
                                     font.weight: Font.Bold
-                                    color: mocha.subtext1
+                                    color: Theme.subtext1
                                     horizontalAlignment: Text.AlignLeft
                                     Layout.fillWidth: true
                                 }
@@ -956,13 +953,13 @@ Variants {
                                     font.family: "JetBrains Mono"
                                     font.weight: Font.Bold
                                     font.pixelSize: barWindow.s(10)
-                                    color: mocha.subtext0
+                                    color: Theme.subtext0
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignVCenter
                                     text: "\u2022"
                                     font.pixelSize: barWindow.s(10)
-                                    color: mocha.subtext1
+                                    color: Theme.subtext1
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignVCenter
@@ -970,7 +967,7 @@ Variants {
                                     font.family: "JetBrains Mono"
                                     font.weight: Font.Bold
                                     font.pixelSize: barWindow.s(14)
-                                    color: mocha.text
+                                    color: Theme.text
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignVCenter
@@ -979,7 +976,7 @@ Variants {
                                     font.family: "JetBrains Mono"
                                     font.weight: Font.Medium
                                     font.pixelSize: barWindow.s(14)
-                                    color: mocha.subtext0
+                                    color: Theme.subtext0
                                 }
 
                                 RowLayout {
@@ -1004,7 +1001,7 @@ Variants {
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Bold
                                                 font.pixelSize: barWindow.s(10)
-                                                color: isPrimary ? mocha.crust : mocha.text
+                                                color: isPrimary ? Theme.crust : Theme.text
                                             }
 
                                             MouseArea {
@@ -1031,7 +1028,7 @@ Variants {
                                         text: "󰅖"
                                         font.family: "Iosevka Nerd Font"
                                         font.pixelSize: barWindow.s(12)
-                                        color: closeMa.containsMouse ? mocha.red : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.5)
+                                        color: closeMa.containsMouse ? Theme.red : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.5)
                                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                     }
 
@@ -1065,7 +1062,7 @@ Variants {
                                             Layout.alignment: Qt.AlignVCenter
                                             font.family: "Iosevka Nerd Font"
                                             font.pixelSize: barWindow.s(18)
-                                            color: mocha.text
+                                            color: Theme.text
                                             text: {
                                                 if (!notifLayout.n) return "";
                                                 if (notifLayout.n.summary === "Volume") {
@@ -1099,7 +1096,7 @@ Variants {
                                         Rectangle {
                                             anchors.fill: parent
                                             radius: height / 2
-                                            color: mocha.surface1
+                                            color: Theme.surface1
                                         }
                                         
                                         // Fill container (for smooth progress animation)
@@ -1113,7 +1110,7 @@ Variants {
                                                 width: parent.fillW
                                                 height: parent.height
                                                 radius: height / 2
-                                                color: sliderContainer.isMuted ? mocha.subtext1 : barWindow.wsActiveColor
+                                                color: sliderContainer.isMuted ? Theme.subtext1 : barWindow.wsActiveColor
                                                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                             }
                                         }
@@ -1125,7 +1122,7 @@ Variants {
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.Bold
                                         font.pixelSize: barWindow.s(14)
-                                        color: mocha.text
+                                        color: Theme.text
                                     }
                                 }
 
@@ -1156,7 +1153,7 @@ Variants {
                             radius: barWindow.s(14)
                             border.width: Config.effectiveBorderWidth
                             border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
-                            color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
+                            color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
                             clip: true
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                             Behavior on border.color { ColorAnimation { duration: Motion.fadeMs } }
@@ -1165,7 +1162,7 @@ Variants {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: parent.radius
-                                color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                                color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                                 z: -1
                             }
 
@@ -1181,7 +1178,7 @@ Variants {
                                 Rectangle {
                                     id: sysBatPill
                                     property bool isHovered: batMouse.containsMouse
-                                    color: isHovered ? Qt.rgba(mocha.surface1.r, mocha.surface1.g, mocha.surface1.b, 0.6) : Qt.rgba(mocha.surface0.r, mocha.surface0.g, mocha.surface0.b, 0.4)
+                                    color: isHovered ? Qt.rgba(Theme.surface1.r, Theme.surface1.g, Theme.surface1.b, 0.6) : Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, 0.4)
                                     radius: barWindow.s(10); height: sysLayout.pillHeight;
                                     clip: true
 
@@ -1205,7 +1202,7 @@ Variants {
                                         id: batLayoutRow
                                         anchors.centerIn: parent
                                         spacing: barWindow.s(6)
-                                        Text { anchors.verticalCenter: parent.verticalCenter; text: barWindow.isDesktop ? "" : barWindow.batIcon; font.family: "Iosevka Nerd Font"; font.pixelSize: barWindow.isDesktop ? barWindow.s(18) : barWindow.s(16); color: mocha.crust; Behavior on color { ColorAnimation { duration: Motion.settleMs } } }
+                                        Text { anchors.verticalCenter: parent.verticalCenter; text: barWindow.isDesktop ? "" : barWindow.batIcon; font.family: "Iosevka Nerd Font"; font.pixelSize: barWindow.isDesktop ? barWindow.s(18) : barWindow.s(16); color: Theme.crust; Behavior on color { ColorAnimation { duration: Motion.settleMs } } }
                                         Text {
                                             anchors.verticalCenter: parent.verticalCenter
                                             visible: !barWindow.isDesktop
@@ -1213,7 +1210,7 @@ Variants {
                                             font.family: "JetBrains Mono"
                                             font.pixelSize: barWindow.s(14)
                                             font.weight: Font.Black
-                                            color: mocha.crust
+                                            color: Theme.crust
                                             Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                                         }
                                     }
@@ -1242,7 +1239,7 @@ Variants {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: parent.radius
-                                color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                                color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                                 z: -1
                             }
 

@@ -40,14 +40,13 @@ Item {
     // =========================================================
     // --- WALLUST THEMING & STYLING (MINIMALIST)
     // =========================================================
-    Theme { id: _theme }
-    property color cBase: _theme.base
-    property color cMantle: _theme.mantle
-    property color cSurface0: _theme.surface0
-    property color cSurface1: _theme.surface1
-    property color cText: _theme.text
-    property color cSubtext0: _theme.subtext0
-    property color cMauve: _theme.mauve
+    property color cBase: Theme.base
+    property color cMantle: Theme.mantle
+    property color cSurface0: Theme.surface0
+    property color cSurface1: Theme.surface1
+    property color cText: Theme.text
+    property color cSubtext0: Theme.subtext0
+    property color cMauve: Theme.mauve
     function alpha(color, a) {
         if (Config.isSolidMode) return color;
         return Qt.rgba(color.r, color.g, color.b, a);
@@ -527,7 +526,7 @@ Item {
                         font.family: "JetBrains Mono"
                         font.weight: Font.Black
                         font.pixelSize: root.s(68)
-                        color: root.isAlarmBuzzing ? _theme.red : (stateCache.timerRemainingMs === 0 && !root.isTimerRunning ? root.cMauve : root.cText)
+                        color: root.isAlarmBuzzing ? Theme.red : (stateCache.timerRemainingMs === 0 && !root.isTimerRunning ? root.cMauve : root.cText)
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         visible: !root.isTimerIdle
                     }
@@ -607,7 +606,7 @@ Item {
 
                     Rectangle {
                         width: root.s(64); height: root.s(64); radius: root.s(10)
-                        color: root.isAlarmBuzzing ? _theme.red : root.cMauve
+                        color: root.isAlarmBuzzing ? Theme.red : root.cMauve
                         Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         Text {
                             anchors.centerIn: parent

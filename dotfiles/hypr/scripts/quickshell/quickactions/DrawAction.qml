@@ -81,13 +81,12 @@ Item {
         return s(2) + (currentSizeRatio * s(30));
     }
 
-    Theme { id: _theme }
 
 
     // Strict color resolution bound to Theme.qml
-    property color baseTextColor: _theme.text
-    property color solidBgColor: _theme.mantle
-    property color themeBaseColor: _theme.base
+    property color baseTextColor: Theme.text
+    property color solidBgColor: Theme.mantle
+    property color themeBaseColor: Theme.base
 
     // Universal Panel Styling
     property color panelBgColor: Config.isSolidMode
@@ -481,7 +480,7 @@ Item {
                         width: s(32); height: s(32)
                         Rectangle {
                             anchors.fill: parent; radius: s(14); z:-1
-                            color: zoomMinusMouse.containsMouse ? _theme.surface1 : "transparent"
+                            color: zoomMinusMouse.containsMouse ? Theme.surface1 : "transparent"
                         }
                         Text {
                             anchors.centerIn: parent; text: "\uF068"; font.family: root.iconFont; font.pixelSize: s(14); color: root.baseTextColor
@@ -496,7 +495,7 @@ Item {
                         width: s(48); height: s(32)
                         Rectangle {
                             anchors.fill: parent; radius: s(14); z:-1
-                            color: zoomResetMouse.containsMouse ? _theme.surface1 : "transparent"
+                            color: zoomResetMouse.containsMouse ? Theme.surface1 : "transparent"
                         }
                         Text {
                             anchors.centerIn: parent; text: Math.round(zoomContainer.scale * 100) + "%"; font.pixelSize: s(12); color: root.baseTextColor; font.bold: true
@@ -515,7 +514,7 @@ Item {
                         width: s(32); height: s(32)
                         Rectangle {
                             anchors.fill: parent; radius: s(14); z:-1
-                            color: zoomPlusMouse.containsMouse ? _theme.surface1 : "transparent"
+                            color: zoomPlusMouse.containsMouse ? Theme.surface1 : "transparent"
                         }
                         Text {
                             anchors.centerIn: parent; text: "\uF067"; font.family: root.iconFont; font.pixelSize: s(14); color: root.baseTextColor
@@ -539,7 +538,7 @@ Item {
 
                 Rectangle {
                     anchors.centerIn: parent; width: s(32); height: s(32); radius: s(14); z:-1
-                    color: copyMouse.containsMouse ? _theme.surface1 : "transparent"
+                    color: copyMouse.containsMouse ? Theme.surface1 : "transparent"
                 }
 
                 Text {
@@ -604,19 +603,19 @@ Item {
                     Layout.fillWidth: true
                     height: s(6)
                     radius: s(4)
-                    color: Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.1)
+                    color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.1)
 
                     Rectangle {
                         width: parent.width * root.currentSizeRatio
                         height: parent.height
                         radius: parent.radius
-                        color: _theme.mauve
+                        color: Theme.mauve
                     }
 
                     Rectangle {
                         width: s(18); height: s(18)
                         radius: width/2
-                        color: _theme.mauve
+                        color: Theme.mauve
                         x: (parent.width * root.currentSizeRatio) - (width/2)
                         anchors.verticalCenter: parent.verticalCenter
                     }
@@ -738,7 +737,7 @@ Item {
                         Rectangle {
                             width: s(14); height: s(14)
                             radius: width / 2
-                            border.width: s(2); border.color: _theme.text
+                            border.width: s(2); border.color: Theme.text
                             color: "transparent"
                             x: (root.pickSat * parent.width) - (width/2)
                             y: ((1.0 - root.pickVal) * parent.height) - (height/2)
@@ -775,8 +774,8 @@ Item {
                         Rectangle {
                             width: parent.width; height: s(8)
                             radius: s(4)
-                            border.width: 1; border.color: _theme.crust
-                            color: _theme.base
+                            border.width: 1; border.color: Theme.crust
+                            color: Theme.base
                             y: (root.pickHue * parent.height) - (height/2)
                         }
 
@@ -800,13 +799,13 @@ Item {
 
                     Repeater {
                         model: [
-                            _theme.red,
-                            _theme.peach,
-                            _theme.yellow,
-                            _theme.green,
-                            _theme.sapphire,
-                            _theme.blue,
-                            _theme.mauve,
+                            Theme.red,
+                            Theme.peach,
+                            Theme.yellow,
+                            Theme.green,
+                            Theme.sapphire,
+                            Theme.blue,
+                            Theme.mauve,
                             root.baseTextColor
                         ]
 
@@ -846,9 +845,9 @@ Item {
                     Rectangle {
                         width: s(120)
                         height: s(28)
-                        color: _theme.surface0
+                        color: Theme.surface0
                         border.width: 1
-                        border.color: _theme.surface1
+                        border.color: Theme.surface1
                         radius: s(8)
 
                         TextInput {
@@ -900,7 +899,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: s(14)
-                        color: undoMouse.containsMouse && root.historyStep >= 0 ? _theme.surface1 : "transparent"
+                        color: undoMouse.containsMouse && root.historyStep >= 0 ? Theme.surface1 : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
@@ -933,7 +932,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: s(14)
-                        color: redoMouse.containsMouse && root.historyStep < root.actionHistory.length - 1 ? _theme.surface1 : "transparent"
+                        color: redoMouse.containsMouse && root.historyStep < root.actionHistory.length - 1 ? Theme.surface1 : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
@@ -976,7 +975,7 @@ Item {
                         y: 0
                         height: s(32)
                         radius: s(14)
-                        color: _theme.surface1
+                        color: Theme.surface1
                         z: 0
 
                         property int prevIdx: 0
@@ -1025,7 +1024,7 @@ Item {
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: s(14)
-                                    color: toolMouseArea.containsMouse && root.currentTool !== modelData.id ? _theme.surface0 : "transparent"
+                                    color: toolMouseArea.containsMouse && root.currentTool !== modelData.id ? Theme.surface0 : "transparent"
                                     Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                     z: -1
                                 }
@@ -1040,7 +1039,7 @@ Item {
                                     text: modelData.icon
                                     font.family: root.iconFont
                                     font.pixelSize: s(14)
-                                    color: root.currentTool === modelData.id ? _theme.mauve : root.baseTextColor
+                                    color: root.currentTool === modelData.id ? Theme.mauve : root.baseTextColor
                                     opacity: root.currentTool === modelData.id ? 1.0 : (toolMouseArea.containsMouse ? 0.8 : 0.5)
                                     Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                     Behavior on color { ColorAnimation { duration: Motion.moveMs } }
@@ -1086,7 +1085,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: s(14)
-                        color: colorIndicatorMouse.containsMouse ? _theme.surface1 : "transparent"
+                        color: colorIndicatorMouse.containsMouse ? Theme.surface1 : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
@@ -1134,7 +1133,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: s(14)
-                        color: clearMouse.containsMouse ? _theme.surface1 : "transparent"
+                        color: clearMouse.containsMouse ? Theme.surface1 : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         z: -1
                     }
@@ -1145,7 +1144,7 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                         text: "\uF1F8" // fa-trash
                         font.family: root.iconFont
-                        color: _theme.red
+                        color: Theme.red
                         font.pixelSize: s(14)
                         opacity: clearMouse.pressed ? 0.5 : (clearMouse.containsMouse ? 1.0 : 0.7)
                         Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }

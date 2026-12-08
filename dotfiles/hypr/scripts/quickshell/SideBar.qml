@@ -94,27 +94,24 @@ Variants {
             WlrLayershell.namespace: "quickshell"
             WlrLayershell.layer: WlrLayer.Top
 
-            Theme {
-                id: mocha
-            }
 
             // Palette roles are contrast-safe (wallust/roles.awk), so the bar uses them as-is like the popups.
             function ensureBright(col) {
-                if (!col) return mocha.subtext0;
+                if (!col) return Theme.subtext0;
                 return col;
             }
 
-            readonly property color accentColor: ensureBright((Config.barAccentColorSource && mocha[Config.barAccentColorSource]) ? mocha[Config.barAccentColorSource] : mocha.text)
-            readonly property color wsActiveColor: ensureBright((Config.accentColorSource && mocha[Config.accentColorSource]) ? mocha[Config.accentColorSource] : mocha.primary)
-            readonly property color brightColor: mocha.text
-            readonly property color volColor: mocha.text
-            readonly property color wifiColor: mocha.text
+            readonly property color accentColor: ensureBright((Config.barAccentColorSource && Theme[Config.barAccentColorSource]) ? Theme[Config.barAccentColorSource] : Theme.text)
+            readonly property color wsActiveColor: ensureBright((Config.accentColorSource && Theme[Config.accentColorSource]) ? Theme[Config.accentColorSource] : Theme.primary)
+            readonly property color brightColor: Theme.text
+            readonly property color volColor: Theme.text
+            readonly property color wifiColor: Theme.text
 
-            readonly property color cardBg: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
+            readonly property color cardBg: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
             readonly property color cardBorder: Config.isSolidMode
                 ? Config.effectiveBorderColor
                 : ((Config.borderWidth > 0 && Config.borderOpacity > 0)
-                    ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, Config.borderOpacity)
+                    ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, Config.borderOpacity)
                     : Qt.rgba(255, 255, 255, Config.glassSpecular))
 
             // ── Dynamic JSON Modules ──
@@ -509,7 +506,7 @@ Variants {
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius
-                            color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                            color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                             z: -1
                         }
 
@@ -535,7 +532,7 @@ Variants {
                                 font.family: "JetBrains Mono"
                                 font.pixelSize: barWindow.s(20)
                                 font.weight: Font.Black
-                                color: mocha.text
+                                color: Theme.text
                             }
 
 
@@ -546,7 +543,7 @@ Variants {
                                 font.family: "JetBrains Mono"
                                 font.pixelSize: barWindow.s(14)
                                 font.weight: Font.Black
-                                color: mocha.text
+                                color: Theme.text
                             }
 
                             // Month (Signature wallpaper accent, never washes out)
@@ -556,7 +553,7 @@ Variants {
                                 font.family: "JetBrains Mono"
                                 font.pixelSize: barWindow.s(12)
                                 font.weight: Font.Bold
-                                color: mocha.subtext0
+                                color: Theme.subtext0
                             }
                         }
 
@@ -592,7 +589,7 @@ Variants {
                     Rectangle {
                         anchors.fill: parent
                         radius: parent.radius
-                        color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                        color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                         z: -1
                     }
 
@@ -720,7 +717,7 @@ Variants {
                                         width: isItemVisible ? barWindow.s(32) : 0
                                         radius: barWindow.s(10)
 
-                                        color: isHovered ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.1) : (stateLabel === "occupied" ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15) : "transparent")
+                                        color: isHovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.1) : (stateLabel === "occupied" ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.15) : "transparent")
 
                                         scale: isHovered && stateLabel !== "active" ? 1.08 : 1.0
                                         Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -737,7 +734,7 @@ Variants {
                                             horizontalAlignment: Text.AlignHCenter
                                             verticalAlignment: Text.AlignVCenter
 
-                                            color: index === workspacesModel.activeIndex ? mocha.crust : (isHovered ? mocha.text : (stateLabel === "occupied" ? mocha.text : mocha.subtext1))
+                                            color: index === workspacesModel.activeIndex ? Theme.crust : (isHovered ? Theme.text : (stateLabel === "occupied" ? Theme.text : Theme.subtext1))
 
                                             Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                         }
@@ -816,7 +813,7 @@ Variants {
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius
-                            color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                            color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                             z: -1
                         }
 
@@ -879,7 +876,7 @@ Variants {
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius
-                            color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                            color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                             z: -1
                         }
 
@@ -967,7 +964,7 @@ Variants {
                                     text: "󰅴"
                                     font.family: "JetBrainsMono Nerd Font, Iosevka Nerd Font"
                                     font.pixelSize: barWindow.s(16)
-                                    color: coffeeTrayItem.isHovered ? barWindow.accentColor : mocha.text
+                                    color: coffeeTrayItem.isHovered ? barWindow.accentColor : Theme.text
                                     Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 }
 
@@ -1006,7 +1003,7 @@ Variants {
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius
-                            color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                            color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                             z: -1
                         }
 
@@ -1025,7 +1022,7 @@ Variants {
                                     font.family: barWindow.showBrightPct ? "JetBrains Mono" : barWindow.iconFont
                                     font.pixelSize: barWindow.showBrightPct ? barWindow.s(10.5) : barWindow.s(15)
                                     font.weight: barWindow.showBrightPct ? Font.Black : Font.Normal
-                                    color: sunsetMouse.containsMouse ? mocha.text : barWindow.brightColor
+                                    color: sunsetMouse.containsMouse ? Theme.text : barWindow.brightColor
                                     Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 }
 
@@ -1060,7 +1057,7 @@ Variants {
                                     font.family: barWindow.showVolPct ? "JetBrains Mono" : barWindow.iconFont
                                     font.pixelSize: barWindow.showVolPct ? barWindow.s(10.5) : barWindow.s(15)
                                     font.weight: barWindow.showVolPct ? Font.Black : Font.Normal
-                                    color: volMouse.containsMouse ? mocha.text : barWindow.volColor
+                                    color: volMouse.containsMouse ? Theme.text : barWindow.volColor
                                     Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 }
 
@@ -1097,7 +1094,7 @@ Variants {
                                     text: "󰤨"
                                     font.family: barWindow.iconFont
                                     font.pixelSize: barWindow.s(16)
-                                    color: wifiMouse.containsMouse ? mocha.text : barWindow.wifiColor
+                                    color: wifiMouse.containsMouse ? Theme.text : barWindow.wifiColor
                                     Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 }
 
@@ -1129,7 +1126,7 @@ Variants {
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius
-                            color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                            color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                             z: -1
                         }
 
@@ -1144,7 +1141,7 @@ Variants {
                             text: barWindow.isDesktop ? "" : barWindow.batIcon
                             font.family: barWindow.iconFont
                             font.pixelSize: barWindow.s(16)
-                            color: mocha.text
+                            color: Theme.text
                             Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         }
 
@@ -1161,7 +1158,7 @@ Variants {
                             font.pixelSize: barWindow.s(12)
                             font.weight: Font.Bold
                             font.letterSpacing: -0.3
-                            color: mocha.text
+                            color: Theme.text
                         }
 
                         MouseArea {

@@ -24,7 +24,6 @@ Item {
     implicitHeight: root.px * 18
     implicitWidth: root.px * 160
 
-    Theme { id: _theme }
 
     Rectangle {
         id: track
@@ -32,7 +31,7 @@ Item {
         width: parent.width
         height: root.px * 6
         radius: height / 2
-        color: Qt.rgba(_theme.overlay0.r, _theme.overlay0.g, _theme.overlay0.b, 0.35)
+        color: Qt.rgba(Theme.overlay0.r, Theme.overlay0.g, Theme.overlay0.b, 0.35)
     }
 
     Rectangle {
@@ -41,7 +40,7 @@ Item {
         width: track.width * root.shown
         height: track.height
         radius: height / 2
-        color: root.muted ? _theme.overlay1 : _theme.blue
+        color: root.muted ? Theme.overlay1 : Theme.blue
         // Device-driven changes glide; drag stays 1:1 with the pointer.
         Behavior on width { enabled: !root.active; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
         Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -54,7 +53,7 @@ Item {
         radius: width / 2
         anchors.verticalCenter: track.verticalCenter
         x: Math.max(0, Math.min(track.width - width, fill.width - width / 2))
-        color: root.muted ? _theme.overlay2 : _theme.text
+        color: root.muted ? Theme.overlay2 : Theme.text
         scale: root.dragging ? 1.25 : 1.0
         Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
         Behavior on x { enabled: !root.active; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }

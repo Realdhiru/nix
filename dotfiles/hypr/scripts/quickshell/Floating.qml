@@ -240,7 +240,6 @@ Variants {
                 return isNaN(res) ? val : res;
             }
 
-            Theme { id: mocha }
 
             // =========================================================
             // --- DYNAMIC LAYOUT LOGIC
@@ -749,7 +748,7 @@ Variants {
                 height: floatingWidget.activeEdge === "bottom" ? floatingWidget.s(12) : Math.max(floatingWidget.s(20), floatingWidget.baseSidebarH - floatingWidget.s(20))
                 radius: floatingWidget.s(8)
 
-                color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
+                color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
                 border.width: Config.effectiveBorderWidth
                 border.color: Config.effectiveBorderColor
 
@@ -799,7 +798,7 @@ Variants {
                     width: floatingWidget.activeEdge === "bottom" ? floatingWidget.s(30) : floatingWidget.s(4)
                     height: floatingWidget.activeEdge === "bottom" ? floatingWidget.s(4) : floatingWidget.s(30)
                     radius: floatingWidget.s(2)
-                    color: Qt.darker(mocha.mauve, 1.8)
+                    color: Qt.darker(Theme.mauve, 1.8)
                 }
 
                 MouseArea {
@@ -909,14 +908,14 @@ Variants {
                         width: floatingWidget.s(15) + parent.width
                         height: parent.height
                         radius: floatingWidget.s(14)
-                        color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.effectivePopupOpacity)
+                        color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
                         border.width: Config.effectiveBorderWidth
                         border.color: Config.effectiveBorderColor
 
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius
-                            color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                            color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                             z: -1
                         }
 
@@ -961,9 +960,9 @@ Variants {
 
                         component EmptyBlock : Rectangle {
                             radius: floatingWidget.s(14)
-                            color: Qt.rgba(mocha.surface0.r, mocha.surface0.g, mocha.surface0.b, 0.25)
+                            color: Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, 0.25)
                             border.width: 1
-                            border.color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.08)
+                            border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08)
                             clip: true
                         }
 
@@ -1019,7 +1018,7 @@ Variants {
                                 asynchronous: false
 
                                 property var scaleFunc: floatingWidget.s
-                                property var mochaColors: mocha
+                                property var mochaColors: Theme
                                 property string activeEdge: floatingWidget.activeEdge
 
                                 property bool isCurrentTarget: index === floatingWidget.activeIndex
@@ -1133,10 +1132,10 @@ Variants {
                                     Item {
                                         anchors.fill: parent
 
-                                        property color iconColor: floatingWidget.isExpanded ? mocha.mauve :
-                                                                  (expandMouse.pressed ? Qt.darker(mocha.mauve, 1.2) :
-                                                                  (expandMouse.containsMouse ? mocha.mauve :
-                                                                  Qt.tint(mocha.base, Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.3))))
+                                        property color iconColor: floatingWidget.isExpanded ? Theme.mauve :
+                                                                  (expandMouse.pressed ? Qt.darker(Theme.mauve, 1.2) :
+                                                                  (expandMouse.containsMouse ? Theme.mauve :
+                                                                  Qt.tint(Theme.base, Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.3))))
 
                                         property real pivotX: parent.width / 2 - floatingWidget.s(4)
 
@@ -1224,16 +1223,16 @@ Variants {
                                         : expandButton.y - height - floatingWidget.s(8)
 
                                     color: floatingWidget.isPinned
-                                        ? mocha.mauve
+                                        ? Theme.mauve
                                         : (pinMouse.pressed
-                                            ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.4)
+                                            ? Qt.rgba(Theme.mauve.r, Theme.mauve.g, Theme.mauve.b, 0.4)
                                             : (pinMouse.containsMouse
-                                                ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.25)
+                                                ? Qt.rgba(Theme.mauve.r, Theme.mauve.g, Theme.mauve.b, 0.25)
                                                 : "transparent"))
                                     border.width: floatingWidget.s(2)
                                     border.color: floatingWidget.isPinned
-                                        ? mocha.mauve
-                                        : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.2)
+                                        ? Theme.mauve
+                                        : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.2)
 
                                     Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                     Behavior on border.color { ColorAnimation { duration: Motion.moveMs } }
@@ -1281,7 +1280,7 @@ Variants {
                                 width: parent.width
                                 z: 0
                                 radius: floatingWidget.s(8)
-                                color: mocha.mauve
+                                color: Theme.mauve
 
                                 property int prevIdx: 0
                                 property int curIdx: floatingWidget.activeIndex
@@ -1324,7 +1323,7 @@ Variants {
                                     height: isActive ? floatingWidget.h_ac : floatingWidget.h_in
                                     Behavior on height { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
-                                    color: isActive ? "transparent" : (isPressed ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.4) : (isHovered ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.25) : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15)))
+                                    color: isActive ? "transparent" : (isPressed ? Qt.rgba(Theme.mauve.r, Theme.mauve.g, Theme.mauve.b, 0.4) : (isHovered ? Qt.rgba(Theme.mauve.r, Theme.mauve.g, Theme.mauve.b, 0.25) : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.15)))
                                     Behavior on color { ColorAnimation { duration: Motion.moveMs } }
 
                                     scale: isActive ? 1.0 : (isPressed ? 0.95 : (isHovered ? 1.05 : 1.0))

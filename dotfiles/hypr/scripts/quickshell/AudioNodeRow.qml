@@ -23,7 +23,6 @@ Item {
 
     implicitHeight: px * 40
 
-    Theme { id: _theme }
 
     RowLayout {
         anchors.fill: parent
@@ -33,8 +32,8 @@ Item {
             Layout.preferredWidth: row.px * 14
             horizontalAlignment: Text.AlignHCenter
             text: row.isActive ? "●" : "○"
-            color: row.isActive ? _theme.green : _theme.overlay1
-            font.family: _theme.fontMono
+            color: row.isActive ? Theme.green : Theme.overlay1
+            font.family: Theme.fontMono
             font.pixelSize: row.px * 14
         }
 
@@ -42,8 +41,8 @@ Item {
             Layout.fillWidth: true
             text: row.label
             elide: Text.ElideRight
-            color: row.isActive ? _theme.text : _theme.subtext0
-            font.family: _theme.fontMono
+            color: row.isActive ? Theme.text : Theme.subtext0
+            font.family: Theme.fontMono
             font.pixelSize: row.px * 16
             font.weight: row.isActive ? Font.DemiBold : Font.Normal
 
@@ -69,8 +68,8 @@ Item {
             Layout.preferredWidth: row.px * 52
             horizontalAlignment: Text.AlignRight
             text: row.muted ? "MUT" : Math.round(row.vol * 100) + "%"
-            color: row.muted ? _theme.red : (valueMouse.containsMouse ? _theme.text : _theme.subtext0)
-            font.family: _theme.fontMono
+            color: row.muted ? Theme.red : (valueMouse.containsMouse ? Theme.text : Theme.subtext0)
+            font.family: Theme.fontMono
             font.pixelSize: row.px * 14
 
             MouseArea {

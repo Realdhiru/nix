@@ -62,11 +62,8 @@ Variants {
                 return scaler.s(val);
             }
 
-            Theme {
-                id: mocha
-            }
 
-            readonly property color notifAccent: (Config.accentColorSource && mocha[Config.accentColorSource]) ? mocha[Config.accentColorSource] : mocha.primary
+            readonly property color notifAccent: (Config.accentColorSource && Theme[Config.accentColorSource]) ? Theme[Config.accentColorSource] : Theme.primary
 
             readonly property color pillBorder: Qt.rgba(toastWindow.notifAccent.r, toastWindow.notifAccent.g, toastWindow.notifAccent.b, 0.35)
 
@@ -95,7 +92,7 @@ Variants {
                     ? toastWindow.s(320)
                     : Math.min(toastWindow.s(820), Math.max(toastWindow.s(180), contentRow.implicitWidth + toastWindow.s(32)))
                 radius: toastWindow.s(14)
-                color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, Config.toastOpacity)
+                color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.toastOpacity)
                 border.width: Config.borderWidth
                 border.color: Config.borderWidth > 0 ? (cardMa.containsMouse ? toastWindow.pillBorderHover : toastWindow.pillBorder) : Qt.rgba(1, 1, 1, Config.glassSpecular)
                 clip: true
@@ -152,7 +149,7 @@ Variants {
                 Rectangle {
                     anchors.fill: parent
                     radius: parent.radius
-                    color: Qt.rgba(mocha.crust.r, mocha.crust.g, mocha.crust.b, Config.antiBleedOpacity)
+                    color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
                     z: -1
                 }
 
@@ -179,7 +176,7 @@ Variants {
                         Layout.alignment: Qt.AlignVCenter
                         font.family: "Iosevka Nerd Font"
                         font.pixelSize: toastWindow.s(18)
-                        color: mocha.text
+                        color: Theme.text
                         text: {
                             if (!toastWindow.n) return "";
                             if (toastWindow.n.summary === "Volume") {
@@ -211,7 +208,7 @@ Variants {
                         Rectangle {
                             anchors.fill: parent
                             radius: height / 2
-                            color: mocha.surface1
+                            color: Theme.surface1
                         }
 
                         Item {
@@ -223,7 +220,7 @@ Variants {
                                 width: parent.fillW
                                 height: parent.height
                                 radius: height / 2
-                                color: osdSliderContainer.isMuted ? mocha.subtext1 : toastWindow.notifAccent
+                                color: osdSliderContainer.isMuted ? Theme.subtext1 : toastWindow.notifAccent
                                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             }
                         }
@@ -235,7 +232,7 @@ Variants {
                         font.family: "JetBrains Mono"
                         font.weight: Font.Bold
                         font.pixelSize: toastWindow.s(14)
-                        color: mocha.text
+                        color: Theme.text
                     }
                 }
 
@@ -260,14 +257,14 @@ Variants {
                         font.family: "JetBrains Mono"
                         font.weight: Font.Bold
                         font.pixelSize: toastWindow.s(10)
-                        color: mocha.subtext0
+                        color: Theme.subtext0
                     }
 
                     Text {
                         Layout.alignment: Qt.AlignVCenter
                         text: "\u2022"
                         font.pixelSize: toastWindow.s(10)
-                        color: mocha.subtext1
+                        color: Theme.subtext1
                     }
 
                     Text {
@@ -276,7 +273,7 @@ Variants {
                         font.family: "JetBrains Mono"
                         font.weight: Font.Bold
                         font.pixelSize: toastWindow.s(14)
-                        color: mocha.text
+                        color: Theme.text
                     }
 
                     Text {
@@ -286,7 +283,7 @@ Variants {
                         font.family: "JetBrains Mono"
                         font.weight: Font.Medium
                         font.pixelSize: toastWindow.s(14)
-                        color: mocha.subtext0
+                        color: Theme.subtext0
                         Layout.maximumWidth: toastWindow.s(360)
                         elide: Text.ElideRight
                     }
@@ -314,7 +311,7 @@ Variants {
                                     font.family: "JetBrains Mono"
                                     font.weight: Font.Bold
                                     font.pixelSize: toastWindow.s(10)
-                                    color: isPrimary ? mocha.crust : mocha.text
+                                    color: isPrimary ? Theme.crust : Theme.text
                                 }
 
                                 MouseArea {
@@ -342,7 +339,7 @@ Variants {
                             text: "󰅖"
                             font.family: "Iosevka Nerd Font"
                             font.pixelSize: toastWindow.s(12)
-                            color: closeMa.containsMouse ? mocha.red : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.5)
+                            color: closeMa.containsMouse ? Theme.red : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.5)
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         }
 

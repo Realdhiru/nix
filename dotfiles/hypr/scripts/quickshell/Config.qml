@@ -152,7 +152,6 @@ Item {
     // CAVA gradient options: "soft" (monochrome intensity glow), "warm" (peach/mauve to primary), "ivory" (ivory to primary), "sapphire"
     property string cavaGradient: config.getSetting("cavaGradient", "soft")
 
-    Theme { id: _theme }
     property bool isSolidMode: false
     property real effectivePopupOpacity: Design.panelOpacity
 
@@ -165,9 +164,9 @@ Item {
     // against pure-black OLED backgrounds without violating minimalism.
     readonly property int effectiveBorderWidth: config.isSolidMode ? 1 : config.borderWidth
     readonly property color effectiveBorderColor: config.isSolidMode
-        ? Qt.rgba(_theme.surface1.r, _theme.surface1.g, _theme.surface1.b, 0.40)
+        ? Qt.rgba(Theme.surface1.r, Theme.surface1.g, Theme.surface1.b, 0.40)
         : ((config.borderWidth > 0 && config.borderOpacity > 0)
-            ? Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, config.borderOpacity)
+            ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, config.borderOpacity)
             : Qt.rgba(255, 255, 255, config.glassSpecular))
 
     // Single source of truth: toast notification pill matches effectivePopupOpacity

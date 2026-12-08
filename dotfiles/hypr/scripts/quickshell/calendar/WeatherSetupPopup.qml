@@ -36,20 +36,19 @@ FocusScope {
     readonly property string scriptsDir: Config.qsScriptsDir + "/calendar"
 
     // Colors (Dynamic Wallust Theme)
-    Theme { id: _theme }
-    property color base: _theme.base
-    property color mantle: _theme.mantle
-    property color crust: _theme.crust
-    property color text: _theme.text
-    property color subtext0: _theme.subtext0
-    property color overlay0: _theme.overlay0
-    property color surface0: _theme.surface0
-    property color surface1: _theme.surface1
-    property color surface2: _theme.surface2
+    property color base: Theme.base
+    property color mantle: Theme.mantle
+    property color crust: Theme.crust
+    property color text: Theme.text
+    property color subtext0: Theme.subtext0
+    property color overlay0: Theme.overlay0
+    property color surface0: Theme.surface0
+    property color surface1: Theme.surface1
+    property color surface2: Theme.surface2
     
-    property color lavender: _theme.lavender
-    property color blue: _theme.blue
-    property color primary: _theme.primary
+    property color lavender: Theme.lavender
+    property color blue: Theme.blue
+    property color primary: Theme.primary
 
     Process {
         id: searchCityProc

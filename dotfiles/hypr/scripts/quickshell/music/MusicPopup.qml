@@ -91,32 +91,31 @@ FocusScope {
         return scaler.s(val);
     }
 
-    Theme { id: _theme }
 
-    readonly property color base: _theme.base
-    readonly property color surface0: _theme.surface0
-    readonly property color surface1: _theme.surface1
-    readonly property color surface2: _theme.surface2
-    readonly property color overlay0: _theme.overlay0
-    readonly property color overlay1: _theme.overlay1
-    readonly property color overlay2: _theme.overlay2
-    readonly property color text: _theme.text
-    readonly property color subtext0: _theme.subtext0
-    readonly property color subtext1: _theme.subtext1
-    readonly property color blue: _theme.blue
-    readonly property color sapphire: _theme.sapphire
-    readonly property color lavender: _theme.lavender
-    readonly property color mauve: _theme.mauve
-    readonly property color pink: _theme.pink
-    readonly property color red: _theme.red
-    readonly property color yellow: _theme.yellow
-    readonly property color primary: _theme.primary
+    readonly property color base: Theme.base
+    readonly property color surface0: Theme.surface0
+    readonly property color surface1: Theme.surface1
+    readonly property color surface2: Theme.surface2
+    readonly property color overlay0: Theme.overlay0
+    readonly property color overlay1: Theme.overlay1
+    readonly property color overlay2: Theme.overlay2
+    readonly property color text: Theme.text
+    readonly property color subtext0: Theme.subtext0
+    readonly property color subtext1: Theme.subtext1
+    readonly property color blue: Theme.blue
+    readonly property color sapphire: Theme.sapphire
+    readonly property color lavender: Theme.lavender
+    readonly property color mauve: Theme.mauve
+    readonly property color pink: Theme.pink
+    readonly property color red: Theme.red
+    readonly property color yellow: Theme.yellow
+    readonly property color primary: Theme.primary
 
     property var musicData: {
         "title": "Loading...", "artist": "", "status": "Stopped", "percent": 0,
         "lengthStr": "00:00", "positionStr": "00:00", "timeStr": "--:-- / --:--",
         "source": "Offline", "playerName": "", "blur": "", "grad": "",
-        "textColor": _theme.text.toString(), "deviceIcon": "󰓃", "deviceName": "Speaker",
+        "textColor": Theme.text.toString(), "deviceIcon": "󰓃", "deviceName": "Speaker",
         "artUrl": ""
     }
 
@@ -131,10 +130,10 @@ FocusScope {
     // Colour ramp for the cover: the cover's own dominant colours, darkest to brightest. Falls back
     // to wallpaper palette tokens when there is no cover.
     // Changes whenever a palette token changes; the disc repaints on it (it may be paused).
-    readonly property string paletteKey: [_theme.mauve, _theme.overlay0, _theme.overlay1, _theme.surface1, _theme.base, _theme.text, _theme.blue].join("|")
+    readonly property string paletteKey: [Theme.mauve, Theme.overlay0, Theme.overlay1, Theme.surface1, Theme.base, Theme.text, Theme.blue].join("|")
     readonly property var accentStops: {
         var a = root.musicData && root.musicData.accents ? root.musicData.accents : [];
-        if (a.length < 2) return [_theme.overlay0, _theme.blue, _theme.mauve, _theme.pink, _theme.peach, _theme.yellow, _theme.text];
+        if (a.length < 2) return [Theme.overlay0, Theme.blue, Theme.mauve, Theme.pink, Theme.peach, Theme.yellow, Theme.text];
         return a.map(function (h) { return Qt.color(h); }).sort(function (p, q) {
             return (p.r * 0.3 + p.g * 0.59 + p.b * 0.11) - (q.r * 0.3 + q.g * 0.59 + q.b * 0.11);
         });
@@ -339,7 +338,7 @@ FocusScope {
             "length": 1, "position": 0,
             "lengthStr": "00:00", "positionStr": "00:00", "timeStr": "00:00 / 00:00",
             "source": "Offline", "playerName": "", "blur": "", "grad": "",
-            "textColor": _theme.text.toString(), "deviceIcon": "󰓃", "deviceName": "Speaker",
+            "textColor": Theme.text.toString(), "deviceIcon": "󰓃", "deviceName": "Speaker",
             "artUrl": ""
         }, newData);
         if (root.userToggledPlay && root.musicData) {
@@ -416,7 +415,7 @@ FocusScope {
         Rectangle {
             anchors.fill: innerBg
             radius: innerBg.radius
-            color: Qt.rgba(_theme.crust.r, _theme.crust.g, _theme.crust.b, Config.antiBleedOpacity)
+            color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
             z: -1
         }
 
@@ -608,12 +607,12 @@ FocusScope {
                                         var rot = spin * 2 * Math.PI;
                                         var hot = root.accentStops[root.accentStops.length - 1].toString();
 
-                                        ctx.fillStyle = _theme.base.toString();
+                                        ctx.fillStyle = Theme.base.toString();
                                         ctx.beginPath();
                                         ctx.arc(cx, cy, R * 0.99, 0, 2 * Math.PI);
                                         ctx.fill();
 
-                                        ctx.strokeStyle = _theme.surface1.toString();
+                                        ctx.strokeStyle = Theme.surface1.toString();
                                         ctx.lineWidth = Math.max(1, R * 0.008);
                                         for (var g = 0; g < 9; g++) {
                                             ctx.beginPath();
@@ -632,7 +631,7 @@ FocusScope {
                                             var pitch = 2 * Lr / cols;
                                             var x0 = cx - Lr, y0 = cy - Lr;
                                             var stops = root.accentStops;
-                                            var faint = mix(_theme.base, _theme.overlay0, 0.6);
+                                            var faint = mix(Theme.base, Theme.overlay0, 0.6);
                                             for (var y = 0; y < rows; y++) {
                                                 for (var x = 0; x < cols; x++) {
                                                     var px = x0 + (x + 0.5) * pitch, py = y0 + (y + 0.5) * pitch;
@@ -647,11 +646,11 @@ FocusScope {
                                                 }
                                             }
                                         } else {
-                                            ctx.fillStyle = _theme.surface1.toString();
+                                            ctx.fillStyle = Theme.surface1.toString();
                                             ctx.beginPath();
                                             ctx.arc(cx, cy, Lr, 0, 2 * Math.PI);
                                             ctx.fill();
-                                            ctx.fillStyle = _theme.text.toString();
+                                            ctx.fillStyle = Theme.text.toString();
                                             ctx.font = Math.round(R * 0.3) + "px Iosevka Nerd Font";
                                             ctx.textAlign = "center";
                                             ctx.textBaseline = "middle";
@@ -893,7 +892,7 @@ FocusScope {
                                         layer.enabled: true
                                         layer.effect: MultiEffect {
                                             shadowEnabled: true
-                                            shadowColor: _theme.crust
+                                            shadowColor: Theme.crust
                                             shadowOpacity: 0.9
                                             shadowBlur: 0.5
                                             shadowVerticalOffset: 1
@@ -1241,7 +1240,7 @@ FocusScope {
                                                 layer.effect: MultiEffect {
                                                     id: trackEffect
                                                     shadowEnabled: true
-                                                    shadowColor: _theme.crust
+                                                    shadowColor: Theme.crust
                                                     shadowOpacity: 0.9
                                                     shadowBlur: 0.5
                                                     shadowVerticalOffset: 1
@@ -1458,7 +1457,7 @@ FocusScope {
                                         ctx.globalAlpha = 0.85;
                                     } else if (s === 3) { 
                                         ctx.lineWidth = root.s(1.0);
-                                        ctx.strokeStyle = _theme.text;
+                                        ctx.strokeStyle = Theme.text;
                                         ctx.globalAlpha = 0.1;
                                     }
 

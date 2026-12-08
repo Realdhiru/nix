@@ -11,7 +11,6 @@ PanelWindow {
     id: masterWindow
     color: "transparent"
 
-    Theme { id: themeInstance }
 
     Process {
         id: startupStateRestorer
@@ -39,7 +38,7 @@ PanelWindow {
 
 
         function reloadTheme(): void {
-            if (themeInstance) themeInstance.reload();
+             Theme.reload();
         }
 
         function forceReload(): void {

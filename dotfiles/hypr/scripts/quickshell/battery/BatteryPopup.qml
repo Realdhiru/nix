@@ -74,32 +74,31 @@ FocusScope {
         return scaler.s(val); 
     }
 
-    Theme { id: _theme }
     // Volume slider reads the default sink; keep it tracked even when the sidebar is not loaded.
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
-    readonly property color base: _theme.base
-    readonly property color mantle: _theme.mantle
-    readonly property color crust: _theme.crust
-    readonly property color text: _theme.text
-    readonly property color subtext0: _theme.subtext0
-    readonly property color subtext1: _theme.subtext1
-    readonly property color overlay0: _theme.overlay0
-    readonly property color overlay1: _theme.overlay1
-    readonly property color surface0: _theme.surface0
-    readonly property color surface1: _theme.surface1
-    readonly property color surface2: _theme.surface2
+    readonly property color base: Theme.base
+    readonly property color mantle: Theme.mantle
+    readonly property color crust: Theme.crust
+    readonly property color text: Theme.text
+    readonly property color subtext0: Theme.subtext0
+    readonly property color subtext1: Theme.subtext1
+    readonly property color overlay0: Theme.overlay0
+    readonly property color overlay1: Theme.overlay1
+    readonly property color surface0: Theme.surface0
+    readonly property color surface1: Theme.surface1
+    readonly property color surface2: Theme.surface2
     
-    readonly property color mauve: _theme.mauve
-    readonly property color pink: _theme.pink
-    readonly property color red: _theme.red
-    readonly property color maroon: _theme.maroon
-    readonly property color peach: _theme.peach
-    readonly property color yellow: _theme.yellow
-    readonly property color green: _theme.green
-    readonly property color teal: _theme.teal
-    readonly property color sapphire: _theme.sapphire
-    readonly property color blue: _theme.blue
-    readonly property color primary: _theme.primary
+    readonly property color mauve: Theme.mauve
+    readonly property color pink: Theme.pink
+    readonly property color red: Theme.red
+    readonly property color maroon: Theme.maroon
+    readonly property color peach: Theme.peach
+    readonly property color yellow: Theme.yellow
+    readonly property color green: Theme.green
+    readonly property color teal: Theme.teal
+    readonly property color sapphire: Theme.sapphire
+    readonly property color blue: Theme.blue
+    readonly property color primary: Theme.primary
 
     // Single source of truth: SysData.qml (a persistent singleton that
     // keeps polling and running profile automation even while this popup
@@ -565,7 +564,7 @@ FocusScope {
                                     ctx.lineWidth = window.s(10);
                                     ctx.beginPath();
                                     ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
-                                    ctx.strokeStyle = _theme.isLightMode ? Qt.rgba(window.crust.r, window.crust.g, window.crust.b, 0.40).toString() : Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.35).toString();
+                                    ctx.strokeStyle = Theme.isLightMode ? Qt.rgba(window.crust.r, window.crust.g, window.crust.b, 0.40).toString() : Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.35).toString();
                                     ctx.stroke();
                                     
                                     var fillGrad = ctx.createLinearGradient(0, height, width, 0);
@@ -1270,13 +1269,13 @@ FocusScope {
                                                 spacing: window.s(8)
                                                 Text {
                                                     font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18)
-                                                    color: window.powerProfile === name ? _theme.contrastColor(window.profileStart) : (profileMa.containsMouse ? window.primary : window.text)
+                                                    color: window.powerProfile === name ? Theme.contrastColor(window.profileStart) : (profileMa.containsMouse ? window.primary : window.text)
                                                     text: icon
                                                     Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                                 }
                                                 Text {
                                                     font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(14)
-                                                    color: window.powerProfile === name ? _theme.contrastColor(window.profileStart) : (profileMa.containsMouse ? window.primary : window.text)
+                                                    color: window.powerProfile === name ? Theme.contrastColor(window.profileStart) : (profileMa.containsMouse ? window.primary : window.text)
                                                     text: label
                                                     Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                                 }

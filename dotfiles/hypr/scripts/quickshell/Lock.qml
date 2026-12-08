@@ -13,24 +13,23 @@ ShellRoot {
     id: root
 
 
-    Theme { id: _theme }
-    readonly property color base: _theme.base
-    readonly property color crust: _theme.crust
-    readonly property color mantle: _theme.mantle
-    readonly property color text: _theme.text
-    readonly property color subtext0: _theme.subtext0
-    readonly property color overlay0: _theme.overlay0
-    readonly property color overlay2: _theme.overlay2
-    readonly property color surface0: _theme.surface0
-    readonly property color surface1: _theme.surface1
-    readonly property color surface2: _theme.surface2
+    readonly property color base: Theme.base
+    readonly property color crust: Theme.crust
+    readonly property color mantle: Theme.mantle
+    readonly property color text: Theme.text
+    readonly property color subtext0: Theme.subtext0
+    readonly property color overlay0: Theme.overlay0
+    readonly property color overlay2: Theme.overlay2
+    readonly property color surface0: Theme.surface0
+    readonly property color surface1: Theme.surface1
+    readonly property color surface2: Theme.surface2
 
-    readonly property color primary: _theme.primary
-    readonly property color mauve: _theme.mauve
-    readonly property color red: _theme.red
-    readonly property color peach: _theme.peach
-    readonly property color blue: _theme.blue
-    readonly property color green: _theme.green
+    readonly property color primary: Theme.primary
+    readonly property color mauve: Theme.mauve
+    readonly property color red: Theme.red
+    readonly property color peach: Theme.peach
+    readonly property color blue: Theme.blue
+    readonly property color green: Theme.green
 
     // Warm porcelain instead of pure white — stays readable without
     // blending into bright wallpaper regions.
@@ -425,7 +424,7 @@ ShellRoot {
                                 Text {
                                     id: clockHours
                                     text: Qt.formatDateTime(new Date(), "hh")
-                                    font.family: _theme.fontMono
+                                    font.family: Theme.fontMono
                                     font.pixelSize: Math.round(120 * screenRoot.sc)
                                     font.weight: Font.Bold
                                     color: root.primary
@@ -433,7 +432,7 @@ ShellRoot {
 
                                 Text {
                                     text: ":"
-                                    font.family: _theme.fontMono
+                                    font.family: Theme.fontMono
                                     font.pixelSize: Math.round(120 * screenRoot.sc)
                                     font.weight: Font.Bold
                                     color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.5)
@@ -442,7 +441,7 @@ ShellRoot {
                                 Text {
                                     id: clockMinutes
                                     text: Qt.formatDateTime(new Date(), "mm")
-                                    font.family: _theme.fontMono
+                                    font.family: Theme.fontMono
                                     font.pixelSize: Math.round(120 * screenRoot.sc)
                                     font.weight: Font.Bold
                                     color: root.lockText
@@ -452,7 +451,7 @@ ShellRoot {
                                 id: dateText
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: Qt.formatDateTime(new Date(), "ddd, MMM d")
-                                font.family: _theme.fontMono
+                                font.family: Theme.fontMono
                                 font.pixelSize: Math.round(24 * screenRoot.sc)
                                 font.weight: Font.DemiBold
                                 color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.90)
@@ -510,7 +509,7 @@ ShellRoot {
                         visible: opacity > 0.01
                         opacity: (passModel.count === 0 && !lockUI.authenticating && !lockUI.failed) ? 1.0 : 0.0
                         text: "Enter password"
-                        font.family: _theme.fontMono
+                        font.family: Theme.fontMono
                         font.italic: true
                         font.weight: Font.Medium
                         font.pixelSize: Math.round(16 * screenRoot.sc)
@@ -524,7 +523,7 @@ ShellRoot {
                         anchors.centerIn: parent
                         visible: lockUI.authenticating
                         text: "Verifying..."
-                        font.family: _theme.fontMono
+                        font.family: Theme.fontMono
                         font.weight: Font.Bold
                         font.pixelSize: Math.round(16 * screenRoot.sc)
                         color: root.peach
@@ -543,7 +542,7 @@ ShellRoot {
                         anchors.centerIn: parent
                         visible: lockUI.failed && passModel.count === 0
                         text: "Access Denied"
-                        font.family: _theme.fontMono
+                        font.family: Theme.fontMono
                         font.weight: Font.Bold
                         font.pixelSize: Math.round(16 * screenRoot.sc)
                         color: root.red
@@ -717,7 +716,7 @@ ShellRoot {
                         anchors.left: parent.left
                         anchors.leftMargin: screenRoot.cornerMargin
                         text: screenRoot.splashQuote !== "" ? screenRoot.splashQuote : "Have a nice day!"
-                        font.family: _theme.fontMono
+                        font.family: Theme.fontMono
                         font.pixelSize: Math.round(18 * screenRoot.sc)
                         font.weight: Font.DemiBold
                         color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.90)
@@ -792,7 +791,7 @@ ShellRoot {
 
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    font.family: _theme.fontIcon
+                                    font.family: Theme.fontIcon
                                     font.pixelSize: Math.round(16 * screenRoot.sc)
                                     color: screenRoot.isCharging ? root.green : (parseInt(screenRoot.batPct) < 20 ? root.red : root.primary)
                                     text: screenRoot.batIcon
@@ -801,7 +800,7 @@ ShellRoot {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: screenRoot.batPct + "%"
-                                    font.family: _theme.fontMono
+                                    font.family: Theme.fontMono
                                     font.weight: Font.Bold
                                     font.pixelSize: Math.round(13 * screenRoot.sc)
                                     color: root.lockText

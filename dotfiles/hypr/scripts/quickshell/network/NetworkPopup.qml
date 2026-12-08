@@ -221,26 +221,25 @@ FocusScope {
         return;
     }
 
-    Theme { id: _theme }
 
-    readonly property color base: _theme.base
-    readonly property color mantle: _theme.mantle
-    readonly property color crust: _theme.crust
-    readonly property color text: _theme.text
-    readonly property color subtext0: _theme.subtext0
-    readonly property color overlay0: _theme.overlay0
-    readonly property color overlay1: _theme.overlay1
-    readonly property color surface0: _theme.surface0
-    readonly property color surface1: _theme.surface1
-    readonly property color surface2: _theme.surface2
-    readonly property color mauve: _theme.mauve
-    readonly property color pink: _theme.pink
-    readonly property color sapphire: _theme.sapphire
-    readonly property color blue: _theme.blue
-    readonly property color primary: _theme.primary
-    readonly property color red: _theme.red
-    readonly property color maroon: _theme.maroon
-    readonly property color peach: _theme.peach
+    readonly property color base: Theme.base
+    readonly property color mantle: Theme.mantle
+    readonly property color crust: Theme.crust
+    readonly property color text: Theme.text
+    readonly property color subtext0: Theme.subtext0
+    readonly property color overlay0: Theme.overlay0
+    readonly property color overlay1: Theme.overlay1
+    readonly property color surface0: Theme.surface0
+    readonly property color surface1: Theme.surface1
+    readonly property color surface2: Theme.surface2
+    readonly property color mauve: Theme.mauve
+    readonly property color pink: Theme.pink
+    readonly property color sapphire: Theme.sapphire
+    readonly property color blue: Theme.blue
+    readonly property color primary: Theme.primary
+    readonly property color red: Theme.red
+    readonly property color maroon: Theme.maroon
+    readonly property color peach: Theme.peach
 
     readonly property string scriptsDir: Config.qsScriptsDir + "/network"
 
@@ -1293,7 +1292,7 @@ FocusScope {
                             ctx.stroke();
 
                             ctx.lineWidth = dynamicLineWidthCore;
-                            ctx.strokeStyle = _theme.text;
+                            ctx.strokeStyle = Theme.text;
                             ctx.globalAlpha = dynamicAlpha;
                             ctx.stroke();
 
@@ -1389,7 +1388,7 @@ FocusScope {
                             anchors.fill: centralCore
                             shadowEnabled: false
                             visible: false
-                            shadowColor: _theme.crust
+                            shadowColor: Theme.crust
                             shadowOpacity: window.currentPower ? 0.5 : 0.0
                             shadowBlur: 1.2
                             shadowVerticalOffset: window.s(6)
@@ -1445,7 +1444,7 @@ FocusScope {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: parent.radius
-                                color: _theme.text
+                                color: Theme.text
                                 opacity: centralCore.flashOpacity
                                 PropertyAnimation on opacity { id: coreFlashAnim; to: 0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                             }
@@ -1955,7 +1954,7 @@ FocusScope {
                                 source: floatCard
                                 anchors.fill: floatCard
                                 shadowEnabled: window.currentPower && floatCardDelegateContainer.opacity > 0.05
-                                shadowColor: _theme.crust
+                                shadowColor: Theme.crust
                                 shadowOpacity: 0.3
                                 shadowBlur: 0.8
                                 shadowVerticalOffset: window.s(4)
@@ -2091,7 +2090,7 @@ FocusScope {
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: window.s(14)
-                                    color: _theme.text
+                                    color: Theme.text
                                     opacity: floatCard.flashOpacity
                                     PropertyAnimation on opacity { id: cardFlashAnim; to: 0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                                     z: 5
@@ -2646,7 +2645,7 @@ FocusScope {
                     source: powerBtnRect
                     anchors.fill: powerBtnRect
                     shadowEnabled: false
-                    shadowColor: _theme.crust
+                    shadowColor: Theme.crust
                     shadowOpacity: 0.4
                     shadowBlur: 1.2
                     shadowVerticalOffset: window.s(4)

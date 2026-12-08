@@ -1,50 +1,55 @@
+pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
 
-Item {
+// One palette for the whole shell. Every widget reads this single instance, so a
+// theme change reaches all surfaces in the same frame and fades together.
+QtObject {
     id: root
 
-    property color base: "#1e1e2e"
-    property color mantle: "#181825"
-    property color crust: "#11111b"
-    property color text: "#F5F5F5"
-    property color subtext0: "#D4D4D4"
-    property color subtext1: "#A8A8A8"
-    property color surface0: "#313244"
-    property color surface1: "#45475a"
-    property color surface2: "#585b70"
-    property color overlay0: "#6c7086"
-    property color overlay1: "#7f849c"
-    property color overlay2: "#9399b2"
-    property color blue: "#8caaee"
-    property color sapphire: "#85c1dc"
-    property color peach: "#fab387"
-    property color green: "#a6e3a1"
-    property color red: "#f38ba8"
-    property color mauve: "#cba6f7"
-    property color pink: "#f5c2e7"
-    property color yellow: "#f9e2af"
-    property color maroon: "#eba0ac"
-    property color teal: "#94e2d5"
-    property color lavender: "#b4befe"
-    property color primary: "#cba6f7"
-    property color accent: "#cba6f7"
-    property color on_accent: "#11111b"
+    // Colour tokens from ~/.cache/theme/colors.json (written by wallust/generate.sh).
+    property color base: "#101214"
+    property color mantle: "#0D0E0F"
+    property color crust: "#090A0B"
+    property color text: "#E4E6E7"
+    property color subtext0: "#B6BEC3"
+    property color subtext1: "#C9D0D4"
+    property color surface0: "#191D1F"
+    property color surface1: "#22272A"
+    property color surface2: "#2C3235"
+    property color overlay0: "#707F89"
+    property color overlay1: "#8A9AA4"
+    property color overlay2: "#A4B3BC"
+    property color blue: "#8CAAEE"
+    property color sapphire: "#85C1DC"
+    property color peach: "#FAB387"
+    property color green: "#A6E3A1"
+    property color red: "#F38BA8"
+    property color mauve: "#CBA6F7"
+    property color pink: "#F5C2E7"
+    property color yellow: "#F9E2AF"
+    property color maroon: "#EBA0AC"
+    property color teal: "#94E2D5"
+    property color lavender: "#B4BEFE"
+    property color primary: "#CBA6F7"
+    property color accent: "#CBA6F7"
+    property color on_accent: "#090A0B"
     property var brights: []
     readonly property color highlight: (brights && brights.length > 7 && brights[7]) ? brights[7] : subtext0
-
-    // Dynamic wallpaper lightness indicators for adaptive widget styling
     property bool isLight: false
     property real topLuminance: 50.0
 
-    // Dynamically resolve HOME instead of hardcoding the user profile
+    // Shared transition for every colour change (theme switch, Super+L).
+    readonly property int transitionMs: 360
+
     readonly property string colorsFile: Quickshell.env("HOME") + "/.cache/theme/colors.json"
-    readonly property string stateFile: Caching.stateJsonFile
+    readonly property string stateFile: Quickshell.env("HOME") + "/.local/state/desktop/quickshell/state.json"
 
     property string themeMode: "dark"
     property bool isLightMode: themeMode === "light"
 
+    // Readable ink for a given background: dark ink on bright, light ink on dark.
     function contrastColor(bg) {
         if (!bg) return root.text;
         let c = Qt.color(bg);
@@ -52,11 +57,9 @@ Item {
         return lum > 0.5 ? root.crust : root.text;
     }
 
-    // Unified system font tokens mapped to fontconfig standard aliases
     readonly property string fontMono: "JetBrainsMono Nerd Font"
     readonly property string fontIcon: "Iosevka Nerd Font"
 
-    // Internal state cache to prevent redundant processing
     property string _lastJson: ""
 
     function applyJson(txt) {
@@ -64,57 +67,81 @@ Item {
         try {
             let data = JSON.parse(txt);
             for (let key in data) {
-                if (root.hasOwnProperty(key) && key !== "colorsFile" && key !== "stateFile" && key !== "_lastJson") {
-                    root[key] = data[key];
-                }
+                if (key === "colorsFile" || key === "stateFile" || key === "_lastJson") continue;
+                if (root.hasOwnProperty(key)) root[key] = data[key];
             }
             root._lastJson = txt;
-        } catch(e) {}
+        } catch (e) {}
     }
 
     function parseStateJson(txt) {
         if (!txt || txt === "" || txt === "{}") return;
         try {
             let data = JSON.parse(txt);
-            if (data.ui && data.ui.themeMode) {
-                root.themeMode = data.ui.themeMode;
-            }
-        } catch(e) {}
+            if (data.ui && data.ui.themeMode) root.themeMode = data.ui.themeMode;
+        } catch (e) {}
     }
 
     function reload() {
         root._lastJson = "";
-        fileView.reload();
-        stateFileView.reload();
+        colorsView.reload();
+        stateView.reload();
     }
 
-    // Instant C++ native file loader & live inotify watcher (0ms startup, zero subprocess overhead)
-    FileView {
-        id: fileView
+    // Colour properties animate; Behavior runs on every assignment, including ones from applyJson.
+    Behavior on base { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on mantle { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on crust { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on text { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on subtext0 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on subtext1 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on surface0 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on surface1 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on surface2 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on overlay0 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on overlay1 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on overlay2 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on blue { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on sapphire { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on peach { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on green { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on red { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on mauve { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on pink { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on yellow { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on maroon { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on teal { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on lavender { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on primary { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on accent { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on on_accent { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+
+    // One watcher for the whole shell; inotify reports the rewrite and every widget updates at once.
+    property FileView _colors: FileView {
+        id: colorsView
         path: root.colorsFile
         watchChanges: true
-        onLoadedChanged: root.applyJson(fileView.text())
-        onTextChanged: root.applyJson(fileView.text())
+        onLoaded: root.applyJson(colorsView.text())
+        onTextChanged: root.applyJson(colorsView.text())
         onFileChanged: {
             root._lastJson = "";
-            fileView.reload();
+            colorsView.reload();
         }
     }
 
-    FileView {
-        id: stateFileView
+    property FileView _state: FileView {
+        id: stateView
         path: root.stateFile
         watchChanges: true
-        onLoadedChanged: root.parseStateJson(stateFileView.text())
-        onTextChanged: root.parseStateJson(stateFileView.text())
+        onLoaded: root.parseStateJson(stateView.text())
+        onTextChanged: root.parseStateJson(stateView.text())
         onFileChanged: {
-            stateFileView.reload();
-            root.parseStateJson(stateFileView.text());
+            stateView.reload();
         }
     }
 
     Component.onCompleted: {
-        root.applyJson(fileView.text());
-        root.parseStateJson(stateFileView.text());
+        root.applyJson(colorsView.text());
+        root.parseStateJson(stateView.text());
     }
 }

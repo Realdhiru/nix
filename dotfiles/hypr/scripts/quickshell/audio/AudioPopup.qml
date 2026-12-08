@@ -26,7 +26,6 @@ FocusScope {
 
     function s(val) { return scaler.s(val); }
 
-    Theme { id: _theme }
 
     readonly property string routeScript: Config.qsScriptsDir + "/music/route_output.sh"
 
@@ -211,7 +210,7 @@ FocusScope {
         Rectangle {
             anchors.fill: parent
             radius: root.s(20)
-            color: Qt.rgba(_theme.base.r, _theme.base.g, _theme.base.b, Config.effectivePopupOpacity)
+            color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
             border.width: Config.effectiveBorderWidth
             border.color: Config.effectiveBorderColor
         }
@@ -232,8 +231,8 @@ FocusScope {
 
                 Text {
                     text: "Audio"
-                    color: _theme.text
-                    font.family: _theme.fontMono
+                    color: Theme.text
+                    font.family: Theme.fontMono
                     font.pixelSize: root.s(24)
                     font.weight: Font.DemiBold
                     Layout.bottomMargin: root.s(8)
@@ -242,8 +241,8 @@ FocusScope {
                 // ── Output ──
                 Text {
                     text: "OUTPUT"
-                    color: _theme.overlay2
-                    font.family: _theme.fontMono
+                    color: Theme.overlay2
+                    font.family: Theme.fontMono
                     font.pixelSize: root.s(12)
                     font.weight: Font.DemiBold
                     font.letterSpacing: root.s(1)
@@ -264,8 +263,8 @@ FocusScope {
                 Text {
                     visible: root.outputs.length === 0
                     text: "No output device connected"
-                    color: _theme.overlay1
-                    font.family: _theme.fontMono
+                    color: Theme.overlay1
+                    font.family: Theme.fontMono
                     font.pixelSize: root.s(14)
                     Layout.topMargin: root.s(4)
                 }
@@ -274,8 +273,8 @@ FocusScope {
                 Text {
                     visible: root.microphones.length > 0
                     text: "MICROPHONE"
-                    color: _theme.overlay2
-                    font.family: _theme.fontMono
+                    color: Theme.overlay2
+                    font.family: Theme.fontMono
                     font.pixelSize: root.s(12)
                     font.weight: Font.DemiBold
                     font.letterSpacing: root.s(1)
@@ -298,8 +297,8 @@ FocusScope {
                 Text {
                     visible: root.apps.length > 0
                     text: "APPS PLAYING"
-                    color: _theme.overlay2
-                    font.family: _theme.fontMono
+                    color: Theme.overlay2
+                    font.family: Theme.fontMono
                     font.pixelSize: root.s(12)
                     font.weight: Font.DemiBold
                     font.letterSpacing: root.s(1)
@@ -321,8 +320,8 @@ FocusScope {
                 Text {
                     visible: root.players.length > 0
                     text: "MEDIA"
-                    color: _theme.overlay2
-                    font.family: _theme.fontMono
+                    color: Theme.overlay2
+                    font.family: Theme.fontMono
                     font.pixelSize: root.s(12)
                     font.weight: Font.DemiBold
                     font.letterSpacing: root.s(1)
@@ -345,8 +344,8 @@ FocusScope {
                                 Layout.fillWidth: true
                                 text: playerDelegate.modelData.name + "  ·  " + playerDelegate.modelData.status
                                 elide: Text.ElideRight
-                                color: _theme.text
-                                font.family: _theme.fontMono
+                                color: Theme.text
+                                font.family: Theme.fontMono
                                 font.pixelSize: root.s(16)
                                 font.weight: Font.DemiBold
                             }
@@ -360,8 +359,8 @@ FocusScope {
                                 delegate: Text {
                                     required property var modelData
                                     text: modelData.label
-                                    color: btnMouse.containsMouse ? _theme.text : _theme.subtext0
-                                    font.family: _theme.fontMono
+                                    color: btnMouse.containsMouse ? Theme.text : Theme.subtext0
+                                    font.family: Theme.fontMono
                                     font.pixelSize: root.s(18)
 
                                     MouseArea {
@@ -381,8 +380,8 @@ FocusScope {
                             visible: playerDelegate.modelData.title !== ""
                             text: playerDelegate.modelData.title + (playerDelegate.modelData.artist ? "  —  " + playerDelegate.modelData.artist : "")
                             elide: Text.ElideRight
-                            color: _theme.subtext1
-                            font.family: _theme.fontMono
+                            color: Theme.subtext1
+                            font.family: Theme.fontMono
                             font.pixelSize: root.s(14)
                         }
 
@@ -404,8 +403,8 @@ FocusScope {
                                 Layout.preferredWidth: root.s(52)
                                 horizontalAlignment: Text.AlignRight
                                 text: Math.round(playerDelegate.modelData.volume * 100) + "%"
-                                color: _theme.subtext0
-                                font.family: _theme.fontMono
+                                color: Theme.subtext0
+                                font.family: Theme.fontMono
                                 font.pixelSize: root.s(14)
                             }
                         }
@@ -421,15 +420,15 @@ FocusScope {
                     Text {
                         Layout.fillWidth: true
                         text: root.broadcastOn ? "Multi-output on" : "Multi-output off"
-                        color: root.broadcastOn ? _theme.green : _theme.subtext0
-                        font.family: _theme.fontMono
+                        color: root.broadcastOn ? Theme.green : Theme.subtext0
+                        font.family: Theme.fontMono
                         font.pixelSize: root.s(14)
                     }
 
                     Text {
                         text: root.broadcastOn ? "turn off" : "turn on"
-                        color: broadcastMouse.containsMouse ? _theme.text : _theme.blue
-                        font.family: _theme.fontMono
+                        color: broadcastMouse.containsMouse ? Theme.text : Theme.blue
+                        font.family: Theme.fontMono
                         font.pixelSize: root.s(14)
 
                         MouseArea {
@@ -450,15 +449,15 @@ FocusScope {
                     Text {
                         Layout.fillWidth: true
                         text: "Audio stuck?"
-                        color: _theme.subtext0
-                        font.family: _theme.fontMono
+                        color: Theme.subtext0
+                        font.family: Theme.fontMono
                         font.pixelSize: root.s(14)
                     }
 
                     Text {
                         text: "recover"
-                        color: recoverMouse.containsMouse ? _theme.text : _theme.blue
-                        font.family: _theme.fontMono
+                        color: recoverMouse.containsMouse ? Theme.text : Theme.blue
+                        font.family: Theme.fontMono
                         font.pixelSize: root.s(14)
 
                         MouseArea {
