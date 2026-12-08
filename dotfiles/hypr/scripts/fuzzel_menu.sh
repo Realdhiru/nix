@@ -14,6 +14,28 @@ mkdir -p "$RUNTIME_DIR"
 exec 9>"$CONTROL_LOCK"
 flock -x 9
 
+# Colours come from the generated theme tokens, so the launcher follows light, glass and dark.
+THEME_COLORS="$HOME/.cache/theme/colors.json"
+STATE_JSON="${XDG_STATE_HOME:-$HOME/.local/state}/desktop/quickshell/state.json"
+UI_MODE=$(jq -r '.ui.themeMode // "dark"' "$STATE_JSON" 2>/dev/null || echo dark)
+COLOR_ARGS=()
+if [ -r "$THEME_COLORS" ]; then
+    tok() { jq -r --arg k "$1" '.[$k] // empty' "$THEME_COLORS" 2>/dev/null | tr -d '#'; }
+    if [ "$UI_MODE" = "glass" ]; then panel_a=3d; sel_a=80; else panel_a=f0; sel_a=ff; fi
+    COLOR_ARGS=(
+        "--background-color=$(tok base)$panel_a"
+        "--border-color=$(tok surface2)00"
+        "--text-color=$(tok text)ff"
+        "--input-color=$(tok text)ff"
+        "--prompt-color=$(tok subtext0)ff"
+        "--placeholder-color=$(tok overlay0)ff"
+        "--selection-color=$(tok surface1)$sel_a"
+        "--selection-text-color=$(tok text)ff"
+        "--match-color=$(tok accent)ff"
+        "--selection-match-color=$(tok accent)ff"
+    )
+fi
+
 # If fuzzel is already open: toggle off if same mode, or switch seamlessly if different mode
 if pgrep -x fuzzel >/dev/null 2>&1; then
     ACTIVE_MODE="$(cat "$MODE_FILE" 2>/dev/null || echo "")"
@@ -60,7 +82,7 @@ case "$MODE" in
         if [ "$SOLID_BG" = true ]; then
             EXTRA_ARGS+=(--background-color=111111ff)
         fi
-        exec fuzzel "${EXTRA_ARGS[@]}"
+        exec fuzzel "${COLOR_ARGS[@]}" "${EXTRA_ARGS[@]}"
         ;;
 
     file|files)
@@ -187,7 +209,7 @@ case "$MODE" in
         rm -f "$file_list.errors"
         SELECTED_FILE=""
         FUZZEL_STATUS=0
-        SELECTED_FILE=$(fuzzel "${FUZZEL_ARGS[@]}" < "$file_list" 2>/dev/null) || FUZZEL_STATUS=$?
+        SELECTED_FILE=$(fuzzel "${COLOR_ARGS[@]}" "${FUZZEL_ARGS[@]}" < "$file_list" 2>/dev/null) || FUZZEL_STATUS=$?
         [[ "$FUZZEL_STATUS" -eq 0 || "$FUZZEL_STATUS" -eq 1 ]] || exit "$FUZZEL_STATUS"
 
         if [ -n "$SELECTED_FILE" ] && [ -e "$SELECTED_FILE" ]; then
@@ -261,7 +283,7 @@ case "$MODE" in
 
             SELECTION=""
             EXIT_CODE=0
-            SELECTION=$(fuzzel "${FUZZEL_ARGS[@]}" < "$DB_PATH" 2>/dev/null) || EXIT_CODE=$?
+            SELECTION=$(fuzzel "${COLOR_ARGS[@]}" "${FUZZEL_ARGS[@]}" < "$DB_PATH" 2>/dev/null) || EXIT_CODE=$?
 
             if [ "$EXIT_CODE" -eq 10 ]; then
                 # Tab pressed: toggle mode with a clean, empty search box
