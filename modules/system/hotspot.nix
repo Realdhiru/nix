@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }:
+{ pkgs, lib, user, ... }:
 let
   ap = "ap0";
   subnet = "10.43.9";
@@ -38,10 +38,15 @@ let
     vht_oper_chwidth=1
     vht_oper_centr_freq_seg0_idx=$(( (center - 5000) / 5 ))"
     fi
+    mkdir -p /run/wifi-hotspot/ctrl
     cat > /run/wifi-hotspot/hostapd.conf <<CONF
     interface=${ap}
     driver=nl80211
-    ssid=$(cat /proc/sys/kernel/hostname)
+    ssid=$(cat /var/lib/wifi-hotspot/ssid 2>/dev/null || cat /proc/sys/kernel/hostname)
+    ctrl_interface=/run/wifi-hotspot/ctrl
+    ctrl_interface_group=wifi-hotspot
+    macaddr_acl=0
+    deny_mac_file=/var/lib/wifi-hotspot/deny
     hw_mode=$mode
     channel=$chan
     ieee80211n=1
@@ -73,8 +78,21 @@ in
     allowedTCPPorts = [ 53 ];
   };
 
-  # Fixed passphrase (user choice), rewritten at every activation.
-  systemd.tmpfiles.rules = [ "f+ /var/lib/wifi-hotspot/passphrase 0600 root root - 11111112" ];
+  # Hotspot settings. Members of the wifi-hotspot group can change them from the
+  # hotspot widget; the file is created once and then kept, so edits survive rebuilds.
+  users.groups.wifi-hotspot = { };
+  users.users.${user.username}.extraGroups = [ "wifi-hotspot" ];
+  systemd.tmpfiles.rules = [
+    "d /var/lib/wifi-hotspot 0770 root wifi-hotspot -"
+    "f /var/lib/wifi-hotspot/passphrase 0660 root wifi-hotspot - 11111112"
+    "f /var/lib/wifi-hotspot/ssid 0660 root wifi-hotspot - NixOS"
+    "f /var/lib/wifi-hotspot/deny 0660 root wifi-hotspot -"
+    # z: apply owner and mode to files that already exist (created before this change).
+    "z /var/lib/wifi-hotspot 0770 root wifi-hotspot -"
+    "z /var/lib/wifi-hotspot/passphrase 0660 root wifi-hotspot -"
+    "z /var/lib/wifi-hotspot/ssid 0660 root wifi-hotspot -"
+    "z /var/lib/wifi-hotspot/deny 0660 root wifi-hotspot -"
+  ];
 
   # Lets the network widget start and stop the hotspot without a password prompt.
   security.polkit.extraConfig = ''
@@ -96,6 +114,7 @@ in
       ExecStart = start;
       ExecStopPost = stop;
       StateDirectory = "wifi-hotspot";
+      StateDirectoryMode = "0770";
       RuntimeDirectory = "wifi-hotspot";
     };
   };
