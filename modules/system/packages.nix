@@ -76,6 +76,9 @@ in
     inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.default
     braveAccelerated
 
+    # Communication
+    thunderbird
+
     # File Management
     ntfs3g
     pcmanfm-qt

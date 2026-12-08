@@ -73,8 +73,22 @@ in
     allowedTCPPorts = [ 53 ];
   };
 
-  # Start with: systemctl start wifi-hotspot. SSID is the hostname; passphrase is in
-  # /var/lib/wifi-hotspot/passphrase.
+  # Fixed passphrase (user choice), rewritten at every activation.
+  systemd.tmpfiles.rules = [ "f+ /var/lib/wifi-hotspot/passphrase 0600 root root - 11111112" ];
+
+  # Lets the network widget start and stop the hotspot without a password prompt.
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (action.id == "org.freedesktop.systemd1.manage-units" &&
+          (action.lookup("unit") == "wifi-hotspot.service" ||
+           action.lookup("unit") == "wifi-hotspot-dhcp.service") &&
+          subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+      }
+    });
+  '';
+
+  # SSID is the hostname. Toggle from the network widget or: systemctl start wifi-hotspot.
   systemd.services.wifi-hotspot = {
     description = "Wi-Fi hotspot on virtual AP interface";
     wants = [ "wifi-hotspot-dhcp.service" ];

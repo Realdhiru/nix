@@ -28,7 +28,7 @@ FocusScope {
     function showWidget(targetMode) {
         powerToggleContainer.allowPwrAnim = false;
         activeTabHighlight.allowTabAnim = false;
-        if (targetMode === "wifi" || targetMode === "eth" || targetMode === "bt") {
+        if (targetMode === "wifi" || targetMode === "eth" || targetMode === "bt" || targetMode === "hotspot") {
             window.activeMode = targetMode;
         } else {
             window.activeMode = "wifi";
@@ -46,6 +46,8 @@ FocusScope {
             if (!wifiPoller.running) wifiPoller.running = true;
         } else if (window.activeMode === "bt") {
             if (!btPoller.running) btPoller.running = true;
+        } else if (window.activeMode === "hotspot") {
+            if (!hotspotPoller.running) hotspotPoller.running = true;
         }
         syncCores();
         window._syncBtScan();
@@ -77,6 +79,7 @@ FocusScope {
             if (window.ethPresent) modes.push("eth");
             if (window.wifiPresent) modes.push("wifi");
             if (window.btPresent) modes.push("bt");
+            if (window.hotspotPresent) modes.push("hotspot");
             if (modes.length > 1) {
                 let idx = modes.indexOf(window.activeMode);
                 let nextMode = modes[(idx + 1) % modes.length];
@@ -106,6 +109,8 @@ FocusScope {
             if (window.ethPower === "on" && !ethPoller.running) {
                 ethPoller.running = true;
             }
+        } else if (mode === "hotspot") {
+            if (!hotspotPoller.running) hotspotPoller.running = true;
         }
     }
 
@@ -115,6 +120,7 @@ FocusScope {
         property string lastWifiJson: ""
         property string lastBtJson: ""
         property string lastEthJson: ""
+        property string lastHotspotJson: ""
     }
 
     readonly property string cacheDir: Caching.getCacheDir("network")
@@ -146,10 +152,12 @@ FocusScope {
     property bool ethPresent: false
     property bool wifiPresent: true
     property bool btPresent: true
+    property bool hotspotPresent: false
 
     property bool ethFirstLoad: true
     property bool wifiFirstLoad: true
     property bool btFirstLoad: true
+    property bool hotspotFirstLoad: true
 
     property bool powerAnimAllowed: false
     Timer { id: powerAnimBlocker; interval: 250; running: true; onTriggered: window.powerAnimAllowed = true }
@@ -163,13 +171,14 @@ FocusScope {
             if (window.ethFirstLoad) { window.ethFirstLoad = false; blocked = true; }
             if (window.wifiFirstLoad) { window.wifiFirstLoad = false; blocked = true; }
             if (window.btFirstLoad) { window.btFirstLoad = false; blocked = true; }
+            if (window.hotspotFirstLoad) { window.hotspotFirstLoad = false; blocked = true; }
             if (blocked) window.validateActiveMode();
         }
     }
 
     property bool isValidatingMode: false
     function validateActiveMode() {
-        if (window.ethFirstLoad || window.wifiFirstLoad || window.btFirstLoad) return;
+        if (window.ethFirstLoad || window.wifiFirstLoad || window.btFirstLoad || window.hotspotFirstLoad) return;
         if (isValidatingMode) return;
         isValidatingMode = true;
 
@@ -177,6 +186,7 @@ FocusScope {
         if (window.ethPresent) validModes.push("eth");
         if (window.wifiPresent) validModes.push("wifi");
         if (window.btPresent) validModes.push("bt");
+        if (window.hotspotPresent) validModes.push("hotspot");
 
         if (validModes.length > 0 && validModes.indexOf(window.activeMode) === -1) {
             window.powerAnimAllowed = false;
@@ -252,6 +262,7 @@ FocusScope {
     Timer { id: ethPendingReset; interval: 8000; onTriggered: { window.ethPowerPending = false; window.expectedEthPower = ""; } }
     Timer { id: wifiPendingReset; interval: 8000; onTriggered: { window.wifiPowerPending = false; window.expectedWifiPower = ""; } }
     Timer { id: btPendingReset; interval: 8000; onTriggered: { window.btPowerPending = false; window.expectedBtPower = ""; } }
+    Timer { id: hotspotPendingReset; interval: 8000; onTriggered: { window.hotspotPowerPending = false; window.expectedHotspotPower = ""; } }
 
     property bool showInfoView: false
     // Orbit content fades out, swaps model, fades back in: the view change reads as a transition.
@@ -290,6 +301,7 @@ FocusScope {
             window.connectingId = "";
             if (window.activeMode === "eth") ethPoller.running = true;
             else if (window.activeMode === "wifi") wifiPoller.running = true;
+            else if (window.activeMode === "hotspot") hotspotPoller.running = true;
             else btPoller.running = true;
         }
     }
@@ -300,6 +312,7 @@ FocusScope {
         onExited: (exitCode, exitStatus) => {
             if (targetMode === "eth") ethPoller.running = true;
             else if (targetMode === "wifi") wifiPoller.running = true;
+            else if (targetMode === "hotspot") hotspotPoller.running = true;
             else btPoller.running = true;
         }
     }
@@ -310,6 +323,7 @@ FocusScope {
         onExited: (exitCode, exitStatus) => {
             if (targetMode === "eth") ethPoller.running = true;
             else if (targetMode === "wifi") wifiPoller.running = true;
+            else if (targetMode === "hotspot") hotspotPoller.running = true;
             else btPoller.running = true;
         }
     }
@@ -351,6 +365,8 @@ FocusScope {
         let list = [];
         if (activeMode === "eth") {
             list = window.ethConnected ? [window.ethConnected] : [];
+        } else if (activeMode === "hotspot") {
+            list = window.hotspotConnected ? [window.hotspotConnected] : [];
         } else if (activeMode === "wifi") {
             let wValid = !!window.wifiConnected && window.wifiConnected.ssid !== undefined;
             list = wValid ? [window.wifiConnected] : [];
@@ -423,6 +439,9 @@ FocusScope {
         } else if (window.activeMode === "eth") {
             if (ethPoller.running) ethPoller.running = false;
             ethPoller.running = true;
+        } else if (window.activeMode === "hotspot") {
+            if (hotspotPoller.running) hotspotPoller.running = false;
+            hotspotPoller.running = true;
         }
         window._syncBtScan();
 
@@ -569,6 +588,14 @@ FocusScope {
 
     onEthConnectedChanged: { syncCores(); if (window.currentConn && window.activeMode === "eth") updateInfoNodes(); }
 
+    property bool hotspotPowerPending: false
+    property string expectedHotspotPower: ""
+    property string hotspotPower: "off"
+    property var hotspotConnected: null
+    readonly property bool isHotspotConn: !!window.hotspotConnected
+
+    onHotspotConnectedChanged: { syncCores(); if (window.currentConn && window.activeMode === "hotspot") updateInfoNodes(); }
+
     property bool wifiPowerPending: false
     property string expectedWifiPower: ""
     property string wifiPower: "on"
@@ -605,11 +632,11 @@ FocusScope {
         if (window.currentConn && window.activeMode === "bt") updateInfoNodes()
     }
 
-    readonly property bool currentPower: activeMode === "eth" ? window.ethPower === "on" : (activeMode === "wifi" ? window.wifiPower === "on" : window.btPower === "on")
+    readonly property bool currentPower: activeMode === "eth" ? window.ethPower === "on" : (activeMode === "hotspot" ? window.hotspotPower === "on" : (activeMode === "wifi" ? window.wifiPower === "on" : window.btPower === "on"))
     onCurrentPowerChanged: { syncCores(); }
 
-    readonly property bool currentPowerPending: activeMode === "eth" ? window.ethPowerPending : (activeMode === "wifi" ? window.wifiPowerPending : window.btPowerPending)
-    readonly property bool currentConn: activeMode === "eth" ? window.isEthConn : (activeMode === "wifi" ? window.isWifiConn : window.isBtConn)
+    readonly property bool currentPowerPending: activeMode === "eth" ? window.ethPowerPending : (activeMode === "hotspot" ? window.hotspotPowerPending : (activeMode === "wifi" ? window.wifiPowerPending : window.btPowerPending))
+    readonly property bool currentConn: activeMode === "eth" ? window.isEthConn : (activeMode === "hotspot" ? window.isHotspotConn : (activeMode === "wifi" ? window.isWifiConn : window.isBtConn))
 
     readonly property bool isLogicMultiState: window.activeMode === "bt" && window.activeCoreCount > 1
 
@@ -622,6 +649,8 @@ FocusScope {
 
         if (window.activeMode === "eth") {
             cList = window.ethConnected ? [window.ethConnected] : [];
+        } else if (window.activeMode === "hotspot") {
+            cList = window.hotspotConnected ? [window.hotspotConnected] : [];
         } else if (window.activeMode === "wifi") {
             let wConn = window.wifiConnected;
             if (Array.isArray(wConn)) wConn = wConn[0];
@@ -645,6 +674,10 @@ FocusScope {
                     nodes.push({ id: "ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     nodes.push({ id: "spd", name: obj.speed || "Unknown", icon: "󰓅", action: "Link Speed", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "mac", name: obj.mac || "Unknown", icon: "󰒋", action: "MAC Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                } else if (window.activeMode === "hotspot") {
+                    nodes.push({ id: "hs_clients", name: obj.clients, icon: "󰡉", action: "Connected Devices", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                    nodes.push({ id: "hs_band", name: obj.band || "Unknown", icon: "󰖧", action: "Band", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                    nodes.push({ id: "hs_ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                 } else if (window.activeMode === "wifi") {
                     let sigValue = obj.signal !== undefined ? obj.signal + "%" : "Calculating...";
                     nodes.push({ id: "sig_" + i, name: sigValue, icon: obj.icon || "󰤨", action: "Signal Strength", isInfoNode: true, isActionable: false, parentIndex: cIndex });
@@ -659,13 +692,13 @@ FocusScope {
                     nodes.push({ id: "mac_" + obj.mac, name: obj.mac || "Unknown", icon: "󰒋", action: "MAC Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                 }
             }
-            if (window.activeMode !== "eth") {
+            if (window.activeMode !== "eth" && window.activeMode !== "hotspot") {
                 nodes.unshift({ id: "action_scan", name: "Scan Devices", icon: "󰍉", action: "Switch View", isInfoNode: true, isActionable: true, cmdStr: "TOGGLE_VIEW", parentIndex: -1 });
             }
         }
 
         window.infoList = nodes;
-        if (window.isListLocked && window.activeMode !== "eth") window.nextInfoList = nodes;
+        if (window.isListLocked && window.activeMode !== "eth" && window.activeMode !== "hotspot") window.nextInfoList = nodes;
         else { window.nextInfoList = null; window.refreshOrbitModel(); }
     }
 
@@ -698,6 +731,37 @@ FocusScope {
             if (JSON.stringify(window.ethConnected) !== JSON.stringify(newConnected)) {
                 if (!window.isEthConn && newConnected && window.activeMode === "eth") window.playSfx("connect.wav");
                 window.ethConnected = newConnected;
+            }
+        } catch(e) {}
+        if (!isCache) validateActiveMode();
+    }
+
+    function processHotspotJson(textData, isCache = false) {
+        if (!isCache && window.hotspotFirstLoad) {
+            window.powerAnimAllowed = false;
+            powerAnimBlocker.restart();
+            window.hotspotFirstLoad = false;
+        }
+        if (textData === "") { if (!isCache) validateActiveMode(); return; }
+        try {
+            let data = JSON.parse(textData);
+            window.hotspotPresent = data.present === true;
+            let fetchedPower = data.power || "off";
+
+            if (window.hotspotPowerPending) {
+                window.hotspotPower = window.expectedHotspotPower;
+                if (fetchedPower === window.expectedHotspotPower) {
+                    window.hotspotPowerPending = false;
+                    hotspotPendingReset.stop();
+                }
+            } else {
+                window.hotspotPower = fetchedPower;
+                window.expectedHotspotPower = "";
+            }
+
+            let newConnected = data.connected;
+            if (JSON.stringify(window.hotspotConnected) !== JSON.stringify(newConnected)) {
+                window.hotspotConnected = newConnected;
             }
         } catch(e) {}
         if (!isCache) validateActiveMode();
@@ -952,6 +1016,18 @@ FocusScope {
     }
 
     Process {
+        id: hotspotPoller
+        command: ["bash", window.scriptsDir + "/hotspot_panel_logic.sh"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                cache.lastHotspotJson = this.text.trim();
+                processHotspotJson(cache.lastHotspotJson);
+            }
+        }
+    }
+
+    Process {
         id: ethPoller
         command: ["bash", window.scriptsDir + "/eth_panel_logic.sh"]
         running: true
@@ -1005,6 +1081,7 @@ FocusScope {
         onTriggered: {
             if (window.activeMode === "eth" && !ethPoller.running) ethPoller.running = true;
             else if (window.activeMode === "wifi" && !wifiPoller.running) wifiPoller.running = true;
+            else if (window.activeMode === "hotspot" && !hotspotPoller.running) hotspotPoller.running = true;
         }
     }
     Timer {
@@ -1278,7 +1355,7 @@ FocusScope {
                             NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing }
                         }
 
-                        property real multiShift: window.activeMode === "wifi" || window.activeMode === "eth" ? 0.0 : window.multiTransitionState
+                        property real multiShift: window.activeMode === "wifi" || window.activeMode === "eth" || window.activeMode === "hotspot" ? 0.0 : window.multiTransitionState
 
                         width: window.currentPower ? (window.s(200) - (window.s(30) * multiShift) - (window.s(15) * Math.max(0, window.smoothedActiveCoreCount - 2))) : window.s(160)
                         height: width
@@ -1292,17 +1369,17 @@ FocusScope {
                         property real myOrbitRadiusX: window.s(180) + (window.activeCoreCount > 2 ? window.s(20) : 0)
                         property real myOrbitRadiusY: window.s(110) + (window.activeCoreCount > 2 ? window.s(15) : 0)
 
-                        x: window.activeMode === "eth" ? (orbitContainer.width / 2 - width / 2) : ((orbitContainer.width / 2 - width / 2) + (Math.cos(coreOrbitAngle) * myOrbitRadiusX * multiShift * activeTransition))
-                        y: window.activeMode === "eth" ? (orbitContainer.height / 2 - height / 2) : ((orbitContainer.height / 2 - height / 2) + (Math.sin(coreOrbitAngle) * myOrbitRadiusY * multiShift * activeTransition))
+                        x: (window.activeMode === "eth" || window.activeMode === "hotspot") ? (orbitContainer.width / 2 - width / 2) : ((orbitContainer.width / 2 - width / 2) + (Math.cos(coreOrbitAngle) * myOrbitRadiusX * multiShift * activeTransition))
+                        y: (window.activeMode === "eth" || window.activeMode === "hotspot") ? (orbitContainer.height / 2 - height / 2) : ((orbitContainer.height / 2 - height / 2) + (Math.sin(coreOrbitAngle) * myOrbitRadiusY * multiShift * activeTransition))
 
                         opacity: activeTransition
                         scale: centralCore.bumpScale * (0.8 + 0.2 * activeTransition)
                         visible: opacity > 0.01
 
-                        property string myId: myDevice ? (window.activeMode === "wifi" ? myDevice.ssid : (window.activeMode === "eth" ? myDevice.id : myDevice.mac)) : "unknown"
+                        property string myId: myDevice ? (window.activeMode === "wifi" ? myDevice.ssid : ((window.activeMode === "eth" || window.activeMode === "hotspot") ? myDevice.id : myDevice.mac)) : "unknown"
                         property bool isMyDisconnecting: !!window.disconnectingDevices[myId]
 
-                        property bool showScanning: isPrimary && window.currentPower && !window.currentConn && window.pendingWifiId === "" && window.activeMode !== "eth"
+                        property bool showScanning: isPrimary && window.currentPower && !window.currentConn && window.pendingWifiId === "" && window.activeMode !== "eth" && window.activeMode !== "hotspot"
                         property bool showConnected: window.currentConn && hasDevice && window.pendingWifiId === ""
                         property bool showPassword: isPrimary && window.pendingWifiId !== "" && window.activeMode === "wifi"
                         property bool showEthDisconnected: isPrimary && window.currentPower && !window.currentConn && window.activeMode === "eth"
@@ -1506,7 +1583,7 @@ FocusScope {
                                     font.family: "Iosevka Nerd Font"
                                     font.pixelSize: window.s(48) - (window.s(16) * coreContainer.multiShift)
                                     color: window.activeColor
-                                    text: window.activeMode === "wifi" ? "󰤨" : (window.activeMode === "eth" ? "󰈀" : "󰂯")
+                                    text: window.activeMode === "wifi" ? "󰤨" : (window.activeMode === "eth" ? "󰈀" : (window.activeMode === "hotspot" ? "󰀃" : "󰂯"))
                                     SequentialAnimation on opacity {
                                         running: window.visible && Config.animationsEnabled && showScanning; loops: Animation.Infinite
                                         NumberAnimation { to: 0.5; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
@@ -1596,7 +1673,7 @@ FocusScope {
                                         font.family: "Iosevka Nerd Font"
                                         font.pixelSize: window.s(48) - (window.s(16) * coreContainer.multiShift)
                                         color: isMyDisconnecting ? window.overlay1 : window.crust
-                                        text: isMyDisconnecting ? "" : (coreMa.containsMouse ? (window.activeMode === "wifi" ? "󰖪" : (window.activeMode === "eth" ? "󰈂" : "󰂲")) : (coreContainer.myDevice ? (coreContainer.myDevice.icon || (window.activeMode === "wifi" ? "󰤨" : (window.activeMode === "eth" ? "󰈀" : "󰂯"))) : ""))
+                                        text: isMyDisconnecting ? "" : (coreMa.containsMouse ? (window.activeMode === "wifi" ? "󰖪" : (window.activeMode === "eth" ? "󰈂" : (window.activeMode === "hotspot" ? "󰐥" : "󰂲"))) : (coreContainer.myDevice ? (coreContainer.myDevice.icon || (window.activeMode === "wifi" ? "󰤨" : (window.activeMode === "eth" ? "󰈀" : (window.activeMode === "hotspot" ? "󰀃" : "󰂯")))) : ""))
                                         Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     }
                                     LoadingDots { Layout.alignment: Qt.AlignHCenter; visible: isMyDisconnecting; dotCol: window.overlay1 }
@@ -1639,7 +1716,7 @@ FocusScope {
                                             font.family: "Iosevka Nerd Font"
                                             font.pixelSize: window.s(48) - (window.s(16) * coreContainer.multiShift)
                                             color: window.text
-                                            text: isMyDisconnecting ? "" : (coreMa.containsMouse ? (window.activeMode === "wifi" ? "󰖪" : (window.activeMode === "eth" ? "󰈂" : "󰂲")) : (coreContainer.myDevice ? (coreContainer.myDevice.icon || (window.activeMode === "wifi" ? "󰤨" : (window.activeMode === "eth" ? "󰈀" : "󰂯"))) : ""))
+                                            text: isMyDisconnecting ? "" : (coreMa.containsMouse ? (window.activeMode === "wifi" ? "󰖪" : (window.activeMode === "eth" ? "󰈂" : (window.activeMode === "hotspot" ? "󰐥" : "󰂲"))) : (coreContainer.myDevice ? (coreContainer.myDevice.icon || (window.activeMode === "wifi" ? "󰤨" : (window.activeMode === "eth" ? "󰈀" : (window.activeMode === "hotspot" ? "󰀃" : "󰂯")))) : ""))
                                         }
                                         LoadingDots { Layout.alignment: Qt.AlignHCenter; visible: isMyDisconnecting; dotCol: window.text }
                                         Text {
@@ -1716,6 +1793,7 @@ FocusScope {
                                     if (disconnectProcess.running) disconnectProcess.running = false;
                                     disconnectProcess.targetMode = window.activeMode;
                                     if (window.activeMode === "eth") disconnectProcess.command = ["nmcli", "device", "disconnect", coreContainer.myId];
+                                    else if (window.activeMode === "hotspot") disconnectProcess.command = ["systemctl", "stop", "wifi-hotspot.service"];
                                     else if (window.activeMode === "wifi") disconnectProcess.command = ["bash", "-c", "nmcli connection down id '" + coreContainer.myId.replace(/'/g, "'\\''") + "' 2>/dev/null || nmcli device disconnect $(nmcli -t -f DEVICE,TYPE d | grep wifi | cut -d: -f1 | head -n1)"];
                                     else disconnectProcess.command = ["bash", window.scriptsDir + "/bluetooth_panel_logic.sh", "--disconnect", coreContainer.myId];
                                     disconnectProcess.running = true;
@@ -1725,6 +1803,7 @@ FocusScope {
 
                                     if (window.activeMode === "eth") ethPoller.running = true;
                                     else if (window.activeMode === "wifi") wifiPoller.running = true;
+                                    else if (window.activeMode === "hotspot") hotspotPoller.running = true;
                                     else btPoller.running = true;
                                 }
                             }
@@ -1796,12 +1875,12 @@ FocusScope {
                                 return idx;
                             }
 
-                            property real unifiedRatio: window.activeMode === "wifi" || window.activeMode === "eth" ? 0.0 : window.multiTransitionState
+                            property real unifiedRatio: window.activeMode === "wifi" || window.activeMode === "eth" || window.activeMode === "hotspot" ? 0.0 : window.multiTransitionState
 
                             property real activeCount: (unifiedRatio > 0.5 && myParentIdx !== -1) ? siblingsCount : orbitRepeater.count
                             property real dynamicScale: activeCount > 10 ? Math.max(0.6, 12.0 / activeCount) : (unifiedRatio > 0.5 ? (window.activeCoreCount > 2 ? 0.7 : 0.8) : 1.0)
 
-                            property real safeMultiShift: window.activeMode === "wifi" || window.activeMode === "eth" ? 0.0 : window.multiTransitionState
+                            property real safeMultiShift: window.activeMode === "wifi" || window.activeMode === "eth" || window.activeMode === "hotspot" ? 0.0 : window.multiTransitionState
                             property var pItem: myParentIdx !== -1 ? coreRepeater.itemAt(myParentIdx) : null
 
                             property real parentX: pItem ? (orbitContainer.width / 2) + (Math.cos(parentCoreAngle) * pItem.myOrbitRadiusX * safeMultiShift * pItem.activeTransition) : (orbitContainer.width / 2)
@@ -1843,8 +1922,8 @@ FocusScope {
                             property real multiRadX: isInfoNode ? (myParentIdx === -1 ? 0 : (window.activeCoreCount > 2 ? window.s(180) : window.s(160))) : window.s(340) + ringOffset
                             property real multiRadY: isInfoNode ? (myParentIdx === -1 ? 0 : (window.activeCoreCount > 2 ? window.s(180) : window.s(160))) : window.s(240) + ringOffset
 
-                            property real currentRadX: window.activeMode === "eth" ? window.s(280) : ((singleRadX * (1 - unifiedRatio)) + (multiRadX * unifiedRatio))
-                            property real currentRadY: window.activeMode === "eth" ? window.s(180) : ((singleRadY * (1 - unifiedRatio)) + (multiRadY * unifiedRatio))
+                            property real currentRadX: (window.activeMode === "eth" || window.activeMode === "hotspot") ? window.s(280) : ((singleRadX * (1 - unifiedRatio)) + (multiRadX * unifiedRatio))
+                            property real currentRadY: (window.activeMode === "eth" || window.activeMode === "hotspot") ? window.s(180) : ((singleRadY * (1 - unifiedRatio)) + (multiRadY * unifiedRatio))
                             property real currentAngle: (singleLiveAngle * (1 - unifiedRatio)) + (multiLiveAngle * unifiedRatio)
 
                             property real pwrDrift: window.currentPower ? 0 : window.s(40)
@@ -1901,6 +1980,7 @@ FocusScope {
 
                                 property bool isCurrentlyConnected: {
                                     if (window.activeMode === "eth") return (window.ethConnected && window.ethConnected.id === itemId);
+                                    if (window.activeMode === "hotspot") return false;
                                     if (window.activeMode === "wifi") return (window.wifiConnected && window.wifiConnected.ssid === itemId);
                                     for (let i = 0; i < window.btConnected.length; i++) {
                                         if (window.btConnected[i].mac === itemId) return true;
@@ -2335,13 +2415,13 @@ FocusScope {
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottomMargin: window.s(25)
-                width: window.s(360)
+                width: window.s(Math.max(360, 120 * ((window.ethPresent ? 1 : 0) + (window.wifiPresent ? 1 : 0) + (window.btPresent ? 1 : 0) + (window.hotspotPresent ? 1 : 0))))
                 height: window.s(54)
                 radius: window.s(14)
                 color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.10)
                 border.color: "transparent"
                 border.width: 0
-                visible: window.ethPresent || window.wifiPresent || window.btPresent
+                visible: window.ethPresent || window.wifiPresent || window.btPresent || window.hotspotPresent
 
                 Rectangle {
                     id: activeTabHighlight
@@ -2353,7 +2433,8 @@ FocusScope {
                     property int curIdx: {
                         if (window.activeMode === "eth") return 0;
                         if (window.activeMode === "wifi") return window.ethPresent ? 1 : 0;
-                        return window.ethPresent ? 2 : 1;
+                        if (window.activeMode === "bt") return window.ethPresent ? 2 : 1;
+                        return window.ethPresent ? 3 : 2;
                     }
                     property int prevIdx: curIdx
                     property bool allowTabAnim: false
@@ -2369,6 +2450,7 @@ FocusScope {
                         if (window.activeMode === "eth" && window.ethPresent) return ethTabRect;
                         if (window.activeMode === "wifi" && window.wifiPresent) return wifiTabRect;
                         if (window.activeMode === "bt" && window.btPresent) return btTabRect;
+                        if (window.activeMode === "hotspot" && window.hotspotPresent) return hotspotTabRect;
                         return null;
                     }
 
@@ -2499,6 +2581,38 @@ FocusScope {
                             }
                         }
                     }
+
+                    Rectangle { visible: window.btPresent && window.hotspotPresent; width: 1; Layout.fillHeight: true; Layout.margins: window.s(5); color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.20) }
+
+                    Rectangle {
+                        id: hotspotTabRect
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        visible: window.hotspotPresent
+                        radius: window.s(10)
+                        color: window.activeMode === "hotspot" ? "transparent" : (hotspotTabMa.containsMouse ? window.surface1 : "transparent")
+                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+
+                        RowLayout {
+                            anchors.centerIn: parent
+                            spacing: window.s(8)
+                            Text { font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18); color: window.activeMode === "hotspot" ? window.crust : window.text; text: "󰀃"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
+                            Text { font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(14); color: window.activeMode === "hotspot" ? window.crust : window.text; text: "Hotspot"; Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } } }
+                        }
+                        MouseArea {
+                            id: hotspotTabMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (window.pendingWifiId !== "") { window.pendingWifiId = ""; window.pendingWifiSsid = ""; }
+                                if (window.activeMode !== "hotspot") {
+                                    activeTabHighlight.allowTabAnim = true;
+                                    window.powerAnimAllowed = false;
+                                    powerAnimBlocker.restart();
+                                    window.playSfx("switch.wav");
+                                    window.activeMode = "hotspot";
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -2615,6 +2729,15 @@ FocusScope {
                                     powerToggleProcess.running = true;
                                 }
                                 ethPoller.running = true;
+                            } else if (window.activeMode === "hotspot") {
+                                if (window.hotspotPowerPending) return;
+                                window.expectedHotspotPower = window.hotspotPower === "on" ? "off" : "on";
+                                window.hotspotPowerPending = true;
+                                hotspotPendingReset.restart();
+                                window.hotspotPower = window.expectedHotspotPower;
+                                powerToggleProcess.command = ["systemctl", window.expectedHotspotPower === "on" ? "start" : "stop", "wifi-hotspot.service"];
+                                powerToggleProcess.running = true;
+                                hotspotPoller.running = true;
                             } else if (window.activeMode === "wifi") {
                                 if (window.wifiPowerPending) return;
                                 window.expectedWifiPower = window.wifiPower === "on" ? "off" : "on";
