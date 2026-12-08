@@ -664,7 +664,7 @@ FocusScope {
                                     Text {
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.Bold
-                                        font.pixelSize: window.s(14)
+                                        font.pixelSize: window.s(Typography.body)
                                         
                                         color: window.isCharging
                                                 ? Qt.tint(window.primary, Qt.rgba(1, 1, 1, textPulseHost.textPulse * 0.4))
@@ -690,7 +690,7 @@ FocusScope {
                                             Text {
                                                 text: "󰛊"
                                                 font.family: "Iosevka Nerd Font"
-                                                font.pixelSize: window.s(12)
+                                                font.pixelSize: window.s(Typography.small)
                                                 color: window.peach
                                                 anchors.verticalCenter: parent.verticalCenter
                                             }
@@ -698,7 +698,7 @@ FocusScope {
                                                 text: "COFFEE"
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Black
-                                                font.pixelSize: window.s(10)
+                                                font.pixelSize: window.s(Typography.caption)
                                                 color: window.peach
                                                 anchors.verticalCenter: parent.verticalCenter
                                             }
@@ -734,7 +734,7 @@ FocusScope {
                                             Text {
                                                 visible: (window.upHours > 0 || window.upMins > 0)
                                                 text: (window.upHours > 0 ? (window.upHours + "h " + window.upMins + "m") : (window.upMins + "m"))
-                                                font.pixelSize: window.s(10)
+                                                font.pixelSize: window.s(Typography.caption)
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Black
                                                 color: window.text
@@ -744,7 +744,7 @@ FocusScope {
                                             Text {
                                                 visible: (window.upHours > 0 || window.upMins > 0)
                                                 text: (window.batStatus === "Charging" || window.isCharging) ? "FULL" : "LEFT"
-                                                font.pixelSize: window.s(10)
+                                                font.pixelSize: window.s(Typography.caption)
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Bold
                                                 color: window.subtext0
@@ -753,7 +753,7 @@ FocusScope {
 
                                             Text {
                                                 text: ((window.upHours > 0 || window.upMins > 0) ? "• " : "") + (SysData.batPowerWatts > 0 ? SysData.batPowerWatts : "0.0") + "W"
-                                                font.pixelSize: window.s(10)
+                                                font.pixelSize: window.s(Typography.caption)
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Bold
                                                 color: window.subtext0
@@ -809,7 +809,7 @@ FocusScope {
                                                 anchors.centerIn: parent
                                                 text: window.sysBrightness > 66 ? "󰃠" : (window.sysBrightness > 33 ? "󰃟" : "󰃞")
                                                 font.family: "Iosevka Nerd Font"
-                                                font.pixelSize: window.s(24)
+                                                font.pixelSize: window.s(Typography.display)
                                                 color: window.ambientPrimary
                                                 Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                             }
@@ -912,7 +912,7 @@ FocusScope {
                                                 anchors.centerIn: parent
                                                 text: window.sysMuted || window.sysVolume === 0 ? "󰖁" : (window.sysVolume > 50 ? "󰕾" : "󰖀")
                                                 font.family: "Iosevka Nerd Font"
-                                                font.pixelSize: window.s(24)
+                                                font.pixelSize: window.s(Typography.display)
                                                 color: window.sysMuted ? window.overlay0 : window.profileStart
                                                 Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                             }
@@ -1147,7 +1147,7 @@ FocusScope {
                                         Text { 
                                             anchors.centerIn: parent
                                             font.family: "Iosevka Nerd Font"
-                                            font.pixelSize: window.s(24)
+                                            font.pixelSize: window.s(Typography.display)
                                             color: actionMa.containsMouse || actionCapsule.isSelected ? window.text : window.text
                                             text: icon
                                             Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
@@ -1162,7 +1162,7 @@ FocusScope {
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 y: (actionCapsule.height / 2) - (height / 2) - (actionCapsule.height - parent.height)
                                                 font.family: "Iosevka Nerd Font"
-                                                font.pixelSize: window.s(24)
+                                                font.pixelSize: window.s(Typography.display)
                                                 color: window.crust
                                                 text: icon 
                                             }
@@ -1268,13 +1268,13 @@ FocusScope {
                                                 anchors.centerIn: parent
                                                 spacing: window.s(8)
                                                 Text {
-                                                    font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18)
+                                                    font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(Typography.subheading)
                                                     color: window.powerProfile === name ? Theme.contrastColor(window.profileStart) : (profileMa.containsMouse ? window.primary : window.text)
                                                     text: icon
                                                     Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                                 }
                                                 Text {
-                                                    font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(14)
+                                                    font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: window.s(Typography.body)
                                                     color: window.powerProfile === name ? Theme.contrastColor(window.profileStart) : (profileMa.containsMouse ? window.primary : window.text)
                                                     text: label
                                                     Behavior on color { ColorAnimation { duration: Motion.moveMs } }

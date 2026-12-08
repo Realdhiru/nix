@@ -421,7 +421,7 @@ EOF
                         Text {
                             text: "Color Temperature (Warmth)"
                             font.family: "JetBrains Mono"
-                            font.pixelSize: root.s(12)
+                            font.pixelSize: root.s(Typography.small)
                             font.weight: Font.DemiBold
                             color: root.text
                         }
@@ -440,7 +440,7 @@ EOF
                                 anchors.centerIn: parent
                                 text: `${root.currentTemp}K`
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(12)
+                                font.pixelSize: root.s(Typography.small)
                                 font.weight: Font.Bold
                                 color: root.text
                             }
@@ -539,7 +539,7 @@ EOF
                         Text {
                             text: "Display Gamma (Brightness)"
                             font.family: "JetBrains Mono"
-                            font.pixelSize: root.s(12)
+                            font.pixelSize: root.s(Typography.small)
                             font.weight: Font.DemiBold
                             color: root.text
                         }
@@ -558,7 +558,7 @@ EOF
                                 anchors.centerIn: parent
                                 text: `${root.currentGamma}%`
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(12)
+                                font.pixelSize: root.s(Typography.small)
                                 font.weight: Font.Bold
                                 color: root.text
                             }
@@ -657,7 +657,7 @@ EOF
                         Text {
                             text: "Saturation & Grayscale"
                             font.family: "JetBrains Mono"
-                            font.pixelSize: root.s(12)
+                            font.pixelSize: root.s(Typography.small)
                             font.weight: Font.DemiBold
                             color: root.text
                         }
@@ -676,7 +676,7 @@ EOF
                                 anchors.centerIn: parent
                                 text: `${root.currentSat}%`
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(12)
+                                font.pixelSize: root.s(Typography.small)
                                 font.weight: Font.Bold
                                 color: root.text
                             }
@@ -775,7 +775,7 @@ EOF
                         Text {
                             text: "Paper Film Grain"
                             font.family: "JetBrains Mono"
-                            font.pixelSize: root.s(12)
+                            font.pixelSize: root.s(Typography.small)
                             font.weight: Font.DemiBold
                             color: root.text
                         }
@@ -794,7 +794,7 @@ EOF
                                 anchors.centerIn: parent
                                 text: `${root.currentGrain}%`
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(12)
+                                font.pixelSize: root.s(Typography.small)
                                 font.weight: Font.Bold
                                 color: root.text
                             }
@@ -893,7 +893,7 @@ EOF
                         Text {
                             text: "CRT Window Curvature"
                             font.family: "JetBrains Mono"
-                            font.pixelSize: root.s(12)
+                            font.pixelSize: root.s(Typography.small)
                             font.weight: Font.DemiBold
                             color: root.text
                         }
@@ -912,7 +912,7 @@ EOF
                                 anchors.centerIn: parent
                                 text: `${root.currentCrt}%`
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(12)
+                                font.pixelSize: root.s(Typography.small)
                                 font.weight: Font.Bold
                                 color: root.text
                             }

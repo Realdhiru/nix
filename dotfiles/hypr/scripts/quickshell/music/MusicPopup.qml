@@ -710,7 +710,7 @@ FocusScope {
                                 text: "Nothing playing"
                                 color: root.text
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(20)
+                                font.pixelSize: root.s(Typography.heading)
                                 font.bold: true
                             }
                             Text {
@@ -719,7 +719,7 @@ FocusScope {
                                 text: "Start a player to see it here"
                                 color: root.overlay2
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(13)
+                                font.pixelSize: root.s(Typography.body)
                             }
                         }
 
@@ -749,7 +749,7 @@ FocusScope {
                                             text: root.musicData.title
                                             color: root.dynamicTextColor
                                             font.family: "JetBrains Mono"
-                                            font.pixelSize: root.s(20)
+                                            font.pixelSize: root.s(Typography.heading)
                                             font.bold: true
                                             Behavior on color { ColorAnimation { duration: Motion.heroMs } }
                                         }
@@ -758,7 +758,7 @@ FocusScope {
                                             text: root.musicData.title
                                             color: root.dynamicTextColor
                                             font.family: "JetBrains Mono"
-                                            font.pixelSize: root.s(20)
+                                            font.pixelSize: root.s(Typography.heading)
                                             font.bold: true
                                             visible: titleClipRect.overflows
                                         }
@@ -787,7 +787,7 @@ FocusScope {
                                 text: root.musicData.artist ? "BY " + root.musicData.artist : ""
                                 color: root.subtext0
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(14)
+                                font.pixelSize: root.s(Typography.body)
                                 font.bold: true
                                 elide: Text.ElideRight
                                 maximumLineCount: 1 
@@ -809,8 +809,8 @@ FocusScope {
                                         id: pillContent
                                         anchors.centerIn: parent
                                         spacing: root.s(6)
-                                        Text { text: root.musicData.deviceIcon || "󰓃"; color: root.mauve; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(14) }
-                                        Text { text: root.musicData.deviceName || "Speaker"; color: devicePillMa.containsMouse ? root.text : root.overlay2; font.family: "JetBrains Mono"; font.pixelSize: root.s(12); font.bold: true }
+                                        Text { text: root.musicData.deviceIcon || "󰓃"; color: root.mauve; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(Typography.body) }
+                                        Text { text: root.musicData.deviceName || "Speaker"; color: devicePillMa.containsMouse ? root.text : root.overlay2; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.small); font.bold: true }
                                     }
 
                                     MouseArea {
@@ -834,7 +834,7 @@ FocusScope {
                                     text: "VIA " + (root.musicData.source || "Offline")
                                     color: root.overlay2 
                                     font.family: "JetBrains Mono"
-                                    font.pixelSize: root.s(12)
+                                    font.pixelSize: root.s(Typography.small)
                                     font.bold: true
                                     font.italic: true
                                 }
@@ -950,9 +950,9 @@ FocusScope {
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: MusicState.livePositionStr || "00:00"; color: root.overlay2; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(14) }
+                                Text { text: MusicState.livePositionStr || "00:00"; color: root.overlay2; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(Typography.body) }
                                 Item { Layout.fillWidth: true }
-                                Text { text: root.musicData.lengthStr || "00:00"; color: root.overlay2; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(14) }
+                                Text { text: root.musicData.lengthStr || "00:00"; color: root.overlay2; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(Typography.body) }
                             }
                         }
 
@@ -968,14 +968,14 @@ FocusScope {
                                 width: root.s(30); height: root.s(30)
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.execCmd("playerctl position 10-")
-                                Text { anchors.centerIn: parent; text: "󰑎"; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(20) }
+                                Text { anchors.centerIn: parent; text: "󰑎"; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(Typography.heading) }
                             }
 
                             MouseArea {
                                 width: root.s(30); height: root.s(30)
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.execCmd("playerctl previous")
-                                Text { anchors.centerIn: parent; text: ""; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(24) }
+                                Text { anchors.centerIn: parent; text: ""; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(Typography.display) }
                             }
                             MouseArea {
                                 id: playPauseBtn
@@ -1038,7 +1038,7 @@ FocusScope {
                                 width: root.s(30); height: root.s(30)
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.execCmd("playerctl next")
-                                Text { anchors.centerIn: parent; text: ""; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(24) }
+                                Text { anchors.centerIn: parent; text: ""; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(Typography.display) }
                             }
 
                             // Seek +10s
@@ -1046,7 +1046,7 @@ FocusScope {
                                 width: root.s(30); height: root.s(30)
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.execCmd("playerctl position 10+")
-                                Text { anchors.centerIn: parent; text: "󰑋"; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(20) }
+                                Text { anchors.centerIn: parent; text: "󰑋"; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(Typography.heading) }
                             }
                         }
                     }
@@ -1073,7 +1073,7 @@ FocusScope {
                         opacity: root.introEqHeader
                         transform: Translate { y: root.s(15) * (1 - root.introEqHeader) }
 
-                        Text { text: "Equalizer"; color: root.mauve; font.family: "JetBrains Mono"; font.pixelSize: root.s(16); font.bold: true; Layout.fillWidth: true }
+                        Text { text: "Equalizer"; color: root.mauve; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.title); font.bold: true; Layout.fillWidth: true }
 
                         Rectangle {
                             Layout.preferredHeight: root.s(28)
@@ -1097,7 +1097,7 @@ FocusScope {
                                 text: root.eqData.pending ? "Apply" : "Saved"
                                 color: root.eqData.pending ? root.base : root.subtext0
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(12)
+                                font.pixelSize: root.s(Typography.small)
                                 font.bold: true
                                 Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                             }
@@ -1118,7 +1118,7 @@ FocusScope {
                                 }
                             }
                         }
-                        Text { text: (root.eqData.preset === "Karaoke") ? "Karaoke " + (root.eqData.karaoke_level || 1) + "/3" : (root.eqData.preset || "Off"); color: root.subtext0; font.family: "JetBrains Mono"; font.pixelSize: root.s(14); font.bold: true; Layout.leftMargin: root.s(15) }
+                        Text { text: (root.eqData.preset === "Karaoke") ? "Karaoke " + (root.eqData.karaoke_level || 1) + "/3" : (root.eqData.preset || "Off"); color: root.subtext0; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.body); font.bold: true; Layout.leftMargin: root.s(15) }
                     }
 
                     Item {
@@ -1347,7 +1347,7 @@ FocusScope {
                                             text: modelData.lbl
                                             color: root.overlay1
                                             font.family: "JetBrains Mono"
-                                            font.pixelSize: root.s(10)
+                                            font.pixelSize: root.s(Typography.caption)
                                             font.bold: true
                                             Layout.alignment: Qt.AlignHCenter
                                         }
@@ -1507,7 +1507,7 @@ FocusScope {
             text: parent.name
             color: parent.isActivePreset ? root.base : (parent.isHovered ? root.text : root.subtext0)
             font.family: "JetBrains Mono"
-            font.pixelSize: root.s(12)
+            font.pixelSize: root.s(Typography.small)
             font.bold: true
             Behavior on color { ColorAnimation { duration: Motion.moveMs } }
         }

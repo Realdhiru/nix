@@ -175,7 +175,7 @@ Variants {
                     Text {
                         Layout.alignment: Qt.AlignVCenter
                         font.family: "Iosevka Nerd Font"
-                        font.pixelSize: toastWindow.s(18)
+                        font.pixelSize: toastWindow.s(Typography.subheading)
                         color: Theme.text
                         text: {
                             if (!toastWindow.n) return "";
@@ -231,7 +231,7 @@ Variants {
                         text: toastWindow.n ? toastWindow.n.body : ""
                         font.family: "JetBrains Mono"
                         font.weight: Font.Bold
-                        font.pixelSize: toastWindow.s(14)
+                        font.pixelSize: toastWindow.s(Typography.body)
                         color: Theme.text
                     }
                 }
@@ -256,14 +256,14 @@ Variants {
                         text: toastWindow.n ? toastWindow.n.appName : ""
                         font.family: "JetBrains Mono"
                         font.weight: Font.Bold
-                        font.pixelSize: toastWindow.s(10)
+                        font.pixelSize: toastWindow.s(Typography.caption)
                         color: Theme.subtext0
                     }
 
                     Text {
                         Layout.alignment: Qt.AlignVCenter
                         text: "\u2022"
-                        font.pixelSize: toastWindow.s(10)
+                        font.pixelSize: toastWindow.s(Typography.caption)
                         color: Theme.subtext1
                     }
 
@@ -272,7 +272,7 @@ Variants {
                         text: toastWindow.n ? toastWindow.n.summary : ""
                         font.family: "JetBrains Mono"
                         font.weight: Font.Bold
-                        font.pixelSize: toastWindow.s(14)
+                        font.pixelSize: toastWindow.s(Typography.body)
                         color: Theme.text
                     }
 
@@ -282,7 +282,7 @@ Variants {
                         text: toastWindow.n ? toastWindow.n.body : ""
                         font.family: "JetBrains Mono"
                         font.weight: Font.Medium
-                        font.pixelSize: toastWindow.s(14)
+                        font.pixelSize: toastWindow.s(Typography.body)
                         color: Theme.subtext0
                         Layout.maximumWidth: toastWindow.s(360)
                         elide: Text.ElideRight
@@ -310,7 +310,7 @@ Variants {
                                     text: modelData.text || "Action"
                                     font.family: "JetBrains Mono"
                                     font.weight: Font.Bold
-                                    font.pixelSize: toastWindow.s(10)
+                                    font.pixelSize: toastWindow.s(Typography.caption)
                                     color: isPrimary ? Theme.crust : Theme.text
                                 }
 
@@ -338,7 +338,7 @@ Variants {
                             anchors.centerIn: parent
                             text: "󰅖"
                             font.family: "Iosevka Nerd Font"
-                            font.pixelSize: toastWindow.s(12)
+                            font.pixelSize: toastWindow.s(Typography.small)
                             color: closeMa.containsMouse ? Theme.red : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.5)
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         }

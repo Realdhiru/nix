@@ -100,7 +100,7 @@ FocusScope {
                 
                 Text {
                     font.family: "Iosevka Nerd Font"
-                    font.pixelSize: s(24)
+                    font.pixelSize: s(Typography.display)
                     color: window.lavender
                     text: ""
                 }
@@ -108,7 +108,7 @@ FocusScope {
                 Text {
                     Layout.fillWidth: true
                     font.family: "JetBrains Mono"
-                    font.pixelSize: s(16)
+                    font.pixelSize: s(Typography.title)
                     font.weight: Font.Bold
                     color: window.text
                     text: "Weather Setup"
@@ -118,7 +118,7 @@ FocusScope {
             Text {
                 Layout.fillWidth: true
                 font.family: "JetBrains Mono"
-                font.pixelSize: s(12)
+                font.pixelSize: s(Typography.small)
                 color: window.subtext0
                 text: "Please enter your OpenWeatherMap API key and search for a default city."
                 wrapMode: Text.WordWrap
@@ -134,7 +134,7 @@ FocusScope {
                     Layout.preferredHeight: s(36)
                     placeholderText: "API Key (e.g. abc123def456...)"
                     font.family: "JetBrains Mono"
-                    font.pixelSize: s(12)
+                    font.pixelSize: s(Typography.small)
                     color: window.text
                     placeholderTextColor: window.overlay0
                     background: Rectangle {
@@ -154,7 +154,7 @@ FocusScope {
                     Layout.preferredHeight: s(36)
                     placeholderText: "Search city..."
                     font.family: "JetBrains Mono"
-                    font.pixelSize: s(12)
+                    font.pixelSize: s(Typography.small)
                     color: window.text
                     placeholderTextColor: window.overlay0
                     background: Rectangle {
@@ -220,7 +220,7 @@ FocusScope {
                     Text {
                         anchors.centerIn: parent
                         font.family: "JetBrains Mono"
-                        font.pixelSize: s(12)
+                        font.pixelSize: s(Typography.small)
                         font.weight: Font.Bold
                         color: window.base
                         text: "Save"
@@ -263,7 +263,7 @@ FocusScope {
                         anchors.leftMargin: s(15)
                         text: model.name + ", " + model.country
                         font.family: "JetBrains Mono"
-                        font.pixelSize: s(12)
+                        font.pixelSize: s(Typography.small)
                         color: window.text
                     }
 

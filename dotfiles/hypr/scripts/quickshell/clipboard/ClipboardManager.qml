@@ -466,7 +466,7 @@ FocusScope {
                         anchors.centerIn: parent
                         text: "󰅌"
                         font.family: "Iosevka Nerd Font"
-                        font.pixelSize: window.s(18)
+                        font.pixelSize: window.s(Typography.subheading)
                         color: searchInput.activeFocus ? window.mauve : window.subtext0
                         
                         opacity: !window.previewMode ? 1 : 0
@@ -483,7 +483,7 @@ FocusScope {
                         anchors.centerIn: parent
                         text: "󰈈"
                         font.family: "Iosevka Nerd Font"
-                        font.pixelSize: window.s(18)
+                        font.pixelSize: window.s(Typography.subheading)
                         color: window.mauve
                         
                         opacity: window.previewMode ? 1 : 0
@@ -503,7 +503,7 @@ FocusScope {
                     background: Item {} 
                     color: window.text
                     font.family: "JetBrains Mono"
-                    font.pixelSize: window.s(16)
+                    font.pixelSize: window.s(Typography.title)
                     
                     placeholderText: "Search"
                     placeholderTextColor: window.subtext0 
@@ -692,7 +692,7 @@ FocusScope {
                             anchors.centerIn: parent
                             text: (index + 1)
                             font.family: "JetBrains Mono"
-                            font.pixelSize: window.s(12)
+                            font.pixelSize: window.s(Typography.small)
                             font.weight: Font.Bold
                             color: index === clipList.currentIndex ? window.mauve : window.text
                             Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -730,7 +730,7 @@ FocusScope {
                             anchors.fill: parent
                             text: model.content
                             font.family: "JetBrains Mono"
-                            font.pixelSize: window.s(14)
+                            font.pixelSize: window.s(Typography.body)
                             font.weight: index === clipList.currentIndex ? Font.Bold : Font.Medium
                             color: index === clipList.currentIndex ? window.base : window.text
                             wrapMode: Text.Wrap
@@ -845,7 +845,7 @@ FocusScope {
                     
                     color: window.text
                     font.family: "JetBrains Mono"
-                    font.pixelSize: window.s(14)
+                    font.pixelSize: window.s(Typography.body)
                     wrapMode: TextEdit.Wrap
                     readOnly: true
                     selectByMouse: true

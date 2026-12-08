@@ -2175,7 +2175,7 @@ FocusScope {
                     text: window.currentNotification
                     color: Theme.text
                     font.family: "JetBrains Mono"
-                    font.pixelSize: window.s(14)
+                    font.pixelSize: window.s(Typography.body)
                     font.bold: true
                     elide: Text.ElideRight
                     opacity: window.showNotification ? 0.9 : 0.0
@@ -2273,7 +2273,7 @@ FocusScope {
                                     anchors.centerIn: parent
                                     color: model.selected ? Theme.base : Theme.text
                                     font.family: "JetBrains Mono"
-                                    font.pixelSize: window.s(12)
+                                    font.pixelSize: window.s(Typography.small)
                                     font.bold: model.selected
                                     Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                 }
@@ -2347,7 +2347,7 @@ FocusScope {
                             color: window.currentFilter === modelData.name ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7)
                             Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             font.family: "JetBrains Mono"
-                            font.pixelSize: window.s(12)
+                            font.pixelSize: window.s(Typography.small)
                             font.bold: true
                         }
 
@@ -2560,7 +2560,7 @@ FocusScope {
                     text: "Search..."
                     color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.45)
                     font.family: "JetBrains Mono"
-                    font.pixelSize: window.s(14)
+                    font.pixelSize: window.s(Typography.body)
                     elide: Text.ElideRight
                     visible: window.currentFilter === "Search" && searchInput.text.length === 0 && !searchInput.activeFocus
                 }
@@ -2576,7 +2576,7 @@ FocusScope {
                     Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                     color: Theme.text
                     font.family: "JetBrains Mono"
-                    font.pixelSize: window.s(14)
+                    font.pixelSize: window.s(Typography.body)
                     clip: true
                     
                     Keys.onEscapePressed: (event) => {
@@ -2640,7 +2640,7 @@ FocusScope {
                                 anchors.centerIn: parent
                                 color: formatPill.isSelected ? Theme.base : (pillMouse.containsMouse ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7))
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: window.s(12)
+                                font.pixelSize: window.s(Typography.small)
                                 font.bold: formatPill.isSelected
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             }

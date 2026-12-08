@@ -452,7 +452,7 @@ ShellRoot {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: Qt.formatDateTime(new Date(), "ddd, MMM d")
                                 font.family: Theme.fontMono
-                                font.pixelSize: Math.round(24 * screenRoot.sc)
+                                font.pixelSize: Math.round(Typography.display * screenRoot.sc)
                                 font.weight: Font.DemiBold
                                 color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.90)
                             }
@@ -512,7 +512,7 @@ ShellRoot {
                         font.family: Theme.fontMono
                         font.italic: true
                         font.weight: Font.Medium
-                        font.pixelSize: Math.round(16 * screenRoot.sc)
+                        font.pixelSize: Math.round(Typography.title * screenRoot.sc)
                         color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.60)
                         Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                     }
@@ -525,7 +525,7 @@ ShellRoot {
                         text: "Verifying..."
                         font.family: Theme.fontMono
                         font.weight: Font.Bold
-                        font.pixelSize: Math.round(16 * screenRoot.sc)
+                        font.pixelSize: Math.round(Typography.title * screenRoot.sc)
                         color: root.peach
 
                         SequentialAnimation on opacity {
@@ -544,7 +544,7 @@ ShellRoot {
                         text: "Access Denied"
                         font.family: Theme.fontMono
                         font.weight: Font.Bold
-                        font.pixelSize: Math.round(16 * screenRoot.sc)
+                        font.pixelSize: Math.round(Typography.title * screenRoot.sc)
                         color: root.red
                     }
 
@@ -717,7 +717,7 @@ ShellRoot {
                         anchors.leftMargin: screenRoot.cornerMargin
                         text: screenRoot.splashQuote !== "" ? screenRoot.splashQuote : "Have a nice day!"
                         font.family: Theme.fontMono
-                        font.pixelSize: Math.round(18 * screenRoot.sc)
+                        font.pixelSize: Math.round(Typography.subheading * screenRoot.sc)
                         font.weight: Font.DemiBold
                         color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.90)
                         width: Math.min(implicitWidth, parent.width * 0.45)
@@ -755,7 +755,7 @@ ShellRoot {
                                 anchors.centerIn: parent
                                 text: screenRoot.mediaStatus === "Playing" ? "󰏤" : "󰐊"
                                 font.family: "Iosevka Nerd Font"
-                                font.pixelSize: Math.round(16 * screenRoot.sc)
+                                font.pixelSize: Math.round(Typography.title * screenRoot.sc)
                                 color: (screenRoot.mediaStatus === "Playing" || mediaMouse.containsMouse) ? root.primary : Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.85)
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             }
@@ -792,7 +792,7 @@ ShellRoot {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     font.family: Theme.fontIcon
-                                    font.pixelSize: Math.round(16 * screenRoot.sc)
+                                    font.pixelSize: Math.round(Typography.title * screenRoot.sc)
                                     color: screenRoot.isCharging ? root.green : (parseInt(screenRoot.batPct) < 20 ? root.red : root.primary)
                                     text: screenRoot.batIcon
                                 }
@@ -802,7 +802,7 @@ ShellRoot {
                                     text: screenRoot.batPct + "%"
                                     font.family: Theme.fontMono
                                     font.weight: Font.Bold
-                                    font.pixelSize: Math.round(13 * screenRoot.sc)
+                                    font.pixelSize: Math.round(Typography.body * screenRoot.sc)
                                     color: root.lockText
                                 }
                             }

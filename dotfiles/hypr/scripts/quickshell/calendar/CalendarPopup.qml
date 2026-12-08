@@ -639,7 +639,7 @@ FocusScope {
                         text: Qt.formatDateTime(window.currentTime, "dddd, MMMM dd")
                         font.family: "JetBrains Mono"
                         font.weight: Font.Bold
-                        font.pixelSize: Math.round(16 * window.sf)
+                        font.pixelSize: Math.round(Typography.title * window.sf)
                         color: window.subtext0
                         opacity: 0.9
                     }
@@ -704,7 +704,7 @@ FocusScope {
                                     Text { 
                                         Layout.alignment: Qt.AlignHCenter
                                         text: modelData.time
-                                        font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: Math.round(10 * window.sf)
+                                        font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: Math.round(Typography.caption * window.sf)
                                         color: isHighlighted ? window.base : (hrMa.containsMouse ? window.text : window.overlay1)
                                         Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                     }
@@ -713,7 +713,7 @@ FocusScope {
                                         id: weatherIconText
                                         Layout.alignment: Qt.AlignHCenter
                                         text: modelData.icon || (window.weatherData && window.weatherData.forecast[window.weatherView] ? window.weatherData.forecast[window.weatherView].icon : "")
-                                        font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(15 * window.sf)
+                                        font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(Typography.title * window.sf)
                                         color: isHighlighted ? window.base : (modelData.hex || window.text)
                                         Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                         
@@ -724,7 +724,7 @@ FocusScope {
                                     
                                     Text { 
                                         Layout.alignment: Qt.AlignHCenter; text: modelData.temp + "°"
-                                        font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: Math.round(12 * window.sf)
+                                        font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: Math.round(Typography.small * window.sf)
                                         color: isHighlighted ? window.base : window.text 
                                         Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     }
@@ -778,7 +778,7 @@ FocusScope {
                             text: parent.currentYear.toString()
                             font.family: "JetBrains Mono"
                             font.weight: Font.Bold
-                            font.pixelSize: Math.round(11 * window.sf)
+                            font.pixelSize: Math.round(Typography.small * window.sf)
                             color: window.subtext0
                         }
                         
@@ -801,7 +801,7 @@ FocusScope {
                             text: Math.round(parent.yearPct * 100).toString() + "%"
                             font.family: "JetBrains Mono"
                             font.weight: Font.Bold
-                            font.pixelSize: Math.round(11 * window.sf)
+                            font.pixelSize: Math.round(Typography.small * window.sf)
                             color: window.subtext0
                         }
                     }
@@ -816,7 +816,7 @@ FocusScope {
                             opacity: window.targetMonthOffset !== 0 ? 1.0 : 0.0
                             visible: opacity > 0
                             Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
-                            Text { anchors.centerIn: parent; text: "󰃭"; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(16 * window.sf) }
+                            Text { anchors.centerIn: parent; text: "󰃭"; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(Typography.title * window.sf) }
                             MouseArea { 
                                 id: homeMa; anchors.fill: parent; hoverEnabled: window.targetMonthOffset !== 0; 
                                 onClicked: if (window.targetMonthOffset !== 0) window.setMonthOffset(0) 
@@ -827,7 +827,7 @@ FocusScope {
                             Layout.preferredWidth: Math.round(32 * window.sf); Layout.preferredHeight: Math.round(32 * window.sf); radius: Math.round(16 * window.sf)
                             color: prevMa.containsMouse ? window.surface1 : "transparent"
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            Text { anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(16 * window.sf) }
+                            Text { anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(Typography.title * window.sf) }
                             MouseArea { id: prevMa; anchors.fill: parent; hoverEnabled: true; onClicked: window.setMonthOffset(window.targetMonthOffset - 1) }
                         }
                         
@@ -836,7 +836,7 @@ FocusScope {
                             text: window.targetMonthName.toUpperCase()
                             font.family: "JetBrains Mono"
                             font.weight: Font.Black
-                            font.pixelSize: Math.round(16 * window.sf)
+                            font.pixelSize: Math.round(Typography.title * window.sf)
                             fontSizeMode: Text.Fit
                             minimumPixelSize: Math.round(8 * window.sf)
                             color: window.text
@@ -850,7 +850,7 @@ FocusScope {
                             Layout.preferredWidth: Math.round(32 * window.sf); Layout.preferredHeight: Math.round(32 * window.sf); radius: Math.round(16 * window.sf)
                             color: nextMa.containsMouse ? window.surface1 : "transparent"
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            Text { anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(16 * window.sf) }
+                            Text { anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(Typography.title * window.sf) }
                             MouseArea { id: nextMa; anchors.fill: parent; hoverEnabled: true; onClicked: window.setMonthOffset(window.targetMonthOffset + 1) }
                         }
 
@@ -865,7 +865,7 @@ FocusScope {
                                 text: modelData
                                 font.family: "JetBrains Mono"
                                 font.weight: Font.Black
-                                font.pixelSize: Math.round(14 * window.sf)
+                                font.pixelSize: Math.round(Typography.body * window.sf)
                                 color: window.overlay0
                                 horizontalAlignment: Text.AlignHCenter
                             }
@@ -903,7 +903,7 @@ FocusScope {
                                     text: dayNum
                                     font.family: "JetBrains Mono"
                                     font.weight: isToday ? Font.Black : Font.Bold
-                                    font.pixelSize: Math.round(14 * window.sf)
+                                    font.pixelSize: Math.round(Typography.body * window.sf)
                                     color: isToday ? window.base : (isCurrentMonth ? window.text : Qt.alpha(window.text, 0.25))
                                     Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                 }
@@ -974,7 +974,7 @@ FocusScope {
                             Layout.preferredHeight: Math.round(36 * window.sf)
                             placeholderText: "Search city..."
                             font.family: "JetBrains Mono"
-                            font.pixelSize: Math.round(12 * window.sf)
+                            font.pixelSize: Math.round(Typography.small * window.sf)
                             color: window.text
                             placeholderTextColor: window.overlay0
                             background: Rectangle {
@@ -1043,7 +1043,7 @@ FocusScope {
                                     anchors.leftMargin: Math.round(15 * window.sf)
                                     text: model.name + ", " + model.country
                                     font.family: "JetBrains Mono"
-                                    font.pixelSize: Math.round(12 * window.sf)
+                                    font.pixelSize: Math.round(Typography.small * window.sf)
                                     color: window.text
                                 }
                                 
@@ -1081,7 +1081,7 @@ FocusScope {
                             
                             Text { 
                                 id: prevArrowIcon
-                                anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(18 * window.sf)
+                                anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(Typography.subheading * window.sf)
                                 color: wPrevMa.containsMouse ? window.textAccent : window.overlay1
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                 property real hoverShift: wPrevMa.containsMouse ? Math.round(-5 * window.sf) : wPrevMa.pulseOffset
@@ -1096,7 +1096,7 @@ FocusScope {
                             text: window.weatherData && window.weatherData.forecast[window.weatherView] ? window.weatherData.forecast[window.weatherView].day_full.toUpperCase() : "LOADING..."
                             font.family: "JetBrains Mono"
                             font.weight: Font.Black
-                            font.pixelSize: Math.round(16 * window.sf)
+                            font.pixelSize: Math.round(Typography.title * window.sf)
                             fontSizeMode: Text.Fit
                             minimumPixelSize: Math.round(8 * window.sf)
                             color: window.text
@@ -1115,7 +1115,7 @@ FocusScope {
                             
                             Text { 
                                 id: nextArrowIcon
-                                anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(18 * window.sf)
+                                anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(Typography.subheading * window.sf)
                                 color: wNextMa.containsMouse ? window.textAccent : window.overlay1
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                                 property real hoverShift: wNextMa.containsMouse ? Math.round(5 * window.sf) : wNextMa.pulseOffset
@@ -1150,7 +1150,7 @@ FocusScope {
                             text: window.weatherData && window.weatherData.forecast[window.weatherView] ? window.weatherData.forecast[window.weatherView].desc : ""
                             font.family: "JetBrains Mono"
                             font.weight: Font.Bold
-                            font.pixelSize: Math.round(16 * window.sf)
+                            font.pixelSize: Math.round(Typography.title * window.sf)
                             wrapMode: Text.WordWrap
                             color: window.textAccent
                             Behavior on color { ColorAnimation { duration: Motion.introMs } }
@@ -1259,7 +1259,7 @@ FocusScope {
                                             text: gaugeWrapper.gaugeVal
                                             font.family: "JetBrains Mono"
                                             font.weight: Font.Black
-                                            font.pixelSize: Math.round(12 * window.sf) 
+                                            font.pixelSize: Math.round(Typography.small * window.sf) 
                                             color: window.text
                                         }
                                     }
@@ -1272,7 +1272,7 @@ FocusScope {
                                         Text { 
                                             text: gaugeWrapper.gaugeIcon
                                             font.family: "Iosevka Nerd Font"
-                                            font.pixelSize: Math.round(12 * window.sf)
+                                            font.pixelSize: Math.round(Typography.small * window.sf)
                                             color: gaugeMa.containsMouse ? window.textAccent : window.overlay0
                                             Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                         }
@@ -1281,7 +1281,7 @@ FocusScope {
                                             Layout.fillWidth: true
                                             font.family: "JetBrains Mono"
                                             font.weight: Font.Bold
-                                            font.pixelSize: Math.round(11 * window.sf)
+                                            font.pixelSize: Math.round(Typography.small * window.sf)
                                             fontSizeMode: Text.Fit
                                             minimumPixelSize: Math.round(6 * window.sf)
                                             color: window.overlay0 

@@ -874,7 +874,7 @@ FocusScope {
                                             Layout.alignment: Qt.AlignHCenter
                                             font.family: "JetBrains Mono"
                                             font.weight: Font.Bold
-                                            font.pixelSize: window.s(16)
+                                            font.pixelSize: window.s(Typography.title)
                                             color: window.text
                                             text: (window.activeEditIndex >= 0 && window.activeEditIndex < monitorsModel.count) ? monitorsModel.get(window.activeEditIndex).name : (monitorsModel.count > 0 ? monitorsModel.get(0).name : "Unknown")
                                         }
@@ -1040,14 +1040,14 @@ FocusScope {
                                                     Layout.alignment: Qt.AlignHCenter
                                                     font.family: "JetBrains Mono"
                                                     font.weight: Font.Black
-                                                    font.pixelSize: window.s(14)
+                                                    font.pixelSize: window.s(Typography.body)
                                                     color: window.text
                                                     text: model.name
                                                 }
                                                 Text {
                                                     Layout.alignment: Qt.AlignHCenter
                                                     font.family: "JetBrains Mono"
-                                                    font.pixelSize: window.s(10)
+                                                    font.pixelSize: window.s(Typography.caption)
                                                     color: window.subtext0
                                                     text: model.resW + "x" + model.resH + " @ " + model.rate + "Hz"
                                                 }
@@ -1211,7 +1211,7 @@ Item {
                                         Text {
                                             font.family: "JetBrains Mono"
                                             font.weight: isSel ? Font.Black : Font.Bold
-                                            font.pixelSize: window.s(14)
+                                            font.pixelSize: window.s(Typography.body)
                                             color: isSel ? accentColor : window.text
                                             text: modelData.l
                                             Behavior on color { ColorAnimation { duration: Motion.moveMs } }
@@ -1221,7 +1221,7 @@ Item {
 
                                         Text {
                                             font.family: "JetBrains Mono"
-                                            font.pixelSize: window.s(10)
+                                            font.pixelSize: window.s(Typography.caption)
                                             color: isSel ? window.text : window.subtext0
                                             text: modelData.w + "x" + modelData.h
                                             Behavior on color { ColorAnimation { duration: Motion.moveMs } }
@@ -1403,7 +1403,7 @@ Item {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: sliderContainer.rates[index]
                                         font.family: "JetBrains Mono"
-                                        font.pixelSize: window.s(10)
+                                        font.pixelSize: window.s(Typography.caption)
                                         font.weight: sliderContainer.currentIndex === index ? Font.Bold : Font.Normal
                                         color: sliderContainer.currentIndex === index ? window.selectedRateAccent : window.subtext0
                                         Behavior on color { ColorAnimation { duration: Motion.moveMs } }
@@ -1532,7 +1532,7 @@ Item {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: scaleSliderContainer.scaleLabels[index]
                                         font.family: "JetBrains Mono"
-                                        font.pixelSize: window.s(10)
+                                        font.pixelSize: window.s(Typography.caption)
                                         font.weight: scaleSliderContainer.currentIndex === index ? Font.Bold : Font.Normal
                                         color: scaleSliderContainer.currentIndex === index ? window.selectedScaleAccent : window.subtext0
                                         Behavior on color { ColorAnimation { duration: Motion.moveMs } }
@@ -1621,7 +1621,7 @@ Item {
                                     anchors.centerIn: parent
                                     font.family: "JetBrains Mono"
                                     font.weight: isSelected ? Font.Bold : Font.Normal
-                                    font.pixelSize: window.s(10)
+                                    font.pixelSize: window.s(Typography.caption)
                                     color: isSelected ? window.primary : window.text
                                     Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     text: modelData.label
@@ -1805,7 +1805,7 @@ Item {
 
                                     Text {
                                         font.family: "Iosevka Nerd Font"
-                                        font.pixelSize: window.s(16)
+                                        font.pixelSize: window.s(Typography.title)
                                         color: window.crust
                                         text: "󰸵"
                                     }
@@ -1813,7 +1813,7 @@ Item {
                                     Text {
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.Black
-                                        font.pixelSize: window.s(12)
+                                        font.pixelSize: window.s(Typography.small)
                                         color: window.crust
                                         text: "Apply"
                                     }

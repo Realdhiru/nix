@@ -483,7 +483,7 @@ Item {
                             color: zoomMinusMouse.containsMouse ? Theme.surface1 : "transparent"
                         }
                         Text {
-                            anchors.centerIn: parent; text: "\uF068"; font.family: root.iconFont; font.pixelSize: s(14); color: root.baseTextColor
+                            anchors.centerIn: parent; text: "\uF068"; font.family: root.iconFont; font.pixelSize: s(Typography.body); color: root.baseTextColor
                         }
                         MouseArea {
                             id: zoomMinusMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -498,7 +498,7 @@ Item {
                             color: zoomResetMouse.containsMouse ? Theme.surface1 : "transparent"
                         }
                         Text {
-                            anchors.centerIn: parent; text: Math.round(zoomContainer.scale * 100) + "%"; font.pixelSize: s(12); color: root.baseTextColor; font.bold: true
+                            anchors.centerIn: parent; text: Math.round(zoomContainer.scale * 100) + "%"; font.pixelSize: s(Typography.small); color: root.baseTextColor; font.bold: true
                         }
                         MouseArea {
                             id: zoomResetMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -517,7 +517,7 @@ Item {
                             color: zoomPlusMouse.containsMouse ? Theme.surface1 : "transparent"
                         }
                         Text {
-                            anchors.centerIn: parent; text: "\uF067"; font.family: root.iconFont; font.pixelSize: s(14); color: root.baseTextColor
+                            anchors.centerIn: parent; text: "\uF067"; font.family: root.iconFont; font.pixelSize: s(Typography.body); color: root.baseTextColor
                         }
                         MouseArea {
                             id: zoomPlusMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -545,7 +545,7 @@ Item {
                     anchors.centerIn: parent
                     text: "\uF0C5"
                     font.family: root.iconFont
-                    font.pixelSize: s(14)
+                    font.pixelSize: s(Typography.body)
                     color: root.baseTextColor
                     opacity: copyMouse.pressed ? 0.5 : 1.0
                     Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -595,7 +595,7 @@ Item {
                     text: root.currentTool === "eraser" ? "\uF12D" : (root.currentTool === "brush" ? "\uF1FC" : "\uF040")
                     font.family: root.iconFont
                     color: root.baseTextColor
-                    font.pixelSize: s(16)
+                    font.pixelSize: s(Typography.title)
                     opacity: 0.7
                 }
 
@@ -838,7 +838,7 @@ Item {
                         text: "Hex"
                         color: Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.6)
                         anchors.verticalCenter: parent.verticalCenter
-                        font.pixelSize: s(14)
+                        font.pixelSize: s(Typography.body)
                         font.bold: true
                     }
 
@@ -856,7 +856,7 @@ Item {
                             anchors.margins: s(4)
                             color: root.baseTextColor
                             text: root.currentColor.toString()
-                            font.pixelSize: s(14)
+                            font.pixelSize: s(Typography.body)
                             verticalAlignment: TextInput.AlignVCenter
                             horizontalAlignment: TextInput.AlignHCenter
                             onEditingFinished: {
@@ -910,7 +910,7 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                         text: "\uF0E2"
                         font.family: root.iconFont
-                        font.pixelSize: s(14)
+                        font.pixelSize: s(Typography.body)
                         color: root.baseTextColor
                         opacity: root.historyStep >= 0 ? (undoMouse.pressed ? 0.5 : 1.0) : 0.3
                         Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -943,7 +943,7 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                         text: "\uF01E"
                         font.family: root.iconFont
-                        font.pixelSize: s(14)
+                        font.pixelSize: s(Typography.body)
                         color: root.baseTextColor
                         opacity: root.historyStep < root.actionHistory.length - 1 ? (redoMouse.pressed ? 0.5 : 1.0) : 0.3
                         Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -1038,7 +1038,7 @@ Item {
 
                                     text: modelData.icon
                                     font.family: root.iconFont
-                                    font.pixelSize: s(14)
+                                    font.pixelSize: s(Typography.body)
                                     color: root.currentTool === modelData.id ? Theme.mauve : root.baseTextColor
                                     opacity: root.currentTool === modelData.id ? 1.0 : (toolMouseArea.containsMouse ? 0.8 : 0.5)
                                     Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -1145,7 +1145,7 @@ Item {
                         text: "\uF1F8" // fa-trash
                         font.family: root.iconFont
                         color: Theme.red
-                        font.pixelSize: s(14)
+                        font.pixelSize: s(Typography.body)
                         opacity: clearMouse.pressed ? 0.5 : (clearMouse.containsMouse ? 1.0 : 0.7)
                         Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                     }

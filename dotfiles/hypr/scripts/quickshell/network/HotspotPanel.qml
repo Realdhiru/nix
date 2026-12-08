@@ -124,7 +124,7 @@ Item {
             Text {
                 text: "Back"
                 color: panel.subtext0
-                font.pixelSize: panel.s(13)
+                font.pixelSize: panel.s(Typography.body)
                 MouseArea {
                     anchors.fill: parent
                     anchors.margins: -panel.s(6)
@@ -136,7 +136,7 @@ Item {
             Text {
                 text: "Hotspot"
                 color: panel.text
-                font.pixelSize: panel.s(18)
+                font.pixelSize: panel.s(Typography.subheading)
                 font.weight: Font.DemiBold
             }
 
@@ -145,13 +145,13 @@ Item {
             Text {
                 text: panel.running ? "On" : "Off"
                 color: panel.running ? panel.accent : panel.subtext0
-                font.pixelSize: panel.s(13)
+                font.pixelSize: panel.s(Typography.body)
             }
 
             Text {
                 text: "Refresh"
                 color: panel.subtext0
-                font.pixelSize: panel.s(13)
+                font.pixelSize: panel.s(Typography.body)
                 MouseArea {
                     anchors.fill: parent
                     anchors.margins: -panel.s(6)
@@ -164,7 +164,7 @@ Item {
         Text {
             text: "Network name"
             color: panel.subtext0
-            font.pixelSize: panel.s(11)
+            font.pixelSize: panel.s(Typography.small)
             font.weight: Font.DemiBold
         }
 
@@ -187,7 +187,7 @@ Item {
                     color: panel.text
                     selectionColor: panel.surface1
                     selectedTextColor: panel.text
-                    font.pixelSize: panel.s(14)
+                    font.pixelSize: panel.s(Typography.body)
                     clip: true
                     text: panel.ssid
                     onAccepted: panel.act(["set-name", text])
@@ -197,7 +197,7 @@ Item {
             Text {
                 text: "Save"
                 color: panel.accent
-                font.pixelSize: panel.s(13)
+                font.pixelSize: panel.s(Typography.body)
                 MouseArea {
                     anchors.fill: parent
                     anchors.margins: -panel.s(6)
@@ -210,7 +210,7 @@ Item {
         Text {
             text: "Password"
             color: panel.subtext0
-            font.pixelSize: panel.s(11)
+            font.pixelSize: panel.s(Typography.small)
             font.weight: Font.DemiBold
         }
 
@@ -233,7 +233,7 @@ Item {
                     color: panel.text
                     selectionColor: panel.surface1
                     selectedTextColor: panel.text
-                    font.pixelSize: panel.s(14)
+                    font.pixelSize: panel.s(Typography.body)
                     clip: true
                     echoMode: panel.showPassword ? TextInput.Normal : TextInput.Password
                     text: panel.password
@@ -244,7 +244,7 @@ Item {
             Text {
                 text: panel.showPassword ? "Hide" : "Show"
                 color: panel.subtext0
-                font.pixelSize: panel.s(13)
+                font.pixelSize: panel.s(Typography.body)
                 MouseArea {
                     anchors.fill: parent
                     anchors.margins: -panel.s(6)
@@ -256,7 +256,7 @@ Item {
             Text {
                 text: "Save"
                 color: panel.accent
-                font.pixelSize: panel.s(13)
+                font.pixelSize: panel.s(Typography.body)
                 MouseArea {
                     anchors.fill: parent
                     anchors.margins: -panel.s(6)
@@ -269,7 +269,7 @@ Item {
         Text {
             text: "Connected devices  " + panel.clients.length
             color: panel.subtext0
-            font.pixelSize: panel.s(11)
+            font.pixelSize: panel.s(Typography.small)
             font.weight: Font.DemiBold
             Layout.topMargin: panel.s(4)
         }
@@ -290,7 +290,7 @@ Item {
                         text: modelData.name !== "" ? modelData.name : modelData.mac
                         color: panel.text
                         elide: Text.ElideRight
-                        font.pixelSize: panel.s(13)
+                        font.pixelSize: panel.s(Typography.body)
                     }
                     Text {
                         Layout.fillWidth: true
@@ -298,14 +298,14 @@ Item {
                         color: panel.subtext0
                         elide: Text.ElideRight
                         font.family: Theme.fontMono
-                        font.pixelSize: panel.s(11)
+                        font.pixelSize: panel.s(Typography.small)
                     }
                 }
 
                 Text {
                     text: "Disconnect"
                     color: panel.subtext0
-                    font.pixelSize: panel.s(12)
+                    font.pixelSize: panel.s(Typography.small)
                     MouseArea {
                         anchors.fill: parent
                         anchors.margins: -panel.s(6)
@@ -317,7 +317,7 @@ Item {
                 Text {
                     text: "Block"
                     color: panel.red
-                    font.pixelSize: panel.s(12)
+                    font.pixelSize: panel.s(Typography.small)
                     MouseArea {
                         anchors.fill: parent
                         anchors.margins: -panel.s(6)
@@ -332,14 +332,14 @@ Item {
             visible: panel.clients.length === 0
             text: panel.running ? "No devices connected" : "Turn the hotspot on to see devices"
             color: panel.subtext0
-            font.pixelSize: panel.s(13)
+            font.pixelSize: panel.s(Typography.body)
         }
 
         Text {
             visible: panel.blocked.length > 0
             text: "Blocked devices  " + panel.blocked.length
             color: panel.subtext0
-            font.pixelSize: panel.s(11)
+            font.pixelSize: panel.s(Typography.small)
             font.weight: Font.DemiBold
             Layout.topMargin: panel.s(4)
         }
@@ -356,13 +356,13 @@ Item {
                     text: modelData
                     color: panel.subtext0
                     font.family: Theme.fontMono
-                    font.pixelSize: panel.s(12)
+                    font.pixelSize: panel.s(Typography.small)
                 }
 
                 Text {
                     text: "Unblock"
                     color: panel.accent
-                    font.pixelSize: panel.s(12)
+                    font.pixelSize: panel.s(Typography.small)
                     MouseArea {
                         anchors.fill: parent
                         anchors.margins: -panel.s(6)
@@ -380,7 +380,7 @@ Item {
             text: panel.notice !== "" ? panel.notice : "Enter saves a field    Esc goes back"
             color: panel.notice !== "" ? panel.text : panel.subtext0
             elide: Text.ElideRight
-            font.pixelSize: panel.s(11)
+            font.pixelSize: panel.s(Typography.small)
         }
     }
 }

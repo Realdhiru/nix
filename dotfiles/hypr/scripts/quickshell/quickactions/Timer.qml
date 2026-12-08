@@ -362,7 +362,7 @@ Item {
                             text: modelData
                             font.family: "JetBrains Mono"
                             font.bold: true
-                            font.pixelSize: root.s(12)
+                            font.pixelSize: root.s(Typography.small)
                             color: stateCache.activeMode === index ? root.cMantle : root.cText
                             Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         }
@@ -468,7 +468,7 @@ Item {
                             text: "\uF077"
                             font.family: root.iconFont
                             color: isSelected ? root.cMauve : root.cSubtext0
-                            font.pixelSize: root.s(16)
+                            font.pixelSize: root.s(Typography.title)
                             opacity: isSelected ? 1.0 : 0.2
                             Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
                             Behavior on color { ColorAnimation { duration: Motion.moveMs } }
@@ -503,7 +503,7 @@ Item {
                             text: "\uF078"
                             font.family: root.iconFont
                             color: isSelected ? root.cMauve : root.cSubtext0
-                            font.pixelSize: root.s(16)
+                            font.pixelSize: root.s(Typography.title)
                             opacity: isSelected ? 1.0 : 0.2
                             Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
                             Behavior on color { ColorAnimation { duration: Motion.moveMs } }
@@ -587,7 +587,7 @@ Item {
                     Rectangle {
                         width: root.s(50); height: root.s(50); radius: root.s(10)
                         color: root.alpha(root.cSurface0, 0.40); border.width: 1; border.color: root.alpha(root.cSurface1, 0.60)
-                        Text { anchors.centerIn: parent; text: "\uF0E2"; font.family: root.iconFont; font.pixelSize: root.s(16); color: root.cText }
+                        Text { anchors.centerIn: parent; text: "\uF0E2"; font.family: root.iconFont; font.pixelSize: root.s(Typography.title); color: root.cText }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                             onClicked: (mouse) => {
@@ -611,7 +611,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: root.isAlarmBuzzing ? "\uF04D" : (root.isTimerRunning ? "\uF04C" : "\uF04B")
-                            font.family: root.iconFont; font.pixelSize: root.s(24); color: root.cMantle
+                            font.family: root.iconFont; font.pixelSize: root.s(Typography.display); color: root.cMantle
                             anchors.horizontalCenterOffset: (root.isTimerRunning || root.isAlarmBuzzing) ? 0 : root.s(2)
                         }
                         MouseArea {
@@ -690,9 +690,9 @@ Item {
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: root.s(15); anchors.rightMargin: root.s(15)
-                                        Text { text: "Lap " + (trueIdx + 1); color: root.cSubtext0; font.family: "JetBrains Mono"; font.pixelSize: root.s(12); font.bold: true; Layout.fillWidth: true }
-                                        Text { text: lapItem ? "+" + root.formatTime(lapItem.diff, true) : ""; color: root.cMauve; font.family: "JetBrains Mono"; font.pixelSize: root.s(12) }
-                                        Text { text: lapItem ? root.formatTime(lapItem.total, true) : ""; color: root.cText; font.family: "JetBrains Mono"; font.pixelSize: root.s(12); font.bold: true; Layout.alignment: Qt.AlignRight }
+                                        Text { text: "Lap " + (trueIdx + 1); color: root.cSubtext0; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.small); font.bold: true; Layout.fillWidth: true }
+                                        Text { text: lapItem ? "+" + root.formatTime(lapItem.diff, true) : ""; color: root.cMauve; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.small) }
+                                        Text { text: lapItem ? root.formatTime(lapItem.total, true) : ""; color: root.cText; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.small); font.bold: true; Layout.alignment: Qt.AlignRight }
                                     }
                                 }
                             }
@@ -713,7 +713,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: stopwatchView.isRunning ? "\uF024" : "\uF0E2"
-                            font.family: root.iconFont; font.pixelSize: root.s(16); color: root.cText
+                            font.family: root.iconFont; font.pixelSize: root.s(Typography.title); color: root.cText
                         }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -740,7 +740,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: stopwatchView.isRunning ? "\uF04C" : "\uF04B"
-                            font.family: root.iconFont; font.pixelSize: root.s(24); color: root.cMantle
+                            font.family: root.iconFont; font.pixelSize: root.s(Typography.display); color: root.cMantle
                             anchors.horizontalCenterOffset: stopwatchView.isRunning ? 0 : root.s(2)
                         }
                         MouseArea {
@@ -809,7 +809,7 @@ Item {
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: pomodoroView.getPhaseLabel() + " (" + stateCache.pomoSessionsCount + "/" + stateCache.pomoTargetSessions + ")"
-                            font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(14)
+                            font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(Typography.body)
                             color: pomodoroView.getPhaseColor()
                         }
 
@@ -845,16 +845,16 @@ Item {
                                 ]
                                 RowLayout {
                                     width: root.s(240)
-                                    Text { text: modelData.label; color: root.cSubtext0; font.family: "JetBrains Mono"; font.pixelSize: root.s(12); Layout.fillWidth: true }
+                                    Text { text: modelData.label; color: root.cSubtext0; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.small); Layout.fillWidth: true }
                                     Rectangle {
                                         width: root.s(24); height: root.s(24); radius: root.s(8); color: root.alpha(root.cSurface1, 0.60)
-                                        Text { anchors.centerIn: parent; text: "-"; color: root.cText; font.family: "JetBrains Mono"; font.pixelSize: root.s(14) }
+                                        Text { anchors.centerIn: parent; text: "-"; color: root.cText; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.body) }
                                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: (mouse) => stateCache[modelData.target] = Math.max(modelData.min, stateCache[modelData.target] - modelData.step) }
                                     }
-                                    Text { text: stateCache[modelData.target]; color: root.cText; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(14); Layout.minimumWidth: root.s(24); horizontalAlignment: Text.AlignHCenter }
+                                    Text { text: stateCache[modelData.target]; color: root.cText; font.family: "JetBrains Mono"; font.bold: true; font.pixelSize: root.s(Typography.body); Layout.minimumWidth: root.s(24); horizontalAlignment: Text.AlignHCenter }
                                     Rectangle {
                                         width: root.s(24); height: root.s(24); radius: root.s(8); color: root.alpha(root.cSurface1, 0.60)
-                                        Text { anchors.centerIn: parent; text: "+"; color: root.cText; font.family: "JetBrains Mono"; font.pixelSize: root.s(14) }
+                                        Text { anchors.centerIn: parent; text: "+"; color: root.cText; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.body) }
                                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: (mouse) => stateCache[modelData.target] = Math.min(modelData.max, stateCache[modelData.target] + modelData.step) }
                                     }
                                 }
@@ -873,7 +873,7 @@ Item {
                     Rectangle {
                         width: root.s(50); height: root.s(50); radius: root.s(10)
                         color: root.alpha(root.cSurface0, 0.40); border.width: 1; border.color: root.alpha(root.cSurface1, 0.60)
-                        Text { anchors.centerIn: parent; text: "\uF013"; font.family: root.iconFont; font.pixelSize: root.s(16); color: pomodoroView.showSettings ? root.cMauve : root.cText }
+                        Text { anchors.centerIn: parent; text: "\uF013"; font.family: root.iconFont; font.pixelSize: root.s(Typography.title); color: pomodoroView.showSettings ? root.cMauve : root.cText }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                             onClicked: (mouse) => pomodoroView.showSettings = !pomodoroView.showSettings
@@ -886,7 +886,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: pomodoroView.isRunning ? "\uF04C" : "\uF04B"
-                            font.family: root.iconFont; font.pixelSize: root.s(24); color: root.cMantle
+                            font.family: root.iconFont; font.pixelSize: root.s(Typography.display); color: root.cMantle
                             anchors.horizontalCenterOffset: pomodoroView.isRunning ? 0 : root.s(2)
                         }
                         MouseArea {
@@ -901,7 +901,7 @@ Item {
                     Rectangle {
                         width: root.s(50); height: root.s(50); radius: root.s(10)
                         color: root.alpha(root.cSurface0, 0.40); border.width: 1; border.color: root.alpha(root.cSurface1, 0.60)
-                        Text { anchors.centerIn: parent; text: "\uF051"; font.family: root.iconFont; font.pixelSize: root.s(16); color: root.cText } // Skip
+                        Text { anchors.centerIn: parent; text: "\uF051"; font.family: root.iconFont; font.pixelSize: root.s(Typography.title); color: root.cText } // Skip
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                             onClicked: (mouse) => {

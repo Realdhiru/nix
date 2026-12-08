@@ -595,7 +595,7 @@ FocusScope {
                                 Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 
-                                Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰁍"; color: window.text; font.pixelSize: window.s(18) }
+                                Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰁍"; color: window.text; font.pixelSize: window.s(Typography.subheading) }
                                 MouseArea { 
                                     id: backMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; 
                                     onClicked: { 
@@ -621,7 +621,7 @@ FocusScope {
                                 Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 
-                                Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰃭"; color: window.text; font.pixelSize: window.s(18) }
+                                Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰃭"; color: window.text; font.pixelSize: window.s(Typography.subheading) }
                                 MouseArea { 
                                     id: weekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; 
                                     onClicked: window.isWeekView = true 
@@ -636,7 +636,7 @@ FocusScope {
                             radius: window.s(20)
                             color: prevWeekMa.containsMouse ? window.surface1 : "transparent"
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
-                            Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰅁"; color: window.text; font.pixelSize: window.s(18) }
+                            Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰅁"; color: window.text; font.pixelSize: window.s(Typography.subheading) }
                             MouseArea { id: prevWeekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: changeDay(window.isWeekView ? -7 : -1) }
                         }
                     }                   
@@ -670,7 +670,7 @@ FocusScope {
                             verticalAlignment: Text.AlignVCenter
                             font.family: "JetBrains Mono"
                             font.weight: Font.DemiBold
-                            font.pixelSize: window.s(18)
+                            font.pixelSize: window.s(Typography.subheading)
                             color: window.text
                             text: window.isWeekView ? (window.weekRangeStr !== "" ? window.weekRangeStr : "Week Overview") : (window.selectedAppClass !== "" ? `${window.selectedAppName} - ${window.getFancyDate(window.activeDate)}` : window.getFancyDate(window.activeDate))
                         }
@@ -685,7 +685,7 @@ FocusScope {
                         radius: window.s(20)
                         color: nextWeekMa.containsMouse ? window.surface1 : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
-                        Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰅂"; color: window.text; font.pixelSize: window.s(18) }
+                        Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰅂"; color: window.text; font.pixelSize: window.s(Typography.subheading) }
                         MouseArea { id: nextWeekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: changeDay(window.isWeekView ? 7 : 1) }
                     }
                 }
@@ -741,7 +741,7 @@ FocusScope {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(14)
+                                        font.pixelSize: window.s(Typography.body)
                                         color: window.subtext0
                                         text: "Daily average"
                                     }
@@ -749,7 +749,7 @@ FocusScope {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.Bold
-                                        font.pixelSize: window.s(20)
+                                        font.pixelSize: window.s(Typography.heading)
                                         color: window.text
                                         text: window.formatTimeList(window.averageSeconds)
                                     }
@@ -757,7 +757,7 @@ FocusScope {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.Medium
-                                        font.pixelSize: window.s(12)
+                                        font.pixelSize: window.s(Typography.small)
                                         color: window.overlay0
                                         text: window.weekRangeStr
                                         visible: window.weekRangeStr !== ""
@@ -840,7 +840,7 @@ FocusScope {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(16)
+                                        font.pixelSize: window.s(Typography.title)
                                         color: window.overlay0
                                         text: (window.totalSeconds === 0 && window.yesterdaySeconds === 0) ? "No data" : "Same time"
                                         visible: (window.totalSeconds === 0 && window.yesterdaySeconds === 0) || window.totalSeconds === window.yesterdaySeconds
@@ -932,7 +932,7 @@ FocusScope {
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.DemiBold
-                                                font.pixelSize: window.s(12)
+                                                font.pixelSize: window.s(Typography.small)
                                                 color: model.isTarget ? window.text : window.overlay0
                                                 text: model.dayName 
                                                 Behavior on color { ColorAnimation { duration: Motion.settleMs } }
@@ -964,7 +964,7 @@ FocusScope {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(14)
+                                        font.pixelSize: window.s(Typography.body)
                                         color: window.text
                                         text: window.monthNames[window.activeDate.getMonth()]
                                     }
@@ -1113,7 +1113,7 @@ FocusScope {
                                                     Layout.fillWidth: true
                                                     font.family: "JetBrains Mono"
                                                     font.weight: Font.DemiBold
-                                                    font.pixelSize: window.s(16)
+                                                    font.pixelSize: window.s(Typography.title)
                                                     color: window.text
                                                     text: model.name
                                                     elide: Text.ElideRight
@@ -1121,7 +1121,7 @@ FocusScope {
                                                 Text {
                                                     font.family: "JetBrains Mono"
                                                     font.weight: Font.Medium
-                                                    font.pixelSize: window.s(14)
+                                                    font.pixelSize: window.s(Typography.body)
                                                     color: window.subtext0
                                                     text: window.formatTimeList(model.seconds)
                                                 }
@@ -1163,7 +1163,7 @@ FocusScope {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(14)
+                                        font.pixelSize: window.s(Typography.body)
                                         color: window.text
                                         text: "Daily usage"
                                     }
@@ -1207,15 +1207,15 @@ FocusScope {
                                     // X-Axis Labels 24h
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "00:00" }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(Typography.small); color: window.overlay0; text: "00:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "06:00" }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(Typography.small); color: window.overlay0; text: "06:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "12:00" }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(Typography.small); color: window.overlay0; text: "12:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "18:00" }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(Typography.small); color: window.overlay0; text: "18:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "23:00" }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(Typography.small); color: window.overlay0; text: "23:00" }
                                     }
                                 }
                             }
@@ -1282,7 +1282,7 @@ FocusScope {
                                                     text: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][dayIndex]
                                                     font.family: "JetBrains Mono"
                                                     font.weight: Font.Normal
-                                                    font.pixelSize: window.s(12)
+                                                    font.pixelSize: window.s(Typography.small)
                                                     color: window.subtext0
                                                     Layout.preferredWidth: window.s(75)
                                                     verticalAlignment: Text.AlignVCenter
@@ -1343,15 +1343,15 @@ FocusScope {
                                         // Spacer matches the day-name label width + spacing exactly
                                         Item { Layout.preferredWidth: window.s(75 + 8) }
 
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "00:00"; Layout.alignment: Qt.AlignLeft }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(Typography.small); color: window.overlay0; text: "00:00"; Layout.alignment: Qt.AlignLeft }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "06:00"; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(Typography.small); color: window.overlay0; text: "06:00"; Layout.alignment: Qt.AlignHCenter }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "12:00"; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(Typography.small); color: window.overlay0; text: "12:00"; Layout.alignment: Qt.AlignHCenter }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "18:00"; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(Typography.small); color: window.overlay0; text: "18:00"; Layout.alignment: Qt.AlignHCenter }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(12); color: window.overlay0; text: "23:00"; Layout.alignment: Qt.AlignRight }
+                                        Text { font.family: "JetBrains Mono"; font.weight: Font.Medium; font.pixelSize: window.s(Typography.small); color: window.overlay0; text: "23:00"; Layout.alignment: Qt.AlignRight }
                                     }
                                 }
 
@@ -1375,7 +1375,7 @@ FocusScope {
                                                 Layout.alignment: Qt.AlignHCenter
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Medium
-                                                font.pixelSize: window.s(12)
+                                                font.pixelSize: window.s(Typography.small)
                                                 color: window.subtext0
                                                 text: "Daily average"
                                             }
@@ -1383,7 +1383,7 @@ FocusScope {
                                                 Layout.alignment: Qt.AlignHCenter
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Bold
-                                                font.pixelSize: window.s(18)
+                                                font.pixelSize: window.s(Typography.subheading)
                                                 color: window.text
                                                 text: window.formatTimeList(window.averageSeconds)
                                             }
@@ -1404,7 +1404,7 @@ FocusScope {
                                                 Layout.alignment: Qt.AlignHCenter
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Medium
-                                                font.pixelSize: window.s(12)
+                                                font.pixelSize: window.s(Typography.small)
                                                 color: window.subtext0
                                                 text: "Peak hours"
                                             }
@@ -1412,7 +1412,7 @@ FocusScope {
                                                 Layout.alignment: Qt.AlignHCenter
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Bold
-                                                font.pixelSize: window.s(14)
+                                                font.pixelSize: window.s(Typography.body)
                                                 color: window.text
                                                 text: window.peakUsageHours
                                             }
@@ -1511,7 +1511,7 @@ FocusScope {
                                                 Layout.fillWidth: true
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.DemiBold
-                                                font.pixelSize: window.s(16)
+                                                font.pixelSize: window.s(Typography.title)
                                                 color: window.text
                                                 text: model.name
                                                 elide: Text.ElideRight
@@ -1519,7 +1519,7 @@ FocusScope {
                                             Text {
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Medium
-                                                font.pixelSize: window.s(14)
+                                                font.pixelSize: window.s(Typography.body)
                                                 color: window.subtext0
                                                 text: window.formatTimeList(model.seconds)
                                             }

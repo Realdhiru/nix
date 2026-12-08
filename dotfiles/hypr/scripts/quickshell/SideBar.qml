@@ -520,7 +520,7 @@ Variants {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: barWindow.timeStr.split(":")[0] || "00"
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: barWindow.s(20)
+                                font.pixelSize: barWindow.s(Typography.heading)
                                 font.weight: Font.Black
                                 color: barWindow.wsActiveColor
                             }
@@ -530,7 +530,7 @@ Variants {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: barWindow.timeStr.split(":")[1] || "00"
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: barWindow.s(20)
+                                font.pixelSize: barWindow.s(Typography.heading)
                                 font.weight: Font.Black
                                 color: Theme.text
                             }
@@ -541,7 +541,7 @@ Variants {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: barWindow.dayNumStr
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: barWindow.s(14)
+                                font.pixelSize: barWindow.s(Typography.body)
                                 font.weight: Font.Black
                                 color: Theme.text
                             }
@@ -551,7 +551,7 @@ Variants {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: barWindow.monthStr
                                 font.family: "JetBrains Mono"
-                                font.pixelSize: barWindow.s(12)
+                                font.pixelSize: barWindow.s(Typography.small)
                                 font.weight: Font.Bold
                                 color: Theme.subtext0
                             }
@@ -729,7 +729,7 @@ Variants {
                                             anchors.centerIn: parent
                                             text: wsPill.isItemVisible ? workspacesBox.toKanji(wsName) : ""
                                             font.family: "Noto Sans CJK JP, JetBrains Mono"
-                                            font.pixelSize: barWindow.s(14)
+                                            font.pixelSize: barWindow.s(Typography.body)
                                             font.weight: stateLabel === "active" ? Font.Black : (stateLabel === "occupied" ? Font.Bold : Font.Medium)
                                             horizontalAlignment: Text.AlignHCenter
                                             verticalAlignment: Text.AlignVCenter
@@ -821,7 +821,7 @@ Variants {
                             anchors.centerIn: parent
                             text: ""
                             font.family: barWindow.iconFont
-                            font.pixelSize: barWindow.s(18)
+                            font.pixelSize: barWindow.s(Typography.subheading)
                             color: barWindow.accentColor
 
                             SequentialAnimation on opacity {
@@ -963,7 +963,7 @@ Variants {
                                     anchors.centerIn: parent
                                     text: "󰅴"
                                     font.family: "JetBrainsMono Nerd Font, Iosevka Nerd Font"
-                                    font.pixelSize: barWindow.s(16)
+                                    font.pixelSize: barWindow.s(Typography.title)
                                     color: coffeeTrayItem.isHovered ? barWindow.accentColor : Theme.text
                                     Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 }
@@ -1093,7 +1093,7 @@ Variants {
                                     anchors.centerIn: parent
                                     text: "󰤨"
                                     font.family: barWindow.iconFont
-                                    font.pixelSize: barWindow.s(16)
+                                    font.pixelSize: barWindow.s(Typography.title)
                                     color: wifiMouse.containsMouse ? Theme.text : barWindow.wifiColor
                                     Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                 }
@@ -1140,7 +1140,7 @@ Variants {
                             visible: !batMouse.containsMouse
                             text: barWindow.isDesktop ? "" : barWindow.batIcon
                             font.family: barWindow.iconFont
-                            font.pixelSize: barWindow.s(16)
+                            font.pixelSize: barWindow.s(Typography.title)
                             color: Theme.text
                             Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         }
@@ -1155,7 +1155,7 @@ Variants {
                             visible: batMouse.containsMouse && !barWindow.isDesktop
                             text: SysData.batRuntimeText
                             font.family: "JetBrains Mono Nerd Font, JetBrains Mono"
-                            font.pixelSize: barWindow.s(12)
+                            font.pixelSize: barWindow.s(Typography.small)
                             font.weight: Font.Bold
                             font.letterSpacing: -0.3
                             color: Theme.text

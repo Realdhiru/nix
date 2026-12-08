@@ -233,7 +233,7 @@ FocusScope {
                     text: "Audio"
                     color: Theme.text
                     font.family: Theme.fontMono
-                    font.pixelSize: root.s(24)
+                    font.pixelSize: root.s(Typography.display)
                     font.weight: Font.DemiBold
                     Layout.bottomMargin: root.s(8)
                 }
@@ -243,7 +243,7 @@ FocusScope {
                     text: "OUTPUT"
                     color: Theme.overlay2
                     font.family: Theme.fontMono
-                    font.pixelSize: root.s(12)
+                    font.pixelSize: root.s(Typography.small)
                     font.weight: Font.DemiBold
                     font.letterSpacing: root.s(1)
                 }
@@ -265,7 +265,7 @@ FocusScope {
                     text: "No output device connected"
                     color: Theme.overlay1
                     font.family: Theme.fontMono
-                    font.pixelSize: root.s(14)
+                    font.pixelSize: root.s(Typography.body)
                     Layout.topMargin: root.s(4)
                 }
 
@@ -275,7 +275,7 @@ FocusScope {
                     text: "MICROPHONE"
                     color: Theme.overlay2
                     font.family: Theme.fontMono
-                    font.pixelSize: root.s(12)
+                    font.pixelSize: root.s(Typography.small)
                     font.weight: Font.DemiBold
                     font.letterSpacing: root.s(1)
                     Layout.topMargin: root.s(14)
@@ -299,7 +299,7 @@ FocusScope {
                     text: "APPS PLAYING"
                     color: Theme.overlay2
                     font.family: Theme.fontMono
-                    font.pixelSize: root.s(12)
+                    font.pixelSize: root.s(Typography.small)
                     font.weight: Font.DemiBold
                     font.letterSpacing: root.s(1)
                     Layout.topMargin: root.s(14)
@@ -322,7 +322,7 @@ FocusScope {
                     text: "MEDIA"
                     color: Theme.overlay2
                     font.family: Theme.fontMono
-                    font.pixelSize: root.s(12)
+                    font.pixelSize: root.s(Typography.small)
                     font.weight: Font.DemiBold
                     font.letterSpacing: root.s(1)
                     Layout.topMargin: root.s(14)
@@ -346,7 +346,7 @@ FocusScope {
                                 elide: Text.ElideRight
                                 color: Theme.text
                                 font.family: Theme.fontMono
-                                font.pixelSize: root.s(16)
+                                font.pixelSize: root.s(Typography.title)
                                 font.weight: Font.DemiBold
                             }
 
@@ -361,7 +361,7 @@ FocusScope {
                                     text: modelData.label
                                     color: btnMouse.containsMouse ? Theme.text : Theme.subtext0
                                     font.family: Theme.fontMono
-                                    font.pixelSize: root.s(18)
+                                    font.pixelSize: root.s(Typography.subheading)
 
                                     MouseArea {
                                         id: btnMouse
@@ -382,7 +382,7 @@ FocusScope {
                             elide: Text.ElideRight
                             color: Theme.subtext1
                             font.family: Theme.fontMono
-                            font.pixelSize: root.s(14)
+                            font.pixelSize: root.s(Typography.body)
                         }
 
                         RowLayout {
@@ -405,7 +405,7 @@ FocusScope {
                                 text: Math.round(playerDelegate.modelData.volume * 100) + "%"
                                 color: Theme.subtext0
                                 font.family: Theme.fontMono
-                                font.pixelSize: root.s(14)
+                                font.pixelSize: root.s(Typography.body)
                             }
                         }
                     }
@@ -422,14 +422,14 @@ FocusScope {
                         text: root.broadcastOn ? "Multi-output on" : "Multi-output off"
                         color: root.broadcastOn ? Theme.green : Theme.subtext0
                         font.family: Theme.fontMono
-                        font.pixelSize: root.s(14)
+                        font.pixelSize: root.s(Typography.body)
                     }
 
                     Text {
                         text: root.broadcastOn ? "turn off" : "turn on"
                         color: broadcastMouse.containsMouse ? Theme.text : Theme.blue
                         font.family: Theme.fontMono
-                        font.pixelSize: root.s(14)
+                        font.pixelSize: root.s(Typography.body)
 
                         MouseArea {
                             id: broadcastMouse
@@ -451,14 +451,14 @@ FocusScope {
                         text: "Audio stuck?"
                         color: Theme.subtext0
                         font.family: Theme.fontMono
-                        font.pixelSize: root.s(14)
+                        font.pixelSize: root.s(Typography.body)
                     }
 
                     Text {
                         text: "recover"
                         color: recoverMouse.containsMouse ? Theme.text : Theme.blue
                         font.family: Theme.fontMono
-                        font.pixelSize: root.s(14)
+                        font.pixelSize: root.s(Typography.body)
 
                         MouseArea {
                             id: recoverMouse

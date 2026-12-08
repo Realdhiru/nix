@@ -526,7 +526,7 @@ Variants {
                                         anchors.centerIn: parent
                                         text: wsPill.isItemVisible ? workspacesBox.toKanji(wsName) : ""
                                         font.family: "Noto Sans CJK JP, JetBrains Mono"
-                                        font.pixelSize: barWindow.s(14)
+                                        font.pixelSize: barWindow.s(Typography.body)
                                         font.weight: stateLabel === "active" ? Font.Black : (stateLabel === "occupied" ? Font.Bold : Font.Medium)
                                         horizontalAlignment: Text.AlignHCenter
                                         verticalAlignment: Text.AlignVCenter
@@ -716,7 +716,7 @@ Variants {
                                                         text: barWindow.displayTitle
                                                         font.family: "JetBrains Mono"
                                                         font.weight: Font.Black
-                                                        font.pixelSize: barWindow.s(12)
+                                                        font.pixelSize: barWindow.s(Typography.small)
                                                         color: Theme.text
 
                                                         onTextChanged: {
@@ -733,7 +733,7 @@ Variants {
                                                         text: barWindow.displayTitle
                                                         font.family: "JetBrains Mono"
                                                         font.weight: Font.Black
-                                                        font.pixelSize: barWindow.s(12)
+                                                        font.pixelSize: barWindow.s(Typography.small)
                                                         color: Theme.text
                                                         visible: titleClipRect.isOver
                                                     }
@@ -764,7 +764,7 @@ Variants {
                                             text: barWindow.displayTime
                                             font.family: "JetBrains Mono"
                                             font.weight: Font.Bold
-                                            font.pixelSize: barWindow.s(10)
+                                            font.pixelSize: barWindow.s(Typography.caption)
                                             color: Theme.text
                                             width: parent.width
                                             elide: Text.ElideRight
@@ -851,7 +851,7 @@ Variants {
                                     text: barWindow.timeStr.split(':')[0] || "00"
                                     renderType: Text.NativeRendering
                                     font.family: "JetBrains Mono"
-                                    font.pixelSize: barWindow.s(18)
+                                    font.pixelSize: barWindow.s(Typography.subheading)
                                     font.weight: Font.Black
                                     color: barWindow.wsActiveColor
                                 }
@@ -860,7 +860,7 @@ Variants {
                                     text: ":"
                                     renderType: Text.NativeRendering
                                     font.family: "JetBrains Mono"
-                                    font.pixelSize: barWindow.s(18)
+                                    font.pixelSize: barWindow.s(Typography.subheading)
                                     font.weight: Font.Black
                                     color: Theme.subtext1
                                     opacity: 0.45
@@ -870,7 +870,7 @@ Variants {
                                     text: barWindow.timeStr.split(':')[1] || "00"
                                     renderType: Text.NativeRendering
                                     font.family: "JetBrains Mono"
-                                    font.pixelSize: barWindow.s(18)
+                                    font.pixelSize: barWindow.s(Typography.subheading)
                                     font.weight: Font.Black
                                     color: Theme.text
                                 }
@@ -884,7 +884,7 @@ Variants {
                                     text: barWindow.dateStr.split(',')[0] || ""
                                     renderType: Text.NativeRendering
                                     font.family: "JetBrains Mono"
-                                    font.pixelSize: barWindow.s(10)
+                                    font.pixelSize: barWindow.s(Typography.caption)
                                     font.weight: Font.Black
                                     color: Theme.subtext0
                                     horizontalAlignment: Text.AlignLeft
@@ -895,7 +895,7 @@ Variants {
                                     text: (barWindow.dateStr.split(',')[1] || "").trim()
                                     renderType: Text.NativeRendering
                                     font.family: "JetBrains Mono"
-                                    font.pixelSize: barWindow.s(10)
+                                    font.pixelSize: barWindow.s(Typography.caption)
                                     font.weight: Font.Bold
                                     color: Theme.subtext1
                                     horizontalAlignment: Text.AlignLeft
@@ -952,13 +952,13 @@ Variants {
                                     text: notifLayout.n ? notifLayout.n.appName : ""
                                     font.family: "JetBrains Mono"
                                     font.weight: Font.Bold
-                                    font.pixelSize: barWindow.s(10)
+                                    font.pixelSize: barWindow.s(Typography.caption)
                                     color: Theme.subtext0
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignVCenter
                                     text: "\u2022"
-                                    font.pixelSize: barWindow.s(10)
+                                    font.pixelSize: barWindow.s(Typography.caption)
                                     color: Theme.subtext1
                                 }
                                 Text {
@@ -966,7 +966,7 @@ Variants {
                                     text: notifLayout.n ? notifLayout.n.summary : ""
                                     font.family: "JetBrains Mono"
                                     font.weight: Font.Bold
-                                    font.pixelSize: barWindow.s(14)
+                                    font.pixelSize: barWindow.s(Typography.body)
                                     color: Theme.text
                                 }
                                 Text {
@@ -975,7 +975,7 @@ Variants {
                                     text: notifLayout.n ? notifLayout.n.body : ""
                                     font.family: "JetBrains Mono"
                                     font.weight: Font.Medium
-                                    font.pixelSize: barWindow.s(14)
+                                    font.pixelSize: barWindow.s(Typography.body)
                                     color: Theme.subtext0
                                 }
 
@@ -1000,7 +1000,7 @@ Variants {
                                                 text: modelData.text || "Action"
                                                 font.family: "JetBrains Mono"
                                                 font.weight: Font.Bold
-                                                font.pixelSize: barWindow.s(10)
+                                                font.pixelSize: barWindow.s(Typography.caption)
                                                 color: isPrimary ? Theme.crust : Theme.text
                                             }
 
@@ -1027,7 +1027,7 @@ Variants {
                                         anchors.centerIn: parent
                                         text: "󰅖"
                                         font.family: "Iosevka Nerd Font"
-                                        font.pixelSize: barWindow.s(12)
+                                        font.pixelSize: barWindow.s(Typography.small)
                                         color: closeMa.containsMouse ? Theme.red : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.5)
                                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                                     }
@@ -1061,7 +1061,7 @@ Variants {
                                         Text {
                                             Layout.alignment: Qt.AlignVCenter
                                             font.family: "Iosevka Nerd Font"
-                                            font.pixelSize: barWindow.s(18)
+                                            font.pixelSize: barWindow.s(Typography.subheading)
                                             color: Theme.text
                                             text: {
                                                 if (!notifLayout.n) return "";
@@ -1121,7 +1121,7 @@ Variants {
                                         text: notifLayout.n ? notifLayout.n.body : ""
                                         font.family: "JetBrains Mono"
                                         font.weight: Font.Bold
-                                        font.pixelSize: barWindow.s(14)
+                                        font.pixelSize: barWindow.s(Typography.body)
                                         color: Theme.text
                                     }
                                 }
@@ -1208,7 +1208,7 @@ Variants {
                                             visible: !barWindow.isDesktop
                                             text: sysBatPill.isHovered && SysData.batRuntimeText !== "" ? SysData.batRuntimeText : barWindow.batPercent
                                             font.family: "JetBrains Mono"
-                                            font.pixelSize: barWindow.s(14)
+                                            font.pixelSize: barWindow.s(Typography.body)
                                             font.weight: Font.Black
                                             color: Theme.crust
                                             Behavior on color { ColorAnimation { duration: Motion.settleMs } }
@@ -1262,7 +1262,7 @@ Variants {
                                 anchors.centerIn: parent
                                 text: ""
                                 font.family: "Iosevka Nerd Font"
-                                font.pixelSize: barWindow.s(20)
+                                font.pixelSize: barWindow.s(Typography.heading)
                                 color: barWindow.wsActiveColor
 
                                 SequentialAnimation on opacity {
