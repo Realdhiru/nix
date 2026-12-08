@@ -567,7 +567,7 @@ FocusScope {
                                     // Cover shimmer and ripple: one cycle per flow token, realtime while playing.
                                     NumberAnimation on phase {
                                         from: 0; to: 1
-                                        duration: Motion.flowMs
+                                        duration: Motion.ambientMs
                                         easing.type: Motion.flowEasing
                                         loops: Animation.Infinite
                                         running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
@@ -578,7 +578,7 @@ FocusScope {
                                     property real spin: 0.0
                                     NumberAnimation on spin {
                                         from: 0; to: 1
-                                        duration: Motion.flowMs * 2
+                                        duration: Motion.ambientMs * 2
                                         easing.type: Motion.flowEasing
                                         loops: Animation.Infinite
                                         running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
@@ -600,66 +600,69 @@ FocusScope {
                                         return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1).toString();
                                     }
 
-                                    // Halftone: each cell is a dot whose radius follows brightness, coloured
-                                    // along a ramp of the wallpaper palette. Dark cells keep a faint dot.
-                                    function paintCover(ctx) {
-                                        var cw = width / cols, ch = height / rows;
-                                        var stops = root.accentStops;
-                                        var faint = mix(_theme.base, _theme.overlay0, 0.6);
-                                        for (var y = 0; y < rows; y++) {
-                                            for (var x = 0; x < cols; x++) {
-                                                var sx = Math.max(0, Math.min(cols - 1, x + Math.round(Math.sin(2 * Math.PI * phase + y * 0.35))));
-                                                var lum = cells[y * cols + sx];
-                                                var wave = 0.90 + 0.10 * Math.sin(2 * Math.PI * (phase - (x / cols + y / rows) * 0.5));
-                                                var v = Math.max(0, Math.min(1, lum * wave));
-                                                var f = v * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(f));
-                                                ctx.fillStyle = v < 0.08 ? faint : mix(stops[i], stops[i + 1], f - i);
-                                                ctx.beginPath();
-                                                ctx.arc(x * cw + cw / 2, y * ch + ch / 2, cw * (0.18 + 0.42 * Math.pow(v, 0.8)), 0, 2 * Math.PI);
-                                                ctx.fill();
-                                            }
-                                        }
-                                    }
-
-                                    // Vinyl: grooves, a rotating set of spokes (visible turn), and a centre label.
-                                    // Spokes use the palette; the highlighted sector uses the cover's brightest colour.
-                                    function paintVinyl(ctx) {
+                                    // Record: body, grooves, a slowly turning sheen, and a centre label holding
+                                    // the ASCII thumbnail (halftone dots, palette and cover colours). The label
+                                    // stays upright; only the grooves and the sheen turn with the record.
+                                    function paintDisc(ctx) {
                                         var cx = width / 2, cy = height / 2, R = Math.min(width, height) / 2;
                                         var rot = spin * 2 * Math.PI;
                                         var hot = root.accentStops[root.accentStops.length - 1].toString();
-                                        ctx.lineWidth = Math.max(1, R * 0.012);
-                                        ctx.strokeStyle = _theme.overlay0.toString();
-                                        for (var g = 0; g < 6; g++) {
-                                            ctx.beginPath();
-                                            ctx.arc(cx, cy, R * (0.42 + g * 0.1), 0, 2 * Math.PI);
-                                            ctx.stroke();
-                                        }
-                                        var spokes = 24;
-                                        for (var k = 0; k < spokes; k++) {
-                                            var th = rot + k * 2 * Math.PI / spokes;
-                                            ctx.strokeStyle = (k < 3) ? hot : _theme.overlay1.toString();
-                                            ctx.lineWidth = Math.max(1, R * (k < 3 ? 0.03 : 0.015));
-                                            ctx.beginPath();
-                                            ctx.moveTo(cx + R * 0.28 * Math.cos(th), cy + R * 0.28 * Math.sin(th));
-                                            ctx.lineTo(cx + R * 0.96 * Math.cos(th), cy + R * 0.96 * Math.sin(th));
-                                            ctx.stroke();
-                                        }
-                                        ctx.fillStyle = _theme.surface1.toString();
+
+                                        ctx.fillStyle = _theme.base.toString();
                                         ctx.beginPath();
-                                        ctx.arc(cx, cy, R * 0.26, 0, 2 * Math.PI);
+                                        ctx.arc(cx, cy, R * 0.99, 0, 2 * Math.PI);
                                         ctx.fill();
-                                        ctx.fillStyle = _theme.text.toString();
-                                        ctx.font = Math.round(R * 0.22) + "px Iosevka Nerd Font";
-                                        ctx.textAlign = "center";
-                                        ctx.textBaseline = "middle";
-                                        ctx.fillText("♪", cx, cy);
+
+                                        ctx.strokeStyle = _theme.surface1.toString();
+                                        ctx.lineWidth = Math.max(1, R * 0.008);
+                                        for (var g = 0; g < 9; g++) {
+                                            ctx.beginPath();
+                                            ctx.arc(cx, cy, R * (0.84 + g * 0.017), 0, 2 * Math.PI);
+                                            ctx.stroke();
+                                        }
+
+                                        ctx.strokeStyle = hot;
+                                        ctx.lineWidth = Math.max(2, R * 0.03);
+                                        ctx.beginPath();
+                                        ctx.arc(cx, cy, R * 0.95, rot - 0.3, rot + 0.3);
+                                        ctx.stroke();
+
+                                        var Lr = R * 0.78;
+                                        if (cells.length === cols * rows) {
+                                            var pitch = 2 * Lr / cols;
+                                            var x0 = cx - Lr, y0 = cy - Lr;
+                                            var stops = root.accentStops;
+                                            var faint = mix(_theme.base, _theme.overlay0, 0.6);
+                                            for (var y = 0; y < rows; y++) {
+                                                for (var x = 0; x < cols; x++) {
+                                                    var px = x0 + (x + 0.5) * pitch, py = y0 + (y + 0.5) * pitch;
+                                                    if ((px - cx) * (px - cx) + (py - cy) * (py - cy) > Lr * Lr) continue;
+                                                    var sx = Math.max(0, Math.min(cols - 1, x + Math.round(Math.sin(2 * Math.PI * phase + y * 0.35))));
+                                                    var v = Math.max(0, Math.min(1, cells[y * cols + sx] * (0.9 + 0.1 * Math.sin(2 * Math.PI * (phase - (x / cols + y / rows) * 0.5)))));
+                                                    var f = v * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(f));
+                                                    ctx.fillStyle = v < 0.08 ? faint : mix(stops[i], stops[i + 1], f - i);
+                                                    ctx.beginPath();
+                                                    ctx.arc(px, py, pitch * (0.18 + 0.42 * Math.pow(v, 0.8)), 0, 2 * Math.PI);
+                                                    ctx.fill();
+                                                }
+                                            }
+                                        } else {
+                                            ctx.fillStyle = _theme.surface1.toString();
+                                            ctx.beginPath();
+                                            ctx.arc(cx, cy, Lr, 0, 2 * Math.PI);
+                                            ctx.fill();
+                                            ctx.fillStyle = _theme.text.toString();
+                                            ctx.font = Math.round(R * 0.3) + "px Iosevka Nerd Font";
+                                            ctx.textAlign = "center";
+                                            ctx.textBaseline = "middle";
+                                            ctx.fillText("♪", cx, cy);
+                                        }
                                     }
 
                                     onPaint: {
                                         var ctx = getContext("2d");
                                         ctx.reset();
-                                        if (cells.length === cols * rows) paintCover(ctx);
-                                        else paintVinyl(ctx);
+                                        paintDisc(ctx);
                                     }
                                 }
 
@@ -890,7 +893,7 @@ FocusScope {
                                         layer.enabled: true
                                         layer.effect: MultiEffect {
                                             shadowEnabled: true
-                                            shadowColor: "#000000"
+                                            shadowColor: _theme.crust
                                             shadowOpacity: 0.9
                                             shadowBlur: 0.5
                                             shadowVerticalOffset: 1
@@ -1238,7 +1241,7 @@ FocusScope {
                                                 layer.effect: MultiEffect {
                                                     id: trackEffect
                                                     shadowEnabled: true
-                                                    shadowColor: "#000000"
+                                                    shadowColor: _theme.crust
                                                     shadowOpacity: 0.9
                                                     shadowBlur: 0.5
                                                     shadowVerticalOffset: 1
@@ -1455,7 +1458,7 @@ FocusScope {
                                         ctx.globalAlpha = 0.85;
                                     } else if (s === 3) { 
                                         ctx.lineWidth = root.s(1.0);
-                                        ctx.strokeStyle = "#ffffff";
+                                        ctx.strokeStyle = _theme.text;
                                         ctx.globalAlpha = 0.1;
                                     }
 

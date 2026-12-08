@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
+- Music: vinyl record with the cover thumbnail (halftone) in its centre label; the record turns slowly while playing, the label stays upright, and the wheel spokes are removed.
 - Music: disc animates at flow speed; vinyl spins while playing; disc repaints on palette changes; vinyl spokes use palette and cover colours.
 - Packages: add Thunderbird (`thunderbird`).
 - Music: the cover disc is drawn from a 64x64 grid computed by ImageMagick (centre crop, equalised, percentile stretch), so the rendering matches the cover.
