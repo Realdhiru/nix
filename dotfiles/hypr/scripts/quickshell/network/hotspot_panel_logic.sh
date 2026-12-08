@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Status of the wifi-hotspot systemd unit (modules/system/hotspot.nix) as JSON for NetworkPopup.
+# Device, block and name data come from hotspot_ctl.sh, the single source for hotspot settings.
 
 AP=ap0
+HERE="$(cd "$(dirname "$0")" && pwd)"
+
 if ! systemctl cat wifi-hotspot.service &>/dev/null; then
     jq -nc '{present: false, power: "off", connected: null}'
     exit 0
@@ -13,8 +16,6 @@ if [[ "$(systemctl is-active wifi-hotspot.service 2>/dev/null)" != "active" ]]; 
 fi
 
 INFO=$(iw dev "$AP" info 2>/dev/null)
-SSID=$(awk '$1=="ssid"{sub(/^[^ ]+ /,""); print; exit}' <<<"$INFO")
-[[ -z "$SSID" ]] && SSID=$(cat /proc/sys/kernel/hostname)
 FREQ=$(awk '$1=="channel"{gsub(/[()]/,"",$3); print $3; exit}' <<<"$INFO")
 CHAN=$(awk '$1=="channel"{print $2; exit}' <<<"$INFO")
 if [[ -n "$FREQ" ]]; then
@@ -23,9 +24,14 @@ if [[ -n "$FREQ" ]]; then
 else
     BAND="Starting"
 fi
-CLIENTS=$(iw dev "$AP" station dump 2>/dev/null | grep -c '^Station')
 IP=$(ip -4 -o addr show dev "$AP" 2>/dev/null | awk '{sub(/\/.*/,"",$4); print $4; exit}')
+ST=$("$HERE/hotspot_ctl.sh" status 2>/dev/null)
+[[ -z "$ST" ]] && ST='{"running":true,"ssid":"","password":"","clients":[],"blocked":[]}'
 
-jq -nc --arg id "$AP" --arg name "$SSID" --arg icon $'\U000F0003' --arg ip "${IP:-No IP}" \
-    --arg band "$BAND" --arg clients "$CLIENTS" \
-    '{present: true, power: "on", connected: {id: $id, name: $name, icon: $icon, ip: $ip, band: $band, clients: $clients}}'
+jq -nc --arg id "$AP" --arg icon $'\U000F0003' --arg ip "${IP:-No IP}" --arg band "$BAND" \
+    --argjson st "$ST" \
+    '{present: true, power: "on", connected: {
+        id: $id, name: $st.ssid, icon: $icon, ip: $ip, band: $band,
+        clients: (($st.clients | length) | tostring),
+        devices: $st.clients, blocked: $st.blocked, password: $st.password
+    }}'

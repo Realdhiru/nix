@@ -11,33 +11,231 @@ FocusScope {
     id: window
     focus: true
 
-    // Hotspot management page: rises over the tab, M opens it, Esc returns to the tab.
-    property bool hotspotManage: false
+    // Hotspot editor: tapping a hotspot node opens it in the centre, like the Wi-Fi password entry.
+    property string hsEditId: ""
+    property string hsEditText: ""
+    property bool hsEditShow: false
+    property string hsEditError: ""
+    readonly property string hsCtlPath: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/network/hotspot_ctl.sh"
 
-    Keys.onPressed: (event) => {
-        if (event.key === Qt.Key_M && window.activeMode === "hotspot" && !window.hotspotManage) {
-            window.hotspotManage = true;
-            event.accepted = true;
+    function openHsEditor(id) {
+        let c = window.hotspotConnected || {};
+        window.hsEditError = "";
+        window.hsEditShow = false;
+        window.hsEditText = id === "hs_name" ? (c.name || "") : (id === "hs_pass" ? (c.password || "") : "");
+        window.hsEditId = id;
+    }
+
+    function runHs(args) {
+        if (hsCtl.running) return;
+        hsCtl.command = [window.hsCtlPath].concat(args);
+        hsCtl.running = true;
+    }
+
+    Process {
+        id: hsCtl
+        stdout: StdioCollector { id: hsCtlOut }
+        stderr: StdioCollector { id: hsCtlErr }
+        onExited: function (code) {
+            if (code === 0) {
+                window.hsEditError = "";
+                if (window.hsEditId === "hs_name" || window.hsEditId === "hs_pass" || window.hsEditId.indexOf("hs_dev_") === 0) {
+                    window.hsEditId = "";
+                }
+                hotspotPoller.running = true;
+            } else {
+                window.hsEditError = hsCtlErr.text.trim() || "Could not complete that";
+            }
         }
     }
 
-    Loader {
-        id: hotspotPage
+    // Overlay card: name, password, one device, or the blocked list.
+    Rectangle {
+        id: hsEditor
+        z: 80
         anchors.fill: parent
-        z: 60
-        active: window.hotspotManage || opacity > 0
-        opacity: window.hotspotManage ? 1 : 0
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-        source: "HotspotPanel.qml"
-        onLoaded: {
-            if (item) item.back.connect(function () { window.hotspotManage = false; });
+        color: Qt.rgba(window.crust.r, window.crust.g, window.crust.b, window.hsEditId !== "" ? 0.35 : 0)
+        opacity: window.hsEditId !== "" ? 1 : 0
+        visible: opacity > 0.01
+        Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: window.hsEditId = ""
+        }
+
+        Rectangle {
+            id: hsCard
+            anchors.centerIn: parent
+            width: window.s(300)
+            height: hsCol.implicitHeight + window.s(32)
+            radius: window.s(18)
+            color: Qt.rgba(window.base.r, window.base.g, window.base.b, 0.96)
+            scale: window.hsEditId !== "" ? 1.0 : 0.92
+            Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+
+            // Swallow clicks so the scrim does not close the card.
+            MouseArea { anchors.fill: parent }
+
+            ColumnLayout {
+                id: hsCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: window.s(16)
+                spacing: window.s(10)
+
+                Text {
+                    Layout.fillWidth: true
+                    text: window.hsEditId === "hs_name" ? "Network name"
+                        : window.hsEditId === "hs_pass" ? "Password"
+                        : window.hsEditId === "hs_blocked" ? "Blocked devices"
+                        : window.hsEditId.indexOf("hs_dev_") === 0 ? "Device" : ""
+                    color: window.text
+                    font.family: "JetBrains Mono"
+                    font.weight: Font.Bold
+                    font.pixelSize: window.s(Typography.body)
+                }
+
+                // Name and password
+                Rectangle {
+                    visible: window.hsEditId === "hs_name" || window.hsEditId === "hs_pass"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: window.s(36)
+                    radius: window.s(12)
+                    color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
+
+                    TextInput {
+                        id: hsInput
+                        anchors.fill: parent
+                        anchors.leftMargin: window.s(12)
+                        anchors.rightMargin: window.s(12)
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: window.text
+                        selectionColor: window.overlay0
+                        selectedTextColor: window.base
+                        font.family: "JetBrains Mono"
+                        font.pixelSize: window.s(Typography.body)
+                        clip: true
+                        echoMode: (window.hsEditId === "hs_pass" && !window.hsEditShow) ? TextInput.Password : TextInput.Normal
+                        text: window.hsEditText
+                        onAccepted: window.runHs([window.hsEditId === "hs_pass" ? "set-pass" : "set-name", text])
+                    }
+                }
+
+                RowLayout {
+                    visible: window.hsEditId === "hs_name" || window.hsEditId === "hs_pass"
+                    Layout.fillWidth: true
+                    spacing: window.s(16)
+
+                    Text {
+                        visible: window.hsEditId === "hs_pass"
+                        text: window.hsEditShow ? "Hide" : "Show"
+                        color: window.subtext0
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.hsEditShow = !window.hsEditShow }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Text {
+                        text: "Cancel"
+                        color: window.subtext0
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.hsEditId = "" }
+                    }
+
+                    Text {
+                        text: "Save"
+                        color: window.text
+                        font.family: "JetBrains Mono"
+                        font.weight: Font.Bold
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs([window.hsEditId === "hs_pass" ? "set-pass" : "set-name", hsInput.text]) }
+                    }
+                }
+
+                // One device
+                Text {
+                    visible: window.hsEditId.indexOf("hs_dev_") === 0
+                    Layout.fillWidth: true
+                    text: window.hsEditId.indexOf("hs_dev_") === 0 ? window.hsEditId.substring(7) : ""
+                    color: window.subtext0
+                    elide: Text.ElideRight
+                    font.family: "JetBrains Mono"
+                    font.pixelSize: window.s(Typography.caption)
+                }
+
+                RowLayout {
+                    visible: window.hsEditId.indexOf("hs_dev_") === 0
+                    Layout.fillWidth: true
+                    spacing: window.s(16)
+
+                    Text {
+                        text: "Disconnect"
+                        color: window.text
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["kick", window.hsEditId.substring(7)]) }
+                    }
+
+                    Text {
+                        text: "Block"
+                        color: Theme.red
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["block", window.hsEditId.substring(7)]) }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Text {
+                        text: "Close"
+                        color: window.subtext0
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.hsEditId = "" }
+                    }
+                }
+
+                // Blocked list
+                Repeater {
+                    model: window.hsEditId === "hs_blocked" && window.hotspotConnected ? window.hotspotConnected.blocked : []
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: window.s(12)
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData
+                            color: window.subtext0
+                            elide: Text.ElideRight
+                            font.family: "JetBrains Mono"
+                            font.pixelSize: window.s(Typography.caption)
+                        }
+
+                        Text {
+                            text: "Unblock"
+                            color: window.text
+                            font.pixelSize: window.s(Typography.small)
+                            MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["unblock", modelData]) }
+                        }
+                    }
+                }
+
+                Text {
+                    visible: window.hsEditError !== ""
+                    Layout.fillWidth: true
+                    text: window.hsEditError
+                    color: Theme.red
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: window.s(Typography.caption)
+                }
+            }
         }
     }
 
     Keys.onEscapePressed: (event) => {
-        if (window.hotspotManage) {
-            window.hotspotManage = false;
+        if (window.hsEditId !== "") {
+            window.hsEditId = "";
             event.accepted = true;
         } else if (window.pendingWifiId !== "") {
             window.pendingWifiId = "";
@@ -701,9 +899,16 @@ FocusScope {
                     nodes.push({ id: "spd", name: obj.speed || "Unknown", icon: "󰓅", action: "Link Speed", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "mac", name: obj.mac || "Unknown", icon: "󰒋", action: "MAC Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                 } else if (window.activeMode === "hotspot") {
-                    nodes.push({ id: "hs_clients", name: obj.clients, icon: "󰡉", action: "Connected Devices", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                    nodes.push({ id: "hs_name", name: obj.name || "NixOS", icon: "󰖩", action: "Network name", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    nodes.push({ id: "hs_pass", name: "Password", icon: "󰌾", action: "Password", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     nodes.push({ id: "hs_band", name: obj.band || "Unknown", icon: "󰖧", action: "Band", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "hs_ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    (obj.devices || []).forEach(function (d) {
+                        nodes.push({ id: "hs_dev_" + d.mac, name: d.name || d.mac, icon: "󰡉", action: "Device", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    });
+                    if (obj.blocked && obj.blocked.length > 0) {
+                        nodes.push({ id: "hs_blocked", name: String(obj.blocked.length), icon: "󰂭", action: "Blocked", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    }
                 } else if (window.activeMode === "wifi") {
                     let sigValue = obj.signal !== undefined ? obj.signal + "%" : "Calculating...";
                     nodes.push({ id: "sig_" + i, name: sigValue, icon: obj.icon || "󰤨", action: "Signal Strength", isInfoNode: true, isActionable: false, parentIndex: cIndex });
@@ -1867,7 +2072,7 @@ FocusScope {
                             visible: opacity > 0.01
                             SequentialAnimation {
                                 running: Config.animationsEnabled
-                                PauseAnimation { duration: Math.min(index, 8) * Motion.staggerMs }
+                                PauseAnimation { duration: Math.max(0, Math.min(index, 8)) * Motion.staggerMs }
                                 NumberAnimation { target: floatCardDelegateContainer; property: "introP"; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
                             }
 
@@ -2339,6 +2544,11 @@ FocusScope {
                                         // Toggling rebuilds the orbit model and destroys this delegate; run it after the handler returns.
                                         const w = window;
                                         Qt.callLater(() => w.toggleInfoView());
+                                    } else if (isInfoNode && window.activeMode === "hotspot" && floatCard.itemId.indexOf("hs_") === 0 && action !== "IP Address") {
+                                        window.playSfx("switch.wav");
+                                        window.openHsEditor(floatCard.itemId);
+                                        floatCard.triggered = false;
+                                        drainAnim.start();
                                     } else if (isInfoNode && action === "IP Address") {
                                         if (name && name !== "No IP" && name !== "Unknown") {
                                             window.playSfx("switch.wav");
