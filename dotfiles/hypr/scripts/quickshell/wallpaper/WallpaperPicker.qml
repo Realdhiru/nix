@@ -1432,7 +1432,7 @@ FocusScope {
     readonly property real itemHeight: window.s(420)
     readonly property real borderWidth: window.s(3)
     readonly property real spacing: window.s(10)
-    readonly property real skewFactor: -0.35
+    readonly property real skewFactor: -0.5
     readonly property real selectedCenterOffset: (window.skewFactor * (window.itemHeight)) / 2
 
     Timer { id: scrollThrottle; interval: 50 }
