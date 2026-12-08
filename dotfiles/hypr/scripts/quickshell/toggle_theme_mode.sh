@@ -13,7 +13,12 @@ GENERATOR="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/wallust/generate.sh"
 [ -x "$GENERATOR" ] || GENERATOR="$HOME/.config/wallust/generate.sh"
 
 CURRENT=$("$STATE_CTL" get ui.themeMode)
-if [ "$CURRENT" = "light" ]; then NEW="dark"; else NEW="light"; fi
+# Cycle: light -> glass -> dark -> light.
+case "$CURRENT" in
+    light) NEW="glass" ;;
+    glass) NEW="dark" ;;
+    *) NEW="light" ;;
+esac
 "$STATE_CTL" set ui.themeMode "$NEW"
 
 WALLPAPER="$(cat "$WALLPAPER_FILE" 2>/dev/null || true)"
@@ -26,5 +31,10 @@ else
     apply_terminal_opacity --reload
 fi
 
-notify-send -a "Theme" "$( [ "$NEW" = "light" ] && echo "Light Mode" || echo "Dark Mode")" 2>/dev/null || true
+case "$NEW" in
+    light) label="Light" ;;
+    glass) label="Glass" ;;
+    *) label="Dark" ;;
+esac
+notify-send -a "Theme" "$label" 2>/dev/null || true
 echo "theme mode: $NEW"

@@ -49,7 +49,7 @@ Item {
         if (!bg) return root.text;
         let c = Qt.color(bg);
         let lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b);
-        return lum > 0.5 ? "#111116" : "#FFFFFF";
+        return lum > 0.5 ? root.crust : root.text;
     }
 
     // Unified system font tokens mapped to fontconfig standard aliases

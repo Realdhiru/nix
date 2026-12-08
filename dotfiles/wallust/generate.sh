@@ -396,6 +396,12 @@ fi
 if [ -z "$MODE" ]; then
     MODE="$SETTING_MODE"
 fi
+# Glass is transparent: ink follows the wallpaper so text stays readable on it.
+# UI_MODE keeps the user's choice for the shell; MODE is the palette role mode.
+UI_MODE="$MODE"
+if [ "$MODE" = "glass" ]; then
+    MODE=$(awk -v l="$TOP_LUM_VAL" 'BEGIN { print (l > 50) ? "light" : "dark" }')
+fi
 IS_LIGHT_VAL=$([ "$MODE" = "light" ] && echo "true" || echo "false")
 
 # 2. Run Wallust natively to generate all template outputs
