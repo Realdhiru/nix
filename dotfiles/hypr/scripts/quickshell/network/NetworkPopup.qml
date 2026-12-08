@@ -1293,7 +1293,7 @@ FocusScope {
                             ctx.stroke();
 
                             ctx.lineWidth = dynamicLineWidthCore;
-                            ctx.strokeStyle = "#ffffff";
+                            ctx.strokeStyle = _theme.text;
                             ctx.globalAlpha = dynamicAlpha;
                             ctx.stroke();
 
@@ -1389,7 +1389,7 @@ FocusScope {
                             anchors.fill: centralCore
                             shadowEnabled: false
                             visible: false
-                            shadowColor: "#000000"
+                            shadowColor: _theme.crust
                             shadowOpacity: window.currentPower ? 0.5 : 0.0
                             shadowBlur: 1.2
                             shadowVerticalOffset: window.s(6)
@@ -1445,7 +1445,7 @@ FocusScope {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: parent.radius
-                                color: "#ffffff"
+                                color: _theme.text
                                 opacity: centralCore.flashOpacity
                                 PropertyAnimation on opacity { id: coreFlashAnim; to: 0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                             }
@@ -1955,7 +1955,7 @@ FocusScope {
                                 source: floatCard
                                 anchors.fill: floatCard
                                 shadowEnabled: window.currentPower && floatCardDelegateContainer.opacity > 0.05
-                                shadowColor: "#000000"
+                                shadowColor: _theme.crust
                                 shadowOpacity: 0.3
                                 shadowBlur: 0.8
                                 shadowVerticalOffset: window.s(4)
@@ -2091,7 +2091,7 @@ FocusScope {
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: window.s(14)
-                                    color: "#ffffff"
+                                    color: _theme.text
                                     opacity: floatCard.flashOpacity
                                     PropertyAnimation on opacity { id: cardFlashAnim; to: 0; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                                     z: 5
@@ -2646,7 +2646,7 @@ FocusScope {
                     source: powerBtnRect
                     anchors.fill: powerBtnRect
                     shadowEnabled: false
-                    shadowColor: "#000000"
+                    shadowColor: _theme.crust
                     shadowOpacity: 0.4
                     shadowBlur: 1.2
                     shadowVerticalOffset: window.s(4)

@@ -388,7 +388,7 @@ ShellRoot {
                 Rectangle {
                     id: dimmer
                     anchors.fill: parent
-                    color: "black"
+                    color: crust
                     opacity: 0.12 * screenRoot.introState
                 }
 
@@ -403,41 +403,39 @@ ShellRoot {
                 Item {
                     anchors.fill: parent
 
-                    // Top Right: Floating Clock & Date (Frameless, direct text)
+                    // Centered clock and date, frameless
                     Item {
                         id: clockCornerPill
-                        anchors.top: parent.top
-                        anchors.topMargin: screenRoot.cornerMargin
-                        anchors.right: parent.right
-                        anchors.rightMargin: screenRoot.cornerMargin
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: -Math.round(40 * screenRoot.sc)
                         height: clockInnerRow.implicitHeight
                         width: clockInnerRow.implicitWidth
                         opacity: screenRoot.introState
 
-                        Row {
+                        Column {
                             id: clockInnerRow
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            spacing: Math.round(20 * screenRoot.sc)
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: Math.round(4 * screenRoot.sc)
 
                             Row {
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.horizontalCenter: parent.horizontalCenter
                                 spacing: Math.round(4 * screenRoot.sc)
 
                                 Text {
                                     id: clockHours
                                     text: Qt.formatDateTime(new Date(), "hh")
                                     font.family: _theme.fontMono
-                                    font.pixelSize: Math.round(52 * screenRoot.sc)
-                                    font.weight: Font.Black
+                                    font.pixelSize: Math.round(120 * screenRoot.sc)
+                                    font.weight: Font.Bold
                                     color: root.primary
                                 }
 
                                 Text {
                                     text: ":"
                                     font.family: _theme.fontMono
-                                    font.pixelSize: Math.round(52 * screenRoot.sc)
-                                    font.weight: Font.Black
+                                    font.pixelSize: Math.round(120 * screenRoot.sc)
+                                    font.weight: Font.Bold
                                     color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.5)
                                 }
 
@@ -445,26 +443,17 @@ ShellRoot {
                                     id: clockMinutes
                                     text: Qt.formatDateTime(new Date(), "mm")
                                     font.family: _theme.fontMono
-                                    font.pixelSize: Math.round(52 * screenRoot.sc)
-                                    font.weight: Font.Black
+                                    font.pixelSize: Math.round(120 * screenRoot.sc)
+                                    font.weight: Font.Bold
                                     color: root.lockText
                                 }
                             }
-
-                            // Subtle separator
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 1
-                                height: Math.round(36 * screenRoot.sc)
-                                color: Qt.rgba(255, 255, 255, 0.18)
-                            }
-
                             Text {
                                 id: dateText
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.horizontalCenter: parent.horizontalCenter
                                 text: Qt.formatDateTime(new Date(), "ddd, MMM d")
                                 font.family: _theme.fontMono
-                                font.pixelSize: Math.round(22 * screenRoot.sc)
+                                font.pixelSize: Math.round(24 * screenRoot.sc)
                                 font.weight: Font.DemiBold
                                 color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.90)
                             }
@@ -488,6 +477,239 @@ ShellRoot {
                         }
                     }
 
+                // Password input: text and dots only, no container
+                Rectangle {
+                    id: pinPill
+                    width: Math.round(320 * screenRoot.sc)
+                    height: Math.round(48 * screenRoot.sc)
+                    color: "transparent"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: Math.round(110 * screenRoot.sc)
+                    opacity: screenRoot.introState
+
+                    scale: pinMouse.containsMouse ? 1.02 : (lockUI.authenticating ? 0.98 : 1.0)
+                    Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                    Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+
+                    transform: Translate { x: shaker.offset }
+
+                    Shake { id: shaker; amplitude: screenRoot.sc * 8 }
+
+                    Connections {
+                        target: lockUI
+                        function onFailedChanged() {
+                            if (lockUI.failed) shaker.trigger();
+                        }
+                    }
+
+                    // Placeholder when idle
+                    Text {
+                        id: placeholderText
+                        anchors.centerIn: parent
+                        visible: opacity > 0.01
+                        opacity: (passModel.count === 0 && !lockUI.authenticating && !lockUI.failed) ? 1.0 : 0.0
+                        text: "Enter password"
+                        font.family: _theme.fontMono
+                        font.italic: true
+                        font.weight: Font.Medium
+                        font.pixelSize: Math.round(16 * screenRoot.sc)
+                        color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.60)
+                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                    }
+
+                    // Status when authenticating
+                    Text {
+                        id: authenticatingText
+                        anchors.centerIn: parent
+                        visible: lockUI.authenticating
+                        text: "Verifying..."
+                        font.family: _theme.fontMono
+                        font.weight: Font.Bold
+                        font.pixelSize: Math.round(16 * screenRoot.sc)
+                        color: root.peach
+
+                        SequentialAnimation on opacity {
+                            running: lockUI.authenticating
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 1.0; to: 0.5; duration: Motion.enterMs; easing.type: Motion.fadeEasing }
+                            NumberAnimation { from: 0.5; to: 1.0; duration: Motion.exitMs; easing.type: Motion.fadeEasing }
+                        }
+                    }
+
+                    // Status when failed
+                    Text {
+                        id: failedText
+                        anchors.centerIn: parent
+                        visible: lockUI.failed && passModel.count === 0
+                        text: "Access Denied"
+                        font.family: _theme.fontMono
+                        font.weight: Font.Bold
+                        font.pixelSize: Math.round(16 * screenRoot.sc)
+                        color: root.red
+                    }
+
+                    ListModel { id: passModel }
+
+                    // Password dots with smooth horizontal layout (sized for 4-8 chars)
+                    Item {
+                        id: dotsContainer
+                        anchors.centerIn: parent
+                        readonly property real dotWidth: Math.round(18 * screenRoot.sc)
+                        readonly property real dotGap: Math.max(2, Math.round(3 * screenRoot.sc))
+                        width: Math.min(pinPill.width - 20 * screenRoot.sc,
+                                        Math.max(0, passModel.count > 0 ? (passModel.count * dotWidth + (passModel.count - 1) * dotGap) : 0))
+                        height: pinPill.height
+                        visible: passModel.count > 0 && !lockUI.authenticating
+
+                        Behavior on width {
+                            NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing }
+                        }
+
+                        ListView {
+                            id: dotsList
+                            anchors.fill: parent
+                            orientation: ListView.Horizontal
+                            interactive: false
+                            model: passModel
+                            spacing: dotsContainer.dotGap
+
+                            delegate: Item {
+                                width: dotsContainer.dotWidth
+                                height: pinPill.height
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: Math.round(9 * screenRoot.sc)
+                                    height: width
+                                    radius: width / 2
+                                    color: lockUI.failed ? root.red : root.primary
+                                    antialiasing: true
+                                }
+                            }
+
+                            add: Transition {
+                                ParallelAnimation {
+                                    NumberAnimation { property: "scale"; from: 0.1; to: 1.0; duration: Motion.enterMs; easing.type: Motion.enterEasing }
+                                    NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: Motion.enterMs; easing.type: Motion.enterEasing }
+                                }
+                            }
+
+                            displaced: Transition {
+                                NumberAnimation { property: "x"; duration: Motion.fadeMs; easing.type: Motion.fadeEasing }
+                            }
+
+                            remove: Transition {
+                                ParallelAnimation {
+                                    NumberAnimation { property: "scale"; to: 0.0; duration: Motion.fadeMs; easing.type: Motion.fadeEasing }
+                                    NumberAnimation { property: "opacity"; to: 0.0; duration: Motion.fadeMs; easing.type: Motion.fadeEasing }
+                                }
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: pinMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        enabled: !screenRoot.isPlayingIntro
+                        onClicked: {
+                            inputField.forceActiveFocus();
+                        }
+                    }
+
+                    TextInput {
+                        id: inputField
+                        anchors.fill: parent
+                        opacity: 0
+                        echoMode: TextInput.Normal
+                        enabled: !screenRoot.isPlayingIntro
+
+                        property string oldText: ""
+
+                        validator: RegularExpressionValidator {
+                            regularExpression: /^[a-zA-Z0-9!@#$%^&*()_+\-=\[\]{};':",.<>\/?\\|`~]*$/
+                        }
+
+                        Component.onCompleted: forceActiveFocus()
+
+                        onActiveFocusChanged: {
+                            if (!activeFocus && !screenRoot.isPlayingIntro) {
+                                forceActiveFocus();
+                            }
+                        }
+
+                        Keys.onPressed: (event) => {
+                            if (event.key === Qt.Key_Escape) {
+                                text = "";
+                                oldText = "";
+                                passModel.clear();
+                                lockUI.failed = false;
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Space) {
+                                // Ignore space key completely (common wake key) so it never corrupts password
+                                event.accepted = true;
+                            } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && text.length === 0) {
+                                // Ignore Enter on empty to prevent spurious failed shake/flash
+                                event.accepted = true;
+                            }
+                        }
+
+                        onAccepted: {
+                            if (text.length > 0 && !lockUI.authenticating) {
+                                let pwd = text;
+                                text = "";
+                                oldText = "";
+                                passModel.clear();
+                                lockUI.authenticating = true;
+                                lockUI.statusText = "Authenticating...";
+                                lockUI.failed = false;
+                                if (pam.responseRequired) {
+                                    pam.respond(pwd);
+                                } else {
+                                    root.queuedPassword = pwd;
+                                }
+                            }
+                        }
+
+                        onTextChanged: {
+                            // Strip any whitespace characters immediately if injected via IME or paste
+                            if (/[\s]/.test(text)) {
+                                text = text.replace(/\s+/g, "");
+                                return;
+                            }
+
+                            if (text.length > 0) {
+                                lockUI.failed = false;
+                            }
+
+                            if (text !== oldText) {
+                                if (text.length > oldText.length) {
+                                    let addBatch = [];
+                                    for (let i = oldText.length; i < text.length; i++) {
+                                        addBatch.push({ "isDot": true });
+                                    }
+                                    if (addBatch.length > 0) passModel.append(addBatch);
+                                } else if (text.length < oldText.length) {
+                                    let diff = oldText.length - text.length;
+                                    for (let i = 0; i < diff; i++) {
+                                        passModel.remove(passModel.count - 1);
+                                    }
+                                } else {
+                                    passModel.clear();
+                                    let rebuildBatch = [];
+                                    for (let i = 0; i < text.length; i++) {
+                                        rebuildBatch.push({ "isDot": true });
+                                    }
+                                    if (rebuildBatch.length > 0) passModel.append(rebuildBatch);
+                                }
+                                oldText = text;
+                            }
+                        }
+                    }
+                }
+
                     // Bottom Left: Status / Quote Text (Prominent 18px text token)
                     Text {
                         anchors.bottom: parent.bottom
@@ -504,7 +726,7 @@ ShellRoot {
                         opacity: screenRoot.introState
                     }
 
-                    // Bottom Right Cluster: [Play/Pause] [Password Pill] [Battery Pill]
+                    // Bottom Right Cluster: [Play/Pause] [Battery]
                     Row {
                         id: bottomRightCluster
                         anchors.bottom: parent.bottom
@@ -524,11 +746,7 @@ ShellRoot {
                             radius: height / 2
                             clip: true
 
-                            color: mediaMouse.pressed
-                                ? Qt.rgba(root.primary.r, root.primary.g, root.primary.b, 0.35)
-                                : (mediaMouse.containsMouse
-                                    ? root.glassActive
-                                    : Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity))
+                            color: mediaMouse.pressed ? root.glassActive : (mediaMouse.containsMouse ? root.glassIdle : "transparent")
 
                             scale: mediaMouse.pressed ? 0.94 : (mediaMouse.containsMouse ? 1.05 : 1.0)
                             Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -556,244 +774,6 @@ ShellRoot {
                             }
                         }
 
-                        // 2. Password Input Pill (Center in cluster, compact fixed width)
-                        Rectangle {
-                            id: pinPill
-                            width: Math.round(150 * screenRoot.sc)
-                            height: parent.height
-                            radius: height / 2
-                            clip: true
-
-                            color: lockUI.failed
-                                ? Qt.rgba(root.red.r, root.red.g, root.red.b, 0.16)
-                                : (lockUI.authenticating
-                                    ? Qt.rgba(root.peach.r, root.peach.g, root.peach.b, 0.12)
-                                    : (passModel.count > 0
-                                        ? root.glassActive
-                                        : root.glassIdle))
-
-                            scale: pinMouse.containsMouse ? 1.02 : (lockUI.authenticating ? 0.98 : 1.0)
-                            Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-
-                            transform: Translate { x: shaker.offset }
-
-                            Shake { id: shaker; amplitude: screenRoot.sc * 8 }
-
-                            Connections {
-                                target: lockUI
-                                function onFailedChanged() {
-                                    if (lockUI.failed) shaker.trigger();
-                                }
-                            }
-
-                            // Placeholder when idle
-                            Text {
-                                id: placeholderText
-                                anchors.centerIn: parent
-                                visible: opacity > 0.01
-                                opacity: (passModel.count === 0 && !lockUI.authenticating && !lockUI.failed) ? 1.0 : 0.0
-                                text: "Password..."
-                                font.family: _theme.fontMono
-                                font.italic: true
-                                font.weight: Font.Medium
-                                font.pixelSize: Math.round(12 * screenRoot.sc)
-                                color: Qt.rgba(root.lockText.r, root.lockText.g, root.lockText.b, 0.50)
-                                Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            }
-
-                            // Status when authenticating
-                            Text {
-                                id: authenticatingText
-                                anchors.centerIn: parent
-                                visible: lockUI.authenticating
-                                text: "Verifying..."
-                                font.family: _theme.fontMono
-                                font.weight: Font.Bold
-                                font.pixelSize: Math.round(12 * screenRoot.sc)
-                                color: root.peach
-
-                                SequentialAnimation on opacity {
-                                    running: lockUI.authenticating
-                                    loops: Animation.Infinite
-                                    NumberAnimation { from: 1.0; to: 0.5; duration: Motion.enterMs; easing.type: Motion.fadeEasing }
-                                    NumberAnimation { from: 0.5; to: 1.0; duration: Motion.exitMs; easing.type: Motion.fadeEasing }
-                                }
-                            }
-
-                            // Status when failed
-                            Text {
-                                id: failedText
-                                anchors.centerIn: parent
-                                visible: lockUI.failed && passModel.count === 0
-                                text: "Access Denied"
-                                font.family: _theme.fontMono
-                                font.weight: Font.Bold
-                                font.pixelSize: Math.round(12 * screenRoot.sc)
-                                color: root.red
-                            }
-
-                            ListModel { id: passModel }
-
-                            // Password dots with smooth horizontal layout (sized for 4-8 chars)
-                            Item {
-                                id: dotsContainer
-                                anchors.centerIn: parent
-                                readonly property real dotWidth: Math.round(8 * screenRoot.sc)
-                                readonly property real dotGap: Math.max(2, Math.round(3 * screenRoot.sc))
-                                width: Math.min(pinPill.width - 20 * screenRoot.sc,
-                                                Math.max(0, passModel.count > 0 ? (passModel.count * dotWidth + (passModel.count - 1) * dotGap) : 0))
-                                height: pinPill.height
-                                visible: passModel.count > 0 && !lockUI.authenticating
-
-                                Behavior on width {
-                                    NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing }
-                                }
-
-                                ListView {
-                                    id: dotsList
-                                    anchors.fill: parent
-                                    orientation: ListView.Horizontal
-                                    interactive: false
-                                    model: passModel
-                                    spacing: dotsContainer.dotGap
-
-                                    delegate: Item {
-                                        width: dotsContainer.dotWidth
-                                        height: pinPill.height
-
-                                        Rectangle {
-                                            anchors.centerIn: parent
-                                            width: Math.round(5 * screenRoot.sc)
-                                            height: width
-                                            radius: width / 2
-                                            color: lockUI.failed ? root.red : root.primary
-                                            antialiasing: true
-                                        }
-                                    }
-
-                                    add: Transition {
-                                        ParallelAnimation {
-                                            NumberAnimation { property: "scale"; from: 0.1; to: 1.0; duration: Motion.enterMs; easing.type: Motion.enterEasing }
-                                            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: Motion.enterMs; easing.type: Motion.enterEasing }
-                                        }
-                                    }
-
-                                    displaced: Transition {
-                                        NumberAnimation { property: "x"; duration: Motion.fadeMs; easing.type: Motion.fadeEasing }
-                                    }
-
-                                    remove: Transition {
-                                        ParallelAnimation {
-                                            NumberAnimation { property: "scale"; to: 0.0; duration: Motion.fadeMs; easing.type: Motion.fadeEasing }
-                                            NumberAnimation { property: "opacity"; to: 0.0; duration: Motion.fadeMs; easing.type: Motion.fadeEasing }
-                                        }
-                                    }
-                                }
-                            }
-
-                            MouseArea {
-                                id: pinMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                enabled: !screenRoot.isPlayingIntro
-                                onClicked: {
-                                    inputField.forceActiveFocus();
-                                }
-                            }
-
-                            TextInput {
-                                id: inputField
-                                anchors.fill: parent
-                                opacity: 0
-                                echoMode: TextInput.Normal
-                                enabled: !screenRoot.isPlayingIntro
-
-                                property string oldText: ""
-
-                                validator: RegularExpressionValidator {
-                                    regularExpression: /^[a-zA-Z0-9!@#$%^&*()_+\-=\[\]{};':",.<>\/?\\|`~]*$/
-                                }
-
-                                Component.onCompleted: forceActiveFocus()
-
-                                onActiveFocusChanged: {
-                                    if (!activeFocus && !screenRoot.isPlayingIntro) {
-                                        forceActiveFocus();
-                                    }
-                                }
-
-                                Keys.onPressed: (event) => {
-                                    if (event.key === Qt.Key_Escape) {
-                                        text = "";
-                                        oldText = "";
-                                        passModel.clear();
-                                        lockUI.failed = false;
-                                        event.accepted = true;
-                                    } else if (event.key === Qt.Key_Space) {
-                                        // Ignore space key completely (common wake key) so it never corrupts password
-                                        event.accepted = true;
-                                    } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && text.length === 0) {
-                                        // Ignore Enter on empty to prevent spurious failed shake/flash
-                                        event.accepted = true;
-                                    }
-                                }
-
-                                onAccepted: {
-                                    if (text.length > 0 && !lockUI.authenticating) {
-                                        let pwd = text;
-                                        text = "";
-                                        oldText = "";
-                                        passModel.clear();
-                                        lockUI.authenticating = true;
-                                        lockUI.statusText = "Authenticating...";
-                                        lockUI.failed = false;
-                                        if (pam.responseRequired) {
-                                            pam.respond(pwd);
-                                        } else {
-                                            root.queuedPassword = pwd;
-                                        }
-                                    }
-                                }
-
-                                onTextChanged: {
-                                    // Strip any whitespace characters immediately if injected via IME or paste
-                                    if (/[\s]/.test(text)) {
-                                        text = text.replace(/\s+/g, "");
-                                        return;
-                                    }
-
-                                    if (text.length > 0) {
-                                        lockUI.failed = false;
-                                    }
-
-                                    if (text !== oldText) {
-                                        if (text.length > oldText.length) {
-                                            let addBatch = [];
-                                            for (let i = oldText.length; i < text.length; i++) {
-                                                addBatch.push({ "isDot": true });
-                                            }
-                                            if (addBatch.length > 0) passModel.append(addBatch);
-                                        } else if (text.length < oldText.length) {
-                                            let diff = oldText.length - text.length;
-                                            for (let i = 0; i < diff; i++) {
-                                                passModel.remove(passModel.count - 1);
-                                            }
-                                        } else {
-                                            passModel.clear();
-                                            let rebuildBatch = [];
-                                            for (let i = 0; i < text.length; i++) {
-                                                rebuildBatch.push({ "isDot": true });
-                                            }
-                                            if (rebuildBatch.length > 0) passModel.append(rebuildBatch);
-                                        }
-                                        oldText = text;
-                                    }
-                                }
-                            }
-                        }
-
                         // 3. Battery Pill (Rightmost in cluster, corner aligned)
                         Rectangle {
                             id: batteryPill
@@ -803,7 +783,7 @@ ShellRoot {
                             radius: height / 2
                             clip: true
 
-                            color: root.glassIdle
+                            color: "transparent"
 
                             Row {
                                 id: batInnerRow

@@ -738,7 +738,7 @@ Item {
                         Rectangle {
                             width: s(14); height: s(14)
                             radius: width / 2
-                            border.width: s(2); border.color: "white"
+                            border.width: s(2); border.color: _theme.text
                             color: "transparent"
                             x: (root.pickSat * parent.width) - (width/2)
                             y: ((1.0 - root.pickVal) * parent.height) - (height/2)
@@ -775,8 +775,8 @@ Item {
                         Rectangle {
                             width: parent.width; height: s(8)
                             radius: s(4)
-                            border.width: 1; border.color: "black"
-                            color: "white"
+                            border.width: 1; border.color: _theme.crust
+                            color: _theme.base
                             y: (root.pickHue * parent.height) - (height/2)
                         }
 
