@@ -128,7 +128,7 @@ FocusScope {
     property bool userIsSeeking: false
 
     // Colour ramp for the record: wallpaper palette tokens only, darkest to brightest.
-    readonly property var accentStops: [_theme.overlay0, _theme.blue, _theme.mauve, _theme.pink, _theme.peach, _theme.yellow, _theme.text]
+    readonly property var accentStops: [Theme.overlay0, Theme.blue, Theme.mauve, Theme.pink, Theme.peach, Theme.yellow, Theme.text]
     // Track info and timeline show only while something is playing or paused.
     readonly property bool hasMedia: !!musicData && (musicData.status === "Playing" || musicData.status === "Paused")
     property bool userToggledPlay: false
@@ -604,7 +604,7 @@ FocusScope {
                                         var cx = width / 2, cy = height / 2, R = Math.min(width, height) / 2;
                                         var rot = spin * 2 * Math.PI;
 
-                                        ctx.fillStyle = _theme.base.toString();
+                                        ctx.fillStyle = Theme.base.toString();
                                         ctx.beginPath();
                                         ctx.arc(cx, cy, R * 0.99, 0, 2 * Math.PI);
                                         ctx.fill();
@@ -614,7 +614,7 @@ FocusScope {
                                             var th = rot + k * 2 * Math.PI / rim;
                                             var b = 0.5 + 0.5 * Math.cos(3 * (k * 2 * Math.PI / rim) - 2 * rot);
                                             var rr = R * (0.012 + 0.012 * b);
-                                            ctx.fillStyle = mix(_theme.overlay0, _theme.mauve, b);
+                                            ctx.fillStyle = mix(Theme.overlay0, Theme.mauve, b);
                                             ctx.beginPath();
                                             ctx.arc(cx + R * 0.955 * Math.cos(th), cy + R * 0.955 * Math.sin(th), rr, 0, 2 * Math.PI);
                                             ctx.fill();
@@ -633,7 +633,7 @@ FocusScope {
                                                     var gx = Math.max(0, Math.min(cols - 1, Math.floor((u + 1) / 2 * cols)));
                                                     var gy = Math.max(0, Math.min(rows - 1, Math.floor((w + 1) / 2 * rows)));
                                                     var v = cells[gy * cols + gx];
-                                                    ctx.fillStyle = v < 0.08 ? mix(_theme.base, _theme.overlay0, 0.6) : ramp(v);
+                                                    ctx.fillStyle = v < 0.08 ? mix(Theme.base, Theme.overlay0, 0.6) : ramp(v);
                                                     ctx.beginPath();
                                                     ctx.arc(px, py, pitch * (0.18 + 0.42 * Math.pow(v, 0.8)), 0, 2 * Math.PI);
                                                     ctx.fill();
