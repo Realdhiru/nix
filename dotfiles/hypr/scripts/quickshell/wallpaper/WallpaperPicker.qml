@@ -1432,7 +1432,9 @@ FocusScope {
     readonly property real itemHeight: window.s(420)
     readonly property real borderWidth: window.s(3)
     readonly property real spacing: window.s(10)
-    readonly property real skewFactor: -0.5
+    readonly property real skewFactor: 0
+    // Hourglass curve: centre cards are smallest, edge cards grow with distance from the centre.
+    readonly property real curveK: 0.42
     readonly property real selectedCenterOffset: (window.skewFactor * (window.itemHeight)) / 2
 
     Timer { id: scrollThrottle; interval: 50 }
@@ -1998,8 +2000,11 @@ FocusScope {
             readonly property bool isVisuallyEnlarged: isCurrent
             readonly property bool isVideo: window.isVideoFile(safeFileName)
             readonly property bool matchesFilter: true
-            readonly property real targetWidth: isVisuallyEnlarged ? (window.itemWidth * 1.5) : (window.itemWidth * 0.5)
-            readonly property real targetHeight: isVisuallyEnlarged ? (window.itemHeight + window.s(30)) : window.itemHeight
+            readonly property real targetWidth: window.itemWidth * 0.5
+            readonly property real targetHeight: window.itemHeight
+            // Distance from the view centre in half-view units: 0 at the centre, +-1 at the edges.
+            readonly property real centerDist: view.width > 0 ? ((x + width / 2) - (view.contentX + view.width / 2)) / (view.width / 2) : 0
+            readonly property real curveT: Math.max(-1.4, Math.min(1.4, centerDist))
             
             readonly property string thumbPath: {
                 if (!safeFileName) return "";
@@ -2029,9 +2034,11 @@ FocusScope {
 
                 height: parent.height
 
-                transform: Matrix4x4 {
-                    property real s: window.skewFactor
-                    matrix: Qt.matrix4x4(1, s, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+                transform: Scale {
+                    origin.x: width / 2
+                    origin.y: height / 2
+                    xScale: 1 + window.curveK * delegateRoot.curveT * delegateRoot.curveT
+                    yScale: 1 + window.curveK * delegateRoot.curveT * delegateRoot.curveT
                 }
                 
                 MouseArea {
