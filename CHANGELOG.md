@@ -1,6 +1,8 @@
 # CHANGELOG
 
 ## Unreleased
+- Music: disc animates at flow speed; vinyl spins while playing; disc repaints on palette changes; vinyl spokes use palette and cover colours.
+- Packages: add Thunderbird (`thunderbird`).
 - Music: the cover disc is drawn from a 64x64 grid computed by ImageMagick (centre crop, equalised, percentile stretch), so the rendering matches the cover.
 - Music: cover colours (5 dominant, per track) drive the dot ramp and a blurred glow; a track with no local cover is looked up on the iTunes Search API by title and artist (cached, misses remembered).
 - Music popup: cover disc is 300 px with a 56-column ASCII grid, dense character ramp, and a live ripple plus shimmer. Popup height 740.

@@ -130,6 +130,8 @@ FocusScope {
 
     // Colour ramp for the cover: the cover's own dominant colours, darkest to brightest. Falls back
     // to wallpaper palette tokens when there is no cover.
+    // Changes whenever a palette token changes; the disc repaints on it (it may be paused).
+    readonly property string paletteKey: [_theme.mauve, _theme.overlay0, _theme.overlay1, _theme.surface1, _theme.base, _theme.text, _theme.blue].join("|")
     readonly property var accentStops: {
         var a = root.musicData && root.musicData.accents ? root.musicData.accents : [];
         if (a.length < 2) return [_theme.overlay0, _theme.blue, _theme.mauve, _theme.pink, _theme.peach, _theme.yellow, _theme.text];
@@ -562,13 +564,32 @@ FocusScope {
                                         requestPaint();
                                     }
 
+                                    // Cover shimmer and ripple: one cycle per flow token, realtime while playing.
                                     NumberAnimation on phase {
                                         from: 0; to: 1
-                                        duration: Motion.ambientMs * 2
+                                        duration: Motion.flowMs
+                                        easing.type: Motion.flowEasing
                                         loops: Animation.Infinite
                                         running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
                                     }
                                     onPhaseChanged: requestPaint()
+
+                                    // Vinyl rotation: one turn per two flow cycles while playing.
+                                    property real spin: 0.0
+                                    NumberAnimation on spin {
+                                        from: 0; to: 1
+                                        duration: Motion.flowMs * 2
+                                        easing.type: Motion.flowEasing
+                                        loops: Animation.Infinite
+                                        running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
+                                    }
+                                    onSpinChanged: requestPaint()
+
+                                    // Repaint when the palette or the cover colours change, even while paused.
+                                    Connections {
+                                        target: root
+                                        function onPaletteKeyChanged() { asciiDisc.requestPaint(); }
+                                    }
                                     Component.onCompleted: requestPaint()
                                     Connections {
                                         target: root
@@ -600,29 +621,37 @@ FocusScope {
                                         }
                                     }
 
+                                    // Vinyl: grooves, a rotating set of spokes (visible turn), and a centre label.
+                                    // Spokes use the palette; the highlighted sector uses the cover's brightest colour.
                                     function paintVinyl(ctx) {
                                         var cx = width / 2, cy = height / 2, R = Math.min(width, height) / 2;
-                                        var sweep = phase * 2 * Math.PI;
-                                        ctx.font = Math.round(R * 0.11) + "px Iosevka Nerd Font";
+                                        var rot = spin * 2 * Math.PI;
+                                        var hot = root.accentStops[root.accentStops.length - 1].toString();
+                                        ctx.lineWidth = Math.max(1, R * 0.012);
+                                        ctx.strokeStyle = _theme.overlay0.toString();
+                                        for (var g = 0; g < 6; g++) {
+                                            ctx.beginPath();
+                                            ctx.arc(cx, cy, R * (0.42 + g * 0.1), 0, 2 * Math.PI);
+                                            ctx.stroke();
+                                        }
+                                        var spokes = 24;
+                                        for (var k = 0; k < spokes; k++) {
+                                            var th = rot + k * 2 * Math.PI / spokes;
+                                            ctx.strokeStyle = (k < 3) ? hot : _theme.overlay1.toString();
+                                            ctx.lineWidth = Math.max(1, R * (k < 3 ? 0.03 : 0.015));
+                                            ctx.beginPath();
+                                            ctx.moveTo(cx + R * 0.28 * Math.cos(th), cy + R * 0.28 * Math.sin(th));
+                                            ctx.lineTo(cx + R * 0.96 * Math.cos(th), cy + R * 0.96 * Math.sin(th));
+                                            ctx.stroke();
+                                        }
+                                        ctx.fillStyle = _theme.surface1.toString();
+                                        ctx.beginPath();
+                                        ctx.arc(cx, cy, R * 0.26, 0, 2 * Math.PI);
+                                        ctx.fill();
+                                        ctx.fillStyle = _theme.text.toString();
+                                        ctx.font = Math.round(R * 0.22) + "px Iosevka Nerd Font";
                                         ctx.textAlign = "center";
                                         ctx.textBaseline = "middle";
-                                        for (var ring = 0; ring < 6; ring++) {
-                                            var rr = R * (0.42 + ring * 0.1);
-                                            var n = Math.max(8, Math.round(2 * Math.PI * rr / (R * 0.13)));
-                                            var dir = ring % 2 ? -1 : 1;
-                                            for (var i = 0; i < n; i++) {
-                                                var th = 2 * Math.PI * i / n + dir * sweep * 0.5;
-                                                var d = Math.abs(Math.atan2(Math.sin(th - sweep), Math.cos(th - sweep)));
-                                                var hot = d < 0.5;
-                                                ctx.fillStyle = hot ? root.mauve.toString() : root.overlay1.toString();
-                                                ctx.fillText(hot ? "●" : "·", cx + rr * Math.cos(th), cy + rr * Math.sin(th));
-                                            }
-                                        }
-                                        ctx.fillStyle = root.surface1.toString();
-                                        ctx.beginPath();
-                                        ctx.arc(cx, cy, R * 0.2, 0, 2 * Math.PI);
-                                        ctx.fill();
-                                        ctx.fillStyle = root.text.toString();
                                         ctx.fillText("♪", cx, cy);
                                     }
 
