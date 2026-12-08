@@ -704,6 +704,11 @@ BEGIN {
     sync_obsidian_snippet
 fi
 
+# Keep this mode's palette per wallpaper, so the next switch to it is a file copy.
+MODES_CACHE="$TARGET_CACHE/modes"
+mkdir -p "$MODES_CACHE"
+cp -f "$TARGET_CACHE/colors.json" "$MODES_CACHE/$(printf '%s' "$WALLPAPER" | sha1sum | cut -c1-16)-$UI_MODE.json" 2>/dev/null || true
+
 # Notify client applications if running
 pkill -USR2 cava 2>/dev/null || true
 alacritty msg config -r >/dev/null 2>&1 || true

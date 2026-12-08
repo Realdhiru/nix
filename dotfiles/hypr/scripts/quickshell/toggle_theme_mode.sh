@@ -22,8 +22,14 @@ esac
 "$STATE_CTL" set ui.themeMode "$NEW"
 
 WALLPAPER="$(cat "$WALLPAPER_FILE" 2>/dev/null || true)"
+# Instant path: a palette for this wallpaper and mode was generated before, so swap it in now.
+CACHED="$HOME/.cache/theme/modes/$(printf '%s' "$WALLPAPER" | sha1sum | cut -c1-16)-$NEW.json"
+if [ -f "$CACHED" ]; then
+    cp -f "$CACHED" "$HOME/.cache/theme/colors.json"
+    timeout 3 quickshell ipc -p "$HOME/.config/hypr/scripts/quickshell/Shell.qml" call main reloadTheme >/dev/null 2>&1 || true
+fi
 if [ -x "$GENERATOR" ] && [ -f "$WALLPAPER" ]; then
-    # Detached: the generator reloads Quickshell and the terminal when it finishes.
+    # Detached: refreshes every palette file (terminal, GTK, Hyprland) and reloads them.
     nohup "$GENERATOR" "$WALLPAPER" "$NEW" >/dev/null 2>&1 &
 else
     TERMINAL_OPACITY="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/wallust/terminal-opacity.sh"
