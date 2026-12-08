@@ -1,0 +1,102 @@
+{ pkgs, lib, ... }:
+let
+  ap = "ap0";
+  subnet = "10.43.9";
+  path = lib.makeBinPath (with pkgs; [ iw iproute2 coreutils gawk gnugrep gnused openssl hostapd ]);
+
+  # Hostapd cannot pick its own channel: the card allows one channel for STA + AP,
+  # so the AP copies the channel and width of the active Wi-Fi link.
+  start = pkgs.writeShellScript "wifi-hotspot-start" ''
+    set -eu
+    export PATH=${path}
+    sta=$(iw dev | awk '$1=="Interface"{i=$2} $1=="type"&&$2=="managed"{print i; exit}')
+    [ -n "$sta" ] || { echo "no managed Wi-Fi interface" >&2; exit 1; }
+    info=$(iw dev "$sta" info)
+    freq=$(echo "$info" | awk '$1=="channel"{gsub(/[()]/,"",$3); print $3}')
+    [ -n "$freq" ] || { echo "$sta is not connected; hotspot needs the channel of the active link" >&2; exit 1; }
+    chan=$(echo "$info" | awk '$1=="channel"{print $2}')
+    width=$(echo "$info" | sed -n 's/.*width: \([0-9]*\) MHz.*/\1/p')
+    center=$(echo "$info" | sed -n 's/.*center1: \([0-9]*\) MHz.*/\1/p')
+    phy=phy$(echo "$info" | awk '$1=="wiphy"{print $2}')
+    mac=$(cat /sys/class/net/$sta/address)
+    apmac=$(printf '%02x%s' $(( 0x''${mac%%:*} | 2 )) "''${mac#??}")
+    [ "$apmac" != "$mac" ] || apmac=$(printf '%02x%s' $(( 0x''${mac%%:*} ^ 4 )) "''${mac#??}")
+
+    iw dev ${ap} del 2>/dev/null || true
+    iw "$phy" interface add ${ap} type __ap addr "$apmac"
+    ip addr add ${subnet}.1/24 dev ${ap}
+
+    pass=/var/lib/wifi-hotspot/passphrase
+    [ -s $pass ] || { umask 077; openssl rand -hex 6 > $pass; }
+    if [ "$freq" -ge 5000 ]; then mode=a; else mode=g; fi
+    ht=""; vht=""
+    if [ "$width" -ge 40 ]; then
+      if [ "$center" -gt "$freq" ]; then ht="[HT40+]"; else ht="[HT40-]"; fi
+    fi
+    if [ "$mode" = a ] && [ "$width" -ge 80 ]; then
+      vht="ieee80211ac=1
+    vht_oper_chwidth=1
+    vht_oper_centr_freq_seg0_idx=$(( (center - 5000) / 5 ))"
+    fi
+    cat > /run/wifi-hotspot/hostapd.conf <<CONF
+    interface=${ap}
+    driver=nl80211
+    ssid=$(cat /proc/sys/kernel/hostname)
+    hw_mode=$mode
+    channel=$chan
+    ieee80211n=1
+    ht_capab=$ht
+    $vht
+    wpa=2
+    wpa_key_mgmt=WPA-PSK
+    rsn_pairwise=CCMP
+    wpa_passphrase=$(cat $pass)
+    CONF
+    sed -i 's/^ *//' /run/wifi-hotspot/hostapd.conf
+    exec hostapd /run/wifi-hotspot/hostapd.conf
+  '';
+
+  stop = pkgs.writeShellScript "wifi-hotspot-stop" ''
+    ${pkgs.iw}/bin/iw dev ${ap} del 2>/dev/null || true
+  '';
+in
+{
+  environment.systemPackages = [ pkgs.hostapd pkgs.dnsmasq ];
+
+  networking.networkmanager.unmanaged = [ "interface-name:${ap}" ];
+  networking.nat = {
+    enable = true;
+    internalIPs = [ "${subnet}.0/24" ];
+  };
+  networking.firewall.interfaces.${ap} = {
+    allowedUDPPorts = [ 53 67 ];
+    allowedTCPPorts = [ 53 ];
+  };
+
+  # Start with: systemctl start wifi-hotspot. SSID is the hostname; passphrase is in
+  # /var/lib/wifi-hotspot/passphrase.
+  systemd.services.wifi-hotspot = {
+    description = "Wi-Fi hotspot on virtual AP interface";
+    wants = [ "wifi-hotspot-dhcp.service" ];
+    serviceConfig = {
+      ExecStart = start;
+      ExecStopPost = stop;
+      StateDirectory = "wifi-hotspot";
+      RuntimeDirectory = "wifi-hotspot";
+    };
+  };
+  systemd.services.wifi-hotspot-dhcp = {
+    description = "DHCP and DNS for the Wi-Fi hotspot";
+    bindsTo = [ "wifi-hotspot.service" ];
+    after = [ "wifi-hotspot.service" ];
+    serviceConfig = {
+      ExecStart = lib.concatStringsSep " " [
+        "${pkgs.dnsmasq}/bin/dnsmasq" "-k" "--conf-file=/dev/null" "--interface=${ap}"
+        "--bind-interfaces" "--except-interface=lo"
+        "--dhcp-range=${subnet}.10,${subnet}.100,12h" "--dhcp-option=3,${subnet}.1"
+        "--dhcp-option=6,${subnet}.1" "--no-hosts" "--pid-file="
+      ];
+      Restart = "on-failure";
+    };
+  };
+}

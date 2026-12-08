@@ -5,6 +5,7 @@
     ../../modules/system/boot.nix
     ../../modules/system/users.nix
     ../../modules/system/services.nix
+    ../../modules/system/hotspot.nix
     ../../modules/system/packages.nix
     ../../modules/system/fonts.nix
     ../../modules/system/power.nix
