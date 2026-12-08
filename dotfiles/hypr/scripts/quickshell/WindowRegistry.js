@@ -17,8 +17,7 @@ const WIDGETS = {
     "music":         { w: 700,  h: 740, anchor: "top-left",      path: "music/MusicPopup.qml" },
     "audio":         { w: 520,  h: 640, anchor: "bar-audio",     path: "audio/AudioPopup.qml" },
     "sunset":        { w: 320,  h: 390, anchor: "bottom-left",   path: "sunset/SunsetPopup.qml" },
-    "keybinds":      { w: 760,  h: 640, anchor: "center",        path: "keybinds/KeybindsPopup.qml" },
-    "hotspot":       { w: 560,  h: 640, anchor: "center",        path: "network/HotspotPopup.qml" }
+    "keybinds":      { w: 760,  h: 640, anchor: "center",        path: "keybinds/KeybindsPopup.qml" }
 };
 
 function getScale(mw, mh, userScale) {
@@ -145,7 +144,7 @@ function getLayout(name, mx, my, mw, mh, userScale, barPos, gapsOut, barVisible)
             ry = usableTop + Math.floor((usableH - finalH) / 2);
             break;
         case "center-fill":
-            rx = isLeftBar ? usableLeft : 0;
+            rx = 0;
             ry = usableTop + Math.floor((usableH - finalH) / 2);
             break;
         case "bottom-center":
@@ -155,7 +154,7 @@ function getLayout(name, mx, my, mw, mh, userScale, barPos, gapsOut, barVisible)
     }
 
     // Safety boundary clamp: ensure popups strictly stay within window margin bounds
-    let minX = isLeftBar ? usableLeft : 0;
+    let minX = (config.anchor === "center-fill") ? 0 : (isLeftBar ? usableLeft : 0);
     rx = Math.max(minX, Math.min(rx, Math.max(0, mw - finalW)));
     ry = Math.max(0, Math.min(ry, Math.max(0, mh - finalH)));
 

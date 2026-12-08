@@ -11,8 +11,35 @@ FocusScope {
     id: window
     focus: true
 
+    // Hotspot management page: rises over the tab, M opens it, Esc returns to the tab.
+    property bool hotspotManage: false
+
+    Keys.onPressed: (event) => {
+        if (event.key === Qt.Key_M && window.activeMode === "hotspot" && !window.hotspotManage) {
+            window.hotspotManage = true;
+            event.accepted = true;
+        }
+    }
+
+    Loader {
+        id: hotspotPage
+        anchors.fill: parent
+        z: 60
+        active: window.hotspotManage || opacity > 0
+        opacity: window.hotspotManage ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+        source: "HotspotPanel.qml"
+        onLoaded: {
+            if (item) item.back.connect(function () { window.hotspotManage = false; });
+        }
+    }
+
     Keys.onEscapePressed: (event) => {
-        if (window.pendingWifiId !== "") {
+        if (window.hotspotManage) {
+            window.hotspotManage = false;
+            event.accepted = true;
+        } else if (window.pendingWifiId !== "") {
             window.pendingWifiId = "";
             window.pendingWifiSsid = "";
             event.accepted = true;
@@ -1691,7 +1718,7 @@ FocusScope {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(12)
                                         color: isMyDisconnecting ? window.overlay1 : (coreMa.containsMouse ? window.crust : Qt.rgba(window.crust.r, window.crust.g, window.crust.b, 0.60))
-                                        text: isMyDisconnecting ? "Disconnecting..." : (centralCore.disconnectFill > 0.01 ? "Hold..." : "Connected")
+                                        text: isMyDisconnecting ? "Disconnecting..." : (centralCore.disconnectFill > 0.01 ? "Hold..." : (window.activeMode === "hotspot" ? "On" : "Connected"))
                                         Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                                     }
                                 }
@@ -1732,7 +1759,7 @@ FocusScope {
                                             Layout.alignment: Qt.AlignHCenter
                                             font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(12)
                                             color: window.text
-                                            text: isMyDisconnecting ? "Disconnecting..." : (centralCore.disconnectFill > 0.01 ? "Hold..." : "Connected")
+                                            text: isMyDisconnecting ? "Disconnecting..." : (centralCore.disconnectFill > 0.01 ? "Hold..." : (window.activeMode === "hotspot" ? "On" : "Connected"))
                                         }
                                     }
                                 }
