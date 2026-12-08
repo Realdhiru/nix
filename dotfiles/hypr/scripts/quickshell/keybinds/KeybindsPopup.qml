@@ -258,7 +258,7 @@ FocusScope {
                 Text {
                     text: "Keybinds"
                     color: root.text
-                    font.pixelSize: root.s(18)
+                    font.pixelSize: root.s(Typography.heading)
                     font.weight: Font.DemiBold
                 }
 
@@ -267,7 +267,7 @@ FocusScope {
                 Text {
                     text: root.shownCount + " / " + root.allBinds.length
                     color: root.subtext0
-                    font.pixelSize: root.s(12)
+                    font.pixelSize: root.s(Typography.caption)
                 }
             }
 
@@ -275,7 +275,7 @@ FocusScope {
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.s(36)
                 radius: root.s(10)
-                color: root.surface0
+                color: Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.45)
 
                 TextInput {
                     id: search
@@ -286,7 +286,7 @@ FocusScope {
                     color: root.text
                     selectionColor: root.surface1
                     selectedTextColor: root.text
-                    font.pixelSize: root.s(14)
+                    font.pixelSize: root.s(Typography.body)
                     clip: true
 
                     Text {
@@ -295,7 +295,7 @@ FocusScope {
                         visible: search.text.length === 0
                         text: "Search keys or actions"
                         color: root.overlay0
-                        font.pixelSize: root.s(14)
+                        font.pixelSize: root.s(Typography.body)
                     }
 
                     onTextChanged: {
@@ -340,7 +340,7 @@ FocusScope {
                         anchors.bottomMargin: root.s(4)
                         text: rowItem.isHeader ? rowItem.row.title : ""
                         color: root.subtext0
-                        font.pixelSize: root.s(12)
+                        font.pixelSize: root.s(Typography.caption)
                         font.weight: Font.DemiBold
                     }
 
@@ -348,7 +348,7 @@ FocusScope {
                         visible: !rowItem.isHeader
                         anchors.fill: parent
                         radius: root.s(8)
-                        color: index === root.cur ? root.surface0 : "transparent"
+                        color: index === root.cur ? Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.5) : "transparent"
 
                         MouseArea {
                             anchors.fill: parent
@@ -380,15 +380,14 @@ FocusScope {
                                         implicitWidth: capText.implicitWidth + root.s(12)
                                         implicitHeight: root.s(22)
                                         radius: root.s(5)
-                                        color: isKey ? root.surface1 : root.surface0
+                                        color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, isKey ? 0.6 : 0.35)
 
                                         Text {
                                             id: capText
                                             anchors.centerIn: parent
                                             text: modelData
                                             color: root.text
-                                            font.family: "JetBrains Mono"
-                                            font.pixelSize: root.s(11)
+                                            font.family: Typography.mono; font.pixelSize: root.s(Typography.keycap)
                                         }
                                     }
                                 }
@@ -399,21 +398,21 @@ FocusScope {
                                 text: rowItem.isHeader ? "" : rowItem.row.bind.desc
                                 color: root.text
                                 elide: Text.ElideRight
-                                font.pixelSize: root.s(13)
+                                font.pixelSize: root.s(Typography.body)
                             }
 
                             Text {
                                 visible: !rowItem.isHeader && rowItem.row.bind.submap !== ""
                                 text: rowItem.isHeader ? "" : rowItem.row.bind.submap
                                 color: root.subtext0
-                                font.pixelSize: root.s(11)
+                                font.pixelSize: root.s(Typography.caption)
                             }
 
                             Text {
                                 visible: !rowItem.isHeader && (rowItem.row.bind.conflict || rowItem.row.bind.copies > 1)
                                 text: rowItem.isHeader ? "" : (rowItem.row.bind.conflict ? "conflict" : "duplicate")
                                 color: root.yellow
-                                font.pixelSize: root.s(11)
+                                font.pixelSize: root.s(Typography.caption)
                             }
                         }
                     }
@@ -424,7 +423,7 @@ FocusScope {
                     visible: root.model.length === 0
                     text: root.loadFailed ? "Could not read keybinds from Hyprland" : "No matches"
                     color: root.subtext0
-                    font.pixelSize: root.s(13)
+                    font.pixelSize: root.s(Typography.body)
                 }
             }
 
@@ -432,7 +431,7 @@ FocusScope {
                 Layout.fillWidth: true
                 text: root.notice !== "" ? root.notice : "Up/Down move   Enter copy   Esc close"
                 color: root.subtext0
-                font.pixelSize: root.s(11)
+                font.pixelSize: root.s(Typography.caption)
             }
         }
     }
