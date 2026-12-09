@@ -546,8 +546,11 @@ FocusScope {
                                     readonly property bool thumb: gridStr.length === grid * grid
                                     readonly property int seed: Fx.seedOf(root.musicData.title || "", root.musicData.artist || "")
                                     property var cells: []
-                                    property real spin: 0.0    // record turn, one per 2 flow cycles
-                                    property real clock: 0.0   // effect time in segments, 0..32
+                                    // Record time, 0..1 per loop of Motion.ambientMs*60. It only advances while
+                                    // playing, so pausing holds the frame and resuming does not jump.
+                                    property real phase: 0.0
+                                    readonly property real clock: phase * 32       // effect time in segments
+                                    readonly property real spin: (phase * 30) % 1  // record turns per loop
                                     onGridStrChanged: {
                                         var g = gridStr, out = [];
                                         if (thumb) for (var i = 0; i < g.length; i++) out.push(parseInt(g.charAt(i), 16) / 15);
@@ -555,30 +558,23 @@ FocusScope {
                                         requestPaint();
                                     }
 
-                                    // Linear time; paused keeps the position, so resume does not jump.
-                                    NumberAnimation on spin {
-                                        from: 0; to: 1
-                                        duration: Motion.ambientMs * 2
-                                        easing.type: Motion.flowEasing
-                                        loops: Animation.Infinite
-                                        running: root.visible && Config.animationsEnabled
-                                        paused: root.musicData.status !== "Playing"
+                                    // Frame-synced clock: repaints are capped at 30 fps (the panel runs at 120 Hz).
+                                    FrameAnimation {
+                                        id: discClock
+                                        running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
+                                        property real acc: 0
+                                        onTriggered: {
+                                            acc += frameTime;
+                                            if (acc < 1 / 30) return;
+                                            asciiDisc.phase = (asciiDisc.phase + acc * 1000 / (Motion.ambientMs * 60)) % 1;
+                                            acc = 0;
+                                        }
                                     }
-                                    NumberAnimation on clock {
-                                        from: 0; to: 32
-                                        duration: Motion.ambientMs * 60
-                                        easing.type: Motion.flowEasing
-                                        loops: Animation.Infinite
-                                        running: root.visible && Config.animationsEnabled
-                                        paused: root.musicData.status !== "Playing"
-                                    }
-                                    onSpinChanged: requestPaint()
-                                    onClockChanged: requestPaint()
+                                    onPhaseChanged: requestPaint()
 
                                     // Repaint when the palette changes, even while paused.
                                     Connections {
                                         target: root
-                                        function onPaletteKeyChanged() { asciiDisc.requestPaint(); }
                                         function onAccentStopsChanged() { asciiDisc.requestPaint(); }
                                     }
                                     Component.onCompleted: requestPaint()

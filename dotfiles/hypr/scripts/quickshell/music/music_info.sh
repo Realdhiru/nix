@@ -188,7 +188,7 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
                         echo "$PALETTE_TEXT" > "$textPath"
                         cp "$tempArt" "$blurPath"
                         mv "$tempArt" "$finalArt"
-                        dbus-send --session --type=signal /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Seeked int64:0 2>/dev/null
+                        bash "${BASH_SOURCE[0]}" </dev/null >/dev/null 2>&1  # rerun: pick up the cover in music_info.json
                     fi
                 fi
 
@@ -206,7 +206,7 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
     # No cover: "fx" (local animation in DiscEffects.js).
     gridPath="$TMP_DIR/${trackHash}_grid96.txt"
     gridLock="$TMP_DIR/${trackHash}.grid.lock"
-    if [ "$artReady" = "true" ] && [ ! -s "$gridPath" ] && [ ! -f "$gridLock" ]; then
+    if [ "$artReady" = "true" ] && [ ! -s "$gridPath" ] && [ ! -f "$gridLock" ] && [ ! -f "$gridPath.failed" ]; then
         touch "$gridLock"
         (
             magick "$finalArt" -gravity center -crop "%[fx:min(w,h)]x%[fx:min(w,h)]+0+0" +repage \
@@ -221,7 +221,8 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
                     END { printf "\n" }' "$gridPath.vals" > "$gridPath.tmp" && mv -f "$gridPath.tmp" "$gridPath"
             fi
             rm -f "$gridPath.vals" "$gridPath.tmp" "$gridLock"
-            dbus-send --session --type=signal /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Seeked int64:0 2>/dev/null
+            [ -s "$gridPath" ] || touch "$gridPath.failed"
+            bash "${BASH_SOURCE[0]}" </dev/null >/dev/null 2>&1  # rerun: pick up the grid in music_info.json
         ) </dev/null >/dev/null 2>&1 &
     fi
     visual=fx
