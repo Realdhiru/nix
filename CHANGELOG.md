@@ -1,6 +1,8 @@
 # CHANGELOG
 
 ## Unreleased
+- Colours: no hardcoded or fallback palette; widgets read theme.json only; unused Highlight.qml removed
+- Music: record ramp sorted by palette luminance (readable in light and dark)
 - Music: record shows the cover as a 96x96 grid; 32 local animations when there is no cover
 - Music: vinyl record with the cover thumbnail (halftone) in its centre label; the record turns slowly while playing, the label stays upright, and the wheel spokes are removed.
 - Music: disc animates at flow speed; vinyl spins while playing; disc repaints on palette changes; vinyl spokes use palette and cover colours.
