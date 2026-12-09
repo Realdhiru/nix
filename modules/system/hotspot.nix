@@ -2,7 +2,7 @@
 let
   ap = "ap0";
   subnet = "10.43.9";
-  path = lib.makeBinPath (with pkgs; [ iw iproute2 coreutils gawk gnugrep gnused openssl hostapd networkmanager ]);
+  path = lib.makeBinPath (with pkgs; [ iw iproute2 coreutils gawk gnugrep gnused openssl hostapd ]);
 
   # Hostapd cannot pick its own channel: the card allows one channel for STA + AP,
   # so the AP copies the channel and width of the active Wi-Fi link.
@@ -19,29 +19,18 @@ let
     center=$(echo "$info" | sed -n 's/.*center1: \([0-9]*\) MHz.*/\1/p')
     phy=phy$(echo "$info" | awk '$1=="wiphy"{print $2}')
     usable() { iw phy "$phy" info | grep -E "\* $1 MHz" | grep -qvE 'no IR|radar|disabled'; }
-    # The card has one channel for client + AP and DFS/no-IR channels cannot host an AP:
-    # move the client to the strongest usable access point of the same network (temporary).
+    # The card allows managed + P2P-GO on two channels, so the AP keeps the client's channel
+    # when usable and otherwise takes its own; the client never reconnects.
     if ! usable "$freq"; then
-      ssid_sta=$(echo "$info" | sed -n 's/^[[:space:]]*ssid //p')
-      con=$(nmcli -t -f NAME,DEVICE con show --active | awk -F: -v d="$sta" '$2==d{print $1; exit}')
-      best=$(nmcli -t -e no -f BSSID,FREQ,SIGNAL,SSID dev wifi list ifname "$sta" --rescan no |
-        awk -v s="$ssid_sta" '{b=substr($0,1,17); r=substr($0,19); if (match(r,/^[0-9]+ MHz:[0-9]+:/)) { split(substr(r,1,RLENGTH),f,/[ :]+/); if (substr(r,RLENGTH+1)==s) print f[3], f[1], b } }' | sort -rn | while read -r sig fq bs; do
-            if usable "$fq"; then echo "$bs"; break; fi
-          done)
-      [ -n "$best" ] && [ -n "$con" ] || { echo "channel $chan ($freq MHz) cannot host an access point and no usable access point of $ssid_sta was found" >&2; exit 1; }
-      nmcli con up id "$con" ifname "$sta" ap "$best" >&2 || exit 1
-      info=$(iw dev "$sta" info)
-      freq=$(echo "$info" | awk '$1=="channel"{gsub(/[()]/,"",$3); print $3}')
-      chan=$(echo "$info" | awk '$1=="channel"{print $2}')
-      width=$(echo "$info" | sed -n 's/.*width: \([0-9]*\) MHz.*/\1/p')
-      center=$(echo "$info" | sed -n 's/.*center1: \([0-9]*\) MHz.*/\1/p')
+      if usable 5180; then chan=36; freq=5180; width=40; center=5190
+      else chan=6; freq=2437; width=20; center=2437; fi
     fi
     mac=$(cat /sys/class/net/$sta/address)
     apmac=$(printf '%02x%s' $(( 0x''${mac%%:*} | 2 )) "''${mac#??}")
     [ "$apmac" != "$mac" ] || apmac=$(printf '%02x%s' $(( 0x''${mac%%:*} ^ 4 )) "''${mac#??}")
 
     iw dev ${ap} del 2>/dev/null || true
-    iw "$phy" interface add ${ap} type __ap addr "$apmac"
+    iw "$phy" interface add ${ap} type __p2pgo addr "$apmac"
     ip addr add ${subnet}.1/24 dev ${ap}
 
     pass=/var/lib/wifi-hotspot/passphrase

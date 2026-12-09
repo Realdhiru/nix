@@ -30,7 +30,7 @@ restart_if_running() {
 }
 
 status() {
-    local ssid pass on macs clients_json blocked_json mac ip name line
+    local ssid pass on macs clients_json blocked_json mac ip name line band
     ssid=$(cat "$STATE/ssid" 2>/dev/null)
     [ -n "$ssid" ] || ssid=$(cat /proc/sys/kernel/hostname)
     pass=$(cat "$STATE/passphrase" 2>/dev/null)
@@ -63,9 +63,15 @@ status() {
         done < "$STATE/deny"
     fi
 
-    jq -nc --argjson on "$on" --arg ssid "$ssid" --arg pass "$pass" \
+    ip="" band=""
+    if $on; then
+        ip=$(ip -4 -o addr show dev "$AP" 2>/dev/null | awk '{sub(/\/.*/,"",$4); print $4; exit}')
+        band=$(iw dev "$AP" info 2>/dev/null | awk '$1=="channel"{f=$3; gsub(/[()]/,"",f); b=(f>=5925)?"6 GHz":(f>=5000)?"5 GHz":"2.4 GHz"; print b " · ch " $2; exit}')
+    fi
+
+    jq -nc --argjson on "$on" --arg ssid "$ssid" --arg pass "$pass" --arg ip "$ip" --arg band "$band" \
         --argjson clients "$clients_json" --argjson blocked "$blocked_json" \
-        '{running: $on, ssid: $ssid, password: $pass, clients: $clients, blocked: $blocked}'
+        '{running: $on, ssid: $ssid, password: $pass, ip: $ip, band: $band, clients: $clients, blocked: $blocked}'
 }
 
 set_name() {
