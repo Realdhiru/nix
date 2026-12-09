@@ -56,16 +56,22 @@ BEGIN {
     print "cursor_bg " acc; print "cursor_border " acc; print "selection_bg " acc; print "active_border_1 " acc
     print "on_accent " (lum(acc) > 0.18 ? (dark ? surf : tohex(ah, 0, 0.08)) : "#FFFFFF")
 
-    # Terminal ANSI 0-15, from the wallpaper. Chromatic slots keep their extracted hue.
+    # Terminal ANSI 0-15: each hue is pulled toward the wallpaper accent so terminal and widgets share one palette. Magenta is the accent.
     n = split(ansi, A, " ")
+    split("0 0.3333 0.1667 0.6667 0.8333 0.5", CH, " ")
+    sa = as < 0.38 ? 0.38 : (as > 0.60 ? 0.60 : as)
     for (i = 1; i <= n && i <= 16; i++) {
         hsl(A[i]); k = (i - 1) % 8
         if (mono == 1 || k == 0 || k == 7) {
             if (i <= 8) v = (k == 0) ? (dark ? 0.16 : 0.20) : (dark ? 0.80 : 0.36)
             else        v = (k == 0) ? (dark ? 0.45 : 0.55) : (dark ? 0.94 : 0.12)
             T[i - 1] = tohex(mono == 1 ? 0 : ah, mono == 1 ? 0 : tint, v)
+        } else if (k == 5) {
+            T[i - 1] = (i <= 8) ? acc : fit(ah, sa, 0.62, 3.0)
         } else {
-            T[i - 1] = fit(HH, (SS > 0.9 ? 0.9 : SS), LL, 4.5)
+            d = ah - CH[k]; if (d > 0.5) d -= 1; if (d < -0.5) d += 1
+            hh = CH[k] + 0.25 * d; if (hh < 0) hh += 1; if (hh >= 1) hh -= 1
+            T[i - 1] = fit(hh, sa, (i <= 8) ? 0.55 : 0.62, (i <= 8) ? 4.5 : 3.0)
         }
         print "term" (i - 1) " " T[i - 1]
     }

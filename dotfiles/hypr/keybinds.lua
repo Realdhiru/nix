@@ -341,7 +341,7 @@ local anim_seq = 0
 local base_sensitivity = 0.5 -- Default configured sensitivity from input.lua
 
 local function smooth_zoom_to(new_target, custom_easing)
-    target_zoom = new_target
+    target_zoom = math.max(1.0, math.min(10.0, new_target))
     anim_seq = anim_seq + 1
     local current_seq = anim_seq
     local easing = custom_easing or 0.16
@@ -386,7 +386,7 @@ local function zoom_in()
     if target_zoom < 1.05 then
         next_target = 1.28
     else
-        next_target = math.min(50.0, target_zoom * 1.5)
+        next_target = math.min(10.0, target_zoom * 1.5)
     end
     smooth_zoom_to(next_target, 0.16)
 end
