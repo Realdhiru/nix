@@ -7,6 +7,7 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import "../"
+import "DiscEffects.js" as Fx
 
 FocusScope {
     id: root
@@ -532,123 +533,108 @@ FocusScope {
                             Item {
                                 anchors.fill: parent
                                 anchors.margins: root.s(4)
-                                // Palette-coloured ASCII disc. With artwork: the track cover as a
-                                // luminance-mapped character field. Without: a rotating vinyl groove pattern.
+                                // Record. With a cover: the thumbnail as a 96x96 palette grid that turns with the record.
+                                // Without one: a local field animation from DiscEffects.js, crossfaded between fields.
                                 Canvas {
                                     id: asciiDisc
                                     anchors.fill: parent
                                     visible: false
                                     renderTarget: Canvas.Image
-                                    readonly property int cols: 64
-                                    readonly property int rows: 64
-                                    property real phase: 0.0
-                                    // 64x64 luminance grid from music_info.sh (one hex digit per cell); empty when there is no cover.
+                                    readonly property int grid: 96
+                                    // 96x96 luminance grid from music_info.sh, one hex digit per cell; empty without a cover.
                                     readonly property string gridStr: root.musicData.grid || ""
+                                    readonly property bool thumb: gridStr.length === grid * grid
+                                    readonly property int seed: Fx.seedOf(root.musicData.title || "", root.musicData.artist || "")
                                     property var cells: []
+                                    property real spin: 0.0    // record turn, one per 2 flow cycles
+                                    property real clock: 0.0   // effect time in segments, 0..32
                                     onGridStrChanged: {
                                         var g = gridStr, out = [];
-                                        if (g.length === cols * rows) {
-                                            for (var i = 0; i < g.length; i++) out.push(parseInt(g.charAt(i), 16) / 15);
-                                        }
+                                        if (thumb) for (var i = 0; i < g.length; i++) out.push(parseInt(g.charAt(i), 16) / 15);
                                         cells = out;
                                         requestPaint();
                                     }
 
-                                    // Cover shimmer and ripple: one cycle per flow token, realtime while playing.
-                                    NumberAnimation on phase {
-                                        from: 0; to: 1
-                                        duration: Motion.ambientMs
-                                        easing.type: Motion.flowEasing
-                                        loops: Animation.Infinite
-                                        running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
-                                    }
-                                    onPhaseChanged: requestPaint()
-
-                                    // Vinyl rotation: one turn per two flow cycles while playing.
-                                    property real spin: 0.0
+                                    // Linear time; paused keeps the position, so resume does not jump.
                                     NumberAnimation on spin {
                                         from: 0; to: 1
                                         duration: Motion.ambientMs * 2
                                         easing.type: Motion.flowEasing
                                         loops: Animation.Infinite
-                                        running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
+                                        running: root.visible && Config.animationsEnabled
+                                        paused: root.musicData.status !== "Playing"
+                                    }
+                                    NumberAnimation on clock {
+                                        from: 0; to: 32
+                                        duration: Motion.ambientMs * 60
+                                        easing.type: Motion.flowEasing
+                                        loops: Animation.Infinite
+                                        running: root.visible && Config.animationsEnabled
+                                        paused: root.musicData.status !== "Playing"
                                     }
                                     onSpinChanged: requestPaint()
+                                    onClockChanged: requestPaint()
 
-                                    // Repaint when the palette or the cover colours change, even while paused.
+                                    // Repaint when the palette changes, even while paused.
                                     Connections {
                                         target: root
                                         function onPaletteKeyChanged() { asciiDisc.requestPaint(); }
-                                    }
-                                    Component.onCompleted: requestPaint()
-                                    Connections {
-                                        target: root
                                         function onAccentStopsChanged() { asciiDisc.requestPaint(); }
                                     }
+                                    Component.onCompleted: requestPaint()
 
-                                    function mix(a, b, t) {
-                                        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1).toString();
-                                    }
-
-                                    // Record. Full-circle motion only: the record turns, a ring of dots chases
-                                    // around its edge, and the centre shows the artist/title photo rotating with
-                                    // the record. Without a photo, a pixel plasma animates in the centre.
-                                    function ramp(v) {
+                                    // 16 colours from the wallpaper palette ramp.
+                                    function lutColor(v) {
                                         var st = root.accentStops;
-                                        var f = Math.max(0, Math.min(1, v)) * (st.length - 1);
-                                        var i = Math.min(st.length - 2, Math.floor(f));
-                                        return mix(st[i], st[i + 1], f - i);
+                                        var f = Fx.clamp(v) * (st.length - 1);
+                                        var i = Math.min(st.length - 2, Math.floor(f)), t = f - i;
+                                        return Qt.rgba(st[i].r + (st[i + 1].r - st[i].r) * t,
+                                                       st[i].g + (st[i + 1].g - st[i].g) * t,
+                                                       st[i].b + (st[i + 1].b - st[i].b) * t, 1).toString();
                                     }
 
                                     function paintDisc(ctx) {
                                         var cx = width / 2, cy = height / 2, R = Math.min(width, height) / 2;
-                                        var rot = spin * 2 * Math.PI;
+                                        var lut = [], k;
+                                        for (k = 0; k < 16; k++) lut.push(lutColor(k / 15));
 
-                                        ctx.fillStyle = Theme.base.toString();
-                                        ctx.beginPath();
-                                        ctx.arc(cx, cy, R * 0.99, 0, 2 * Math.PI);
-                                        ctx.fill();
-
-                                        var rim = 72;
-                                        for (var k = 0; k < rim; k++) {
-                                            var th = rot + k * 2 * Math.PI / rim;
-                                            var b = 0.5 + 0.5 * Math.cos(3 * (k * 2 * Math.PI / rim) - 2 * rot);
-                                            var rr = R * (0.012 + 0.012 * b);
-                                            ctx.fillStyle = mix(Theme.overlay0, Theme.mauve, b);
-                                            ctx.beginPath();
-                                            ctx.arc(cx + R * 0.955 * Math.cos(th), cy + R * 0.955 * Math.sin(th), rr, 0, 2 * Math.PI);
-                                            ctx.fill();
+                                        var idx = (seed + Math.floor(clock)) % 32, idx2 = (idx + 1) % 32;
+                                        var fx = Fx.CATALOG[idx], nx = Fx.CATALOG[idx2];
+                                        var b = Fx.smooth(0.85, 1, clock - Math.floor(clock));
+                                        var off = seed * 0.61;
+                                        var glyphMode = !thumb && fx.glyph;
+                                        var N = glyphMode ? 48 : grid;
+                                        var p = 2 * R / N;
+                                        var rot = spin * 2 * Math.PI, cr = Math.cos(-rot), sr = Math.sin(-rot);
+                                        if (glyphMode) {
+                                            ctx.font = Math.round(p * 1.6) + "px monospace";
+                                            ctx.textAlign = "center";
+                                            ctx.textBaseline = "middle";
                                         }
 
-                                        var Lr = R * 0.78;
-                                        if (cells.length === cols * rows) {
-                                            var pitch = 2 * Lr / cols;
-                                            var c = Math.cos(-rot), s = Math.sin(-rot);
-                                            for (var y = 0; y < cols; y++) {
-                                                for (var x = 0; x < cols; x++) {
-                                                    var px = cx - Lr + (x + 0.5) * pitch, py = cy - Lr + (y + 0.5) * pitch;
-                                                    var dx = px - cx, dy = py - cy;
-                                                    if (dx * dx + dy * dy > Lr * Lr) continue;
-                                                    var u = (dx * c - dy * s) / Lr, w = (dx * s + dy * c) / Lr;
-                                                    var gx = Math.max(0, Math.min(cols - 1, Math.floor((u + 1) / 2 * cols)));
-                                                    var gy = Math.max(0, Math.min(rows - 1, Math.floor((w + 1) / 2 * rows)));
-                                                    var v = cells[gy * cols + gx];
-                                                    ctx.fillStyle = v < 0.08 ? mix(Theme.base, Theme.overlay0, 0.6) : ramp(v);
-                                                    ctx.beginPath();
-                                                    ctx.arc(px, py, pitch * (0.18 + 0.42 * Math.pow(v, 0.8)), 0, 2 * Math.PI);
-                                                    ctx.fill();
-                                                }
-                                            }
-                                        } else {
-                                            var N = 24, cell = 2 * Lr / N, t = phase * 2 * Math.PI;
-                                            for (var gy = 0; gy < N; gy++) {
-                                                for (var gx2 = 0; gx2 < N; gx2++) {
-                                                    var qx = cx - Lr + (gx2 + 0.5) * cell, qy = cy - Lr + (gy + 0.5) * cell;
-                                                    var ex = qx - cx, ey = qy - cy;
-                                                    if (ex * ex + ey * ey > Lr * Lr) continue;
-                                                    var pv = (Math.sin(gx2 * 0.5 + t) + Math.sin(gy * 0.5 - t * 0.7) + Math.sin((gx2 + gy) * 0.35 + t * 0.5) + 3) / 6;
-                                                    ctx.fillStyle = ramp(pv).toString();
-                                                    ctx.fillRect(qx - cell / 2, qy - cell / 2, cell, cell);
+                                        for (var gy = 0; gy < N; gy++) {
+                                            for (var gx = 0; gx < N; gx++) {
+                                                var px = cx - R + (gx + 0.5) * p, py = cy - R + (gy + 0.5) * p;
+                                                var dx = px - cx, dy = py - cy;
+                                                if (dx * dx + dy * dy > R * R) continue;
+                                                if (thumb) {
+                                                    var u = (dx * cr - dy * sr) / R, w = (dx * sr + dy * cr) / R;
+                                                    var ix = Math.max(0, Math.min(grid - 1, Math.floor((u + 1) / 2 * grid)));
+                                                    var iy = Math.max(0, Math.min(grid - 1, Math.floor((w + 1) / 2 * grid)));
+                                                    ctx.fillStyle = lut[Math.round(cells[iy * grid + ix] * 15)];
+                                                    ctx.fillRect(px - p / 2, py - p / 2, p + 0.5, p + 0.5);
+                                                } else {
+                                                    var x = dx / R, y = dy / R;
+                                                    var v = fx.f(x, y, clock + off);
+                                                    if (b > 0) v = (1 - b) * v + b * nx.f(x, y, clock + off);
+                                                    v = Fx.clamp(v);
+                                                    ctx.fillStyle = lut[Math.round(v * 15)];
+                                                    if (glyphMode) {
+                                                        ctx.fillText(Fx.glyphFor(v), px, py);
+                                                    } else {
+                                                        var sz = p * (0.3 + 0.7 * v);
+                                                        ctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+                                                    }
                                                 }
                                             }
                                         }

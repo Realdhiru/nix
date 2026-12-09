@@ -202,56 +202,36 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
         fi
     fi
 
-    # Record visual, tried in order: artist photo (Wikipedia page whose title matches the artist),
-    # then the title's own page (title must match), else a procedural pixel animation (kind "pixel").
-    # Only the artist and title are sent. The result is cached per artist and title.
-    vhash=$(printf '%s|%s' "$artist" "$title" | md5sum | cut -d" " -f1)
-    kindPath="$TMP_DIR/${vhash}_kind.txt"
-    visPath="$TMP_DIR/${vhash}_visual.jpg"
-    gridPath="$TMP_DIR/${vhash}_grid.txt"
-    if [ -n "$title" ] && [ ! -s "$kindPath" ] && [ ! -f "$TMP_DIR/${vhash}.lock" ]; then
-        touch "$TMP_DIR/${vhash}.lock"
+    # Record visual: the cover as a 96x96 luminance grid (palette ramp in QML).
+    # No cover: "fx" (local animation in DiscEffects.js).
+    gridPath="$TMP_DIR/${trackHash}_grid96.txt"
+    gridLock="$TMP_DIR/${trackHash}.grid.lock"
+    if [ "$artReady" = "true" ] && [ ! -s "$gridPath" ] && [ ! -f "$gridLock" ]; then
+        touch "$gridLock"
         (
-            norm() { tr '[:upper:]' '[:lower:]' | sed -E 's/\([^)]*\)//g; s/[^a-z0-9]//g'; }
-            lookup() {
-                local q want
-                q=$(printf '%s' "$1" | jq -sRr @uri)
-                want=$(printf '%s' "$2" | norm)
-                curl -sf -m 5 "https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=$q&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=600" 2>/dev/null \
-                    | jq -r --arg want "$want" '[.query.pages // {} | .[]] | .[0] // empty
-                        | select((.title | ascii_downcase | gsub("\\([^)]*\\)"; "") | gsub("[^a-z0-9]"; "")) == $want)
-                        | .thumbnail.source // empty' 2>/dev/null
-            }
-            url=""; kind=""
-            if [ -n "$artist" ]; then
-                url=$(lookup "$artist" "$artist"); [ -n "$url" ] && kind=artist
+            magick "$finalArt" -gravity center -crop "%[fx:min(w,h)]x%[fx:min(w,h)]+0+0" +repage \
+                -colorspace Gray -equalize -unsharp 0x2 -resize 96x96! -depth 8 gray:- 2>/dev/null \
+                | od -An -v -tu1 | tr -s " \n" "\n" | grep -E "^[0-9]+$" > "$gridPath.vals"
+            n=$(wc -l < "$gridPath.vals")
+            if [ "$n" -eq 9216 ]; then
+                lo=$(sort -n "$gridPath.vals" | sed -n "$((n * 2 / 100 + 1))p")
+                hi=$(sort -n "$gridPath.vals" | sed -n "$((n * 98 / 100 + 1))p")
+                awk -v lo="$lo" -v hi="$hi" 'BEGIN { s = hi - lo; if (s < 8) s = 8; H = "0123456789abcdef" }
+                    { t = ($1 - lo) / s; if (t < 0) t = 0; if (t > 1) t = 1; printf "%s", substr(H, int(t * 15) + 1, 1) }
+                    END { printf "\n" }' "$gridPath.vals" > "$gridPath.tmp" && mv -f "$gridPath.tmp" "$gridPath"
             fi
-            if [ -z "$url" ]; then
-                url=$(lookup "$title $artist" "$title"); [ -n "$url" ] && kind=title
-            fi
-            if [ -n "$url" ] && curl -sSL -m 8 "$url" -o "$visPath.tmp" 2>/dev/null && [ -s "$visPath.tmp" ]; then
-                mv -f "$visPath.tmp" "$visPath"
-                magick "$visPath" -gravity north -crop "%[fx:min(w,h)]x%[fx:min(w,h)]+0+0" +repage \
-                    -colorspace Gray -equalize -unsharp 0x2 -resize 64x64! -depth 8 gray:- 2>/dev/null \
-                    | od -An -v -tu1 | tr -s " \n" "\n" | grep -E "^[0-9]+$" > "$TMP_DIR/${vhash}_vals.txt"
-                n=$(wc -l < "$TMP_DIR/${vhash}_vals.txt")
-                if [ "$n" -eq 4096 ]; then
-                    lo=$(sort -n "$TMP_DIR/${vhash}_vals.txt" | sed -n "$((n * 2 / 100 + 1))p")
-                    hi=$(sort -n "$TMP_DIR/${vhash}_vals.txt" | sed -n "$((n * 98 / 100 + 1))p")
-                    awk -v lo="$lo" -v hi="$hi" 'BEGIN { s = hi - lo; if (s < 8) s = 8; H = "0123456789abcdef" }
-                        { t = ($1 - lo) / s; if (t < 0) t = 0; if (t > 1) t = 1; printf "%s", substr(H, int(t * 15) + 1, 1) }
-                        END { printf "\n" }' "$TMP_DIR/${vhash}_vals.txt" > "$gridPath.tmp" && mv -f "$gridPath.tmp" "$gridPath"
-                    printf '%s' "$kind" > "$kindPath"
-                fi
-            fi
-            [ -s "$kindPath" ] || printf 'pixel' > "$kindPath"
-            rm -f "$TMP_DIR/${vhash}_vals.txt" "$TMP_DIR/${vhash}.lock"
+            rm -f "$gridPath.vals" "$gridPath.tmp" "$gridLock"
             dbus-send --session --type=signal /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Seeked int64:0 2>/dev/null
         ) </dev/null >/dev/null 2>&1 &
     fi
-    visual=$(cat "$kindPath" 2>/dev/null || echo pending)
+    visual=fx
     grid=""
-    if { [ "$visual" = artist ] || [ "$visual" = title ]; } && [ -s "$gridPath" ]; then grid=$(tr -d "\n" < "$gridPath"); fi
+    if [ -s "$gridPath" ]; then
+        visual=thumb
+        grid=$(tr -d "\n" < "$gridPath")
+    elif [ -f "$gridLock" ] || [ -f "$lockFile" ]; then
+        visual=pending
+    fi
 
     # Palette only: the record uses wallpaper colours, so no per-cover colour extraction.
     accents_json='[]'
