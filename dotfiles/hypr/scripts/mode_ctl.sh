@@ -274,24 +274,24 @@ recompute_and_apply() {
         fi
     fi
 
-    # 2b. Kill mode switches the shell to dark; releasing it restores the mode used before.
-    if [ "$wp_val" != "$old_wp" ]; then
-        local sctl="$HOME/.config/hypr/scripts/quickshell/state_ctl.sh"
-        [ -x "$sctl" ] || sctl="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/quickshell/state_ctl.sh"
-        if [ -x "$sctl" ]; then
-            if [ "$wp_val" = "true" ]; then
-                local cur_theme
-                cur_theme=$(bash "$sctl" get ui.themeMode 2>/dev/null || true)
-                if [ -n "$cur_theme" ] && [ "$cur_theme" != "dark" ]; then
-                    bash "$sctl" set ui.themeModeBeforeKill "$cur_theme" >/dev/null 2>&1 || true
-                fi
+    # 2b. Modes that switch the wallpaper off (wallpaper-kill, power-saver) use the dark theme.
+    # Leaving all of them restores the mode that was in use before.
+    local sctl="$HOME/.config/hypr/scripts/quickshell/state_ctl.sh"
+    [ -x "$sctl" ] || sctl="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/quickshell/state_ctl.sh"
+    if [ -x "$sctl" ]; then
+        local kill_on saver_on cur_theme saved_theme
+        kill_on=$(jq -r '.active["wallpaper-kill"] // false' "$MODES_JSON" 2>/dev/null || echo false)
+        saver_on=$(jq -r '.active["power-saver"] // false' "$MODES_JSON" 2>/dev/null || echo false)
+        cur_theme=$(bash "$sctl" get ui.themeMode 2>/dev/null || true)
+        saved_theme=$(bash "$sctl" get ui.themeModeBeforeKill 2>/dev/null || true)
+        if [ "$kill_on" = "true" ] || [ "$saver_on" = "true" ]; then
+            if [ -n "$cur_theme" ] && [ "$cur_theme" != "dark" ]; then
+                bash "$sctl" set ui.themeModeBeforeKill "$cur_theme" >/dev/null 2>&1 || true
                 bash "$sctl" set ui.themeMode dark >/dev/null 2>&1 || true
-            else
-                local prev_theme
-                prev_theme=$(bash "$sctl" get ui.themeModeBeforeKill 2>/dev/null || true)
-                [ -n "$prev_theme" ] || prev_theme=dark
-                bash "$sctl" set ui.themeMode "$prev_theme" >/dev/null 2>&1 || true
             fi
+        elif [ -n "$saved_theme" ] && [ "$saved_theme" != "null" ]; then
+            bash "$sctl" set ui.themeMode "$saved_theme" >/dev/null 2>&1 || true
+            bash "$sctl" set ui.themeModeBeforeKill null >/dev/null 2>&1 || true
         fi
     fi
 
