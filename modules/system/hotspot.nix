@@ -18,6 +18,11 @@ let
     width=$(echo "$info" | sed -n 's/.*width: \([0-9]*\) MHz.*/\1/p')
     center=$(echo "$info" | sed -n 's/.*center1: \([0-9]*\) MHz.*/\1/p')
     phy=phy$(echo "$info" | awk '$1=="wiphy"{print $2}')
+    # DFS and no-IR channels cannot start an access point; fall back to 2.4 GHz channel 6.
+    if ! iw phy "$phy" info | grep -E "\* $freq MHz" | grep -qvE 'no IR|radar|disabled'; then
+      echo "channel $chan ($freq MHz) cannot host an access point; using channel 6" >&2
+      chan=6; freq=2437; width=20; center=2437
+    fi
     mac=$(cat /sys/class/net/$sta/address)
     apmac=$(printf '%02x%s' $(( 0x''${mac%%:*} | 2 )) "''${mac#??}")
     [ "$apmac" != "$mac" ] || apmac=$(printf '%02x%s' $(( 0x''${mac%%:*} ^ 4 )) "''${mac#??}")
