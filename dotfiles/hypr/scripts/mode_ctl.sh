@@ -274,6 +274,27 @@ recompute_and_apply() {
         fi
     fi
 
+    # 2b. Kill mode switches the shell to dark; releasing it restores the mode used before.
+    if [ "$wp_val" != "$old_wp" ]; then
+        local sctl="$HOME/.config/hypr/scripts/quickshell/state_ctl.sh"
+        [ -x "$sctl" ] || sctl="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/quickshell/state_ctl.sh"
+        if [ -x "$sctl" ]; then
+            if [ "$wp_val" = "true" ]; then
+                local cur_theme
+                cur_theme=$(bash "$sctl" get ui.themeMode 2>/dev/null || true)
+                if [ -n "$cur_theme" ] && [ "$cur_theme" != "dark" ]; then
+                    bash "$sctl" set ui.themeModeBeforeKill "$cur_theme" >/dev/null 2>&1 || true
+                fi
+                bash "$sctl" set ui.themeMode dark >/dev/null 2>&1 || true
+            else
+                local prev_theme
+                prev_theme=$(bash "$sctl" get ui.themeModeBeforeKill 2>/dev/null || true)
+                [ -n "$prev_theme" ] || prev_theme=dark
+                bash "$sctl" set ui.themeMode "$prev_theme" >/dev/null 2>&1 || true
+            fi
+        fi
+    fi
+
     # 3. Window & terminal opacity update only if opacity_solid changed (or forced on apply)
     if [ "${FORCE_APPLY:-0}" = "1" ] || [ "$solid_val" != "$old_solid" ]; then
         if command -v hyprctl >/dev/null 2>&1 && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
