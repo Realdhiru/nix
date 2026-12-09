@@ -421,14 +421,9 @@ if ! wallust run \
     -s \
     -q \
     "$WALLPAPER" 2>/dev/null; then
-    # Monochromatic or uniform wallpapers (e.g. solid emerald) don't have 16 distinct colors.
-    # Fall back to high-fidelity base theme templates instead of dumping terminal to dead monochrome grey:
-    FALLBACK_THEME=$([ "$MODE" = "light" ] && echo "Nord-Light" || echo "Nord")
-    wallust theme \
-        --config-dir "$SCRIPT_DIR" \
-        -s \
-        -q \
-        "$FALLBACK_THEME" 2>/dev/null || emit_neutral_theme
+    # No palette from this wallpaper. Keep the previous colors.json; no hardcoded substitute.
+    echo "wallust: could not derive a palette from $WALLPAPER" >&2
+    exit 1
 fi
 apply_terminal_opacity
 

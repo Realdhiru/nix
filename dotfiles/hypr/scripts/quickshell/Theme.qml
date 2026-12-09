@@ -8,33 +8,33 @@ import Quickshell.Io
 QtObject {
     id: root
 
-    // Colour tokens from ~/.cache/theme/colors.json (written by wallust/generate.sh).
-    property color base: "#101214"
-    property color mantle: "#0D0E0F"
-    property color crust: "#090A0B"
-    property color text: "#E4E6E7"
-    property color subtext0: "#B6BEC3"
-    property color subtext1: "#C9D0D4"
-    property color surface0: "#191D1F"
-    property color surface1: "#22272A"
-    property color surface2: "#2C3235"
-    property color overlay0: "#707F89"
-    property color overlay1: "#8A9AA4"
-    property color overlay2: "#A4B3BC"
-    property color blue: "#8CAAEE"
-    property color sapphire: "#85C1DC"
-    property color peach: "#FAB387"
-    property color green: "#A6E3A1"
-    property color red: "#F38BA8"
-    property color mauve: "#CBA6F7"
-    property color pink: "#F5C2E7"
-    property color yellow: "#F9E2AF"
-    property color maroon: "#EBA0AC"
-    property color teal: "#94E2D5"
-    property color lavender: "#B4BEFE"
-    property color primary: "#CBA6F7"
-    property color accent: "#CBA6F7"
-    property color on_accent: "#090A0B"
+    // Colour tokens from ~/.cache/theme/theme.json (written by wallust/theme.sh). Transparent until it exists: no fallback palette.
+    property color base: "transparent"
+    property color mantle: "transparent"
+    property color crust: "transparent"
+    property color text: "transparent"
+    property color subtext0: "transparent"
+    property color subtext1: "transparent"
+    property color surface0: "transparent"
+    property color surface1: "transparent"
+    property color surface2: "transparent"
+    property color overlay0: "transparent"
+    property color overlay1: "transparent"
+    property color overlay2: "transparent"
+    property color blue: "transparent"
+    property color sapphire: "transparent"
+    property color peach: "transparent"
+    property color green: "transparent"
+    property color red: "transparent"
+    property color mauve: "transparent"
+    property color pink: "transparent"
+    property color yellow: "transparent"
+    property color maroon: "transparent"
+    property color teal: "transparent"
+    property color lavender: "transparent"
+    property color primary: "transparent"
+    property color accent: "transparent"
+    property color on_accent: "transparent"
     property var brights: []
     readonly property color highlight: (brights && brights.length > 7 && brights[7]) ? brights[7] : subtext0
     property bool isLight: false
@@ -83,32 +83,32 @@ QtObject {
     }
 
     // Colour properties animate; Behavior runs on every assignment, including ones from applyJson.
-    Behavior on base { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on mantle { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on crust { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on text { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on subtext0 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on subtext1 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on surface0 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on surface1 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on surface2 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on overlay0 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on overlay1 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on overlay2 { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on blue { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on sapphire { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on peach { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on green { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on red { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on mauve { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on pink { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on yellow { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on maroon { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on teal { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on lavender { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on primary { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on accent { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
-    Behavior on on_accent { ColorAnimation { duration: root.transitionMs; easing.type: Easing.OutCubic } }
+    Behavior on base { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on mantle { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on crust { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on text { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on subtext0 { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on subtext1 { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on surface0 { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on surface1 { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on surface2 { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on overlay0 { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on overlay1 { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on overlay2 { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on blue { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on sapphire { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on peach { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on green { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on red { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on mauve { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on pink { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on yellow { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on maroon { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on teal { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on lavender { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on primary { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on accent { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
+    Behavior on on_accent { ColorAnimation { duration: root.transitionMs; easing.type: Motion.settleEasing } }
 
     // One watcher for the whole shell; inotify reports the rewrite and every widget updates at once.
     property FileView _colors: FileView {
@@ -120,19 +120,6 @@ QtObject {
         onFileChanged: {
             root._lastJson = "";
             colorsView.reload();
-        }
-    }
-
-    // Palette fallback: theme.json only exists after wallust/theme.sh runs; colors.json
-    // (written by generate.sh) has the same palette tokens and is read when theme.json is missing.
-    property FileView _palette: FileView {
-        id: paletteView
-        path: Quickshell.env("HOME") + "/.cache/theme/colors.json"
-        watchChanges: true
-        onLoaded: root.applyJson(paletteView.text())
-        onFileChanged: {
-            root._lastJson = "";
-            paletteView.reload();
         }
     }
 

@@ -40,7 +40,7 @@ mkdir -p "${cache_dir}"
 
 # Palette colours from the active Wallust theme. Fallback only when the palette file is missing.
 THEME_JSON="$HOME/.cache/theme/colors.json"
-theme_hex() { jq -r --arg k "$1" '.[$k] // "#808080"' "$THEME_JSON" 2>/dev/null || echo "#808080"; }
+theme_hex() { jq -r --arg k "$1" '.[$k] // "transparent"' "$THEME_JSON" 2>/dev/null || echo "transparent"; }
 
 get_data() {
     local url="https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,precipitation_probability_max,wind_speed_10m_max&timezone=auto&${UNIT_PARAMS}"

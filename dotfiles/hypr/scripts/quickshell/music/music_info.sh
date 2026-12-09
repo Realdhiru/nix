@@ -9,7 +9,7 @@ mkdir -p "$TMP_DIR"
 
 # Colours always come from the active Wallust palette (never fixed values). The fallback is only used when the palette file is missing.
 THEME_JSON="$HOME/.cache/theme/colors.json"
-theme_hex() { jq -r --arg k "$1" '.[$k] // "#808080"' "$THEME_JSON" 2>/dev/null || echo "#808080"; }
+theme_hex() { jq -r --arg k "$1" '.[$k] // "transparent"' "$THEME_JSON" 2>/dev/null || echo "transparent"; }
 PALETTE_GRAD="linear-gradient(45deg, $(theme_hex mauve), $(theme_hex blue), $(theme_hex red), $(theme_hex mauve))"
 PALETTE_TEXT="$(theme_hex text)"
 PLACEHOLDER="$TMP_DIR/placeholder_$(theme_hex surface0 | tr -d '#').png"
