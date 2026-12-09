@@ -14,14 +14,15 @@ mkdir -p "$RUNTIME_DIR"
 exec 9>"$CONTROL_LOCK"
 flock -x 9
 
-# Colours come from the generated theme tokens, so the launcher follows light, glass and dark.
-THEME_COLORS="$HOME/.cache/theme/colors.json"
-STATE_JSON="${XDG_STATE_HOME:-$HOME/.local/state}/desktop/quickshell/state.json"
-UI_MODE=$(jq -r '.ui.themeMode // "dark"' "$STATE_JSON" 2>/dev/null || echo dark)
+# Colours and opacities come from theme.json (wallust/theme.sh decides them); nothing is decided here.
+THEME_JSON="$HOME/.cache/theme/theme.json"
 COLOR_ARGS=()
-if [ -r "$THEME_COLORS" ]; then
-    tok() { jq -r --arg k "$1" '.[$k] // empty' "$THEME_COLORS" 2>/dev/null | tr -d '#'; }
-    if [ "$UI_MODE" = "glass" ]; then panel_a=3d; sel_a=80; else panel_a=f0; sel_a=ff; fi
+if [ -r "$THEME_JSON" ]; then
+    tok() { jq -r --arg k "$1" '.[$k] // empty' "$THEME_JSON" | tr -d '#'; }
+    alpha() { awk -v a="$(jq -r --arg k "$1" '.surfaces[$k]' "$THEME_JSON")" 'BEGIN { printf "%02x", a * 255 }'; }
+    panel_a=$(alpha panel)
+    if [ "$(jq -r '.solid' "$THEME_JSON")" = "true" ]; then panel_a=ff; fi
+    if [ "$(jq -r '.mode' "$THEME_JSON")" = "glass" ]; then sel_a=80; else sel_a=ff; fi
     COLOR_ARGS=(
         "--background-color=$(tok base)$panel_a"
         "--border-color=$(tok surface2)00"
@@ -51,43 +52,16 @@ fi
 printf '%s\n' "$MODE" > "$MODE_FILE"
 flock -u 9
 
-# Detect power & compositor state via modes.json SSOT (fallback only if absent)
-DESKTOP_STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
-MODES_JSON="$DESKTOP_STATE_DIR/modes/modes.json"
-SOLID_BG=false
-if [ -f "$MODES_JSON" ]; then
-    if [ "$(jq -r '.computed.opacity_solid // false' "$MODES_JSON" 2>/dev/null || true)" = "true" ]; then
-        SOLID_BG=true
-    fi
-else
-    CURRENT_PROFILE="$(cat "$DESKTOP_STATE_DIR/power/profile" 2>/dev/null || echo "")"
-    if [ -f "$DESKTOP_STATE_DIR/modes/wallpaper_killed" ] || \
-       [ -f "$DESKTOP_STATE_DIR/modes/gaming_mode" ] || \
-       [ "$CURRENT_PROFILE" = "power-saver" ]; then
-        SOLID_BG=true
-    fi
-fi
 
-THEME_ARGS=()
-THEME_COLORS="$HOME/.cache/theme/colors.json"
-if THEME_VALUES=$(jq -r '[((.primary // .mauve // "#F5F5F5") | ltrimstr("#")), ((.base // "#121318") | ltrimstr("#")), (if .opacity == 1 then "ff" else "33" end)] | @tsv' "$THEME_COLORS" 2>/dev/null); then
-    IFS=$'\t' read -r MATCH_HEX BACKGROUND_HEX BACKGROUND_ALPHA <<< "$THEME_VALUES"
-    THEME_ARGS+=("--match-color=${MATCH_HEX}ff" "--selection-match-color=${MATCH_HEX}ff")
-    THEME_ARGS+=("--background-color=${BACKGROUND_HEX}${BACKGROUND_ALPHA}")
-fi
 
 case "$MODE" in
     app|apps)
-        EXTRA_ARGS=("${THEME_ARGS[@]}")
-        if [ "$SOLID_BG" = true ]; then
-            EXTRA_ARGS+=(--background-color=111111ff)
-        fi
+        EXTRA_ARGS=()
         exec fuzzel "${COLOR_ARGS[@]}" "${EXTRA_ARGS[@]}"
         ;;
 
     file|files)
         FUZZEL_ARGS=(
-            "${THEME_ARGS[@]}"
             --dmenu
             --match-mode=exact
             --hide-before-typing
@@ -111,9 +85,6 @@ case "$MODE" in
             --placeholder="Type to search files..."
         )
 
-        if [ "$SOLID_BG" = true ]; then
-            FUZZEL_ARGS+=(--background-color=111111ff)
-        fi
 
         file_list=$(mktemp "${TMPDIR:-/tmp}/fuzzel-files.XXXXXX")
         trap 'rm -f "$file_list" "$file_list.errors"' EXIT
@@ -251,7 +222,6 @@ case "$MODE" in
             fi
 
             FUZZEL_ARGS=(
-                "${THEME_ARGS[@]}"
                 --dmenu
                 --match-mode=exact
                 --anchor=center
@@ -277,9 +247,6 @@ case "$MODE" in
 
             [ -n "$QUERY" ] && FUZZEL_ARGS+=(--search="$QUERY")
 
-            if [ "$SOLID_BG" = true ]; then
-                FUZZEL_ARGS+=(--background-color=111111ff)
-            fi
 
             SELECTION=""
             EXIT_CODE=0

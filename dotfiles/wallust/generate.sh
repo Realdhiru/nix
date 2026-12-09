@@ -709,6 +709,9 @@ MODES_CACHE="$TARGET_CACHE/modes"
 mkdir -p "$MODES_CACHE"
 cp -f "$TARGET_CACHE/colors.json" "$MODES_CACHE/$(printf '%s' "$WALLPAPER" | sha1sum | cut -c1-16)-$UI_MODE.json" 2>/dev/null || true
 
+# theme.json is the file the shell reads; theme.sh owns its content.
+"$SCRIPT_DIR/theme.sh" write >/dev/null 2>&1 || true
+
 # Notify client applications if running
 pkill -USR2 cava 2>/dev/null || true
 alacritty msg config -r >/dev/null 2>&1 || true

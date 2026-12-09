@@ -252,11 +252,6 @@ recompute_and_apply() {
             pkill -15 -f "mpvpaper" 2>/dev/null || true
             command -v awww >/dev/null 2>&1 && awww clear >/dev/null 2>&1 || true
 
-            local theme_engine="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/wallust/generate.sh"
-            [ ! -x "$theme_engine" ] && theme_engine="${THEME_ENGINE:-$HOME/.config/wallust/generate.sh}"
-            if [ -x "$theme_engine" ]; then
-                "$theme_engine" --neutral >/dev/null 2>&1 || true
-            fi
         else
             local target_wp="$DESKTOP_STATE_DIR/wallpaper/current_wallpaper.txt"
             [ ! -s "$target_wp" ] && target_wp="$DESKTOP_STATE_DIR/wallpaper/last_wallpaper.txt"
@@ -274,24 +269,12 @@ recompute_and_apply() {
         fi
     fi
 
-    # 2b. Modes that switch the wallpaper off (wallpaper-kill, power-saver) use the dark theme.
-    # Leaving all of them restores the mode that was in use before.
-    local sctl="$HOME/.config/hypr/scripts/quickshell/state_ctl.sh"
-    [ -x "$sctl" ] || sctl="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/quickshell/state_ctl.sh"
-    if [ -x "$sctl" ]; then
-        local kill_on saver_on cur_theme saved_theme
-        kill_on=$(jq -r '.active["wallpaper-kill"] // false' "$MODES_JSON" 2>/dev/null || echo false)
-        saver_on=$(jq -r '.active["power-saver"] // false' "$MODES_JSON" 2>/dev/null || echo false)
-        cur_theme=$(bash "$sctl" get ui.themeMode 2>/dev/null || true)
-        saved_theme=$(bash "$sctl" get ui.themeModeBeforeKill 2>/dev/null || true)
-        if [ "$kill_on" = "true" ] || [ "$saver_on" = "true" ]; then
-            if [ -n "$cur_theme" ] && [ "$cur_theme" != "dark" ]; then
-                bash "$sctl" set ui.themeModeBeforeKill "$cur_theme" >/dev/null 2>&1 || true
-                bash "$sctl" set ui.themeMode dark >/dev/null 2>&1 || true
-            fi
-        elif [ -n "$saved_theme" ] && [ "$saved_theme" != "null" ]; then
-            bash "$sctl" set ui.themeMode "$saved_theme" >/dev/null 2>&1 || true
-            bash "$sctl" set ui.themeModeBeforeKill null >/dev/null 2>&1 || true
+    # 2b. Theme: wallust/theme.sh owns every theme decision; it follows the kill and power-saver flags.
+    if [ "$wp_val" != "$old_wp" ] || [ "$saver_val" != "$old_saver" ]; then
+        local theme_sh="$HOME/.config/wallust/theme.sh"
+        [ -x "$theme_sh" ] || theme_sh="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/wallust/theme.sh"
+        if [ -x "$theme_sh" ]; then
+            nohup "$theme_sh" apply >/dev/null 2>&1 &
         fi
     fi
 

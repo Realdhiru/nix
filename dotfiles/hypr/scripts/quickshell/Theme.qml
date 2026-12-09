@@ -43,10 +43,12 @@ QtObject {
     // Shared transition for every colour change (theme switch, Super+L).
     readonly property int transitionMs: 360
 
-    readonly property string colorsFile: Quickshell.env("HOME") + "/.cache/theme/colors.json"
-    readonly property string stateFile: Quickshell.env("HOME") + "/.local/state/desktop/quickshell/state.json"
+    readonly property string colorsFile: Quickshell.env("HOME") + "/.cache/theme/theme.json"
 
     property string themeMode: "dark"
+    // Surface opacities and the solid flag come from theme.json, decided by wallust/theme.sh.
+    property var surfaces: ({ panel: 0.14, card: 0.04, backing: 0.04 })
+    property bool solid: false
     property bool isLightMode: themeMode === "light"
 
     // Readable ink for a given background: dark ink on bright, light ink on dark.
@@ -67,25 +69,17 @@ QtObject {
         try {
             let data = JSON.parse(txt);
             for (let key in data) {
-                if (key === "colorsFile" || key === "stateFile" || key === "_lastJson") continue;
+                if (key === "colorsFile" || key === "_lastJson") continue;
                 if (root.hasOwnProperty(key)) root[key] = data[key];
             }
+            if (data.mode !== undefined) root.themeMode = data.mode;
             root._lastJson = txt;
-        } catch (e) {}
-    }
-
-    function parseStateJson(txt) {
-        if (!txt || txt === "" || txt === "{}") return;
-        try {
-            let data = JSON.parse(txt);
-            if (data.ui && data.ui.themeMode) root.themeMode = data.ui.themeMode;
         } catch (e) {}
     }
 
     function reload() {
         root._lastJson = "";
         colorsView.reload();
-        stateView.reload();
     }
 
     // Colour properties animate; Behavior runs on every assignment, including ones from applyJson.
@@ -129,19 +123,20 @@ QtObject {
         }
     }
 
-    property FileView _state: FileView {
-        id: stateView
-        path: root.stateFile
+    // Palette fallback: theme.json only exists after wallust/theme.sh runs; colors.json
+    // (written by generate.sh) has the same palette tokens and is read when theme.json is missing.
+    property FileView _palette: FileView {
+        id: paletteView
+        path: Quickshell.env("HOME") + "/.cache/theme/colors.json"
         watchChanges: true
-        onLoaded: root.parseStateJson(stateView.text())
-        onTextChanged: root.parseStateJson(stateView.text())
+        onLoaded: root.applyJson(paletteView.text())
         onFileChanged: {
-            stateView.reload();
+            root._lastJson = "";
+            paletteView.reload();
         }
     }
 
     Component.onCompleted: {
         root.applyJson(colorsView.text());
-        root.parseStateJson(stateView.text());
     }
 }
