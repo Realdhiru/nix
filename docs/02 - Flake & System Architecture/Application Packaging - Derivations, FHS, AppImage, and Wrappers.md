@@ -90,7 +90,7 @@ Often a package is already compiled and available in Nixpkgs, but requires speci
 Instead of recompiling the package from source (which would require hours of compilation), we use `symlinkJoin` and `makeWrapper` to generate a lightweight shell wrapper around the binary.
 
 ### Applied Case 1: `quickshellWrapped` (`modules/system/packages.nix`)
-QuickShell's stock upstream package only links against standard Qt modules (`qtbase`, `qtdeclarative`, `qtwayland`). Our lockscreen (`Lock.qml`) requires `QtMultimedia` to render hardware-accelerated video wallpapers.
+QuickShell's stock upstream package only links against standard Qt modules (`qtbase`, `qtdeclarative`, `qtwayland`). The wrapper also adds `QtMultimedia` to the QML and plugin paths.
 
 Rather than rebuilding QuickShell from C++ source, we wrap it:
 ```nix

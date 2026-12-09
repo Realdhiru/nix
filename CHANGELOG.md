@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
+- Lockscreen: Quickshell fallback Lock.qml removed; hyprlock is the only lockscreen
 - Colours: no hardcoded or fallback palette; widgets read theme.json only; unused Highlight.qml removed
 - Music: record ramp sorted by palette luminance (readable in light and dark)
 - Music: record shows the cover as a 96x96 grid; 32 local animations when there is no cover

@@ -68,29 +68,18 @@ cmd_keyboard_backlight() {
 }
 
 is_locked() {
-    # Check for active hyprlock
-    if pgrep -x hyprlock >/dev/null 2>&1; then
-        return 0
-    fi
-    # Match only real quickshell lock processes
-    local pid
-    for pid in $(pgrep -f 'quickshell.*Lock\.qml' 2>/dev/null || true); do
-        [ "$pid" != "$$" ] && [ "$pid" != "$PPID" ] || continue
-        if ps -o args= -p "$pid" 2>/dev/null | grep -qE '(^|/)(\.quickshell-wrapped|quickshell|qs)( |$).*Lock\.qml'; then
-            return 0
-        fi
-    done
+    pgrep -x hyprlock >/dev/null 2>&1 && return 0
     return 1
 }
 
 # Reap definitionally-stray lock processes: a legitimate lock ALWAYS holds
-# the session lock (LockedHint=yes), so a Lock.qml older than 45s with the
+# the session lock (LockedHint=yes), so a hyprlock older than 30s with the
 # session unlocked can only be a failed acquisition left idling (it blocks
 # PAM-lessly forever and poisons is_locked). Kill only those; young
 # processes may still be acquiring, live ones are untouched.
 reap_stray_locks() {
     # Fast exit: if no lock process exists, skip loginctl session queries entirely
-    pgrep -x hyprlock >/dev/null 2>&1 || pgrep -f 'quickshell.*Lock\.qml' >/dev/null 2>&1 || return 0
+    pgrep -x hyprlock >/dev/null 2>&1 || return 0
 
     local sess hint now start age pid
     sess="${XDG_SESSION_ID:-}"
@@ -102,7 +91,6 @@ reap_stray_locks() {
     hint=$(loginctl show-session "$sess" -p LockedHint 2>/dev/null | cut -d= -f2 || true)
     [ "$hint" = "no" ] || return 0
     now=$(date +%s)
-    # 1. Clean orphaned hyprlock processes when session is unlocked
     for pid in $(pgrep -x hyprlock 2>/dev/null || true); do
         [ "$pid" != "$$" ] && [ "$pid" != "$PPID" ] || continue
         start=$(stat -c %Y "/proc/$pid" 2>/dev/null || echo "$now")
@@ -111,20 +99,9 @@ reap_stray_locks() {
             kill -9 "$pid" 2>/dev/null || true
         fi
     done
-
-    # 2. Clean orphaned quickshell Lock.qml processes
-    for pid in $(pgrep -f 'quickshell.*Lock\.qml' 2>/dev/null || true); do
-        [ "$pid" != "$$" ] && [ "$pid" != "$PPID" ] || continue
-        ps -o args= -p "$pid" 2>/dev/null | grep -qE '(^|/)(\.quickshell-wrapped|quickshell|qs)( |$).*Lock\.qml' || continue
-        start=$(stat -c %Y "/proc/$pid" 2>/dev/null || echo "$now")
-        age=$((now - start))
-        if [ "$age" -gt 30 ]; then
-            kill -9 "$pid" 2>/dev/null || true
-        fi
-    done
 }
 
-# -----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
 # SUBCOMMAND: lock
 # -----------------------------------------------------------------------------
 cmd_lock() {
@@ -147,68 +124,16 @@ cmd_lock() {
         exit 0
     fi
 
+    command -v hyprlock >/dev/null 2>&1 || { echo "power.sh: hyprlock not installed" >&2; exit 1; }
     local lock_snap="/dev/shm/lock_snap.jpg"
     if [ "${LOCK_SNAP_READY:-0}" != 1 ]; then
         take_lock_snapshot
     fi
 
-    if command -v hyprlock >/dev/null 2>&1; then
-        flock -u 9 2>/dev/null || true
-        exec 9>&- 2>/dev/null || true
-        hyprlock "$@" || true
-        rm -f "$lock_snap" 2>/dev/null || true
-        exit 0
-    fi
-
-    # Reset any stale compositor crash state before launching
-    hyprctl eval 'hl.clear_crashed_lockscreen()' >/dev/null 2>&1 || true
-
-    local state_wall_dir="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}/wallpaper"
-    local wp
-    wp="$(head -n 1 "$state_wall_dir/current_wallpaper.txt" 2>/dev/null || true)"
-    export CURRENT_WALLPAPER="$wp"
-    export CURRENT_WALLPAPER_THUMB=""
-    if [[ "$wp" =~ \.(mp4|mkv|mov|webm)$ ]]; then
-        local base
-        base="$(basename "$wp")"
-        if [ -f "/tmp/thumb_${base}.jpg" ]; then
-            export CURRENT_WALLPAPER_THUMB="/tmp/thumb_${base}.jpg"
-        elif [ -f "$HOME/.cache/quickshell/wallpaper_picker/thumbs/${base}.jpg" ]; then
-            export CURRENT_WALLPAPER_THUMB="$HOME/.cache/quickshell/wallpaper_picker/thumbs/${base}.jpg"
-        fi
-    fi
-
-    local qs_bin="quickshell"
-    if ! command -v "$qs_bin" >/dev/null 2>&1; then
-        if command -v qs >/dev/null 2>&1; then
-            qs_bin="qs"
-        else
-            exit 1
-        fi
-    fi
-
-    local crash_log="/run/user/${UID:-1000}/quickshell/lock_crash.log"
-    local lock_qml="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/quickshell/Lock.qml"
-    mkdir -p "$(dirname "$crash_log")"
-
-    # Watchdog cleanup trap: clear crashed session lock if process terminates abnormally
-    cleanup_lock() {
-        local code=$?
-        if [ "$code" -ne 0 ]; then
-            echo "[power.sh $(date '+%Y-%m-%d %H:%M:%S')] Lock process exited with code $code. Executing emergency clear_crashed_lockscreen failsafe." >> "$crash_log"
-            hyprctl eval 'hl.clear_crashed_lockscreen()' >/dev/null 2>&1 || true
-        fi
-    }
-    trap cleanup_lock EXIT INT TERM HUP
-
-    "$qs_bin" -p "$lock_qml" 2> >(tee -a "$crash_log" >&2)
-    local exit_code=$?
+    flock -u 9 2>/dev/null || true
+    exec 9>&- 2>/dev/null || true
+    hyprlock "$@" || true
     rm -f "$lock_snap" 2>/dev/null || true
-    if [ $exit_code -ne 0 ]; then
-        hyprctl eval 'hl.clear_crashed_lockscreen()' >/dev/null 2>&1 || true
-    fi
-    trap - EXIT INT TERM HUP
-    exit $exit_code
 }
 
 # -----------------------------------------------------------------------------

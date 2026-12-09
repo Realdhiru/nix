@@ -2,9 +2,7 @@
 
 let
   # Quickshell's stock wrapper only exposes qtbase/qtdeclarative/qtwayland/
-  # qtsvg QML modules. Lock.qml needs QtMultimedia (MediaPlayer/VideoOutput)
-  # for live video wallpapers, so wrap the binary to add its QML dir and
-  # multimedia plugin path (libffmpegmediaplugin.so) to the search paths.
+  # qtsvg QML modules; the wrapper below adds QtMultimedia and qt6ct paths.
   qtmultimedia = pkgs.qt6Packages.qtmultimedia;
   qt6ct = pkgs.qt6Packages.qt6ct;
   # Launcher-safe flags: baked into the package so .desktop launches (fuzzel,

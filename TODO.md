@@ -140,7 +140,6 @@ Verify each item on the live session after `rebuild`, Super+R, and a log-out/in.
 - [ ] Decide whether gaming mode should also use the dark theme.
 
 ### Uncommitted or unclear history
-- [ ] `hyprlock`/`Lock.qml`: commit `64727ef` picked up animation removals and a layout change I did not make. Decide: restore or keep.
 - [ ] `dotfiles/hypr/keybinds.lua`: uncommitted zoom clamp change that is not mine. Decide: keep or revert.
 - [ ] Confirm only one Quickshell instance is running after Super+R.
 

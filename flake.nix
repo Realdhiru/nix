@@ -160,7 +160,7 @@
             rel=$(printf '%s\n' "$file" | sed "s#^$QML_SOURCE/##")
             mkdir -p "src/$(dirname "$rel")"
             cp "$file" "src/$rel"
-          done < <(find ${./dotfiles/hypr/scripts/quickshell} -type f ! -name 'Lock.qml')
+          done < <(find ${./dotfiles/hypr/scripts/quickshell} -type f)
           fail=0
           while IFS= read -r f; do
             echo "qmllint: ''${f#src/}"
@@ -175,7 +175,7 @@
               printf '%s\n' "$lintout" | tail -20
               fail=1
             fi
-          done < <(find src -name '*.qml' -type f ! -name 'Lock.qml' | sort)
+          done < <(find src -name '*.qml' -type f | sort)
           echo "motion-check: animation durations < 1250 ms and easings must use Motion.qml tokens"
           echo "  (PauseAnimation gaps and >= 1250 ms loop/progress periods may stay literal)"
           while IFS= read -r f; do
@@ -191,7 +191,7 @@
               echo "FAIL: raw easing in ''${f#src/} (use Motion.*Easing)"
               fail=1
             fi
-          done < <(find src -name '*.qml' -type f ! -name 'Lock.qml' | sort)
+          done < <(find src -name '*.qml' -type f | sort)
           echo "binding-check: a property/handler bound twice on one object breaks the whole component"
           # qmllint does not report this ("Property value set multiple times" only appears at runtime).
           while IFS= read -r f; do
@@ -226,7 +226,7 @@
             rel=$(printf '%s\n' "$file" | sed "s#^$DOTFILES_SOURCE/##")
             mkdir -p "dotfiles/$(dirname "$rel")"
             cp "$file" "dotfiles/$rel"
-          done < <(find ${./dotfiles} -type f ! -path '*/quickshell/Lock.qml')
+          done < <(find ${./dotfiles} -type f)
           cp -r ${./scripts} scripts
           fail=0
 
@@ -248,7 +248,7 @@
               echo "FAIL: Unauthorized sleep found in QML file $f"
               fail=1
             fi
-          done < <(find dotfiles/hypr/scripts/quickshell -name '*.qml' ! -name 'Lock.qml')
+          done < <(find dotfiles/hypr/scripts/quickshell -name '*.qml')
 
           # Allowed: hardware/daemon settle delays, systemd-inhibit sleep infinity, test harnesses.
           while IFS= read -r line; do
@@ -322,7 +322,7 @@
               echo "FAIL: pkill or systemctl start/stop found in $f"
               fail=1
             fi
-          done < <(find dotfiles/hypr/scripts/quickshell -name '*.qml' ! -name 'Lock.qml')
+          done < <(find dotfiles/hypr/scripts/quickshell -name '*.qml')
 
           echo "Guard 5: sysfs battery reads in QML"
           while IFS= read -r f; do
@@ -330,7 +330,7 @@
               echo "FAIL: sysfs battery read found in $f"
               fail=1
             fi
-          done < <(find dotfiles/hypr/scripts/quickshell -name '*.qml' ! -name 'Lock.qml')
+          done < <(find dotfiles/hypr/scripts/quickshell -name '*.qml')
 
           echo "Guard 6: bursts or retries for state settling"
           while IFS= read -r line; do

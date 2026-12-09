@@ -5,13 +5,13 @@ tags: [trap, lockscreen, pam, security, authentication]
 
 # Lockscreen Testing Prohibition: Preserving PAM Session State
 
-An invariant engineering rule for automated scripts and developer test suites: **Never autonomously test or invoke the lockscreen (`Lock.qml`).**
+An invariant engineering rule for automated scripts and developer test suites: **Never autonomously test or invoke the lockscreen (`hyprlock`).**
 
 ---
 
 ## 1. Root Cause: PAM Session Desynchronization
 
-`Lock.qml` interfaces directly with Linux **PAM (Pluggable Authentication Modules)** to handle session security and user password verification.
+`hyprlock` interfaces directly with Linux **PAM (Pluggable Authentication Modules)** to handle session security and user password verification.
 
 - When an automated script or background agent spawns the lockscreen in a non-interactive shell, PAM creates an unconfirmed session lock descriptor.
 - Because no human is present to type credentials into the physical TTY device, PAM session descriptors become desynchronized from the display manager.
