@@ -128,8 +128,11 @@ FocusScope {
 
     property bool userIsSeeking: false
 
-    // Colour ramp for the record: wallpaper palette tokens only, darkest to brightest.
-    readonly property var accentStops: [Theme.overlay0, Theme.blue, Theme.mauve, Theme.pink, Theme.peach, Theme.yellow, Theme.text]
+    // Colour ramp for the record: wallpaper palette tokens only, sorted darkest to brightest so the
+    // image reads in light and dark palettes alike.
+    function _lum(c) { return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b; }
+    readonly property var accentStops: [Theme.crust, Theme.surface1, Theme.overlay0, Theme.overlay1, Theme.subtext0, Theme.blue, Theme.mauve, Theme.text, Theme.base]
+        .slice().sort(function (a, b) { return _lum(a) - _lum(b); })
     // Track info and timeline show only while something is playing or paused.
     readonly property bool hasMedia: !!musicData && (musicData.status === "Playing" || musicData.status === "Paused")
     property bool userToggledPlay: false
