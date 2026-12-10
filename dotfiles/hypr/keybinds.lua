@@ -242,8 +242,7 @@ hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd(scripts .. "qs_manager.sh tog
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle monitors"),
     { description = "toggle monitors widget" })
 hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle sunset"),
-    { description = "toggle sunset screen tint" })
-hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle blur"), { description = "toggle blur widget" })
+    { description = "toggle screen effects (tint, grain, CRT, blur)" })
 
 -- Toggle Active Bar Only (SUPER + CTRL + ALT in any press order)
 local bar_toggle_combos = {

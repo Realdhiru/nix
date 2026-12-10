@@ -98,7 +98,7 @@ QtObject {
     }
     on_TChanged: _step()
 
-    NumberAnimation {
+    property NumberAnimation _fade: NumberAnimation {
         id: fade
         target: root
         property: "_t"

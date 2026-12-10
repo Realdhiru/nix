@@ -10,7 +10,7 @@ FocusScope {
     focus: true
 
     property real layoutWidth: 320
-    property real layoutHeight: 390
+    property real layoutHeight: 462
     width: layoutWidth
     height: layoutHeight
 
@@ -39,21 +39,36 @@ FocusScope {
     property int currentGrain: 0
     property int currentCrt: 0
     property bool isActive: false
-    property int selectedControl: 0 // 0 = Temp, 1 = Gamma, 2 = Saturation, 3 = Grain, 4 = CRT
+    property int currentBlur: 33
+    property int selectedControl: 0 // 0 = Temp, 1 = Gamma, 2 = Saturation, 3 = Grain, 4 = CRT, 5 = Blur
+    readonly property string blurCtl: Config.qsScriptsDir + "/../blur_ctl.sh"
+
+    function setBlur(v) {
+        root.currentBlur = Math.max(0, Math.min(100, v));
+        blurSetter.command = ["bash", root.blurCtl, "set", String(root.currentBlur)];
+        blurSetter.running = true;
+    }
+    Process { id: blurSetter }
+    Process {
+        id: blurReader
+        command: ["bash", root.blurCtl, "get"]
+        stdout: StdioCollector { onStreamFinished: { let v = parseInt(text); if (!isNaN(v)) root.currentBlur = v; } }
+    }
 
     function showWidget() {
         root.forceActiveFocus();
         root.reloadState();
+        blurReader.running = true;
     }
 
     Component.onCompleted: root.showWidget()
 
     Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
-            root.selectedControl = (root.selectedControl + 1) % 5;
+            root.selectedControl = (root.selectedControl + 1) % 6;
             event.accepted = true;
         } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
-            root.selectedControl = (root.selectedControl + 4) % 5;
+            root.selectedControl = (root.selectedControl + 5) % 6;
             event.accepted = true;
         } else if (event.key === Qt.Key_Left) {
             if (root.selectedControl === 0) {
@@ -72,6 +87,7 @@ FocusScope {
                 let nextCrt = Math.max(0, root.currentCrt - 2);
                 root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, nextCrt);
             }
+            if (root.selectedControl === 5) root.setBlur(root.currentBlur - 2);
             event.accepted = true;
         } else if (event.key === Qt.Key_Right) {
             if (root.selectedControl === 0) {
@@ -90,6 +106,7 @@ FocusScope {
                 let nextCrt = Math.min(100, root.currentCrt + 2);
                 root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, nextCrt);
             }
+            if (root.selectedControl === 5) root.setBlur(root.currentBlur + 2);
             event.accepted = true;
         } else if (event.key === Qt.Key_1) {
             if (root.selectedControl === 0) root.applyBackend(6500, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt);
@@ -964,6 +981,124 @@ EOF
                             height: root.s(16)
                             radius: root.s(8)
                             color: crtSlider.pressed ? root.primary : root.text
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                            border.width: 0
+                        }
+                    }
+                }
+            }
+
+            // 6. BLUR CARD (all windows, widgets, terminal, lockscreen)
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: root.s(64)
+                radius: root.s(14)
+                color: root.selectedControl === 5 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
+                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                border.width: 0
+                border.color: "transparent"
+
+                MouseArea {
+                    anchors.fill: parent
+                    z: -1
+                    onClicked: {
+                        root.selectedControl = 5;
+                        root.forceActiveFocus();
+                    }
+                }
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: root.s(10)
+                    spacing: root.s(6)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: root.s(8)
+
+                        Rectangle {
+                            width: root.s(6)
+                            height: root.s(6)
+                            radius: root.s(4)
+                            color: root.selectedControl === 5 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
+                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                            border.width: 0
+                        }
+
+                        Text {
+                            text: "Blur"
+                            font.family: "JetBrains Mono"
+                            font.pixelSize: root.s(Typography.small)
+                            font.weight: Font.DemiBold
+                            color: root.text
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        Rectangle {
+                            width: blurValText.implicitWidth + root.s(12)
+                            height: root.s(18)
+                            radius: root.s(4)
+                            color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
+                            border.width: 0
+
+                            Text {
+                                id: blurValText
+                                anchors.centerIn: parent
+                                text: `${root.currentBlur}%`
+                                font.family: "JetBrains Mono"
+                                font.pixelSize: root.s(Typography.small)
+                                font.weight: Font.Bold
+                                color: root.text
+                            }
+                        }
+                    }
+
+                    Slider {
+                        id: blurSlider
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: root.s(20)
+                        focusPolicy: Qt.NoFocus
+                        from: 0
+                        to: 100
+                        stepSize: 1
+                        value: root.currentBlur
+
+                        onPressedChanged: {
+                            if (pressed) {
+                                root.selectedControl = 5;
+                                root.forceActiveFocus();
+                            } else {
+                                root.forceActiveFocus();
+                            }
+                        }
+                        onMoved: root.setBlur(Math.round(value))
+
+                        background: Rectangle {
+                            x: blurSlider.leftPadding
+                            y: blurSlider.topPadding + (blurSlider.availableHeight - height) / 2
+                            width: blurSlider.availableWidth
+                            height: root.s(6)
+                            radius: root.s(4)
+                            color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
+                            border.width: 0
+
+                            Rectangle {
+                                width: blurSlider.visualPosition * parent.width
+                                height: parent.height
+                                radius: root.s(4)
+                                color: root.primary
+                                border.width: 0
+                            }
+                        }
+
+                        handle: Rectangle {
+                            x: blurSlider.leftPadding + blurSlider.visualPosition * (blurSlider.availableWidth - width)
+                            y: blurSlider.topPadding + (blurSlider.availableHeight - height) / 2
+                            width: root.s(16)
+                            height: root.s(16)
+                            radius: root.s(8)
+                            color: blurSlider.pressed ? root.primary : root.text
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             border.width: 0
                         }
