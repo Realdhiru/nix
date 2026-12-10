@@ -7,7 +7,6 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import "../"
-import "DiscEffects.js" as Fx
 
 FocusScope {
     id: root
@@ -38,8 +37,13 @@ FocusScope {
 
     property var presetList: ["Off", "Stage", "Bass", "Karaoke", "Custom"]
 
-    // Accent tokens the record's glyphs cycle through.
-    readonly property var discHues: [root.mauve, root.blue, root.pink, root.sapphire, root.lavender]
+    // Six theme colours sorted dark to light, so the record's shading steps look right in both
+    // light and dark mode; the shader uses the first as shadow/outline and the last for glints.
+    readonly property var discPalette: {
+        var c = [root.text, root.base, root.mauve, root.blue, root.pink, root.sapphire];
+        c.sort(function (a, b) { return (0.2126 * a.r + 0.7152 * a.g + 0.0722 * a.b) - (0.2126 * b.r + 0.7152 * b.g + 0.0722 * b.b); });
+        return c;
+    }
 
     // Equalizer bars are split into pages: the 10 bands, then one page per effect group
     // from effects.json.
@@ -692,83 +696,36 @@ FocusScope {
                             Item {
                                 anchors.fill: parent
                                 anchors.margins: root.s(4)
-                                // Record: cyber ASCII scenes from DiscEffects.js, drawn in the palette. Local only:
-                                // no cover art and no network. The scenes run into each other without a restart.
-                                Canvas {
-                                    id: asciiDisc
+                                // Record: a 3D scene drawn as pixel art by pixel_disc.frag on the GPU, into a
+                                // 128x128 texture that is scaled up without smoothing. Local only: no cover art,
+                                // no network. Rebuild the shader after editing it (command in pixel_disc.frag).
+                                ShaderEffect {
+                                    id: pixelDisc
                                     anchors.fill: parent
-                                    visible: false
-                                    renderTarget: Canvas.Image
-                                    readonly property int grid: 28
-                                    // Continuous animation time in seconds, started from the clock so it does not restart on every open; slows down (never stops) while paused.
-                                    property real tsec: (Date.now() / 1000) % 3600
+                                    // Continuous time in seconds, started from the clock so it does not restart on every
+                                    // open; runs slower (never stops) while paused.
+                                    property real time: (Date.now() / 1000) % 3600
+                                    property color p0: root.discPalette[0]
+                                    property color p1: root.discPalette[1]
+                                    property color p2: root.discPalette[2]
+                                    property color p3: root.discPalette[3]
+                                    property color p4: root.discPalette[4]
+                                    property color p5: root.discPalette[5]
+                                    fragmentShader: Qt.resolvedUrl("pixel_disc.frag.qsb")
+                                    layer.enabled: true
+                                    layer.textureSize: Qt.size(128, 128)
+                                    layer.smooth: false
 
-                                    // Palette position -> colour, cycling through the accent tokens.
-                                    function hueColor(h) {
-                                        var st = root.discHues, n = st.length;
-                                        var f = (h - Math.floor(h)) * n, i = Math.floor(f) % n, u = f - Math.floor(f), j = (i + 1) % n;
-                                        return Qt.rgba(st[i].r + (st[j].r - st[i].r) * u,
-                                                       st[i].g + (st[j].g - st[i].g) * u,
-                                                       st[i].b + (st[j].b - st[i].b) * u, 1).toString();
-                                    }
-
-                                    onPaint: {
-                                        var ctx = getContext("2d");
-                                        ctx.reset();
-                                        var N = grid, p = width / N, lut = [], k;
-                                        for (k = 0; k < 32; k++) lut.push(hueColor(k / 32));
-                                        var hi = root.text.toString(), drift = tsec * 0.02;
-                                        ctx.font = Math.round(p * 1.5) + "px monospace";
-                                        ctx.textAlign = "center";
-                                        ctx.textBaseline = "middle";
-                                        var o = { v: 0, c: " ", h: 0 };
-                                        Fx.begin(tsec, N);
-                                        for (var gy = 0; gy < N; gy++) {
-                                            for (var gx = 0; gx < N; gx++) {
-                                                o.v = 0;
-                                                Fx.cell(gx, gy, N, tsec, o);
-                                                if (o.v < 0.08) continue;
-                                                ctx.globalAlpha = Math.min(1, 0.2 + 0.85 * o.v);
-                                                ctx.fillStyle = o.v > 0.93 ? hi : lut[((Math.floor((o.h + drift) * 32) % 32) + 32) % 32];
-                                                ctx.fillText(o.c, (gx + 0.5) * p, (gy + 0.5) * p);
-                                            }
-                                        }
-                                    }
-                                    Component.onCompleted: requestPaint()
-
-                                    // Frame-synced clock: repaints are capped at 20 fps (10 while paused) (the panel runs at 120 Hz).
                                     FrameAnimation {
                                         running: root.visible && Config.animationsEnabled
                                         property real acc: 0
                                         onTriggered: {
                                             acc += frameTime;
-                                            if (acc < (root.musicData.status === "Playing" ? 1 / 20 : 1 / 10)) return;
-                                            asciiDisc.tsec += acc * (root.musicData.status === "Playing" ? 1.0 : 0.3);
+                                            if (acc < (root.musicData.status === "Playing" ? 1 / 30 : 1 / 12)) return;
+                                            pixelDisc.time += acc * (root.musicData.status === "Playing" ? 1.0 : 0.3);
                                             acc = 0;
-                                            asciiDisc.requestPaint();
                                         }
                                     }
-
-                                    // Repaint when the palette changes.
-                                    Connections {
-                                        target: root
-                                        function onDiscHuesChanged() { asciiDisc.requestPaint(); }
-                                    }
-                                }
-
-                                Rectangle {
-                                    id: maskRect
-                                    anchors.fill: parent
-                                    radius: width / 2
-                                    visible: false
-                                    layer.enabled: true
-                                }
-                                MultiEffect {
-                                    anchors.fill: parent
-                                    source: asciiDisc
-                                    maskEnabled: true
-                                    maskSource: maskRect
-                                    opacity: 1.0
                                 }
 
                             }

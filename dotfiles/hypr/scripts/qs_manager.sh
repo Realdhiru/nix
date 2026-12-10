@@ -101,6 +101,13 @@ if [[ "$ACTION" == "start" || "$ACTION" == "reload" || ( "$ACTION" == "toggle" &
     flock -w 10 9 || { echo "qs_manager.sh: shell-operation lock timed out" >&2; exit 1; }
 
     if [[ "$ACTION" == "reload" ]]; then
+        # Remember the open widget so the new shell can reopen it.
+        reopen_file="$QS_RUNTIME_DIR/quickshell-reopen"
+        if qs_ipc -p "$SHELL_QML_PATH" call main openState > "$reopen_file.tmp" 2>/dev/null && [ -s "$reopen_file.tmp" ]; then
+            mv -f "$reopen_file.tmp" "$reopen_file"
+        else
+            rm -f "$reopen_file.tmp"
+        fi
         stop_shell
         start_shell
         exit 0

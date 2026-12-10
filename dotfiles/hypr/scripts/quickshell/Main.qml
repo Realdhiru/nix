@@ -43,7 +43,12 @@ PanelWindow {
 
         function forceReload(): void {
             Config.prepareForReload();
+            masterWindow.saveReopenState();
             reloadDelayTimer.restart();
+        }
+
+        function openState(): string {
+            return masterWindow.reopenState();
         }
 
         function handleCommand(cmd: string, targetWidget: string, arg: string): void {
@@ -196,10 +201,42 @@ PanelWindow {
         }
     }
 
+    // The open widget and its tab, so a shell reload can bring it back.
+    readonly property string reopenPath: Quickshell.env("XDG_RUNTIME_DIR") + "/quickshell-reopen"
+
+    function reopenState() {
+        if (masterWindow.currentActive === "hidden" || !masterWindow.isWindowActive) return "";
+        const item = widgetStack.currentItem;
+        const arg = (item && item.activeMode !== undefined) ? item.activeMode : masterWindow.activeArg;
+        return masterWindow.currentActive + "|" + arg;
+    }
+
+    function saveReopenState() {
+        const state = masterWindow.reopenState();
+        if (state === "") return;
+        Quickshell.execDetached(["bash", "-c", "printf '%s' \"$1\" > \"$2\"", "_", state, masterWindow.reopenPath]);
+    }
+
+    FileView {
+        id: reopenFile
+        path: masterWindow.reopenPath
+        blockLoading: true
+        printErrors: false
+    }
+
     Component.onCompleted: {
         Config.masterWidth = masterWindow.width;
         Config.masterHeight = masterWindow.height;
+
+        const saved = reopenFile.text().trim();
+        if (saved !== "") {
+            Quickshell.execDetached(["rm", "-f", masterWindow.reopenPath]);
+            const parts = saved.split("|");
+            Qt.callLater(() => mainIpcHandler.handleCommand("open", parts[0], parts[1] || ""));
+        }
     }
+
+    Component.onDestruction: masterWindow.saveReopenState()
 
     property string currentActive: "hidden"
     onCurrentActiveChanged: Config.activeWidget = currentActive

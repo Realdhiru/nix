@@ -23,6 +23,7 @@ FocusScope {
         window.hsEditError = "";
         window.hsEditShow = false;
         window.hsEditText = id === "hs_name" ? (c.name || "") : (id === "hs_pass" ? (c.password || "") : "");
+        console.log("openHsEditor", id, "name", !!c.name, "password", !!c.password);
         window.hsEditId = id;
         if (id === "hs_qr") window.makeHsQr();
     }
@@ -838,7 +839,7 @@ FocusScope {
                     nodes.push({ id: "mac", name: obj.mac || "Unknown", icon: "󰒋", action: "MAC Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                 } else if (window.activeMode === "hotspot") {
                     nodes.push({ id: "hs_name", name: obj.name || "NixOS", icon: "󰖩", action: "Network name", isInfoNode: true, isActionable: true, parentIndex: cIndex });
-                    nodes.push({ id: "hs_pass", name: obj.password || "Not set", icon: "󰌾", action: "Password", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    nodes.push({ id: "hs_pass", name: obj.password ? "••••••••" : "Not set", icon: "󰌾", action: "Password", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     nodes.push({ id: "hs_band", name: obj.band || "Unknown", icon: "󰖧", action: "Band", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "hs_ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "hs_qr", name: "Scan to join", icon: "󰐲", action: "QR code", isInfoNode: true, isActionable: true, parentIndex: cIndex });
@@ -1839,8 +1840,18 @@ FocusScope {
                                 Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
                                 Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
-                                onEditingChanged: { if (editing && isField) { hsField.text = window.hsEditText; hsFocusTimer.start(); } }
-                                Timer { id: hsFocusTimer; interval: 50; onTriggered: hsField.forceActiveFocus() }
+                                // Same pattern as the Wi-Fi password layer: fill and focus when the layer becomes visible.
+                                onVisibleChanged: {
+                                    if (visible && isField) {
+                                        hsField.text = window.hsEditText;
+                                        console.log("hotspot editor open:", window.hsEditId, "prefill length", hsField.text.length);
+                                        hsFocusTimer.start();
+                                    }
+                                }
+                                Timer {
+                                    id: hsFocusTimer; interval: 50
+                                    onTriggered: { hsField.forceActiveFocus(); hsField.selectAll(); console.log("hotspot editor focus:", hsField.activeFocus); }
+                                }
 
                                 ColumnLayout {
                                     anchors.centerIn: parent

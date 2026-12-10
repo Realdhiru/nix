@@ -1,7 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
-- Music widget: record is one continuous ASCII world (flowing nebula, wandering node network, a probe that wakes nodes, rain that follows activity) in the palette; no cover art, thumbnails or network
+- Music widget: record is a pixel-art 3D scene rendered on the GPU (pixel_disc.frag, compile with qsb) in the palette; no cover art, thumbnails or network; DiscEffects.js removed
 - Music widget: effect bars on separate pages (Tone, Space, Dynamics, Karaoke) beside the 10 bands; bars change sound while dragging; Tab cycles modes, arrows edit bars; edits are a draft with Undo and Apply
 - Flake: `nixosModules.default` installs the desktop; settings come from `desktop.settings` over `lib/defaults.nix`; `user.nix` removed, identity moved to `hosts/nixos/system.nix`
 - Options: `desktop.networkSandbox.allowedWindowsPrograms` and `desktop.gpu` (none, intel, amd, nvidia); gaming, OpenSnitch sandbox and hotspot are always installed
