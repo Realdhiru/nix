@@ -7,6 +7,7 @@
 #   kick <mac>        disconnect a device now
 #   block <mac>       disconnect and refuse the device until unblocked
 #   unblock <mac>     allow a blocked device again
+#   new-pass          set a random 12 character password
 #   qr <fg> <bg>      write a join QR code (SVG, colours as RRGGBB) and print its path
 #
 # Settings live in /var/lib/wifi-hotspot (group wifi-hotspot). hostapd is driven
@@ -94,6 +95,13 @@ set_pass() {
     echo ok
 }
 
+new_pass() {
+    local pass
+    pass=$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')
+    [ "${#pass}" -eq 12 ] || fail "could not generate a password"
+    set_pass "$pass"
+}
+
 kick() {
     local mac; mac=$(lower "$1")
     valid_mac "$mac" || fail "not a MAC address"
@@ -146,6 +154,7 @@ case "${1:-status}" in
     kick) kick "${2:-}" ;;
     block) block "${2:-}" ;;
     unblock) unblock "${2:-}" ;;
+    new-pass) new_pass ;;
     qr) qr "${2:-}" "${3:-}" ;;
-    *) fail "usage: hotspot_ctl.sh {status|set-name|set-pass|kick|block|unblock|qr} [arg]" ;;
+    *) fail "usage: hotspot_ctl.sh {status|set-name|set-pass|kick|block|unblock|new-pass|qr} [arg]" ;;
 esac

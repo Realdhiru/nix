@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
+- Music widget: watch-face visualizer around the record (64-bar spectrum ring and beat pulse in theme colours, record brightness follows the bass); cava runs only while the widget is open and playing
 - Music widget: effect bars on separate pages (Tone, Space, Dynamics, Karaoke) beside the 10 bands; bars change sound while dragging; Tab cycles modes, arrows edit bars; edits are a draft with Undo and Apply
 - Flake: `nixosModules.default` installs the desktop; settings come from `desktop.settings` over `lib/defaults.nix`; `user.nix` removed, identity moved to `hosts/nixos/system.nix`
 - Options: `desktop.gaming`, `desktop.networkSandbox` (with `allowedWindowsPrograms`), `desktop.hotspot` (all on by default) and `desktop.gpu` (auto, intel, amd, nvidia)

@@ -1904,6 +1904,16 @@ FocusScope {
                                         }
                                     }
 
+                                    Text {
+                                        visible: window.hsEditId === "hs_pass"
+                                        Layout.alignment: Qt.AlignHCenter
+                                        font.family: "JetBrains Mono"; font.pixelSize: window.s(Typography.small); color: window.crust
+                                        opacity: genMa.containsMouse ? 1.0 : 0.7
+                                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs } }
+                                        text: "Generate new"
+                                        MouseArea { id: genMa; anchors.fill: parent; anchors.margins: -window.s(6); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["new-pass"]) }
+                                    }
+
                                     RowLayout {
                                         visible: hsLayer.isDevice
                                         Layout.alignment: Qt.AlignHCenter

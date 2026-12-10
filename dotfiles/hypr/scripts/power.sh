@@ -342,7 +342,10 @@ cmd_profile() {
     # runs concurrently with background TLP and mode state operations.
     local refresh_script refresh_pid=""
     refresh_script="$(refresh_script_path)"
-    if [ -x "$refresh_script" ]; then
+    # A modeset lights a sleeping panel. When the display is off the resume hook applies the rate before it turns on.
+    local panel_on
+    panel_on=$(timeout 2 hyprctl monitors -j 2>/dev/null | jq -r 'if .[0].dpmsStatus == false then "false" else "true" end' 2>/dev/null || echo true)
+    if [ -x "$refresh_script" ] && [ "$panel_on" != "false" ]; then
         "$refresh_script" &
         refresh_pid=$!
     fi
