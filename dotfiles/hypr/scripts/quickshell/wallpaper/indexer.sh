@@ -8,39 +8,9 @@ FLAT_DIR="$CACHE_DIR/flat"
 
 mkdir -p "$(dirname "$OUTPUT_FILE")"
 
-# Single shared HSL/Luminance scorer used by both flat-symlink and fallback color-marker scans
-read -r -d '' AWK_HEX2SCORE << 'EOF' || true
-function hex2score(hex, res,   r, g, b, max_c, min_c, d, l, s, h) {
-    if (length(hex) < 6) { res["band"] = 0; res["key"] = 0; return; }
-    r = strtonum("0x" substr(hex, 1, 2)) / 255.0;
-    g = strtonum("0x" substr(hex, 3, 2)) / 255.0;
-    b = strtonum("0x" substr(hex, 5, 2)) / 255.0;
-    max_c = (r > g ? (r > b ? r : b) : (g > b ? g : b));
-    min_c = (r < g ? (r < b ? r : b) : (g < b ? g : b));
-    d = max_c - min_c;
-    l = (max_c + min_c) / 2.0;
-    s = 0.0;
-    h = 0.0;
-    if (d > 0.00001) {
-        s = (l > 0.5) ? d / (2.0 - max_c - min_c) : d / (max_c + min_c);
-        if (max_c == r) {
-            h = (g - b) / d + (g < b ? 6.0 : 0.0);
-        } else if (max_c == g) {
-            h = (b - r) / d + 2.0;
-        } else {
-            h = (r - g) / d + 4.0;
-        }
-        h *= 60.0;
-    }
-    if (s < 0.14 || l < 0.08 || l > 0.92) {
-        res["band"] = 0;
-        res["key"] = l * 100.0;
-    } else {
-        res["band"] = 1;
-        res["key"] = h;
-    }
-}
-EOF
+# Shared hex -> band/key/theme scorer (same file ingest.sh uses)
+THEME_AWK="${WALLPAPER_BACKEND_DIR:-$HOME/.config/wallpaper/backend}/colortheme.awk"
+AWK_HEX2SCORE="$(cat "$THEME_AWK")"
 
 if [ -d "$FLAT_DIR" ] && [ -d "$COLOR_DIR" ]; then
     gawk -v src="$SRC_DIR" -v color_dir="$COLOR_DIR" -v flat_dir="$FLAT_DIR" "$AWK_HEX2SCORE"'
@@ -75,11 +45,12 @@ if [ -d "$FLAT_DIR" ] && [ -d "$COLOR_DIR" ]; then
             if (fn == "") continue;
             hex = marker_hex[h];
             if (hex == "") hex = "1e1e2e";
-            cat = marker_cat[h];
-            if (cat == "") cat = "Dark";
             is_vid = (tolower(fn) ~ /\.(mp4|mkv|mov|webm)$/) ? "true" : "false";
 
             hex2score(hex, sc);
+            cat = sc["cat"];
+            if (is_vid == "true") cat = "Videos";
+            else if (tolower(fn) ~ /\.gif$/) cat = "Gifs";
 
             # Canonical sort order matching WallpaperPicker.qml:
             # Videos first (0), GIFs second (1), static images third (2)
@@ -132,6 +103,9 @@ elif [ -d "$COLOR_DIR" ]; then
         if (fname == "") next;
 
         hex2score(hex, sc);
+        cat = sc["cat"];
+        if (tolower(fname) ~ /\.(mp4|mkv|mov|webm)$/) cat = "Videos";
+        else if (tolower(fname) ~ /\.gif$/) cat = "Gifs";
 
         if (!first) printf ",\n";
         first=0;

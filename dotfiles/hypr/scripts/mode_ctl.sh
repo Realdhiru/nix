@@ -269,8 +269,8 @@ recompute_and_apply() {
         fi
     fi
 
-    # 2b. Theme: wallust/theme.sh owns every theme decision; it follows the kill and power-saver flags.
-    if [ "$wp_val" != "$old_wp" ] || [ "$saver_val" != "$old_saver" ]; then
+    # 2b. Theme: wallust/theme.sh owns every theme decision; it follows the solid flag (kill, gaming, power-saver).
+    if [ "$wp_val" != "$old_wp" ] || [ "$saver_val" != "$old_saver" ] || [ "$solid_val" != "$old_solid" ] || [ "${FORCE_APPLY:-0}" = "1" ]; then
         local theme_sh="$HOME/.config/wallust/theme.sh"
         [ -x "$theme_sh" ] || theme_sh="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/wallust/theme.sh"
         if [ -x "$theme_sh" ]; then

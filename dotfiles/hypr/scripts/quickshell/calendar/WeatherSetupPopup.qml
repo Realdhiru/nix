@@ -21,9 +21,14 @@ FocusScope {
         citySearchInput.forceActiveFocus();
     }
 
+    function handleEscape() {
+        if (searchResultsList.visible) searchResultsList.visible = false;
+        else if (citySearchInput.text !== "") citySearchInput.text = "";
+    }
+
     Keys.onEscapePressed: (event) => {
         if (searchResultsList.visible) {
-            searchResultsList.visible = false;
+            window.handleEscape();
             event.accepted = true;
         }
         // Otherwise event bubbles to Main.qml to close the window

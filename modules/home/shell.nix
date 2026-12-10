@@ -193,10 +193,10 @@
         fastfetch
       }
 
-      # af: cycle animated fastfetch logos from ~/Pictures/fastfetch.
+      # af: cycle animated fastfetch logos from $ANIMATIONS_DIR (default ~/Pictures/animations).
       # Ctrl-C skips to the next clip; Ctrl-C twice within 1s quits.
       af() {
-        local dir="$HOME/Pictures/fastfetch"
+        local dir="''${ANIMATIONS_DIR:-$HOME/Pictures/animations}"
         local state="''${XDG_STATE_HOME:-$HOME/.local/state}/anifetch_index"
         local -a files=("$dir"/*.(gif|mp4|webm|mkv)(N))
         local n=''${#files}

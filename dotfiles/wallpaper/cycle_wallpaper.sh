@@ -15,10 +15,10 @@ FAV_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/wallpaper_favorites.txt"
 STATE_JSON="$STATE_QS_DIR/state.json"
 FILTER_TXT="$STATE_WALL_DIR/picker_filter.txt"
 
-# Drop incoming repeat triggers while an application pass is in progress
+# Wait briefly for the running pass so no key press is lost
 CYCLE_LOCK="$CACHE_DIR/cycle_wallpaper.lock"
 exec 9>"$CYCLE_LOCK"
-if ! flock -n 9; then
+if ! flock -w 1 9; then
     exit 0
 fi
 
@@ -89,11 +89,11 @@ elif [[ "$FILTER" =~ ^(Videos|video|Vid)$ ]]; then
     CANDIDATES=$(grep -iE '\.(mp4|mkv|mov|webm)$' "$PATHS_FILE" 2>/dev/null || true)
 elif [ "$FILTER" != "All" ] && [ "$FILTER" != "Search" ] && [ -n "$FILTER" ]; then
     FILTER_LOWER="${FILTER,,}"
-    CANDIDATES=$(grep -i "/Wallpapers/${FILTER_LOWER}/" "$PATHS_FILE" 2>/dev/null || true)
+    CANDIDATES=$(grep -Fxf <(jq -r --arg t "$FILTER_LOWER" ".items[] | select(.theme == \$t) | .filePath" "$INDEX_FILE" 2>/dev/null) "$PATHS_FILE" 2>/dev/null || true)
 fi
 
-# Fallback to all paths if candidates list is empty
-if [ -z "$CANDIDATES" ] && [ -s "$PATHS_FILE" ]; then
+# An empty GIF/Video/theme filter stays empty; only All/Search/Favorites fall back to everything
+if [ -z "$CANDIDATES" ] && [ -s "$PATHS_FILE" ] && [[ "$FILTER" =~ ^(All|Search|Favorites|Fav|)$ ]]; then
     CANDIDATES=$(cat "$PATHS_FILE" 2>/dev/null || true)
 fi
 
@@ -121,7 +121,7 @@ if [ -n "$CANDIDATES" ]; then
 fi
 
 # Fallback to jq index if paths file is unavailable
-if [ -z "$TARGET_PATH" ] && [ -f "$INDEX_FILE" ]; then
+if [ -z "$TARGET_PATH" ] && [ -f "$INDEX_FILE" ] && [[ "$FILTER" =~ ^(All|Search|Favorites|Fav|)$ ]]; then
     TARGET_PATH=$(jq -r --arg cur_path "$CUR_PATH" --arg cur_name "$CUR_NAME" --arg dir "$DIR" "
       $JQ_SORT_PREAMBLE"'
       ($cur_name | clean_name | ascii_downcase) as $clean_cur_name |
@@ -141,7 +141,7 @@ fi
 
 if [ -n "$TARGET_PATH" ] && [ -f "$TARGET_PATH" ]; then
     echo "$TARGET_PATH" > "$TARGET_TXT" 2>/dev/null || true
-    FORCE_CYCLE=1 "$HOME/.config/wallpaper/wallpaper.sh" set "$TARGET_PATH" "none" "0.0" "120"
+    FORCE_CYCLE=1 "$HOME/.config/wallpaper/wallpaper.sh" set "$TARGET_PATH" "fade" "0.2" "120"
 else
     notify-send -a "Wallpaper" -u low "No Wallpapers Found" 2>/dev/null || true
 fi

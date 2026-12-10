@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Terminal background opacity. Matches the Quickshell popup opacity for the current mode:
-# solid or power/gaming/wallpaper-killed = 1.0, light = 0.30, dark = popupOpacity from settings.
+# solid (kill, gaming, power-saver) = 1.0, else the shell panel opacity theme.sh computed for this wallpaper.
 
 apply_terminal_opacity() {
     local desktop_state="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
@@ -11,7 +11,7 @@ apply_terminal_opacity() {
     local power_profile opacity mode popup
 
     power_profile="$(cat "$desktop_state/power/profile" 2>/dev/null || echo "")"
-    mode="$(jq -r '.ui.themeMode // "dark"' "$state_file" 2>/dev/null || echo "dark")"
+    mode="${THEME_UI_MODE:-$(jq -r ".mode // \"glass\"" "$HOME/.cache/theme/theme.json" 2>/dev/null || echo glass)}"
     popup="$(jq -r '.popupOpacity // 0.14' "$settings_file" 2>/dev/null || echo "0.14")"
 
     if [ "$(jq -r '.computed.opacity_solid // false' "$modes_json" 2>/dev/null || echo false)" = "true" ]; then
@@ -20,6 +20,8 @@ apply_terminal_opacity() {
         || [ "$(jq -r '.modes.wallpaperKilled // false' "$state_file" 2>/dev/null || echo false)" = "true" ] \
         || [ "$(jq -r '.modes.gaming // false' "$state_file" 2>/dev/null || echo false)" = "true" ]; then
         opacity="1.0"
+    elif [ -n "${THEME_PANEL_OPACITY:-}" ]; then
+        opacity="$THEME_PANEL_OPACITY"
     elif [ "$mode" = "light" ]; then
         opacity="0.30"
     else

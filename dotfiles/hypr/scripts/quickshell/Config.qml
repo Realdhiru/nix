@@ -175,6 +175,7 @@ Item {
     property int workspaceCount: 8
     property int initialWorkspaceCount: 8
     property string wallpaperDir: Quickshell.env("WALLPAPER_DIR") || (homeDir + "/Pictures/Wallpapers")
+    property string animationsDir: Quickshell.env("ANIMATIONS_DIR") || (homeDir + "/Pictures/animations")
     property string language: ""
     property string kbOptions: Quickshell.env("HYPR_KEYBOARD_OPTIONS") || "grp:alt_shift_toggle"
 

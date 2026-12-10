@@ -21,8 +21,14 @@ PanelWindow {
     Shortcut {
         sequence: "Escape"
         context: Qt.WindowShortcut
-        enabled: masterWindow.isVisible && !(widgetStack.currentItem && widgetStack.currentItem.escapeHandled)
-        onActivated: switchWidget("hidden", "")
+        // Widgets with inner Escape steps expose handleEscape(), so Escape works without keyboard focus.
+        // Widgets without it keep handling Escape through key events, so the shortcut stays out of their way.
+        enabled: masterWindow.isVisible && !(widgetStack.currentItem && widgetStack.currentItem.escapeHandled && typeof widgetStack.currentItem.handleEscape !== "function")
+        onActivated: {
+            const item = widgetStack.currentItem;
+            if (item && item.escapeHandled && typeof item.handleEscape === "function") item.handleEscape();
+            else switchWidget("hidden", "");
+        }
     }
 
     Timer {

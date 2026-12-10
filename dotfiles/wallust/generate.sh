@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Self-Contained Wallust Theme Engine
-# Usage: ./generate.sh <path-to-wallpaper|--neutral> [dark|light]
+# Usage: ./generate.sh <path-to-wallpaper|--neutral> [light|glass|dark]  (no mode: theme.sh decides)
 # Emits theme files to: ~/.cache/theme/
 # ==============================================================================
 set -euo pipefail
@@ -338,23 +338,19 @@ EOF
     # Generate Obsidian theme snippet if vault exists
     sync_obsidian_snippet
 
-    apply_terminal_opacity --reload
+    apply_terminal_opacity
 }
+# Without an explicit mode the resolver picks it (auto follows wallpaper lightness).
+if [ "$WALLPAPER" != "--neutral" ] && { [ -z "$MODE" ] || [ "$MODE" = auto ]; } && [ -z "${THEME_FROM_RESOLVER:-}" ]; then
+    exec "$SCRIPT_DIR/theme.sh" apply "$WALLPAPER"
+fi
+
 
 # 1. Handle Neutral Theme Mode (pure pitch-black OLED desktop state)
 if [ "$WALLPAPER" = "--neutral" ]; then
     emit_neutral_theme
-
-    # Notify client applications.
-    pkill -USR2 cava 2>/dev/null || true
-    alacritty msg config -r >/dev/null 2>&1 || true
-    if command -v quickshell >/dev/null 2>&1; then
-        timeout 5 quickshell ipc -p "$HOME/.config/hypr/scripts/quickshell/Shell.qml" call main reloadTheme >/dev/null 2>&1 || true
-    fi
-    if command -v gsettings >/dev/null 2>&1; then
-        gsettings set org.gnome.desktop.interface gtk-theme "Adwaita:dark" >/dev/null 2>&1 || true
-        gsettings set org.gnome.desktop.interface accent-color "slate" >/dev/null 2>&1 || true
-    fi
+    printf "[/]\ncolor-scheme='prefer-dark'\ngtk-theme='Adwaita:dark'\naccent-color='slate'\n" > "$TARGET_CACHE/gsettings.ini"
+    [ -n "${THEME_FROM_RESOLVER:-}" ] || "$SCRIPT_DIR/theme.sh" publish
     exit 0
 fi
 
@@ -381,27 +377,9 @@ fi
 
 TOP_LUM_VAL=$(awk -v l="$TOP_LUM" 'BEGIN {printf "%.1f", l}')
 
-# Determine theme mode: strictly manual from settings.json / state.json ("dark" | "light") or CLI argument.
-# Default is ALWAYS "dark" regardless of wallpaper lightness.
-SETTINGS_FILE="$HOME/.config/hypr/settings.json"
-STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/desktop/quickshell/state.json"
-SETTING_MODE=""
-if [ -f "$STATE_FILE" ]; then
-    SETTING_MODE=$(jq -r '.ui.themeMode // empty' "$STATE_FILE" 2>/dev/null || true)
-fi
-if [ -z "$SETTING_MODE" ] && [ -f "$SETTINGS_FILE" ]; then
-    SETTING_MODE=$(jq -r '.themeMode // "dark"' "$SETTINGS_FILE" 2>/dev/null || echo "dark")
-fi
-[ -z "$SETTING_MODE" ] && SETTING_MODE="dark"
-if [ -z "$MODE" ]; then
-    MODE="$SETTING_MODE"
-fi
-# Glass is transparent: ink follows the wallpaper so text stays readable on it.
-# UI_MODE keeps the user's choice for the shell; MODE is the palette role mode.
+# MODE is light | glass | dark, set by theme.sh. Glass uses the dark palette roles; only surfaces differ.
 UI_MODE="$MODE"
-if [ "$MODE" = "glass" ]; then
-    MODE=$(awk -v l="$TOP_LUM_VAL" 'BEGIN { print (l > 50) ? "light" : "dark" }')
-fi
+[ "$MODE" = "glass" ] && MODE=dark
 IS_LIGHT_VAL=$([ "$MODE" = "light" ] && echo "true" || echo "false")
 
 # 2. Run Wallust natively to generate all template outputs
@@ -699,28 +677,9 @@ BEGIN {
     sync_obsidian_snippet
 fi
 
-# Keep this mode's palette per wallpaper, so the next switch to it is a file copy.
-MODES_CACHE="$TARGET_CACHE/modes"
-mkdir -p "$MODES_CACHE"
-cp -f "$TARGET_CACHE/colors.json" "$MODES_CACHE/$(printf '%s' "$WALLPAPER" | sha1sum | cut -c1-16)-$UI_MODE.json" 2>/dev/null || true
-
-# theme.json is the file the shell reads; theme.sh owns its content.
-"$SCRIPT_DIR/theme.sh" write >/dev/null 2>&1 || true
-
-# Notify client applications if running
-pkill -USR2 cava 2>/dev/null || true
-alacritty msg config -r >/dev/null 2>&1 || true
-if command -v quickshell >/dev/null 2>&1; then
-    timeout 5 quickshell ipc -p "$HOME/.config/hypr/scripts/quickshell/Shell.qml" call main reloadTheme >/dev/null 2>&1 || true
-fi
-if command -v gsettings >/dev/null 2>&1; then
-    if [ "$MODE" = "light" ]; then
-        gsettings set org.gnome.desktop.interface color-scheme "prefer-light" >/dev/null 2>&1 || true
-        gsettings set org.gnome.desktop.interface gtk-theme "Adwaita" >/dev/null 2>&1 || true
-    else
-        gsettings set org.gnome.desktop.interface color-scheme "prefer-dark" >/dev/null 2>&1 || true
-        gsettings set org.gnome.desktop.interface gtk-theme "Adwaita:dark" >/dev/null 2>&1 || true
-    fi
+GS_SCHEME=prefer-dark; GS_THEME="Adwaita:dark"
+if [ "$MODE" = "light" ]; then GS_SCHEME=prefer-light; GS_THEME=Adwaita; fi
+if true; then
     if [ -n "${ACCENT:-}" ] && [ "${#ACCENT}" -ge 7 ]; then
         r=$((16#${ACCENT:1:2}))
         g=$((16#${ACCENT:3:2}))
@@ -749,6 +708,9 @@ BEGIN {
     else if (h < 0.82) print "purple";
     else print "pink";
 }' 2>/dev/null || echo "purple")
-        gsettings set org.gnome.desktop.interface accent-color "$GNOME_ACCENT" >/dev/null 2>&1 || true
+        :
     fi
 fi
+printf "[/]\ncolor-scheme='%s'\ngtk-theme='%s'\naccent-color='%s'\n" "$GS_SCHEME" "$GS_THEME" "${GNOME_ACCENT:-slate}" > "$TARGET_CACHE/gsettings.ini"
+
+[ -n "${THEME_FROM_RESOLVER:-}" ] || "$SCRIPT_DIR/theme.sh" publish

@@ -13,10 +13,16 @@ FocusScope {
     width: Screen.width
     height: parent ? parent.height : Screen.height
 
+    function handleEscape() {
+        if (window.currentFilter !== "Search") return;
+        if (searchInput.text.length > 0) searchInput.text = "";
+        else window.currentFilter = "All";
+        view.forceActiveFocus();
+    }
+
     Keys.onEscapePressed: (event) => {
         if (window.currentFilter === "Search") {
-            window.currentFilter = "All";
-            view.forceActiveFocus();
+            window.handleEscape();
             event.accepted = true;
         }
         // Otherwise event bubbles to Main.qml to close the widget window
@@ -656,7 +662,7 @@ FocusScope {
             }
             if (window.hasPendingOrganize) {
                 window.hasPendingOrganize = false;
-                Quickshell.execDetached(["bash", "-c", "rm -f '" + Caching.getRunDir("wallpaper_picker") + "/picker_active'; if command -v python3 >/dev/null 2>&1 && [ -f \"$WALLPAPER_DIR/scripts/auto_organize.py\" ]; then python3 \"$WALLPAPER_DIR/scripts/auto_organize.py\"; fi"]);
+                Quickshell.execDetached(["bash", "-c", "rm -f '" + Caching.getRunDir("wallpaper_picker") + "/picker_active'; ~/.config/wallpaper/backend/ingest.sh"]);
             } else {
                 Quickshell.execDetached(["bash", "-c", "rm -f '" + Caching.getRunDir("wallpaper_picker") + "/picker_active'"]);
             }
@@ -944,15 +950,9 @@ FocusScope {
                 gio trash "$DEST_FILE" 2>/dev/null || rm -f "$DEST_FILE"
                 rm -f "\${DEST_FILE}.tmp"
 
-                # 2. Also remove if auto_organize.py already moved it to a subfolder
-                for cat_file in "$SRC_DIR"/*/"$FILE_NAME"; do
-                    if [ -f "$cat_file" ]; then
-                        if command -v python3 >/dev/null 2>&1 && [ -f "$SRC_DIR/scripts/auto_organize.py" ]; then
-                            python3 "$SRC_DIR/scripts/auto_organize.py" --delete "$cat_file" 2>/dev/null || gio trash "$cat_file" 2>/dev/null || rm -f "$cat_file"
-                        else
-                            gio trash "$cat_file" 2>/dev/null || rm -f "$cat_file"
-                        fi
-                    fi
+                # 2. Also remove if the ingest already moved it into db/
+                for cat_file in "$SRC_DIR"/db/*-"$FILE_NAME"; do
+                    [ -f "$cat_file" ] && { gio trash "$cat_file" 2>/dev/null || rm -f "$cat_file"; }
                 done
 
                 # 3. Clean search thumbnail and map
@@ -1000,11 +1000,7 @@ FocusScope {
             fi
 
             if [ -n "$REAL_PATH" ] && [ -f "$REAL_PATH" ]; then
-                if command -v python3 >/dev/null 2>&1 && [ -f "$WALLPAPER_DIR/scripts/auto_organize.py" ]; then
-                    python3 "$WALLPAPER_DIR/scripts/auto_organize.py" --delete "$REAL_PATH" || gio trash "$REAL_PATH" 2>/dev/null || rm -f "$REAL_PATH"
-                else
-                    gio trash "$REAL_PATH" 2>/dev/null || rm -f "$REAL_PATH"
-                fi
+                gio trash "$REAL_PATH" 2>/dev/null || rm -f "$REAL_PATH"
             fi
 
             rm -f "$FLAT_PATH"
@@ -2734,7 +2730,7 @@ FocusScope {
 
     Component.onDestruction: {
         if (window.hasPendingOrganize) {
-            Quickshell.execDetached(["bash", "-c", "rm -f '" + Caching.getRunDir("wallpaper_picker") + "/picker_active'; if command -v python3 >/dev/null 2>&1 && [ -f \"$WALLPAPER_DIR/scripts/auto_organize.py\" ]; then python3 \"$WALLPAPER_DIR/scripts/auto_organize.py\" & fi"]);
+            Quickshell.execDetached(["bash", "-c", "rm -f '" + Caching.getRunDir("wallpaper_picker") + "/picker_active'; ~/.config/wallpaper/backend/ingest.sh &"]);
         } else {
             Quickshell.execDetached(["bash", "-c", "rm -f '" + Caching.getRunDir("wallpaper_picker") + "/picker_active'"]);
         }

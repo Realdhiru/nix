@@ -24,7 +24,7 @@ FocusScope {
         window.hsEditShow = false;
         window.hsEditText = id === "hs_name" ? (c.name || "") : (id === "hs_pass" ? (c.password || "") : "");
         window.hsEditId = id;
-        if (id === "hs_qr") window.makeHsQr();
+        if (id === "hs_qr" || id === "wf_qr") window.makeHsQr();
         window.hsEditorOpened();
     }
 
@@ -33,7 +33,7 @@ FocusScope {
     // Close the editor when what it edits is gone: hotspot off, device left, block list empty.
     function validateHsEditor() {
         const id = window.hsEditId;
-        if (id === "") return;
+        if (id.indexOf("hs_") !== 0) return;
         const c = window.hotspotConnected;
         if (!c) { window.hsEditId = ""; return; }
         if (id.indexOf("hs_dev_") === 0) {
@@ -46,8 +46,29 @@ FocusScope {
 
     property string hsQrSource: ""
     property color hsQrLight: "white"
+
+    // Destructive node actions (forget) need a second tap within a few seconds.
+    property string confirmNodeId: ""
+    Timer { id: confirmTimer; interval: 4000; onTriggered: window.confirmNodeId = "" }
+
+    Process {
+        id: nodeCmd
+        onExited: {
+            window.confirmNodeId = "";
+            if (window.activeMode === "wifi") { wifiPoller.running = false; wifiPoller.running = true; }
+            else if (window.activeMode === "bt") { btPoller.running = false; btPoller.running = true; }
+        }
+    }
+    function runNodeCmd(cmd) {
+        if (nodeCmd.running) return;
+        nodeCmd.command = ["sh", "-c", cmd];
+        nodeCmd.running = true;
+    }
+    function shq(v) { return "'" + String(v).replace(/'/g, "'\\''") + "'"; }
+
+    readonly property bool hsIsQr: window.hsEditId === "hs_qr" || window.hsEditId === "wf_qr"
     // While the QR is open the core grows and the orbit cards fade out.
-    readonly property bool hsQrOpen: window.activeMode === "hotspot" && window.hsEditId === "hs_qr"
+    readonly property bool hsQrOpen: window.hsIsQr
     property real hsQrGrow: window.hsQrOpen ? window.s(90) : 0
     property real hsQrFade: window.hsQrOpen ? 0.0 : 1.0
     Behavior on hsQrGrow { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
@@ -59,7 +80,13 @@ FocusScope {
         const dark = light === window.text ? window.crust : window.text;
         window.hsQrSource = "";
         window.hsQrLight = light;
-        hsQrProc.command = [window.hsCtlPath, "qr", hex(dark), hex(light) + "00"];
+        if (window.hsEditId === "wf_qr") {
+            let w = window.wifiConnected;
+            if (Array.isArray(w)) w = w[0];
+            hsQrProc.command = [window.scriptsDir + "/wifi_share_qr.sh", (w && w.profile) ? w.profile : "", hex(dark), hex(light) + "00"];
+        } else {
+            hsQrProc.command = [window.hsCtlPath, "qr", hex(dark), hex(light) + "00"];
+        }
         hsQrProc.running = true;
     }
 
@@ -96,19 +123,21 @@ FocusScope {
         }
     }
 
-    Keys.onEscapePressed: (event) => {
+    // One step back per Escape; called by Main's global shortcut and by key events.
+    function handleEscape() {
         if (window.hsEditId !== "") {
             window.hsEditId = "";
-            event.accepted = true;
         } else if (window.pendingWifiId !== "") {
             window.pendingWifiId = "";
             window.pendingWifiSsid = "";
-            event.accepted = true;
-        } else if (window.showInfoView && window.activeMode !== "hotspot") {
-            window.showInfoView = false;
-            event.accepted = true;
         } else if (window.kbIndex >= 0) {
             window.kbIndex = -1;
+        }
+    }
+
+    Keys.onEscapePressed: (event) => {
+        if (window.escapeHandled) {
+            window.handleEscape();
             event.accepted = true;
         }
         // Otherwise event bubbles to Main.qml to close the window
@@ -189,7 +218,7 @@ FocusScope {
 
     // Keyboard selection in the orbit list; -1 = none.
     property int kbIndex: -1
-    readonly property bool escapeHandled: hsEditId !== "" || pendingWifiId !== "" || (showInfoView && activeMode !== "hotspot") || kbIndex >= 0
+    readonly property bool escapeHandled: hsEditId !== "" || pendingWifiId !== "" || kbIndex >= 0
     Connections {
         target: window
         function onIsPopupActiveChanged() { if (!window.isPopupActive) { window.kbIndex = -1; window.hsEditId = ""; } }
@@ -265,8 +294,6 @@ FocusScope {
 
     // Window-level shortcuts: work regardless of which item holds focus, and stay off while a text field is open.
     readonly property bool kbEnabled: window.visible && window.isPopupActive && window.hsEditId === "" && window.pendingWifiId === ""
-    // The global Escape shortcut is off while an editor is open, so close the editor here, independent of focus.
-    Shortcut { sequence: "Escape"; enabled: window.hsEditId !== ""; onActivated: window.hsEditId = "" }
     Shortcut { sequences: ["Space"]; enabled: window.kbEnabled; onActivated: window.togglePower() }
     Shortcut { sequences: ["Return", "Enter"]; enabled: window.kbEnabled; onActivated: window.kbActivate() }
     Shortcut { sequences: ["Down"]; enabled: window.kbEnabled; onActivated: window.kbStep(1) }
@@ -738,6 +765,7 @@ FocusScope {
                     isInfoNode: d.isInfoNode || false,
                     isActionable: d.isActionable !== undefined ? d.isActionable : false,
                     cmdStr: d.cmdStr || "",
+                    confirm: d.confirm || false,
                     parentIndex: d.parentIndex !== undefined ? d.parentIndex : -1
                 });
                 currentMap[id] = listModel.count - 1;
@@ -882,12 +910,21 @@ FocusScope {
                     nodes.push({ id: "sec_" + i, name: obj.security || "Open", icon: "󰦝", action: "Security", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     if (obj.ip) nodes.push({ id: "ip_" + i, name: obj.ip, icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     if (obj.freq) nodes.push({ id: "freq_" + i, name: obj.freq, icon: "󰖧", action: "Band", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                    if (obj.profile) {
+                        nodes.push({ id: "wf_auto_" + i, name: obj.autoconnect === "yes" ? "On" : "Off", icon: "󰑓", action: "Auto-connect", isInfoNode: true, isActionable: true, cmdStr: "nmcli connection modify id " + window.shq(obj.profile) + " connection.autoconnect " + (obj.autoconnect === "yes" ? "no" : "yes"), parentIndex: cIndex });
+                        nodes.push({ id: "wf_qr", name: "Scan to join", icon: "󰐲", action: "Share network", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                        nodes.push({ id: "wf_forget_" + i, name: "Forget", icon: "󰆴", action: "Saved network", isInfoNode: true, isActionable: true, confirm: true, cmdStr: "nmcli connection delete id " + window.shq(obj.profile), parentIndex: cIndex });
+                    }
                 } else {
                     nodes.push({ id: "bat_" + obj.mac, name: (obj.battery || "0") + "%", icon: "󰥉", action: "Battery", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     if (obj.profile) {
                         nodes.push({ id: "prof_" + obj.mac, name: obj.profile, icon: (obj.profile === "Hi-Fi (A2DP)" ? "󰓃" : "󰋎"), action: "Audio Profile", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     }
                     nodes.push({ id: "mac_" + obj.mac, name: obj.mac || "Unknown", icon: "󰒋", action: "MAC Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                    if (obj.path) {
+                        nodes.push({ id: "bt_trust_" + obj.mac, name: obj.trusted ? "Trusted" : "Not trusted", icon: "󰒃", action: "Trust", isInfoNode: true, isActionable: true, cmdStr: "busctl --system set-property org.bluez " + window.shq(obj.path) + " org.bluez.Device1 Trusted b " + (obj.trusted ? "false" : "true"), parentIndex: cIndex });
+                        nodes.push({ id: "bt_forget_" + obj.mac, name: "Forget", icon: "󰆴", action: "Paired device", isInfoNode: true, isActionable: true, confirm: true, cmdStr: "busctl --system call org.bluez " + window.shq(obj.path.substring(0, obj.path.lastIndexOf("/"))) + " org.bluez.Adapter1 RemoveDevice o " + window.shq(obj.path), parentIndex: cIndex });
+                    }
                 }
             }
             if (window.activeMode !== "eth" && window.activeMode !== "hotspot") {
@@ -1579,7 +1616,7 @@ FocusScope {
 
                         property bool showScanning: isPrimary && window.currentPower && !window.currentConn && window.pendingWifiId === "" && window.activeMode !== "eth" && window.activeMode !== "hotspot"
                         property bool showConnected: window.currentConn && hasDevice && window.pendingWifiId === "" && window.hsEditId === ""
-                        property bool showPassword: isPrimary && ((window.pendingWifiId !== "" && window.activeMode === "wifi") || (window.hsEditId !== "" && window.activeMode === "hotspot"))
+                        property bool showPassword: isPrimary && ((window.pendingWifiId !== "" && window.activeMode === "wifi") || (window.hsEditId !== "" && (window.activeMode === "hotspot" || window.hsEditId === "wf_qr")))
                         property bool showEthDisconnected: isPrimary && window.currentPower && !window.currentConn && window.activeMode === "eth"
 
                         MultiEffect {
@@ -1803,9 +1840,9 @@ FocusScope {
                             Item {
                                 id: pwdLayer
                                 anchors.fill: parent
-                                opacity: showPassword && window.activeMode === "wifi" ? 1.0 : 0.0
+                                opacity: showPassword && window.pendingWifiId !== "" ? 1.0 : 0.0
                                 visible: opacity > 0.01
-                                scale: showPassword && window.activeMode === "wifi" ? 1.0 : 0.8
+                                scale: showPassword && window.pendingWifiId !== "" ? 1.0 : 0.8
                                 Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
                                 Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
@@ -1855,7 +1892,7 @@ FocusScope {
 
                             Item {
                                 id: hsLayer
-                                readonly property bool editing: showPassword && window.activeMode === "hotspot"
+                                readonly property bool editing: showPassword && window.pendingWifiId === ""
                                 readonly property bool isField: window.hsEditId === "hs_name" || window.hsEditId === "hs_pass"
                                 readonly property bool isDevice: window.hsEditId.indexOf("hs_dev_") === 0
                                 readonly property string devMac: isDevice ? window.hsEditId.substring(7) : ""
@@ -1890,12 +1927,12 @@ FocusScope {
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(32); color: window.crust
-                                        visible: window.hsEditId !== "hs_qr"
+                                        visible: !window.hsIsQr
                                         text: window.hsEditId === "hs_name" ? "󰖩" : (window.hsEditId === "hs_pass" ? "󰌾" : (hsLayer.isDevice ? "󰡉" : "󰂭"))
                                     }
 
                                     Text {
-                                        visible: window.hsEditId !== "hs_qr"
+                                        visible: !window.hsIsQr
                                         Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: hsLayer.width - window.s(40)
                                         font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(Typography.body)
                                         color: window.crust; elide: Text.ElideRight
@@ -1913,7 +1950,7 @@ FocusScope {
                                     }
 
                                     Rectangle {
-                                        visible: window.hsEditId === "hs_qr" && window.hsQrSource !== ""
+                                        visible: window.hsIsQr && window.hsQrSource !== ""
                                         Layout.alignment: Qt.AlignHCenter
                                         Layout.preferredWidth: hsLayer.width * 0.64; Layout.preferredHeight: Layout.preferredWidth
                                         radius: window.s(14)
@@ -2319,7 +2356,7 @@ FocusScope {
                                 radius: window.s(14)
 
                                 property string itemId: id
-                                property string itemName: name
+                                property string itemName: window.confirmNodeId === itemId ? "Tap again" : name
 
                                 property bool isMyBusy: window.connectingId === itemId || !!window.busyTasks[itemId]
                                 property bool isFailed: window.failedId === itemId
@@ -2664,6 +2701,11 @@ FocusScope {
                                         // Toggling rebuilds the orbit model and destroys this delegate; run it after the handler returns.
                                         const w = window;
                                         Qt.callLater(() => w.toggleInfoView());
+                                    } else if (isInfoNode && floatCard.itemId === "wf_qr") {
+                                        window.playSfx("switch.wav");
+                                        window.openHsEditor("wf_qr");
+                                        floatCard.triggered = false;
+                                        drainAnim.start();
                                     } else if (isInfoNode && window.activeMode === "hotspot" && floatCard.itemId.indexOf("hs_") === 0 && action !== "IP Address") {
                                         window.playSfx("switch.wav");
                                         window.openHsEditor(floatCard.itemId);
@@ -2678,8 +2720,14 @@ FocusScope {
                                         floatCard.triggered = true;
                                         drainAnim.start();
                                     } else if (isInfoNode && cmdStr) {
-                                        Quickshell.execDetached(["sh", "-c", cmdStr]);
-                                        if (window.activeMode === "bt") btPoller.running = true;
+                                        window.playSfx("switch.wav");
+                                        if (confirm && window.confirmNodeId !== floatCard.itemId) {
+                                            window.confirmNodeId = floatCard.itemId;
+                                            confirmTimer.restart();
+                                        } else {
+                                            confirmTimer.stop();
+                                            window.runNodeCmd(cmdStr);
+                                        }
                                         floatCard.triggered = false;
                                         drainAnim.start();
                                     } else {

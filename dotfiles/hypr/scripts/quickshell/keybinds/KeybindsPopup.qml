@@ -72,6 +72,7 @@ FocusScope {
     property int shownCount: 0
     property string query: ""
     readonly property bool escapeHandled: query !== ""
+    function handleEscape() { search.text = ""; }
     property string notice: ""
     property bool loadFailed: false
 

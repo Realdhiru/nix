@@ -18,7 +18,6 @@
       keyboard.options = "grp:alt_shift_toggle";
 
       desktop.refreshRate = { ac = 120; battery = 60; };
-      desktop.wallpaperOrganizerProjectsDirectory = "Projects/Wallpapers";
       audio.echoCancelInput = "alsa_input.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Mic1__source";
       power.platformProfiles = { ac = "performance"; battery = "balanced"; saver = "quiet"; };
     };

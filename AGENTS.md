@@ -16,7 +16,8 @@ Docs can lag the code: when they disagree, trust code + live state and fix the d
 - **State**: Persistent state in `$DESKTOP_STATE_DIR` (`~/.local/state/desktop`); `~/.cache` only for regenerable data.
 - **Visuals**: Wallust palette + `Motion.qml` tokens only (no literal hex/durations/easings; no Back/Elastic/Bounce — flake check fails on them). Contrast ≥ 4.5:1. No new shadows, borders, pills or media widgets; don't change fonts/geometry unasked.
 - **Audio**: A2DP stereo only (never HSP/HFP); idle power-gating `suspendTimeout=5`.
-- **Wallpaper**: Picker opens centered on the active wallpaper; favorite toggle is `\`. Never auto-pause video wallpapers.
+- **Wallpaper**: Picker opens centered on the active wallpaper; favorite toggle is `\`. Never auto-pause video wallpapers. One folder: `~/Pictures/Wallpapers/db`; `backend/ingest.sh` renames and moves new files there as `<theme>-<name>`; theme comes from color (`backend/colortheme.awk`).
+- **Animations**: The music record and `af` show only the user's clips from `dotfiles/animations` (linked to `~/Pictures/animations`, `$ANIMATIONS_DIR`); never add generated or procedural art there or in the widget.
 - **Notifications & Keys**: 1–3 words via `notify-send -a "<App>"`. Keybinds: web `SUPER+ALT`, daily `SUPER+<k>`, secondary `SUPER+SHIFT+<k>`, service `SUPER+F<n>`.
 - **Git**: `rebuild "message"` stages everything, builds, switches, health-checks, and commits only on success. Never push unless asked.
 - **Licensing**: `GPL-3.0-or-later` (desktop/dotfiles), `AGPL-3.0-or-later` (web).

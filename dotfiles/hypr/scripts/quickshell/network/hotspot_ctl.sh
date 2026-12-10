@@ -135,6 +135,7 @@ unblock() {
 
 qr() {
     local fg=${1:-000000} bg=${2:-ffffff} ssid pass out
+    umask 077
     ssid=$(cat "$STATE/ssid" 2>/dev/null); [ -n "$ssid" ] || ssid=$(cat /proc/sys/kernel/hostname)
     pass=$(cat "$STATE/passphrase" 2>/dev/null)
     [ -n "$pass" ] || fail "no password set"

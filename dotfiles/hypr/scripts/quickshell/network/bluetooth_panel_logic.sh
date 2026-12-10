@@ -90,21 +90,26 @@ get_status() {
         devices_list_objs=()
 
         # 1. Connected devices
-        while IFS=$'\t' read -r mac name icon_type bat; do
+        while IFS=$'\t' read -r mac name icon_type bat trusted dpath; do
             [ -z "$mac" ] && continue
             connected_macs+="$mac "
             icon=$(get_icon "$icon_type" "$name")
             profile=$(get_audio_profile "$mac")
-            connected_list_objs+=("$(jq -nc --arg mac "$mac" --arg name "$name" --arg icon "$icon" --arg bat "$bat" --arg prof "$profile" '{id:$mac, name:$name, mac:$mac, icon:$icon, battery:$bat, profile:$prof}')")
+            connected_list_objs+=("$(jq -nc --arg mac "$mac" --arg name "$name" --arg icon "$icon" --arg bat "$bat" --arg prof "$profile" --arg trusted "$trusted" --arg dpath "$dpath" '{id:$mac, name:$name, mac:$mac, icon:$icon, battery:$bat, profile:$prof, trusted:($trusted == "true"), path:$dpath}')")
         done < <(jq -r '
-            .data[0][]
+            .data[0]
+            | to_entries[]
+            | .key as $path
+            | .value
             | select(.["org.bluez.Device1"] != null)
             | .["org.bluez.Device1"] as $d
             | select($d.Connected.data == true)
             | [ $d.Address.data,
                 ($d.Alias.data // $d.Name.data // $d.Address.data),
                 ($d.Icon.data // "unknown"),
-                ((.["org.bluez.Battery1"].Percentage.data // 0) | tostring) ]
+                ((.["org.bluez.Battery1"].Percentage.data // 0) | tostring),
+                (($d.Trusted.data // false) | tostring),
+                $path ]
             | @tsv' <<<"$objs" 2>/dev/null)
 
         if [ ${#connected_list_objs[@]} -gt 0 ]; then

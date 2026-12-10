@@ -342,10 +342,10 @@ if [ "$should_run_wallust" -eq 1 ]; then
             [ -s "$frame_seed" ] && SEED="$frame_seed"
         fi
 
-        THEME_ENGINE="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/wallust/generate.sh"
-        [ ! -x "$THEME_ENGINE" ] && THEME_ENGINE="${THEME_ENGINE:-$HOME/.config/wallust/generate.sh}"
+        THEME_ENGINE="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/wallust/theme.sh"
+        [ ! -x "$THEME_ENGINE" ] && THEME_ENGINE="$HOME/.config/wallust/theme.sh"
         if [ -x "$THEME_ENGINE" ]; then
-            "$THEME_ENGINE" "$SEED" >/dev/null 2>&1
+            "$THEME_ENGINE" apply "$SEED" >/dev/null 2>&1
         fi
         rm -f "$THEME_PID_FILE" 2>/dev/null || true
     ) &

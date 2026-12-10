@@ -506,15 +506,20 @@ FocusScope {
     
     // Escape key handling: intercepts if in a sub-view (app detail or week view)
     // to step back; otherwise leaves event unaccepted to bubble to Main.qml
-    Keys.onEscapePressed: (event) => {
+    function handleEscape() {
         if (window.selectedAppClass !== "") {
-            window.selectedAppClass = ""; 
-            window.selectedAppName = ""; 
-            window.selectedAppIcon = ""; 
-            window.requestDataUpdate(); 
-            event.accepted = true;
+            window.selectedAppClass = "";
+            window.selectedAppName = "";
+            window.selectedAppIcon = "";
+            window.requestDataUpdate();
         } else if (window.isWeekView) {
             window.isWeekView = false;
+        }
+    }
+
+    Keys.onEscapePressed: (event) => {
+        if (window.escapeHandled) {
+            window.handleEscape();
             event.accepted = true;
         }
     }

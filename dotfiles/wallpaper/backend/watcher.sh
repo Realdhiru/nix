@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 #
-# wallpaper_watcher.sh -- background watcher that immediately cleans residue
-# and synchronizes cache whenever wallpapers are added, deleted, or moved in ~/Pictures/Wallpapers.
+# watcher.sh -- ingests new wallpapers into db/ and syncs caches when ~/Pictures/Wallpapers changes.
 #
 set -uo pipefail
 
 SRC="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
-PROJECTS_SRC="${WALLPAPER_ORGANIZER_PROJECTS_DIR:-$HOME/Projects/Wallpapers}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CACHE_DIR="$HOME/.cache/quickshell/wallpaper_picker"
 THUMB="$CACHE_DIR/thumbs"
@@ -18,6 +16,7 @@ STATE_WALL_DIR="$DESKTOP_STATE_DIR/wallpaper"
 STATE_MODES_DIR="$DESKTOP_STATE_DIR/modes"
 CURRENT_TXT="$STATE_WALL_DIR/current_wallpaper.txt"
 THUMB_SCRIPT="$SCRIPT_DIR/thumbnail.sh"
+INGEST_SCRIPT="$SCRIPT_DIR/ingest.sh"
 
 # Prevent multiple watcher instances
 LOCKFILE="$HOME/.cache/wallpaper_watcher.lock"
@@ -146,55 +145,29 @@ cleanup_residue() {
     fi
 }
 
-# Run initial cleanup and sync on startup
+# Run initial ingest, cleanup and sync on startup
+[ -x "$INGEST_SCRIPT" ] && "$INGEST_SCRIPT"
 cleanup_residue
-if command -v python3 >/dev/null 2>&1 && [ -f "$SRC/scripts/auto_organize.py" ]; then
-    python3 "$SRC/scripts/auto_organize.py" --force >/dev/null 2>&1 || true
-fi
-if command -v python3 >/dev/null 2>&1 && [ -d "$PROJECTS_SRC" ] && [ -f "$PROJECTS_SRC/scripts/auto_organize.py" ]; then
-    python3 "$PROJECTS_SRC/scripts/auto_organize.py" --force >/dev/null 2>&1 || true
-fi
 if [ -x "$THUMB_SCRIPT" ]; then
     "$THUMB_SCRIPT" &
 fi
 
-# Watch ~/Pictures/Wallpapers and ~/Projects/Wallpapers recursively for any media changes (line-buffered for instant response)
-WATCH_DIRS=()
-[ -d "$SRC" ] && WATCH_DIRS+=("$SRC")
-[ -d "$PROJECTS_SRC" ] && WATCH_DIRS+=("$PROJECTS_SRC")
+[ -d "$SRC" ] || exit 0
 
-if [ ${#WATCH_DIRS[@]} -eq 0 ]; then
-    exit 0
-fi
-
+# Watch the wallpaper folder recursively. New files outside db/ are renamed and moved into db/ first.
 stdbuf -oL inotifywait -m -r -q \
     -e create -e delete -e moved_from -e moved_to -e close_write \
-    --exclude "(\.git|previews|scripts|.*\.tmp|.*~)" \
+    --exclude "(/\.git(/|$)|/previews(/|$)|/scripts(/|$)|\.tmp$|~$|\.part$|\.crdownload$)" \
     --format '%w%f' \
-    "${WATCH_DIRS[@]}" 2>/dev/null | while read -r changed_file; do
+    "$SRC" 2>/dev/null | while read -r changed_file; do
     # Debounce: drain any events arriving in rapid succession within 0.5s
     while read -t 0.5 -r _; do
         :
     done
 
-    # If the change occurred in Projects/Wallpapers, auto-organize that repository
-    if [[ "$changed_file" == "$PROJECTS_SRC"* ]]; then
-        if command -v python3 >/dev/null 2>&1 && [ -f "$PROJECTS_SRC/scripts/auto_organize.py" ]; then
-            python3 "$PROJECTS_SRC/scripts/auto_organize.py" --force >/dev/null 2>&1 || true
-        fi
-    fi
-
-    # If the change occurred in Pictures/Wallpapers, auto-organize desktop wallpapers & update caches
-    if [[ "$changed_file" == "$SRC"* ]]; then
-        if command -v python3 >/dev/null 2>&1 && [ -f "$SRC/scripts/auto_organize.py" ]; then
-            python3 "$SRC/scripts/auto_organize.py" --force >/dev/null 2>&1 || true
-        fi
-
-        cleanup_residue
-        if [ -x "$THUMB_SCRIPT" ]; then
-            "$THUMB_SCRIPT" &
-        fi
+    [ -x "$INGEST_SCRIPT" ] && "$INGEST_SCRIPT"
+    cleanup_residue
+    if [ -x "$THUMB_SCRIPT" ]; then
+        "$THUMB_SCRIPT" &
     fi
 done
-
-

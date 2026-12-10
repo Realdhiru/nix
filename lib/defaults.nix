@@ -21,7 +21,7 @@
     fileManager = "pcmanfm-qt";
     repositoryDirectory = "nix";
     wallpaperDirectory = "Pictures/Wallpapers";
-    wallpaperOrganizerProjectsDirectory = "Pictures/Wallpaper-Organizer";
+    animationsDirectory = "Pictures/animations";
     themeMode = "dark";
     refreshRate = { ac = 60; battery = 60; };
   };

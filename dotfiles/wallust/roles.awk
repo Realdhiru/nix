@@ -67,11 +67,11 @@ BEGIN {
             else        v = (k == 0) ? (dark ? 0.45 : 0.55) : (dark ? 0.94 : 0.12)
             T[i - 1] = tohex(mono == 1 ? 0 : ah, mono == 1 ? 0 : tint, v)
         } else if (k == 5) {
-            T[i - 1] = (i <= 8) ? acc : fit(ah, sa, 0.62, 3.0)
+            T[i - 1] = (i <= 8) ? acc : fit(ah, sa, 0.62, 4.5)
         } else {
             d = ah - CH[k]; if (d > 0.5) d -= 1; if (d < -0.5) d += 1
             hh = CH[k] + 0.25 * d; if (hh < 0) hh += 1; if (hh >= 1) hh -= 1
-            T[i - 1] = fit(hh, sa, (i <= 8) ? 0.55 : 0.62, (i <= 8) ? 4.5 : 3.0)
+            T[i - 1] = fit(hh, sa, (i <= 8) ? 0.55 : 0.62, 4.5)
         }
         print "term" (i - 1) " " T[i - 1]
     }

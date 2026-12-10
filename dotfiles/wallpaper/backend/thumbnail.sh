@@ -10,7 +10,7 @@ set -uo pipefail
 renice -n 15 -p $$ 2>/dev/null || true
 ionice -c 3 -p $$ 2>/dev/null || true
 
-SRC="$HOME/Pictures/Wallpapers"
+SRC="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
 CACHE_DIR="$HOME/.cache/quickshell/wallpaper_picker"
 THUMB="$CACHE_DIR/thumbs"
 COLOR_DIR="$CACHE_DIR/colors_markers"
@@ -193,7 +193,7 @@ CORES=$(nproc)
 THREADS=$(( CORES > 2 ? CORES - 1 : 1 ))
 
 # Execute the pipeline. Skip hidden paths, previews, and scripts.
-find "$SRC" -not -path '*/.*' -not -path '*/previews*' -not -path '*/scripts*' -type f \( \
+find "$SRC" -not -path '*/.*' -not -path "$SRC/previews/*" -not -path "$SRC/scripts/*" -type f \( \
     -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o \
     -iname '*.gif' -o -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.mov' -o \
     -iname '*.webm' \) -print0 | xargs -0 -P "$THREADS" -I {} bash -c 'process_wallpaper "$@"' _ {}

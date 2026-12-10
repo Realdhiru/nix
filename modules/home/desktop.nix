@@ -100,6 +100,16 @@
     force = true;
   };
 
+  # Clips for the music widget record and `af` (fastfetch logos). The folder is the repo's dotfiles/animations, so it is
+  # cloned with the config and anything added to it lands in the repo.
+  home.file."${user.desktop.animationsDirectory}" = {
+    source = config.lib.file.mkOutOfStoreSymlink
+      "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}/dotfiles/animations";
+    force = true;
+  };
+  home.sessionVariables.ANIMATIONS_DIR = "${config.home.homeDirectory}/${user.desktop.animationsDirectory}";
+  xdg.configFile."environment.d/animations.conf".text = "ANIMATIONS_DIR=${config.home.homeDirectory}/${user.desktop.animationsDirectory}\n";
+
   xdg.configFile."hypr" = {
     source = config.lib.file.mkOutOfStoreSymlink
       "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}/dotfiles/hypr";

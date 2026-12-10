@@ -4,11 +4,10 @@
   home.sessionVariables = {
     DEFAULT_WALLPAPER = "${../../dotfiles/wallpaper/default.jpg}";
     WALLPAPER_DIR = "${config.home.homeDirectory}/${user.desktop.wallpaperDirectory}";
-    WALLPAPER_ORGANIZER_PROJECTS_DIR = "${config.home.homeDirectory}/${user.desktop.wallpaperOrganizerProjectsDirectory}";
   };
 
   xdg.configFile."environment.d/wallpaper.conf".text =
-    "DEFAULT_WALLPAPER=${../../dotfiles/wallpaper/default.jpg}\nWALLPAPER_DIR=${config.home.homeDirectory}/${user.desktop.wallpaperDirectory}\nWALLPAPER_ORGANIZER_PROJECTS_DIR=${config.home.homeDirectory}/${user.desktop.wallpaperOrganizerProjectsDirectory}\n";
+    "DEFAULT_WALLPAPER=${../../dotfiles/wallpaper/default.jpg}\nWALLPAPER_DIR=${config.home.homeDirectory}/${user.desktop.wallpaperDirectory}\n";
 
   xdg.configFile."wallpaper" = {
     source = config.lib.file.mkOutOfStoreSymlink

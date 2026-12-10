@@ -259,14 +259,6 @@
               line="''${remainder%%:*}"
               source="''${remainder#*:}"
               case "$file" in
-                dotfiles/wallpaper/backend/watcher.sh|dotfiles/hypr/scripts/quickshell/wallpaper/WallpaperPicker.qml)
-                  if [[ "$source" =~ python3[[:space:]].*auto_organize\.py ]]; then
-                    echo "ALLOW: guarded external wallpaper auto_organize.py call at $file:$line (user decision)"
-                  else
-                    echo "FAIL: Python/Node invocation outside the external wallpaper organizer at $file:$line"
-                    fail=1
-                  fi
-                  ;;
                 *)
                   echo "FAIL: Python/Node invocation in owned code at $file:$line"
                   fail=1

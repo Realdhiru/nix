@@ -61,14 +61,20 @@ if [[ -n "$CURRENT_RAW" ]]; then
     FREQ=$(iw dev "$IFACE" link 2>/dev/null | awk '/freq:/ {print $2}')
     [ -n "$FREQ" ] && FREQ="${FREQ} MHz" || FREQ="Unknown"
 
+    PROFILE=$(LC_ALL=C nmcli -t -f NAME,DEVICE connection show --active 2>/dev/null | awk -F: -v d="$IFACE" '$2==d{print $1; exit}')
+    AUTOCONNECT=""
+    [ -n "$PROFILE" ] && AUTOCONNECT=$(LC_ALL=C nmcli -g connection.autoconnect connection show id "$PROFILE" 2>/dev/null)
+
     CONNECTED_JSON=$(jq -nc \
+        --arg profile "$PROFILE" \
+        --arg auto "$AUTOCONNECT" \
         --arg ssid "$ssid" \
         --arg icon "$icon" \
         --arg signal "$signal" \
         --arg sec "$security" \
         --arg ip "$IP" \
         --arg freq "$FREQ" \
-        '{id: $ssid, ssid: $ssid, icon: $icon, signal: $signal, security: $sec, ip: $ip, freq: $freq}')
+        '{id: $ssid, ssid: $ssid, icon: $icon, signal: $signal, security: $sec, ip: $ip, freq: $freq, profile: $profile, autoconnect: $auto}')
 else
     ssid=""
     CONNECTED_JSON="null"

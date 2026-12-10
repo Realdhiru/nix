@@ -1,8 +1,8 @@
 # CHANGELOG
 
 ## Unreleased
-- Music widget: record has 8 pixel-art themes (orbit, chibi, neko, koi, sakura, neon city, mecha eye, kitsune) drawn on the GPU; click changes theme with a pixel dissolve, hover runs one of 8 cursor effects and characters look at the cursor; palette spread from theme tokens; no cover art or network
-- Music widget: record is a pixel-art 3D scene rendered on the GPU (pixel_disc.frag, compile with qsb) in the palette; no cover art, thumbnails or network; DiscEffects.js removed
+- Wallpaper: all wallpapers live in one `db/` folder; `ingest.sh` renames and moves new files by color theme, replacing auto_organize.py and the organizer option
+- Music widget: the record shows the clips in dotfiles/animations (GIF, video, picture; linked to ~/Pictures/animations, was ~/Pictures/fastfetch) with seamless loops and a pixel dissolve on click; drawn themes removed; `af` reads the same folder; glass opacity is fixed and transparent, only light is raised for readability
 - Music widget: effect bars on separate pages (Tone, Space, Dynamics, Karaoke) beside the 10 bands; bars change sound while dragging; Tab cycles modes, arrows edit bars; edits are a draft with Undo and Apply
 - Flake: `nixosModules.default` installs the desktop; settings come from `desktop.settings` over `lib/defaults.nix`; `user.nix` removed, identity moved to `hosts/nixos/system.nix`
 - Options: `desktop.networkSandbox.allowedWindowsPrograms` and `desktop.gpu` (none, intel, amd, nvidia); gaming, OpenSnitch sandbox and hotspot are always installed

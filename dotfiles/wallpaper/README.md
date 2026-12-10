@@ -21,10 +21,10 @@ It has zero hardcoded dependencies on QuickShell or window managers.
 # Manage awww-daemon lifecycle:
 ./wallpaper.sh ensure [--restart|--stop]
 
-# Generate thumbnails and color markers:
+# Generate thumbnails and color markers (ingest.sh sorts new files into db/ first):
 ./wallpaper.sh thumb
 
-# Start background directory watcher for ~/Pictures/Wallpapers:
+# Start the watcher: new files in ~/Pictures/Wallpapers are renamed and moved to db/ as <theme>-<name>.<ext>:
 ./wallpaper.sh watch
 
 # Clean broken symlinks and orphaned cache entries:

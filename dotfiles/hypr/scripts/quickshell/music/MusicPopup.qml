@@ -7,6 +7,7 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import "../"
+import "."
 
 FocusScope {
     id: root
@@ -37,33 +38,6 @@ FocusScope {
 
     property var presetList: ["Off", "Stage", "Bass", "Karaoke", "Custom"]
 
-    // Colours for the record, picked from the theme so any wallpaper works: six steps spread evenly
-    // from dark to light (shading, outlines, highlights) and two accents from the most colourful
-    // tokens (falling back to mid greys when the palette has no colour).
-    readonly property var discColors: {
-        var cand = [Theme.text, Theme.base, Theme.crust, Theme.surface0, Theme.surface1, Theme.overlay0, Theme.overlay1,
-                    Theme.mauve, Theme.blue, Theme.pink, Theme.sapphire, Theme.lavender, Theme.red, Theme.primary];
-        var lum = function (c) { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
-        var chroma = function (c) { return Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b); };
-        var sorted = cand.slice().sort(function (a, b) { return lum(a) - lum(b); });
-        var uniq = [];
-        for (var i = 0; i < sorted.length; i++)
-            if (uniq.length === 0 || lum(sorted[i]) - lum(uniq[uniq.length - 1]) > 0.045) uniq.push(sorted[i]);
-        var pal = [];
-        for (var k = 0; k < 6; k++) {
-            if (uniq.length >= 6) pal.push(uniq[Math.round(k * (uniq.length - 1) / 5)]);
-            else {
-                var lo = uniq[0], hi = uniq[uniq.length - 1], u = k / 5;
-                pal.push(Qt.rgba(lo.r + (hi.r - lo.r) * u, lo.g + (hi.g - lo.g) * u, lo.b + (hi.b - lo.b) * u, 1));
-            }
-        }
-        var byChroma = cand.slice().sort(function (a, b) { return chroma(b) - chroma(a); });
-        var acc1 = chroma(byChroma[0]) > 0.08 ? byChroma[0] : pal[4];
-        var acc2 = pal[3];
-        for (var j = 1; j < byChroma.length; j++)
-            if (chroma(byChroma[j]) > 0.08 && Math.abs(lum(byChroma[j]) - lum(acc1)) + Math.abs(chroma(byChroma[j]) - chroma(acc1)) > 0.05) { acc2 = byChroma[j]; break; }
-        return { pal: pal, a1: acc1, a2: acc2 };
-    }
 
     // Equalizer bars are split into pages: the 10 bands, then one page per effect group
     // from effects.json.
@@ -716,164 +690,204 @@ FocusScope {
                             Item {
                                 anchors.fill: parent
                                 anchors.margins: root.s(4)
-                                // Record: pixel-art themes drawn by pixel_disc.frag on the GPU, into a 128x128
-                                // texture that is scaled up without smoothing. All procedural: no cover art, no
-                                // network. Rebuild the shader after editing it (command in pixel_disc.frag).
-                                //  - hover: characters look at the cursor, and one of eight cursor effects runs
-                                //    (taken from a shuffled bag, each run with its own random seed)
-                                //  - click: dissolve into the next theme, spreading out from the click
-                                //    (right click goes back)
-                                ShaderEffect {
-                                    id: pixelDisc
+                                // Record: the user's animations. GIFs, videos and pictures from the animations folder
+                                // (Config.animationsDir, default ~/Pictures/animations) are shown in the circle, each
+                                // looping without a seam (see AnimChannel.qml). Click for the next one, right click for
+                                // the previous; the change is a pixel dissolve spreading out from the click.
+                                Item {
+                                    id: disc
                                     anchors.fill: parent
-                                    readonly property int themeCount: 8
-                                    // Continuous time in seconds, started from the clock so it does not restart on every
-                                    // open; runs slower (never stops) while paused.
-                                    property real time: (Date.now() / 1000) % 3600
-                                    property real theme: 0
-                                    property real theme2: 0
+
+                                    property var clips: []                  // [{ kind, path }]
+                                    property var found: []                  // the scan in progress
+                                    property int idx: -1                    // clip shown by channel A
+                                    property bool flip: false               // which channel object is A
+                                    property bool changing: false
+                                    property int pendingIdx: -1
                                     property real blend: 0
-                                    property real hover: 0
-                                    property real fxId: 0
-                                    property real fxT: 0
-                                    property real fxSeed: 0.5
+                                    property real hoverV: 0
+                                    property vector2d target: Qt.vector2d(0, 0)
                                     property vector2d mouse: Qt.vector2d(0, 0)
-                                    property vector2d click: Qt.vector2d(0, 0)
-                                    property vector4d tr0: Qt.vector4d(0, 0, 0, 0)
-                                    property vector4d tr1: Qt.vector4d(0, 0, 0, 0)
-                                    property vector4d tr2: Qt.vector4d(0, 0, 0, 0)
-                                    property vector4d tr3: Qt.vector4d(0, 0, 0, 0)
-                                    property vector4d tr4: Qt.vector4d(0, 0, 0, 0)
-                                    property vector4d tr5: Qt.vector4d(0, 0, 0, 0)
-                                    property vector4d tr6: Qt.vector4d(0, 0, 0, 0)
-                                    property vector4d tr7: Qt.vector4d(0, 0, 0, 0)
-                                    property color p0: root.discColors.pal[0]
-                                    property color p1: root.discColors.pal[1]
-                                    property color p2: root.discColors.pal[2]
-                                    property color p3: root.discColors.pal[3]
-                                    property color p4: root.discColors.pal[4]
-                                    property color p5: root.discColors.pal[5]
-                                    property color a1: root.discColors.a1
-                                    property color a2: root.discColors.a2
-                                    fragmentShader: Qt.resolvedUrl("pixel_disc.frag.qsb")
-                                    layer.enabled: true
-                                    layer.textureSize: Qt.size(128, 128)
-                                    layer.smooth: false
+                                    property vector2d clickPos: Qt.vector2d(0, 0)
+                                    property real speed: 0
+                                    readonly property AnimChannel chanA: flip ? chY : chX
+                                    readonly property AnimChannel chanB: flip ? chX : chY
+                                    readonly property real dpr: Math.max(1, Screen.devicePixelRatio)
+                                    readonly property int texSize: Math.max(128, Math.min(768, Math.round(Math.min(width, height) * dpr * 1.25)))
 
-                                    Behavior on hover { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                                    Behavior on hoverV { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
-                                    // ---- state ----
-                                    property int lastFx: -1
-                                    property var fxBag: []
-                                    property var themeBag: []
-                                    property var themeHistory: []
-                                    property var trail: []
-                                    property vector2d lastTrail: Qt.vector2d(9, 9)
+                                    AnimChannel { id: chX; active: root.visible && (disc.chanA === chX || disc.changing); onFailed: disc.dropClip(path) }
+                                    AnimChannel { id: chY; active: root.visible && (disc.chanA === chY || disc.changing); onFailed: disc.dropClip(path) }
 
-                                    Component.onCompleted: {
-                                        if (MusicState.discTheme < 0) MusicState.discTheme = Math.floor(Math.random() * themeCount);
-                                        theme = theme2 = MusicState.discTheme;
+                                    function indexOfPath(p) {
+                                        for (var i = 0; i < clips.length; i++) if (clips[i].path === p) return i;
+                                        return -1;
                                     }
-
-                                    // Shuffled bags: every effect and theme comes up once before any repeats, and a new
-                                    // bag never starts with the item that just ended the last one.
-                                    function shuffled(n, avoid) {
-                                        var a = [];
-                                        for (var i = 0; i < n; i++) a.push(i);
-                                        for (var j = n - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)); var t = a[j]; a[j] = a[k]; a[k] = t; }
-                                        if (a[a.length - 1] === avoid && n > 1) { var s = a[0]; a[0] = a[a.length - 1]; a[a.length - 1] = s; }
-                                        return a;
+                                    function open(i) {
+                                        var c = clips[i];
+                                        chanA.kind = c.kind;
+                                        chanA.path = c.path;
+                                        idx = i;
+                                        MusicState.discClip = c.path;
                                     }
-                                    function nextFx() {
-                                        if (fxBag.length === 0) fxBag = shuffled(8, lastFx);
-                                        var bag = fxBag.slice();
-                                        lastFx = bag.pop();
-                                        fxBag = bag;
-                                        fxId = lastFx; fxSeed = Math.random(); fxT = 0;
-                                    }
-                                    function beginHover() { hover = 1; nextFx(); fxTimer.restart(); }
-                                    function endHover() { hover = 0; fxTimer.stop(); }
-                                    function moveTo(uv) {
-                                        mouse = uv;
-                                        hover = Math.sqrt(uv.x * uv.x + uv.y * uv.y) < 1.0 ? 1 : 0;
-                                        var dx = uv.x - lastTrail.x, dy = uv.y - lastTrail.y;
-                                        if (dx * dx + dy * dy > 0.0049) {
-                                            var tr = trail.slice();
-                                            tr.push({ x: uv.x, y: uv.y, born: Date.now() });
-                                            if (tr.length > 8) tr.shift();
-                                            trail = tr;
-                                            lastTrail = uv;
-                                        }
-                                    }
-                                    function switchTheme(uv, back) {
-                                        if (blendAnim.running) blendAnim.complete();
-                                        var next;
-                                        if (back && themeHistory.length > 0) {
-                                            var h = themeHistory.slice();
-                                            next = h.pop();
-                                            themeHistory = h;
+                                    // Take a new list of clips: keep what is playing if it is still there, otherwise show the saved
+                                    // clip (from before the widget was closed) or the first one.
+                                    function adopt(list) {
+                                        clips = list;
+                                        if (list.length === 0) { chanA.path = ""; idx = -1; return; }
+                                        if (idx < 0 || chanA.path === "") {
+                                            var s = indexOfPath(MusicState.discClip);
+                                            open(s >= 0 ? s : 0);
                                         } else {
-                                            if (themeBag.length === 0) themeBag = shuffled(themeCount, theme);
-                                            var bag = themeBag.slice();
-                                            next = bag.pop();
-                                            if (next === theme) next = bag.length > 0 ? bag.pop() : (theme + 1) % themeCount;
-                                            themeBag = bag;
-                                            var hist = themeHistory.slice(); hist.push(theme); if (hist.length > 12) hist.shift();
-                                            themeHistory = hist;
+                                            var j = indexOfPath(chanA.path);
+                                            if (j >= 0) idx = j; else open(0);
                                         }
-                                        click = uv;
-                                        theme2 = next;
-                                        MusicState.discTheme = next;
-                                        blendAnim.restart();
                                     }
+                                    function dropClip(p) {
+                                        if (p === "") return;
+                                        var keep = clips.filter(function (c) { return c.path !== p; });
+                                        var wasChanging = changing && chanB.path === p;
+                                        if (wasChanging) { changing = false; blendAnim.stop(); blend = 0; chanB.path = ""; }
+                                        if (chanA.path === p) { chanA.path = ""; idx = -1; }
+                                        adopt(keep);
+                                    }
+                                    function finishChange() {
+                                        var old = chanA;
+                                        flip = !flip;
+                                        idx = pendingIdx;
+                                        blend = 0;
+                                        changing = false;
+                                        old.path = "";                       // frees the old clip's players
+                                        MusicState.discClip = chanA.path;
+                                    }
+                                    function change(i, uv) {
+                                        if (clips.length < 2 || idx < 0) return;
+                                        if (changing) { blendAnim.stop(); finishChange(); }
+                                        var c = clips[i];
+                                        chanB.kind = c.kind;
+                                        chanB.path = c.path;
+                                        pendingIdx = i;
+                                        clickPos = uv;
+                                        changing = true;
+                                        if (chanB.ready) blendAnim.restart();       // otherwise it starts the moment the clip is ready
+                                    }
+                                    function step(delta, uv) { change(((idx + delta) % clips.length + clips.length) % clips.length, uv); }
 
                                     NumberAnimation {
                                         id: blendAnim
-                                        target: pixelDisc; property: "blend"
+                                        target: disc; property: "blend"
                                         from: 0; to: 1
                                         duration: Motion.heroMs * 3
                                         easing.type: Motion.fadeEasing
-                                        onFinished: { pixelDisc.theme = pixelDisc.theme2; pixelDisc.blend = 0; }
+                                        onFinished: disc.finishChange()
                                     }
-                                    Timer { id: fxTimer; interval: 3800; repeat: true; onTriggered: pixelDisc.nextFx() }
-
-                                    function pack(i) {
-                                        var p = trail.length - 1 - i;
-                                        if (p < 0) return Qt.vector4d(0, 0, 0, 0);
-                                        var age = (Date.now() - trail[p].born) / 1000;
-                                        return age > 1.4 ? Qt.vector4d(0, 0, 0, 0) : Qt.vector4d(trail[p].x, trail[p].y, age, 1);
+                                    Connections {
+                                        target: disc.chanB
+                                        function onReadyChanged() { if (disc.changing && disc.chanB.ready && !blendAnim.running) blendAnim.restart(); }
                                     }
 
-                                    FrameAnimation {
-                                        running: root.visible && Config.animationsEnabled
-                                        property real acc: 0
-                                        onTriggered: {
-                                            acc += frameTime;
-                                            var playing = root.musicData.status === "Playing";
-                                            if (acc < (playing || pixelDisc.hover > 0.01 || pixelDisc.blend > 0 ? 1 / 30 : 1 / 12)) return;
-                                            pixelDisc.time += acc * (playing ? 1.0 : 0.3);
-                                            if (pixelDisc.hover > 0.01) {
-                                                pixelDisc.fxT += acc;
-                                                pixelDisc.tr0 = pixelDisc.pack(0); pixelDisc.tr1 = pixelDisc.pack(1);
-                                                pixelDisc.tr2 = pixelDisc.pack(2); pixelDisc.tr3 = pixelDisc.pack(3);
-                                                pixelDisc.tr4 = pixelDisc.pack(4); pixelDisc.tr5 = pixelDisc.pack(5);
-                                                pixelDisc.tr6 = pixelDisc.pack(6); pixelDisc.tr7 = pixelDisc.pack(7);
+                                    // Scan on every open (nothing polls). GIFs are converted once to cached videos by animations.sh;
+                                    // a clip is listed as soon as it is ready.
+                                    Process {
+                                        id: scan
+                                        running: root.visible
+                                        command: ["bash", Config.qsScriptsDir + "/music/animations.sh", Config.animationsDir]
+                                        onStarted: disc.found = []
+                                        stdout: SplitParser {
+                                            onRead: (line) => {
+                                                var k = line.indexOf("|");
+                                                if (k <= 0) return;
+                                                var f = disc.found.slice();
+                                                f.push({ kind: line.slice(0, k), path: line.slice(k + 1) });
+                                                disc.found = f;
+                                                // Show something at once on the first run; later runs wait for the saved clip.
+                                                if (disc.idx < 0 && (MusicState.discClip === "" || f[f.length - 1].path === MusicState.discClip)) disc.adopt(f);
                                             }
-                                            acc = 0;
+                                        }
+                                        onExited: disc.adopt(disc.found)
+                                    }
+
+                                    // The cursor is smoothed and only drives a slight parallax; the clock runs only while it moves.
+                                    FrameAnimation {
+                                        running: disc.hoverV > 0.01 || disc.speed > 0.01
+                                        onTriggered: {
+                                            var k = 1 - Math.exp(-frameTime * 9);
+                                            var mx = disc.mouse.x + (disc.target.x - disc.mouse.x) * k;
+                                            var my = disc.mouse.y + (disc.target.y - disc.mouse.y) * k;
+                                            var dist = Math.sqrt(Math.pow(disc.target.x - mx, 2) + Math.pow(disc.target.y - my, 2));
+                                            disc.speed += (Math.min(1, dist * 6) - disc.speed) * k;
+                                            disc.mouse = Qt.vector2d(mx, my);
                                         }
                                     }
-                                }
+                                    Connections {
+                                        target: root
+                                        function onVisibleChanged() { if (!root.visible) disc.hoverV = 0; }
+                                    }
 
-                                MouseArea {
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    cursorShape: Qt.PointingHandCursor
-                                    function uvOf(mx, my) { return Qt.vector2d(mx / width * 2 - 1, my / height * 2 - 1); }
-                                    onEntered: pixelDisc.beginHover()
-                                    onExited: pixelDisc.endHover()
-                                    onPositionChanged: (m) => pixelDisc.moveTo(uvOf(m.x, m.y))
-                                    onClicked: (m) => pixelDisc.switchTheme(uvOf(m.x, m.y), m.button === Qt.RightButton)
+                                    ShaderEffect {
+                                        id: pixelDisc
+                                        anchors.fill: parent
+                                        visible: disc.clips.length > 0
+                                        property real blend: disc.blend
+                                        property real res: disc.texSize
+                                        property real hover: disc.hoverV
+                                        property real aspectA: disc.chanA.aspect
+                                        property real aspectB: disc.chanB.aspect
+                                        property real loopA: disc.chanA.loopMix
+                                        property real loopB: disc.chanB.loopMix
+                                        property vector2d mouse: disc.mouse
+                                        property vector2d click: disc.clickPos
+                                        property vector4d contentA: disc.chanA.content
+                                        property vector4d contentB: disc.chanB.content
+                                        property color ring: Theme.primary
+                                        property var texA0: disc.chanA.texMain
+                                        property var texA1: disc.chanA.texOver
+                                        property var texB0: disc.chanB.texMain
+                                        property var texB1: disc.chanB.texOver
+                                        fragmentShader: Qt.resolvedUrl("pixel_disc.frag.qsb")
+                                        layer.enabled: true
+                                        layer.textureSize: Qt.size(disc.texSize, disc.texSize)
+                                        layer.smooth: true
+                                    }
+
+                                    // Nothing in the folder yet: an empty record with a hint.
+                                    Item {
+                                        anchors.fill: parent
+                                        visible: disc.clips.length === 0
+                                        Repeater {
+                                            model: 6
+                                            Rectangle {
+                                                anchors.centerIn: parent
+                                                width: parent.width * (0.96 - index * 0.09); height: width; radius: width / 2
+                                                color: "transparent"
+                                                border.width: root.s(1)
+                                                border.color: Qt.rgba(root.text.r, root.text.g, root.text.b, 0.08)
+                                            }
+                                        }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            width: parent.width * 0.55
+                                            horizontalAlignment: Text.AlignHCenter
+                                            wrapMode: Text.WordWrap
+                                            text: "Add GIFs, videos or pictures to\n" + Config.animationsDir.replace(Config.homeDir, "~")
+                                            color: root.overlay1
+                                            font.family: "JetBrains Mono"
+                                            font.pixelSize: root.s(Typography.caption)
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        cursorShape: disc.clips.length > 1 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        function uvOf(mx, my) { return Qt.vector2d(mx / width * 2 - 1, my / height * 2 - 1); }
+                                        onEntered: { disc.target = uvOf(mouseX, mouseY); if (disc.hoverV < 0.01) disc.mouse = disc.target; disc.hoverV = 1; }
+                                        onExited: disc.hoverV = 0
+                                        onPositionChanged: (m) => { disc.target = uvOf(m.x, m.y); disc.hoverV = 1; }
+                                        onClicked: (m) => disc.step(m.button === Qt.RightButton ? -1 : 1, uvOf(m.x, m.y))
+                                    }
                                 }
 
                             }

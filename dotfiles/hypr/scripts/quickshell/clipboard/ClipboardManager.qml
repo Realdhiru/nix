@@ -158,9 +158,13 @@ FocusScope {
     // Shortcut{sequence:"Escape"} here used to fight Main's identical
     // shortcut in the same window (ambiguous, unreliable), and shelled out
     // to qs_manager.sh instead of closing directly.
+    function handleEscape() {
+        if (window.previewMode) window.previewMode = false;
+    }
+
     Keys.onEscapePressed: (event) => {
         if (window.previewMode) {
-            window.previewMode = false;
+            window.handleEscape();
             event.accepted = true;
         }
         // Otherwise: deliberately NOT accepted — the event bubbles to the
