@@ -79,7 +79,7 @@ FocusScope {
             window.pendingWifiId = "";
             window.pendingWifiSsid = "";
             event.accepted = true;
-        } else if (window.showInfoView) {
+        } else if (window.showInfoView && window.activeMode !== "hotspot") {
             window.showInfoView = false;
             event.accepted = true;
         } else if (window.kbIndex >= 0) {

@@ -45,7 +45,7 @@ In a multi-flake configuration, each community input can declare its own `nixpkg
 
 `modules/options.nix` declares `desktop.settings`, merged over `lib/defaults.nix` into the read-only `desktop.user`, which every module receives as the `user` argument. Identity (`username`, `name`, `homeDirectory`, `timeZone`) and machine facts (display refresh rate, audio input, platform profiles) are set under `desktop.settings` in `hosts/<host>/system.nix`.
 
-Feature options (on by default): `desktop.gaming.enable`, `desktop.networkSandbox.enable`, `desktop.hotspot.enable`. `desktop.gpu` selects video drivers (`auto`, `intel`, `amd`, `nvidia`).
+Gaming tools, the OpenSnitch sandbox and the hotspot are always installed. `desktop.networkSandbox.allowedWindowsPrograms` lists Windows programs that may use the network. `desktop.gpu` selects video drivers (`none`, `intel`, `amd`, `nvidia`).
 
 ---
 

@@ -188,8 +188,6 @@ Variants {
             readonly property bool isSpotify: MusicState.isSpotify
             readonly property string displayTitle: MusicState.displayTitle
             readonly property string displayTime: MusicState.displayTime
-            readonly property string displayArtUrl: MusicState.displayArtUrl
-            readonly property bool displayArtReady: MusicState.displayArtReady
             readonly property bool hasVisibleMedia: MusicState.hasVisibleMedia
 
             function _hexToRgb01(hex) {

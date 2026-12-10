@@ -36,7 +36,6 @@ SUBTARGET="${3:-}"
 reap_qs_orphans() {
     pkill -9 -f "playerctl -a --follow" 2>/dev/null || true
     pkill -9 -f "cava -p .*cava_topbar.conf" 2>/dev/null || true
-    pkill -9 -f "cava -p .*cava_widget.conf" 2>/dev/null || true
     pkill -9 -f "udevadm monitor --subsystem-match" 2>/dev/null || true
 }
 

@@ -1,10 +1,10 @@
 # CHANGELOG
 
 ## Unreleased
-- Music widget: watch-face visualizer around the record (64-bar spectrum ring and beat pulse in theme colours, record brightness follows the bass); cava runs only while the widget is open and playing
+- Music widget: record is one continuous ASCII world (flowing nebula, wandering node network, a probe that wakes nodes, rain that follows activity) in the palette; no cover art, thumbnails or network
 - Music widget: effect bars on separate pages (Tone, Space, Dynamics, Karaoke) beside the 10 bands; bars change sound while dragging; Tab cycles modes, arrows edit bars; edits are a draft with Undo and Apply
 - Flake: `nixosModules.default` installs the desktop; settings come from `desktop.settings` over `lib/defaults.nix`; `user.nix` removed, identity moved to `hosts/nixos/system.nix`
-- Options: `desktop.gaming`, `desktop.networkSandbox` (with `allowedWindowsPrograms`), `desktop.hotspot` (all on by default) and `desktop.gpu` (auto, intel, amd, nvidia)
+- Options: `desktop.networkSandbox.allowedWindowsPrograms` and `desktop.gpu` (none, intel, amd, nvidia); gaming, OpenSnitch sandbox and hotspot are always installed
 - Hosts: `hosts/default` template and `scripts/bootstrap.sh` for new machines; ASUS-only settings (webcam, Intel GPU clamp, audio modprobe rule) moved into `hosts/nixos`
 - rebuild: flake host comes from `NIX_CONFIG_HOST` instead of a hardcoded `#nixos`
 - Wi-Fi boot scan: skipped when the machine has no Wi-Fi device

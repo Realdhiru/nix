@@ -69,7 +69,7 @@
 
   # Lutris defaults: no container locale generation or runtime update checks, no
   # winemenubuilder desktop entries, large-address-aware 32-bit titles.
-  xdg.dataFile."lutris/system.yml" = lib.mkIf osConfig.desktop.gaming.enable {
+  xdg.dataFile."lutris/system.yml" = {
     text = ''
       system:
         gamemode: false
@@ -92,7 +92,7 @@
     '';
   };
 
-  xdg.dataFile."lutris/runners/wine.yml" = lib.mkIf osConfig.desktop.gaming.enable {
+  xdg.dataFile."lutris/runners/wine.yml" = {
     text = ''
       wine:
         version: GE-Proton11-12-x86_64

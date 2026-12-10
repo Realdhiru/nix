@@ -10,7 +10,7 @@ Usage: scripts/bootstrap.sh [options]
   --host NAME       flake host name (default: this machine's host name)
   --user NAME       login name (default: current user)
   --name TEXT       full name (default: from passwd)
-  --gpu VENDOR      intel | amd | nvidia | auto (default: detected, never asked)
+  --gpu VENDOR      intel | amd | nvidia | none (default: detected, never asked)
   --timezone TZ     default: current system time zone
   --locale LOCALE   default: $LANG or en_US.UTF-8
   --layout LAYOUT   keyboard layout (default: current layout or us)
@@ -58,7 +58,7 @@ detect_gpu() {
   for v in "0x8086:intel" "0x1002:amd" "0x10de:nvidia"; do
     case " $vendors" in *" ${v%%:*} "*) echo "${v##*:}"; return ;; esac
   done
-  echo auto
+  echo none
 }
 
 ask() { # ask VAR "prompt" default
@@ -86,7 +86,7 @@ ask layout "Keyboard layout" "${def_layout:-us}"
 [[ $host =~ ^[a-z][a-z0-9-]*$ ]] || die "host name must match [a-z][a-z0-9-]*."
 [ "$host" != default ] || die "'default' is the template host. Pick another name."
 [[ $user =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid login name."
-[[ $gpu =~ ^(intel|amd|nvidia|auto)$ ]] || die "gpu must be intel, amd, nvidia or auto."
+[[ $gpu =~ ^(intel|amd|nvidia|none)$ ]] || die "gpu must be intel, amd, nvidia or none."
 [[ $tz =~ ^[A-Za-z0-9_/+-]+$ ]] || die "invalid time zone."
 [[ $locale =~ ^[A-Za-z0-9_.@-]+$ ]] || die "invalid locale."
 [[ $layout =~ ^[A-Za-z0-9_,-]+$ ]] || die "invalid keyboard layout."
@@ -101,7 +101,7 @@ nixos-generate-config --show-hardware-config > "$dest/hardware-configuration.nix
 
 sed -i \
   -e "s|networking.hostName = \"nixos\";|networking.hostName = \"$host\";|" \
-  -e "s|gpu = \"auto\";|gpu = \"$gpu\";|" \
+  -e "s|gpu = \"none\";|gpu = \"$gpu\";|" \
   "$dest/system.nix"
 
 identity=$(mktemp)

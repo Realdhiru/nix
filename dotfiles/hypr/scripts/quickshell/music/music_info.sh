@@ -2,23 +2,17 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../caching.sh"
 qs_ensure_cache "music"
 
-TMP_DIR="$QS_RUN_MUSIC/covers"
 STATE_FILE="$QS_STATE_MUSIC/last_state.json"
 
-mkdir -p "$TMP_DIR"
 
 # Colours always come from the active Wallust palette (never fixed values). The fallback is only used when the palette file is missing.
 THEME_JSON="$HOME/.cache/theme/colors.json"
 theme_hex() { jq -r --arg k "$1" '.[$k] // "transparent"' "$THEME_JSON" 2>/dev/null || echo "transparent"; }
 PALETTE_GRAD="linear-gradient(45deg, $(theme_hex mauve), $(theme_hex blue), $(theme_hex red), $(theme_hex mauve))"
 PALETTE_TEXT="$(theme_hex text)"
-PLACEHOLDER="$TMP_DIR/placeholder_$(theme_hex surface0 | tr -d '#').png"
 
 PT="timeout 1.5 playerctl"
 
-if [ ! -f "$PLACEHOLDER" ]; then
-    magick -size 500x500 xc:"$(theme_hex surface0)" "$PLACEHOLDER" 2>/dev/null || convert -size 500x500 xc:"$(theme_hex surface0)" "$PLACEHOLDER"
-fi
 
 # Detect active/current player name and status (prioritize playing > paused > any)
 ACTIVE_PLAYER=$(playerctl -a metadata -f "{{playerName}} {{status}}" 2>/dev/null | grep -i "Playing" | head -n 1 | awk '{print $1}')
@@ -100,142 +94,13 @@ get_active_playback_device() {
 OUTPUT_JSON=$(
 if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
 
-    rawUrl=$($PT metadata mpris:artUrl 2>/dev/null)
-    mediaUrl=$($PT metadata xesam:url 2>/dev/null)
     title=$($PT metadata xesam:title 2>/dev/null)
     artist=$($PT metadata xesam:artist 2>/dev/null)
 
-    # Fall back to local media file if artUrl is empty but xesam:url is a local file
-    if [ -z "$rawUrl" ] && [[ "$mediaUrl" == file://* ]]; then
-        candidate_file="${mediaUrl#file://}"
-        candidate_file="$(printf '%b' "${candidate_file//%/\\x}")"
-        if [ -f "$candidate_file" ]; then
-            rawUrl="$mediaUrl"
-        fi
-    fi
-
-    if [ -n "$rawUrl" ]; then
-        trackHash=$(echo "$rawUrl" | md5sum | cut -d" " -f1)
-    else
-        idStr="${title:-unknown}-${artist:-unknown}"
-        trackHash=$(echo "$idStr" | md5sum | cut -d" " -f1)
-    fi
-
-    finalArt="$TMP_DIR/${trackHash}_art.jpg"
-    blurPath="$TMP_DIR/${trackHash}_blur.png"
-    colorPath="$TMP_DIR/${trackHash}_grad.txt"
-    textPath="$TMP_DIR/${trackHash}_text.txt"
-    lockFile="$TMP_DIR/${trackHash}.lock"
-
-    displayArt="$PLACEHOLDER"
-    displayBlur="$PLACEHOLDER"
+    # Palette only: no cover art, no network.
     displayGrad="$PALETTE_GRAD"
     displayText="$PALETTE_TEXT"
-    artReady="false"
 
-    if [ -f "$finalArt" ] && [ -s "$finalArt" ]; then
-        displayArt="$finalArt"
-        artReady="true"
-        if [ -f "$blurPath" ]; then displayBlur="$blurPath"; fi
-    else
-        if [ ! -f "$lockFile" ] && [ -n "$rawUrl" ]; then
-            touch "$lockFile"
-            (
-                tempArt="$TMP_DIR/${trackHash}_temp_art.jpg"
-                # Fast native fetcher handles encoded file:// URIs and http/https
-                if [[ "$rawUrl" == file://* ]]; then
-                    local_url="${rawUrl#file://}"
-                    decoded_url="$(printf '%b' "${local_url//%/\\x}")"
-                    mime_type=$(file -b --mime-type "$decoded_url" 2>/dev/null)
-                    if [[ "$mime_type" == image/* ]]; then
-                        cp "$decoded_url" "$tempArt" 2>/dev/null || true
-                    elif [[ "$mime_type" == video/* ]]; then
-                        ffmpegthumbnailer -i "$decoded_url" -o "$tempArt" -s 500 -q 8 2>/dev/null || \
-                            ffmpeg -ss 00:00:01 -i "$decoded_url" -vframes 1 -q:v 2 "$tempArt" -y 2>/dev/null || true
-                    elif [[ "$mime_type" == audio/* ]]; then
-                        ffmpeg -i "$decoded_url" -an -vcodec copy "$tempArt" -y 2>/dev/null || true
-                    fi
-                else
-                    curl -sSL --max-time 8 -A "Mozilla/5.0" "$rawUrl" -o "$tempArt" 2>/dev/null || true
-                fi
-
-                if [ -s "$tempArt" ]; then
-                    # Check if extracted artwork is actually just a browser/app icon
-                    is_app_icon=false
-                    _data_dirs="${XDG_DATA_DIRS:-/run/current-system/sw/share:/usr/share}"
-                    _icon_cand=""
-                    _old_ifs="$IFS"
-                    IFS=':'
-                    for _d in $_data_dirs; do
-                        for _rel in icons/hicolor/256x256/apps/brave-browser.png icons/hicolor/128x128/apps/zen.png; do
-                            _icon_cand="$_d/$_rel"
-                            if [ -f "$_icon_cand" ]; then
-                                ae_diff=$(magick compare -metric AE -fuzz 5% "$tempArt" "$_icon_cand" null: 2>&1 || true)
-                                if [ "${ae_diff%% *}" = "0" ]; then
-                                    is_app_icon=true
-                                    break 2
-                                fi
-                            fi
-                        done
-                    done
-                    IFS="$_old_ifs"
-
-                    if [ "$is_app_icon" = true ]; then
-                        rm -f "$tempArt"
-                    else
-                        # Real track artwork succeeded
-                        echo "$PALETTE_GRAD" > "$colorPath"
-                        echo "$PALETTE_TEXT" > "$textPath"
-                        cp "$tempArt" "$blurPath"
-                        mv "$tempArt" "$finalArt"
-                        bash "${BASH_SOURCE[0]}" </dev/null >/dev/null 2>&1  # rerun: pick up the cover in music_info.json
-                    fi
-                fi
-
-                if [ ! -s "$finalArt" ]; then
-                    rm -f "$tempArt"
-                fi
-
-                rm -f "$lockFile"
-                (cd "$TMP_DIR" && ls -1t | grep -vE '^(placeholder_blank\.png|.*\.lock)$' | tail -n +21 | xargs -r rm -f 2>/dev/null)
-            ) </dev/null >/dev/null 2>&1 &
-        fi
-    fi
-
-    # Record visual: the cover as a 96x96 luminance grid (palette ramp in QML).
-    # No cover: "fx" (local animation in DiscEffects.js).
-    gridPath="$TMP_DIR/${trackHash}_grid96.txt"
-    gridLock="$TMP_DIR/${trackHash}.grid.lock"
-    if [ "$artReady" = "true" ] && [ ! -s "$gridPath" ] && [ ! -f "$gridLock" ] && [ ! -f "$gridPath.failed" ]; then
-        touch "$gridLock"
-        (
-            magick "$finalArt" -gravity center -crop "%[fx:min(w,h)]x%[fx:min(w,h)]+0+0" +repage \
-                -colorspace Gray -equalize -unsharp 0x2 -resize 96x96! -depth 8 gray:- 2>/dev/null \
-                | od -An -v -tu1 | tr -s " \n" "\n" | grep -E "^[0-9]+$" > "$gridPath.vals"
-            n=$(wc -l < "$gridPath.vals")
-            if [ "$n" -eq 9216 ]; then
-                lo=$(sort -n "$gridPath.vals" | sed -n "$((n * 2 / 100 + 1))p")
-                hi=$(sort -n "$gridPath.vals" | sed -n "$((n * 98 / 100 + 1))p")
-                awk -v lo="$lo" -v hi="$hi" 'BEGIN { s = hi - lo; if (s < 8) s = 8; H = "0123456789abcdef" }
-                    { t = ($1 - lo) / s; if (t < 0) t = 0; if (t > 1) t = 1; printf "%s", substr(H, int(t * 15) + 1, 1) }
-                    END { printf "\n" }' "$gridPath.vals" > "$gridPath.tmp" && mv -f "$gridPath.tmp" "$gridPath"
-            fi
-            rm -f "$gridPath.vals" "$gridPath.tmp" "$gridLock"
-            [ -s "$gridPath" ] || touch "$gridPath.failed"
-            bash "${BASH_SOURCE[0]}" </dev/null >/dev/null 2>&1  # rerun: pick up the grid in music_info.json
-        ) </dev/null >/dev/null 2>&1 &
-    fi
-    visual=fx
-    grid=""
-    if [ -s "$gridPath" ]; then
-        visual=thumb
-        grid=$(tr -d "\n" < "$gridPath")
-    elif [ -f "$gridLock" ] || [ -f "$lockFile" ]; then
-        visual=pending
-    fi
-
-    # Palette only: the record uses wallpaper colours, so no per-cover colour extraction.
-    accents_json='[]'
 
     # Retrieve length safely
     len_micro=$($PT metadata mpris:length 2>/dev/null)
@@ -282,8 +147,6 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
     player_nice="${player_raw^}"
     IFS='|' read -r dev_icon dev_name < <(get_active_playback_device)
 
-    finalArtUrl="${displayArt}"
-
     jq -n -c \
         --arg title "$title" \
         --arg artist "$artist" \
@@ -296,16 +159,10 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
         --arg percent "$percent" \
         --arg source "$player_nice" \
         --arg pname "$player_raw" \
-        --arg blur "$displayBlur" \
         --arg grad "$displayGrad" \
         --arg txtColor "$displayText" \
         --arg devIcon "$dev_icon" \
         --arg devName "$dev_name" \
-        --arg finalArt "$finalArtUrl" \
-        --arg artReady "$artReady" \
-        --argjson accents "$accents_json" \
-        --arg visual "$visual" \
-        --arg grid "$grid" \
         '{
             title: $title,
             artist: $artist,
@@ -318,16 +175,10 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
             percent: $percent,
             source: $source,
             playerName: $pname,
-            blur: $blur,
             grad: $grad,
             textColor: $txtColor,
             deviceIcon: $devIcon,
-            deviceName: $devName,
-            artUrl: $finalArt,
-            artReady: $artReady,
-            accents: $accents,
-            grid: $grid,
-            visual: $visual
+            deviceName: $devName
         }'
 
 elif STREAM=$(pw-dump 2>/dev/null | jq -c 'first(.[] | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == "Stream/Output/Audio" and .info.state == "running" and .info.props["application.name"] != null) | {id, app: .info.props["application.name"]})') && [ -n "$STREAM" ]; then
@@ -337,10 +188,10 @@ elif STREAM=$(pw-dump 2>/dev/null | jq -c 'first(.[] | select(.type == "PipeWire
     muted=$(wpctl get-volume "$sid" 2>/dev/null | grep -q MUTED && echo 1 || echo 0)
     IFS='|' read -r dev_icon dev_name < <(get_active_playback_device)
     jq -n -c --arg title "$app" --arg status "$([ "$muted" = 1 ] && echo Paused || echo Playing)" \
-        --arg pname "stream:$sid" --arg art "$PLACEHOLDER" --arg devIcon "$dev_icon" --arg devName "$dev_name" \
+        --arg pname "stream:$sid" --arg devIcon "$dev_icon" --arg devName "$dev_name" \
         '{ title: $title, artist: "", status: $status, percent: "0", lengthStr: "", positionStr: "", timeStr: "",
-           source: "App audio", playerName: $pname, blur: $art, grad: "", textColor: "", deviceIcon: $devIcon,
-           deviceName: $devName, artUrl: $art, artReady: "false" }'
+           source: "App audio", playerName: $pname, grad: "", textColor: "", deviceIcon: $devIcon,
+           deviceName: $devName }'
 else
     if [ -f "$STATE_FILE" ]; then
         last_pos_sec=$(jq -r '.pos_sec' "$STATE_FILE" 2>/dev/null)
@@ -358,10 +209,7 @@ else
     last_time_str="${last_pos_str} / ${last_len_str}"
 
     IFS='|' read -r dev_icon dev_name < <(get_active_playback_device)
-    finalArtUrl="${PLACEHOLDER}"
-
     jq -n -c \
-    --arg placeholder "$finalArtUrl" \
     --arg pos_str "$last_pos_str" \
     --arg len_str "$last_len_str" \
     --arg time_str "$last_time_str" \
@@ -378,13 +226,10 @@ else
         timeStr: $time_str,
         source: "Offline",
         playerName: "",
-        blur: $placeholder,
         grad: "$PALETTE_GRAD",
         textColor: "$PALETTE_TEXT",
         deviceIcon: $devIcon,
-        deviceName: $devName,
-        artUrl: $placeholder,
-        artReady: "false"
+        deviceName: $devName
     }'
 fi
 )

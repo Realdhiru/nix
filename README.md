@@ -209,8 +209,7 @@ Put your wallpapers in `~/Pictures/Wallpapers/`. Images, GIFs and videos work. A
 ### Changing settings
 - Nix settings: edit `hosts/<host>/system.nix`, then `rebuild "message"`.
 - Per-machine values go under `desktop.settings` (defaults in [`lib/defaults.nix`](lib/defaults.nix)): `username`, `timeZone`, `keyboard`, `desktop.terminal`, `desktop.browser`, `desktop.editor`, `desktop.refreshRate`, `audio.echoCancelInput`, `power.platformProfiles`.
-- Features that are on by default and can be turned off: `desktop.gaming.enable`, `desktop.networkSandbox.enable`, `desktop.hotspot.enable`.
-- GPU: `desktop.gpu` (`auto`, `intel`, `amd`, `nvidia`). The script sets it.
+- GPU: `desktop.gpu` (`none`, `intel`, `amd`, `nvidia`). The script detects and sets it; `none` uses plain Mesa.
 - Dotfiles (`dotfiles/`) are linked live. Edit, then `SUPER + R`. No rebuild is needed.
 
 ### If something breaks

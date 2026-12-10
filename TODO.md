@@ -16,7 +16,7 @@ Publish this repo as a NixOS-based desktop distro, like Omarchy or HyDE.
 
 ## Distro publishing: remaining
 
-Done 2026-12-10: audit, `desktop.settings` layer (`lib/defaults.nix`, `modules/options.nix`), opt-in modules, `desktop.gpu`, `nixosModules.default`, `hosts/default`, `scripts/bootstrap.sh`, support matrix, CONTRIBUTING, issue templates. `nix flake check` passes; the default host VM builds and boots to a login prompt.
+Done 2026-12-10: audit, `desktop.settings` layer (`lib/defaults.nix`, `modules/options.nix`), `desktop.gpu`, `nixosModules.default`, `hosts/default`, `scripts/bootstrap.sh`, support matrix, CONTRIBUTING, issue templates. `nix flake check` passes; the default host VM builds and boots to a login prompt.
 
 Decisions:
 - [ ] Choose the project name.
@@ -32,7 +32,6 @@ Testing:
 Cleanup found in the audit:
 - [ ] `dotfiles/hypr/scripts/fuzzel_menu.sh:199,203`: remove the `~/Projects/emoji.db` and `glyph.db` fallbacks.
 - [ ] `desktop.wallpaperOrganizerProjectsDirectory` defaults to `Projects/Wallpapers` (guarded by `-d`); move it to `hosts/nixos` and drop the default.
-- [ ] Check that the hotspot panel in Quickshell degrades cleanly when `desktop.hotspot.enable = false` or the machine has no Wi-Fi.
 - [ ] Review `lib/defaults.nix` TLP block for non-Intel CPUs.
 
 Publishing:

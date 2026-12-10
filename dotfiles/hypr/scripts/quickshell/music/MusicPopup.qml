@@ -38,39 +38,8 @@ FocusScope {
 
     property var presetList: ["Off", "Stage", "Bass", "Karaoke", "Custom"]
 
-    // Music visualizer: MusicState delivers the spectrum and beat events while the widget is open.
-    Binding { target: MusicState; property: "widgetVisualizer"; value: root.visible }
-    property real kick: 0
-    property real shock: 1
-    property real shockStrength: 0
-    Connections {
-        target: MusicState
-        function onBeat(strength) {
-            if (!root.visible) return;
-            root.shockStrength = strength;
-            beatAnim.restart();
-        }
-    }
-    ParallelAnimation {
-        id: beatAnim
-        SequentialAnimation {
-            PropertyAction { target: root; property: "kick"; value: root.shockStrength }
-            NumberAnimation { target: root; property: "kick"; to: 0; duration: Motion.settleMs; easing.type: Motion.settleEasing }
-        }
-        SequentialAnimation {
-            PropertyAction { target: root; property: "shock"; value: 0 }
-            NumberAnimation { target: root; property: "shock"; to: 1; duration: Motion.heroMs; easing.type: Motion.heroEasing }
-        }
-    }
-    // Wallust palette along the spectrum: lows mauve, then pink, lavender, blue for highs.
-    function ringColor(t) {
-        var st = [root.mauve, root.pink, root.lavender, root.blue];
-        var f = Math.max(0, Math.min(1, t)) * (st.length - 1);
-        var i = Math.min(st.length - 2, Math.floor(f)), u = f - i;
-        return Qt.rgba(st[i].r + (st[i + 1].r - st[i].r) * u,
-                       st[i].g + (st[i + 1].g - st[i].g) * u,
-                       st[i].b + (st[i + 1].b - st[i].b) * u, 1);
-    }
+    // Accent tokens the record's glyphs cycle through.
+    readonly property var discHues: [root.mauve, root.blue, root.pink, root.sapphire, root.lavender]
 
     // Equalizer bars are split into pages: the 10 bands, then one page per effect group
     // from effects.json.
@@ -677,15 +646,16 @@ FocusScope {
                         scale: root.musicData.status === "Playing" ? 1.0 : 0.90
                         Behavior on scale { enabled: root.visible; NumberAnimation { duration: Motion.introMs; easing.type: Motion.heroEasing } }
 
-                        // Soft glow in the theme accent behind the face; swells on each beat.
+                        // Soft glow in the palette's mid tone, behind the disc (blurred).
                         Rectangle {
                             anchors.centerIn: parent
                             width: parent.width * 1.3
                             height: width
                             radius: width / 2
-                            color: root.mauve
-                            opacity: root.musicData.status === "Playing" ? 0.3 + 0.25 * root.kick : 0.12
-                            Behavior on opacity { enabled: root.kick === 0; NumberAnimation { duration: Motion.heroMs } }
+                            color: root.accentStops[Math.floor(root.accentStops.length / 2)]
+                            opacity: root.musicData.status === "Playing" ? 0.45 : 0.2
+                            Behavior on color { ColorAnimation { duration: Motion.heroMs } }
+                            Behavior on opacity { NumberAnimation { duration: Motion.heroMs } }
                             layer.enabled: true
                             layer.effect: MultiEffect {
                                 blurEnabled: true
@@ -694,52 +664,9 @@ FocusScope {
                             }
                         }
 
-                        // Beat shock ring: leaves the spectrum ring on each beat and fades out.
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: root.s(308)
-                            height: width
-                            radius: width / 2
-                            color: "transparent"
-                            border.width: root.s(2)
-                            border.color: root.primary
-                            scale: 1.0 + 0.07 * root.shock
-                            opacity: (1.0 - root.shock) * root.shockStrength * 0.7
-                            visible: opacity > 0.01
-                        }
-
-                        // Spectrum ring: 64 bars, lows at 6 o'clock mirrored to both sides, highs at 12.
-                        // At rest the bars are dots, so the ring reads as a watch-face dial.
-                        Item {
-                            id: spectrum
-                            anchors.centerIn: parent
-                            width: 0; height: 0
-                            readonly property real r0: root.s(154)
-                            Repeater {
-                                model: 64
-                                delegate: Item {
-                                    readonly property int slot: (index + 32) % 64
-                                    readonly property int bin: slot < 32 ? slot : 63 - slot
-                                    readonly property real lvl: root.musicData.status === "Playing"
-                                        ? Math.min(1, (MusicState.waveBars[bin] || 0) / 100) : 0
-                                    rotation: index * 360 / 64
-                                    Rectangle {
-                                        width: root.s(3)
-                                        height: root.s(3) + parent.lvl * root.s(15)
-                                        x: -width / 2
-                                        y: -(spectrum.r0 + height)
-                                        radius: width / 2
-                                        color: root.ringColor(parent.bin / 31)
-                                        opacity: 0.45 + 0.55 * parent.lvl
-                                    }
-                                }
-                            }
-                        }
-
                         Rectangle {
                             anchors.fill: parent
                             radius: root.s(150)
-                            scale: 1.0 + 0.02 * root.kick
                             color: root.surface1
                             border.width: root.s(4)
                             border.color: root.musicData.status === "Playing" ? root.mauve : root.overlay0
@@ -765,120 +692,69 @@ FocusScope {
                             Item {
                                 anchors.fill: parent
                                 anchors.margins: root.s(4)
-                                // Record. With a cover: the thumbnail as a 96x96 palette grid that turns with the record.
-                                // Without one: a local field animation from DiscEffects.js, crossfaded between fields.
+                                // Record: cyber ASCII scenes from DiscEffects.js, drawn in the palette. Local only:
+                                // no cover art and no network. The scenes run into each other without a restart.
                                 Canvas {
                                     id: asciiDisc
                                     anchors.fill: parent
                                     visible: false
                                     renderTarget: Canvas.Image
-                                    readonly property int grid: 96
-                                    // 96x96 luminance grid from music_info.sh, one hex digit per cell; empty without a cover.
-                                    readonly property string gridStr: root.musicData.grid || ""
-                                    readonly property bool thumb: gridStr.length === grid * grid
-                                    readonly property int seed: Fx.seedOf(root.musicData.title || "", root.musicData.artist || "")
-                                    // Record time, 0..1 per loop of Motion.ambientMs*60. It only advances while
-                                    // playing, so pausing holds the frame and resuming does not jump.
-                                    property real phase: 0.0
-                                    readonly property real clock: phase * 32       // effect time in segments
-                                    readonly property real spin: (phase * 30) % 1  // record turns per loop
-                                    // Derived from the grid, so a cover that is already loaded when the widget opens
-                                    // is drawn too (a change handler only runs on later changes).
-                                    readonly property var cells: {
-                                        var g = gridStr, out = [];
-                                        if (thumb) for (var i = 0; i < g.length; i++) out.push(parseInt(g.charAt(i), 16) / 15);
-                                        return out;
-                                    }
-                                    onCellsChanged: requestPaint()
+                                    readonly property int grid: 28
+                                    // Continuous animation time in seconds, started from the clock so it does not restart on every open; slows down (never stops) while paused.
+                                    property real tsec: (Date.now() / 1000) % 3600
 
-                                    // Frame-synced clock: repaints are capped at 30 fps (the panel runs at 120 Hz).
-                                    FrameAnimation {
-                                        id: discClock
-                                        running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
-                                        property real acc: 0
-                                        onTriggered: {
-                                            acc += frameTime;
-                                            if (acc < 1 / 30) return;
-                                            asciiDisc.phase = (asciiDisc.phase + acc * 1000 / (Motion.ambientMs * 60)) % 1;
-                                            acc = 0;
-                                        }
-                                    }
-                                    onPhaseChanged: requestPaint()
-
-                                    // Repaint when the palette changes, even while paused.
-                                    Connections {
-                                        target: root
-                                        function onAccentStopsChanged() { asciiDisc.requestPaint(); }
-                                    }
-                                    Component.onCompleted: { console.log("DISCDBG cells=" + cells.length + " thumb=" + thumb); requestPaint(); }
-
-                                    // 16 colours from the wallpaper palette ramp.
-                                    function lutColor(v) {
-                                        var st = root.accentStops;
-                                        var f = Fx.clamp(v) * (st.length - 1);
-                                        var i = Math.min(st.length - 2, Math.floor(f)), t = f - i;
-                                        return Qt.rgba(st[i].r + (st[i + 1].r - st[i].r) * t,
-                                                       st[i].g + (st[i + 1].g - st[i].g) * t,
-                                                       st[i].b + (st[i + 1].b - st[i].b) * t, 1).toString();
-                                    }
-
-                                    // Bass lifts every cell toward the bright end of the ramp (stops before the final dark one).
-                                    function lifted(v) { return v < 0.875 ? Math.min(0.875, v + MusicState.bassLevel * 0.3) : v; }
-
-                                    function paintDisc(ctx) {
-                                        var cx = width / 2, cy = height / 2, R = Math.min(width, height) / 2;
-                                        var lut = [], k;
-                                        for (k = 0; k < 16; k++) lut.push(lutColor(k / 15));
-
-                                        var idx = (seed + Math.floor(clock)) % 32, idx2 = (idx + 1) % 32;
-                                        var fx = Fx.CATALOG[idx], nx = Fx.CATALOG[idx2];
-                                        var b = Fx.smooth(0.85, 1, clock - Math.floor(clock));
-                                        var off = seed * 0.61;
-                                        var glyphMode = !thumb && fx.glyph;
-                                        var N = glyphMode ? 48 : grid;
-                                        var p = 2 * R / N;
-                                        var rot = spin * 2 * Math.PI, cr = Math.cos(-rot), sr = Math.sin(-rot);
-                                        if (glyphMode) {
-                                            ctx.font = Math.round(p * 1.6) + "px monospace";
-                                            ctx.textAlign = "center";
-                                            ctx.textBaseline = "middle";
-                                        }
-
-                                        for (var gy = 0; gy < N; gy++) {
-                                            for (var gx = 0; gx < N; gx++) {
-                                                var px = cx - R + (gx + 0.5) * p, py = cy - R + (gy + 0.5) * p;
-                                                var dx = px - cx, dy = py - cy;
-                                                if (dx * dx + dy * dy > R * R) continue;
-                                                if (thumb) {
-                                                    var u = (dx * cr - dy * sr) / R, w = (dx * sr + dy * cr) / R;
-                                                    var ix = Math.max(0, Math.min(grid - 1, Math.floor((u + 1) / 2 * grid)));
-                                                    var iy = Math.max(0, Math.min(grid - 1, Math.floor((w + 1) / 2 * grid)));
-                                                    ctx.fillStyle = lut[Math.round(lifted(cells[iy * grid + ix]) * 15)];
-                                                    ctx.fillRect(px - p / 2, py - p / 2, p + 0.5, p + 0.5);
-                                                } else {
-                                                    var x = dx / R, y = dy / R;
-                                                    var v = fx.f(x, y, clock + off);
-                                                    if (b > 0) v = (1 - b) * v + b * nx.f(x, y, clock + off);
-                                                    v = lifted(Fx.clamp(v));
-                                                    ctx.fillStyle = lut[Math.round(v * 15)];
-                                                    if (glyphMode) {
-                                                        ctx.fillText(Fx.glyphFor(v), px, py);
-                                                    } else {
-                                                        var sz = p * (0.3 + 0.7 * v);
-                                                        ctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
-                                                    }
-                                                }
-                                            }
-                                        }
+                                    // Palette position -> colour, cycling through the accent tokens.
+                                    function hueColor(h) {
+                                        var st = root.discHues, n = st.length;
+                                        var f = (h - Math.floor(h)) * n, i = Math.floor(f) % n, u = f - Math.floor(f), j = (i + 1) % n;
+                                        return Qt.rgba(st[i].r + (st[j].r - st[i].r) * u,
+                                                       st[i].g + (st[j].g - st[i].g) * u,
+                                                       st[i].b + (st[j].b - st[i].b) * u, 1).toString();
                                     }
 
                                     onPaint: {
                                         var ctx = getContext("2d");
                                         ctx.reset();
-                                        paintDisc(ctx);
+                                        var N = grid, p = width / N, lut = [], k;
+                                        for (k = 0; k < 32; k++) lut.push(hueColor(k / 32));
+                                        var hi = root.text.toString(), drift = tsec * 0.02;
+                                        ctx.font = Math.round(p * 1.5) + "px monospace";
+                                        ctx.textAlign = "center";
+                                        ctx.textBaseline = "middle";
+                                        var o = { v: 0, c: " ", h: 0 };
+                                        Fx.begin(tsec, N);
+                                        for (var gy = 0; gy < N; gy++) {
+                                            for (var gx = 0; gx < N; gx++) {
+                                                o.v = 0;
+                                                Fx.cell(gx, gy, N, tsec, o);
+                                                if (o.v < 0.08) continue;
+                                                ctx.globalAlpha = Math.min(1, 0.2 + 0.85 * o.v);
+                                                ctx.fillStyle = o.v > 0.93 ? hi : lut[((Math.floor((o.h + drift) * 32) % 32) + 32) % 32];
+                                                ctx.fillText(o.c, (gx + 0.5) * p, (gy + 0.5) * p);
+                                            }
+                                        }
+                                    }
+                                    Component.onCompleted: requestPaint()
+
+                                    // Frame-synced clock: repaints are capped at 20 fps (10 while paused) (the panel runs at 120 Hz).
+                                    FrameAnimation {
+                                        running: root.visible && Config.animationsEnabled
+                                        property real acc: 0
+                                        onTriggered: {
+                                            acc += frameTime;
+                                            if (acc < (root.musicData.status === "Playing" ? 1 / 20 : 1 / 10)) return;
+                                            asciiDisc.tsec += acc * (root.musicData.status === "Playing" ? 1.0 : 0.3);
+                                            acc = 0;
+                                            asciiDisc.requestPaint();
+                                        }
+                                    }
+
+                                    // Repaint when the palette changes.
+                                    Connections {
+                                        target: root
+                                        function onDiscHuesChanged() { asciiDisc.requestPaint(); }
                                     }
                                 }
-
 
                                 Rectangle {
                                     id: maskRect

@@ -7,12 +7,9 @@
   system.stateVersion = "25.11";
 
   desktop = {
-    gpu = "auto";
-    # On by default; set to false to drop a module:
-    # gaming.enable = false;
-    # networkSandbox.enable = false;
+    gpu = "none";
+    # Windows programs have no network by default. Allow one by name:
     # networkSandbox.allowedWindowsPrograms = [ "game.exe" ];
-    # hotspot.enable = false;
     settings = {
       # Per-machine facts, for example:
       # desktop.refreshRate = { ac = 120; battery = 60; };

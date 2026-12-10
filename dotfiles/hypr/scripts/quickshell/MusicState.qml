@@ -32,12 +32,11 @@ Item {
         mprisWatcher.running = false;
         mprisStatusWatcher.running = false;
         cavaProcess.running = false;
-        cavaWide.running = false;
         musicForceRefresh.running = false;
     }
 
     // --- State (live-aliased by both bars) ---
-    property var musicData: { "status": "Stopped", "title": "", "artUrl": "", "timeStr": "", "artReady": "false" }
+    property var musicData: { "status": "Stopped", "title": "", "timeStr": "" }
     readonly property bool isMediaActive: musicData.status !== "Stopped" && musicData.title !== ""
     readonly property bool isSpotify: isMediaActive && (
         (musicData.playerName && musicData.playerName.toLowerCase().indexOf("spotify") !== -1) ||
@@ -45,24 +44,11 @@ Item {
     )
     readonly property string displayTitle: isMediaActive ? musicData.title : ""
     readonly property string displayTime: isMediaActive ? musicData.timeStr : ""
-    readonly property string displayArtUrl: isMediaActive ? musicData.artUrl : ""
-    readonly property bool displayArtReady: isMediaActive && musicData.artReady === "true"
     readonly property bool hasVisibleMedia: displayTitle !== ""
     readonly property bool visualizerVisible: Config.topBarVisible && Config.topBarPosition === "top" && hasVisibleMedia && musicData.status === "Playing"
 
     // Raw ascii bar levels (0-100 each) from cava_topbar.conf, one per bar.
     property var cavaBars: [0, 0, 0, 0, 0, 0, 0, 0]
-
-    // Music widget visualizer: 32 mono bands (0-100) from cava_widget.conf plus a beat
-    // detector. Runs only while the widget is open and the player is Playing.
-    property bool widgetVisualizer: false
-    property var waveBars: new Array(32).fill(0)
-    property real bassLevel: 0    // 0..1, lowest 4 bands
-    property real trebleLevel: 0  // 0..1, highest 12 bands
-    signal beat(real strength)
-    property real _bassAvg: 0
-    property real _bassPrev: 0
-    property double _lastBeat: 0
 
     // --- Debounced refresh trigger (coalesces rapid mpris bursts) ---
     Timer {
@@ -133,13 +119,9 @@ Item {
                 let posDiff = Math.abs(newData.position - (oldData.position || 0));
 
                 if (oldData.title !== newData.title || oldData.status !== newData.status ||
-                    oldData.artUrl !== newData.artUrl || oldData.blur !== newData.blur ||
-                    oldData.artReady !== newData.artReady || oldData.artist !== newData.artist ||
+                    oldData.artist !== newData.artist ||
                     oldData.deviceName !== newData.deviceName || oldData.deviceIcon !== newData.deviceIcon ||
                     oldData.grad !== newData.grad || oldData.textColor !== newData.textColor ||
-                    JSON.stringify(oldData.accents) !== JSON.stringify(newData.accents) ||
-                    oldData.grid !== newData.grid ||
-                    oldData.visual !== newData.visual ||
                     posDiff > 3) {
                     root.musicData = newData;
                 }
@@ -292,50 +274,6 @@ Item {
             // Decay bars to resting (empty) state immediately when playback
             // stops/pauses, rather than freezing at the last loud frame.
             if (!running) root.cavaBars = [0, 0, 0, 0, 0, 0, 0, 0];
-        }
-    }
-
-    // Frame-by-frame bass energy is compared with its slow average; a rising edge well
-    // above it, at least 230 ms after the last one, is a beat.
-    Process {
-        id: cavaWide
-        running: root.widgetVisualizer && root.musicData.status === "Playing"
-        command: ["nice", "-n", "10", "cava", "-p", Config.qsScriptsDir + "/watchers/cava_widget.conf"]
-        stdout: SplitParser {
-            splitMarker: "\n"
-            onRead: (line) => {
-                let segs = line.split(";");
-                let out = [];
-                for (let i = 0; i < segs.length && out.length < 32; i++) {
-                    if (segs[i].length === 0) continue;
-                    let v = parseInt(segs[i], 10);
-                    if (isNaN(v)) { out = null; break; }
-                    out.push(v < 0 ? 0 : (v > 100 ? 100 : v));
-                }
-                if (!out || out.length !== 32) return;
-                let bass = (out[0] + out[1] + out[2] + out[3]) / 400;
-                let treble = 0;
-                for (let t = 20; t < 32; t++) treble += out[t];
-                root.waveBars = out;
-                root.bassLevel = bass;
-                root.trebleLevel = treble / 1200;
-                let now = Date.now();
-                if (bass > root._bassAvg * 1.25 + 0.06 && bass > root._bassPrev && now - root._lastBeat > 230) {
-                    root._lastBeat = now;
-                    root.beat(Math.min(1, 0.4 + (bass - root._bassAvg) * 2.5));
-                }
-                root._bassAvg += (bass - root._bassAvg) * 0.04;
-                root._bassPrev = bass;
-            }
-        }
-        onRunningChanged: {
-            if (!running) {
-                root.waveBars = new Array(32).fill(0);
-                root.bassLevel = 0;
-                root.trebleLevel = 0;
-                root._bassAvg = 0;
-                root._bassPrev = 0;
-            }
         }
     }
 }

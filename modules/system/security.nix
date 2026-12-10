@@ -7,53 +7,51 @@ let
   allowedWindowsPrograms = config.desktop.networkSandbox.allowedWindowsPrograms;
 in
 {
-  config = lib.mkIf config.desktop.networkSandbox.enable {
-    services.opensnitch = {
-      enable = true;
-      settings = {
-        DefaultAction = "allow";
-        DefaultDuration = "once";
-        InterceptUnknown = true;
+  services.opensnitch = {
+    enable = true;
+    settings = {
+      DefaultAction = "allow";
+      DefaultDuration = "once";
+      InterceptUnknown = true;
+    };
+    rules = lib.optionalAttrs (allowedWindowsPrograms != [ ]) {
+      "000-allow-listed-windows-programs" = {
+        name = "000-allow-listed-windows-programs";
+        enabled = true;
+        precedence = true;
+        action = "allow";
+        duration = "always";
+        operator = {
+          type = "regexp";
+          operand = "process.command";
+          sensitive = false;
+          data = "(" + lib.concatMapStringsSep "|" lib.escapeRegex allowedWindowsPrograms + ")";
+        };
       };
-      rules = lib.optionalAttrs (allowedWindowsPrograms != [ ]) {
-        "000-allow-listed-windows-programs" = {
-          name = "000-allow-listed-windows-programs";
-          enabled = true;
-          precedence = true;
-          action = "allow";
-          duration = "always";
-          operator = {
-            type = "regexp";
-            operand = "process.command";
-            sensitive = false;
-            data = "(" + lib.concatMapStringsSep "|" lib.escapeRegex allowedWindowsPrograms + ")";
-          };
+    } // {
+      "000-deny-windows-programs" = {
+        name = "000-deny-windows-programs";
+        enabled = true;
+        precedence = true;
+        action = "deny";
+        duration = "always";
+        operator = {
+          type = "regexp";
+          operand = "process.command";
+          sensitive = false;
+          data = ''\.exe\b'';
         };
-      } // {
-        "000-deny-windows-programs" = {
-          name = "000-deny-windows-programs";
-          enabled = true;
-          precedence = true;
-          action = "deny";
-          duration = "always";
-          operator = {
-            type = "regexp";
-            operand = "process.command";
-            sensitive = false;
-            data = ''\.exe\b'';
-          };
-        };
-        "010-allow-nix-store" = {
-          name = "010-allow-nix-store";
-          enabled = true;
-          action = "allow";
-          duration = "always";
-          operator = {
-            type = "regexp";
-            operand = "process.path";
-            sensitive = false;
-            data = "^/nix/store/";
-          };
+      };
+      "010-allow-nix-store" = {
+        name = "010-allow-nix-store";
+        enabled = true;
+        action = "allow";
+        duration = "always";
+        operator = {
+          type = "regexp";
+          operand = "process.path";
+          sensitive = false;
+          data = "^/nix/store/";
         };
       };
     };
