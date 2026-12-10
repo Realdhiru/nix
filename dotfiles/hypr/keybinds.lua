@@ -180,13 +180,11 @@ hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd(scripts .. "record.sh"), { de
 
 -- Lock all keybinds (except unlock)
 hl.bind("CTRL + ALT + SHIFT + Delete", function()
-    hl.exec_cmd('notify-send -a "System" -u critical "ON"')
     hl.dispatch(hl.dsp.submap("locked"))
 end, { description = "lock all keybinds" })
 
 hl.define_submap("locked", function()
     hl.bind("CTRL + ALT + SHIFT + Delete", function()
-        hl.exec_cmd('notify-send -a "System" "OFF"')
         hl.dispatch(hl.dsp.submap("reset"))
     end, { description = "unlock keybinds" })
 end)

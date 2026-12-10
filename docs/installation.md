@@ -20,14 +20,14 @@ Install stock NixOS first (graphical installer, no desktop, UEFI). Then run the 
 ```bash
 ./scripts/bootstrap.sh
 ```
-It asks for host name, login name, GPU, time zone, locale and keyboard layout (defaults are detected), then:
+It asks for host name, login name, time zone, locale and keyboard layout (defaults are detected), then:
 - copies `hosts/default` to `hosts/<host>/`, writes `hardware-configuration.nix` with `nixos-generate-config`, stages the files;
 - checks that the host evaluates;
 - offers to run `sudo nixos-rebuild switch --flake git+file://$HOME/nix#<host>`. The first build is slow.
 
 Options: `--host --user --name --gpu --timezone --locale --layout --yes --no-switch`.
 
-Opt-in modules (`desktop.gaming`, `desktop.networkSandbox`, `desktop.hotspot`) and per-machine facts (`desktop.refreshRate`, `audio.echoCancelInput`, `power.platformProfiles`) go in `hosts/<host>/system.nix`; defaults are in `lib/defaults.nix`.
+Per-machine facts (`desktop.refreshRate`, `audio.echoCancelInput`, `power.platformProfiles`) go in `hosts/<host>/system.nix`; defaults are in `lib/defaults.nix`.
 
 ### Step 3: Later Changes
 Use the `rebuild "message"` shell function. It stages everything, builds, switches, runs the health check, rolls back on a critical failure, and commits only after the check passes.

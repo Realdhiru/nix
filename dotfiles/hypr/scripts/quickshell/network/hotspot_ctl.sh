@@ -7,6 +7,7 @@
 #   kick <mac>        disconnect a device now
 #   block <mac>       disconnect and refuse the device until unblocked
 #   unblock <mac>     allow a blocked device again
+#   qr <fg> <bg>      write a join QR code (SVG, colours as RRGGBB) and print its path
 #
 # Settings live in /var/lib/wifi-hotspot (group wifi-hotspot). hostapd is driven
 # through its control socket, so no password prompt is needed.
@@ -124,6 +125,20 @@ unblock() {
     echo ok
 }
 
+qr() {
+    local fg=${1:-000000} bg=${2:-ffffff} ssid pass out
+    ssid=$(cat "$STATE/ssid" 2>/dev/null); [ -n "$ssid" ] || ssid=$(cat /proc/sys/kernel/hostname)
+    pass=$(cat "$STATE/passphrase" 2>/dev/null)
+    [ -n "$pass" ] || fail "no password set"
+    command -v qrencode >/dev/null || fail "qrencode is not installed"
+    [[ "$fg$bg" =~ ^[0-9a-fA-F]{12}$ ]] || fail "bad colour"
+    out=${XDG_RUNTIME_DIR:-/tmp}/hotspot-qr.svg
+    esc() { printf '%s' "$1" | sed -e 's/[\\;,:"]/\\&/g'; }
+    qrencode -t SVG -m 2 -s 8 --foreground="$fg" --background="$bg" -o "$out" \
+        "WIFI:T:WPA;S:$(esc "$ssid");P:$(esc "$pass");;" || fail "could not make the QR code"
+    echo "$out"
+}
+
 case "${1:-status}" in
     status) status ;;
     set-name) set_name "${2:-}" ;;
@@ -131,5 +146,6 @@ case "${1:-status}" in
     kick) kick "${2:-}" ;;
     block) block "${2:-}" ;;
     unblock) unblock "${2:-}" ;;
-    *) fail "usage: hotspot_ctl.sh {status|set-name|set-pass|kick|block|unblock} [arg]" ;;
+    qr) qr "${2:-}" "${3:-}" ;;
+    *) fail "usage: hotspot_ctl.sh {status|set-name|set-pass|kick|block|unblock|qr} [arg]" ;;
 esac

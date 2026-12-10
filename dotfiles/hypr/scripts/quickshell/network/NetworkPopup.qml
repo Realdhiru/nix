@@ -24,6 +24,28 @@ FocusScope {
         window.hsEditShow = false;
         window.hsEditText = id === "hs_name" ? (c.name || "") : (id === "hs_pass" ? (c.password || "") : "");
         window.hsEditId = id;
+        if (id === "hs_qr") window.makeHsQr();
+    }
+
+    property string hsQrSource: ""
+    function makeHsQr() {
+        const hex = (c) => Qt.rgba(c.r, c.g, c.b, 1).toString().replace("#", "").slice(-6);
+        const lum = (c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+        const light = lum(window.text) > lum(window.crust) ? window.text : window.crust;
+        const dark = light === window.text ? window.crust : window.text;
+        window.hsQrSource = "";
+        hsQrProc.command = [window.hsCtlPath, "qr", hex(dark), hex(light)];
+        hsQrProc.running = true;
+    }
+
+    Process {
+        id: hsQrProc
+        stdout: StdioCollector { id: hsQrOut }
+        stderr: StdioCollector { id: hsQrErr }
+        onExited: function (code) {
+            if (code === 0 && hsQrOut.text.trim() !== "") window.hsQrSource = "file://" + hsQrOut.text.trim() + "?" + Date.now();
+            else window.hsEditError = hsQrErr.text.trim() || "Could not make the QR code";
+        }
     }
 
     function runHs(args) {
@@ -816,9 +838,10 @@ FocusScope {
                     nodes.push({ id: "mac", name: obj.mac || "Unknown", icon: "󰒋", action: "MAC Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                 } else if (window.activeMode === "hotspot") {
                     nodes.push({ id: "hs_name", name: obj.name || "NixOS", icon: "󰖩", action: "Network name", isInfoNode: true, isActionable: true, parentIndex: cIndex });
-                    nodes.push({ id: "hs_pass", name: obj.password ? "••••••••" : "Not set", icon: "󰌾", action: "Password", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    nodes.push({ id: "hs_pass", name: obj.password || "Not set", icon: "󰌾", action: "Password", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     nodes.push({ id: "hs_band", name: obj.band || "Unknown", icon: "󰖧", action: "Band", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "hs_ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                    nodes.push({ id: "hs_qr", name: "Scan to join", icon: "󰐲", action: "QR code", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     (obj.devices || []).forEach(function (d) {
                         nodes.push({ id: "hs_dev_" + d.mac, name: d.name || d.mac, icon: "󰡉", action: "Device", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     });
@@ -1827,6 +1850,7 @@ FocusScope {
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(32); color: window.crust
+                                        visible: window.hsEditId !== "hs_qr"
                                         text: window.hsEditId === "hs_name" ? "󰖩" : (window.hsEditId === "hs_pass" ? "󰌾" : (hsLayer.isDevice ? "󰡉" : "󰂭"))
                                     }
 
@@ -1837,6 +1861,7 @@ FocusScope {
                                         text: {
                                             if (window.hsEditId === "hs_name") return "Network name";
                                             if (window.hsEditId === "hs_pass") return "Password";
+                                            if (window.hsEditId === "hs_qr") return "Scan to join";
                                             if (hsLayer.isDevice) {
                                                 const list = (window.hotspotConnected && window.hotspotConnected.devices) ? window.hotspotConnected.devices : [];
                                                 for (let i = 0; i < list.length; i++) if (list[i].mac === hsLayer.devMac) return list[i].name || list[i].mac;
@@ -1844,6 +1869,17 @@ FocusScope {
                                             }
                                             return "Blocked";
                                         }
+                                    }
+
+                                    Image {
+                                        visible: window.hsEditId === "hs_qr" && window.hsQrSource !== ""
+                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.preferredWidth: hsLayer.width - window.s(64); Layout.preferredHeight: Layout.preferredWidth
+                                        source: window.hsQrSource
+                                        sourceSize.width: Layout.preferredWidth * 2; sourceSize.height: Layout.preferredWidth * 2
+                                        fillMode: Image.PreserveAspectFit
+                                        cache: false
+                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: window.hsEditId = "" }
                                     }
 
                                     Rectangle {

@@ -32,7 +32,7 @@ Testing:
 Cleanup found in the audit:
 - [ ] `dotfiles/hypr/scripts/fuzzel_menu.sh:199,203`: remove the `~/Projects/emoji.db` and `glyph.db` fallbacks.
 - [ ] `desktop.wallpaperOrganizerProjectsDirectory` defaults to `Projects/Wallpapers` (guarded by `-d`); move it to `hosts/nixos` and drop the default.
-- [ ] Check that the hotspot panel in Quickshell degrades cleanly when `desktop.hotspot.enable = false`.
+- [ ] Check that the hotspot panel in Quickshell degrades cleanly when `desktop.hotspot.enable = false` or the machine has no Wi-Fi.
 - [ ] Review `lib/defaults.nix` TLP block for non-Intel CPUs.
 
 Publishing:

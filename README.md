@@ -123,36 +123,110 @@ Standardized keybind conventions organized into distinct functional tiers:
 
 ## 🚀 Installation & Setup
 
-Requires stock NixOS on x86_64 with UEFI. Install it with the graphical installer and no desktop, then:
+### What you need
+- A 64-bit Intel or AMD PC (x86_64) that boots with UEFI. Laptops work best; desktops work too.
+- An internet connection. The first build downloads and compiles a lot and takes a long time.
+- A USB stick with the NixOS graphical installer (https://nixos.org/download). Choose the **Graphical ISO**.
 
+### Step 1: Install stock NixOS
+1. Boot the installer and run the graphical installer.
+2. Create your user. Remember its login name and password.
+3. At the desktop-environment step choose **No desktop**.
+4. Enable "allow unfree software" if asked. Finish the install and reboot into it.
+5. Log in on the text console and connect to the network (`nmtui` for Wi-Fi).
+
+### Step 2: Install this desktop
 ```bash
 nix-shell -p git
 git clone https://github.com/Realdhiru/nix.git ~/nix
 cd ~/nix
 ./scripts/bootstrap.sh
 ```
+The clone must be in `~/nix` (the dotfiles are linked from there).
 
-The script asks for host name, login name, GPU, time zone, locale and keyboard layout, writes `hosts/<host>/`, and offers to switch. The first build is slow. Details: [`docs/installation.md`](docs/installation.md).
+The script:
+- detects your GPU, time zone and keyboard layout (you never type a GPU name);
+- asks for a host name, login name, full name, time zone, locale and keyboard layout, showing a detected default for each (press Enter to accept);
+- writes `hosts/<host>/` with your hardware configuration and settings, and stages it in git;
+- checks that it evaluates, then offers to build and switch.
 
-### Support matrix
+Options: `--host --user --name --gpu --timezone --locale --layout --yes --no-switch`.
+
+### Step 3: First login
+1. Reboot. A text login (tuigreet) appears; log in and the Hyprland session starts.
+2. Press `SUPER + SHIFT + W` to open the wallpaper picker and pick a wallpaper. The colours of the whole desktop follow it.
+3. Press `SUPER + T` for a terminal, `SUPER + A` for the app launcher.
+
+Put your wallpapers in `~/Pictures/Wallpapers/`. Images, GIFs and videos work. A default wallpaper is used until you add some.
+
+### Hardware support
 
 | Hardware | Status |
 | :--- | :--- |
 | Intel graphics | Supported (author's machine) |
 | AMD graphics | Supported, untested on real hardware |
 | NVIDIA graphics | Experimental |
-| Hybrid laptops | Integrated GPU only |
+| Hybrid laptops | The integrated GPU is used |
 | BIOS (non-UEFI) boot | Not supported |
-| aarch64 | Not supported |
+| ARM (aarch64) | Not supported |
+
+---
+
+## 📖 Using It
+
+### Everyday
+- `SUPER + N` network (Wi-Fi, Bluetooth, hotspot), `SUPER + U` battery and power profiles, `SUPER + V` clipboard history, `SUPER + M` music, `SUPER + L` light/dark theme.
+- Screenshots: `SUPER + SHIFT + Z` region, `Print` whole screen, `SUPER + SHIFT + X` text from a region (OCR) to the clipboard.
+- `SUPER + R` reloads the compositor, the shell and the theme after you edit a dotfile.
+- The full key list is the table above.
+
+### Games
+- Lutris, Bottles, Proton and Wine tools are installed. No games are included. Install games from Lutris and keep them under `~/Games`.
+- Windows games run in a sandbox: they see a private fake home and `~/Games` only.
+- Windows programs (`.exe`) have **no network access**. This blocks miners and trackers in cracked games. To allow one, add its name to your host file:
+  ```nix
+  desktop.networkSandbox.allowedWindowsPrograms = [ "osu!.exe" ];
+  ```
+  then run `rebuild "allow osu"`.
+- Scan a download before running it: `virus-scan <file-or-folder>`.
+- `gameclean` finds leftover Wine, Proton and Lutris files.
+
+### Hotspot
+- Open the network panel (`SUPER + N`), choose the hotspot, set the name and password, and start it.
+- It shares your current Wi-Fi connection. It needs a Wi-Fi card that supports access-point mode.
+- It only runs when you start it.
+
+### Power and battery
+- Three profiles: Performance (on AC), Balanced (default on battery), Power Saver. Switch them in the battery panel.
+- The battery charge limit is 80% to protect the battery.
+- Unplugging AC always returns to Balanced.
+
+### Updating
+- `update` updates the flake inputs and rebuilds.
+- `rebuild "message"` builds, switches, health-checks and commits your changes after a successful check.
+- `gens` lists generations, `clean` removes old ones, `pin-stable` keeps the current one from garbage collection.
+
+### Changing settings
+- Nix settings: edit `hosts/<host>/system.nix`, then `rebuild "message"`.
+- Per-machine values go under `desktop.settings` (defaults in [`lib/defaults.nix`](lib/defaults.nix)): `username`, `timeZone`, `keyboard`, `desktop.terminal`, `desktop.browser`, `desktop.editor`, `desktop.refreshRate`, `audio.echoCancelInput`, `power.platformProfiles`.
+- Features that are on by default and can be turned off: `desktop.gaming.enable`, `desktop.networkSandbox.enable`, `desktop.hotspot.enable`.
+- GPU: `desktop.gpu` (`auto`, `intel`, `amd`, `nvidia`). The script sets it.
+- Dotfiles (`dotfiles/`) are linked live. Edit, then `SUPER + R`. No rebuild is needed.
+
+### If something breaks
+- A bad build never activates. A bad switch is rolled back by the health check.
+- Pick an older generation in the boot menu, or run `sudo nixos-rebuild switch --rollback --flake ~/nix#<host>`.
+- Recovery steps: [`docs/flow.md`](docs/flow.md).
+
+### Using it as a module
+`nixosModules.default` installs the desktop in another flake. Set `desktop.settings`, `desktop.gpu` and the feature options. Clone this repository to `~/nix`; the dotfiles are linked from there.
 
 ---
 
 ### 📁 Where Data & Customizations Live
 
-- **Settings**: [`lib/defaults.nix`](lib/defaults.nix) holds generic defaults. Override them under `desktop.settings` in `hosts/<host>/system.nix`.
-- **Opt-in modules**: `desktop.gaming.enable`, `desktop.networkSandbox.enable`, `desktop.hotspot.enable` (all off unless the host enables them).
+- **Settings**: `hosts/<host>/system.nix` over [`lib/defaults.nix`](lib/defaults.nix).
 - **Hardware Profile**: `hosts/<host>/` holds the generated `hardware-configuration.nix` and machine facts. [`hosts/nixos`](hosts/nixos/system.nix) is the author's ASUS laptop; [`hosts/default`](hosts/default/system.nix) is the template.
-- **Use as a module**: `nixosModules.default` installs the desktop in another flake. Set `desktop.settings`, `desktop.gpu` and the feature options. Clone this repository to `~/nix`; the dotfiles are linked from there.
 - **System Fonts**: Governed strictly by [`modules/system/fonts.nix`](modules/system/fonts.nix). Fontconfig provides OS-level aliases and fallbacks for monospace, sans-serif, and symbols; QuickShell components inherit fonts via [`Theme.qml`](dotfiles/hypr/scripts/quickshell/Theme.qml) tokens (`Theme.fontMono`, `Theme.fontUi`, `Theme.fontIcon`).
 - **Wallpapers**: Stored in `~/Pictures/Wallpapers/` (default fallback in `dotfiles/wallpaper/default.jpg`).
 - **Runtime State**: Desktop state (wallpapers, modes, screen time) lives in `~/.local/state/desktop/` and persists across rebuilds.

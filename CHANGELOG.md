@@ -1,9 +1,9 @@
 # CHANGELOG
 
 ## Unreleased
-- Music widget: effect bars (tone, stereo width, plate reverb, limiter, karaoke) beside the 10 bands; edits are a draft with Undo and Apply, Custom keeps the applied settings
+- Music widget: effect bars on separate pages (Tone, Space, Dynamics, Karaoke) beside the 10 bands; bars change sound while dragging; Tab cycles modes, arrows edit bars; edits are a draft with Undo and Apply
 - Flake: `nixosModules.default` installs the desktop; settings come from `desktop.settings` over `lib/defaults.nix`; `user.nix` removed, identity moved to `hosts/nixos/system.nix`
-- Options: `desktop.gaming`, `desktop.networkSandbox`, `desktop.hotspot` (opt-in) and `desktop.gpu` (intel, amd, nvidia, none)
+- Options: `desktop.gaming`, `desktop.networkSandbox` (with `allowedWindowsPrograms`), `desktop.hotspot` (all on by default) and `desktop.gpu` (auto, intel, amd, nvidia)
 - Hosts: `hosts/default` template and `scripts/bootstrap.sh` for new machines; ASUS-only settings (webcam, Intel GPU clamp, audio modprobe rule) moved into `hosts/nixos`
 - rebuild: flake host comes from `NIX_CONFIG_HOST` instead of a hardcoded `#nixos`
 - Wi-Fi boot scan: skipped when the machine has no Wi-Fi device

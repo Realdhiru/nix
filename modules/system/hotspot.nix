@@ -75,7 +75,7 @@ let
 in
 {
   config = lib.mkIf config.desktop.hotspot.enable {
-    environment.systemPackages = [ pkgs.hostapd pkgs.dnsmasq ];
+    environment.systemPackages = [ pkgs.hostapd pkgs.dnsmasq pkgs.qrencode ];
 
     networking.networkmanager.unmanaged = [ "interface-name:${ap}" ];
 
@@ -132,8 +132,7 @@ in
         ExecStartPre = start;
         ExecStart = "${pkgs.hostapd}/bin/hostapd /run/wifi-hotspot/hostapd.conf";
         ExecStopPost = stop;
-        StateDirectory = "wifi-hotspot";
-        StateDirectoryMode = "0770";
+        # No StateDirectory: it resets /var/lib/wifi-hotspot to root:root and locks the widget out; tmpfiles owns it.
         RuntimeDirectory = "wifi-hotspot";
       };
     };
