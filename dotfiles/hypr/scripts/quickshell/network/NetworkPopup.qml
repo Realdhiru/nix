@@ -29,13 +29,15 @@ FocusScope {
     }
 
     property string hsQrSource: ""
+    property color hsQrLight: "white"
     function makeHsQr() {
         const hex = (c) => Qt.rgba(c.r, c.g, c.b, 1).toString().replace("#", "").slice(-6);
         const lum = (c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
         const light = lum(window.text) > lum(window.crust) ? window.text : window.crust;
         const dark = light === window.text ? window.crust : window.text;
         window.hsQrSource = "";
-        hsQrProc.command = [window.hsCtlPath, "qr", hex(dark), hex(light)];
+        window.hsQrLight = light;
+        hsQrProc.command = [window.hsCtlPath, "qr", hex(dark), hex(light) + "00"];
         hsQrProc.running = true;
     }
 
@@ -165,7 +167,7 @@ FocusScope {
 
     // Keyboard selection in the orbit list; -1 = none.
     property int kbIndex: -1
-    readonly property bool escapeHandled: hsEditId !== "" || pendingWifiId !== "" || showInfoView || kbIndex >= 0
+    readonly property bool escapeHandled: hsEditId !== "" || pendingWifiId !== "" || (showInfoView && activeMode !== "hotspot") || kbIndex >= 0
     Connections {
         target: window
         function onIsPopupActiveChanged() { if (!window.isPopupActive) { window.kbIndex = -1; window.hsEditId = ""; } }
@@ -1850,7 +1852,7 @@ FocusScope {
                                 }
                                 Timer {
                                     id: hsFocusTimer; interval: 50
-                                    onTriggered: { hsField.forceActiveFocus(); hsField.selectAll(); console.log("hotspot editor focus:", hsField.activeFocus); }
+                                    onTriggered: { hsField.forceActiveFocus(); console.log("hotspot editor focus:", hsField.activeFocus); }
                                 }
 
                                 ColumnLayout {
@@ -1866,6 +1868,7 @@ FocusScope {
                                     }
 
                                     Text {
+                                        visible: window.hsEditId !== "hs_qr"
                                         Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: hsLayer.width - window.s(40)
                                         font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(Typography.body)
                                         color: window.crust; elide: Text.ElideRight
@@ -1882,14 +1885,19 @@ FocusScope {
                                         }
                                     }
 
-                                    Image {
+                                    Rectangle {
                                         visible: window.hsEditId === "hs_qr" && window.hsQrSource !== ""
                                         Layout.alignment: Qt.AlignHCenter
-                                        Layout.preferredWidth: hsLayer.width - window.s(64); Layout.preferredHeight: Layout.preferredWidth
-                                        source: window.hsQrSource
-                                        sourceSize.width: Layout.preferredWidth * 2; sourceSize.height: Layout.preferredWidth * 2
-                                        fillMode: Image.PreserveAspectFit
-                                        cache: false
+                                        Layout.preferredWidth: hsLayer.width * 0.64; Layout.preferredHeight: Layout.preferredWidth
+                                        radius: window.s(14)
+                                        color: window.hsQrLight
+                                        Image {
+                                            anchors.fill: parent
+                                            source: window.hsQrSource
+                                            sourceSize.width: parent.width * 3; sourceSize.height: parent.width * 3
+                                            fillMode: Image.PreserveAspectFit
+                                            cache: false
+                                        }
                                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: window.hsEditId = "" }
                                     }
 
@@ -1909,6 +1917,8 @@ FocusScope {
                                             anchors.leftMargin: window.s(15); anchors.rightMargin: window.s(15)
                                             verticalAlignment: TextInput.AlignVCenter
                                             font.family: "JetBrains Mono"; font.pixelSize: window.s(Typography.body); color: window.crust
+                                            selectionColor: Qt.rgba(window.crust.r, window.crust.g, window.crust.b, 0.25)
+                                            selectedTextColor: window.crust
                                             clip: true
                                             onAccepted: if (text.trim() !== "") window.runHs([window.hsEditId === "hs_pass" ? "set-pass" : "set-name", text])
                                             Keys.onEscapePressed: (event) => { window.hsEditId = ""; window.forceActiveFocus(); }

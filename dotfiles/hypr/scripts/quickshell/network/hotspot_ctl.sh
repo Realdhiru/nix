@@ -139,7 +139,7 @@ qr() {
     pass=$(cat "$STATE/passphrase" 2>/dev/null)
     [ -n "$pass" ] || fail "no password set"
     command -v qrencode >/dev/null || fail "qrencode is not installed"
-    [[ "$fg$bg" =~ ^[0-9a-fA-F]{12}$ ]] || fail "bad colour"
+    [[ "$fg" =~ ^[0-9a-fA-F]{6}$ && "$bg" =~ ^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$ ]] || fail "bad colour"
     out=${XDG_RUNTIME_DIR:-/tmp}/hotspot-qr.svg
     esc() { printf '%s' "$1" | sed -e 's/[\\;,:"]/\\&/g'; }
     qrencode -t SVG -m 2 -s 8 --foreground="$fg" --background="$bg" -o "$out" \
