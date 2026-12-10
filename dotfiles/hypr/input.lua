@@ -55,3 +55,7 @@ local function focus_under_cursor(special_only)
 end
 hl.on("workspace.active", function() focus_under_cursor(false) end)
 hl.on("workspace.special_active", function() focus_under_cursor(true) end)
+-- Closing/moving a window out from under a resting cursor: follow_mouse only reacts to motion,
+-- so focus stays on the layout neighbour. Refocus the window under the cursor after the change.
+hl.on("window.close", function() focus_under_cursor(false) end)
+hl.on("window.move_to_workspace", function() focus_under_cursor(false) end)

@@ -11,25 +11,233 @@ FocusScope {
     id: window
     focus: true
 
-    // Hotspot tab: settings render inline here, above the tab bar. No overlays.
-    Loader {
-        id: hotspotPanel
-        active: window.activeMode === "hotspot"
-        visible: active
-        source: "HotspotPanel.qml"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.leftMargin: window.s(36)
-        anchors.rightMargin: window.s(36)
-        anchors.topMargin: window.s(28)
-        anchors.bottomMargin: window.s(96)
-        z: 5
+    // Hotspot editor: tapping a hotspot node opens it in the centre, like the Wi-Fi password entry.
+    property string hsEditId: ""
+    property string hsEditText: ""
+    property bool hsEditShow: false
+    property string hsEditError: ""
+    readonly property string hsCtlPath: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/network/hotspot_ctl.sh"
+
+    function openHsEditor(id) {
+        let c = window.hotspotConnected || {};
+        window.hsEditError = "";
+        window.hsEditShow = false;
+        window.hsEditText = id === "hs_name" ? (c.name || "") : (id === "hs_pass" ? (c.password || "") : "");
+        window.hsEditId = id;
+    }
+
+    function runHs(args) {
+        if (hsCtl.running) return;
+        hsCtl.command = [window.hsCtlPath].concat(args);
+        hsCtl.running = true;
+    }
+
+    Process {
+        id: hsCtl
+        stdout: StdioCollector { id: hsCtlOut }
+        stderr: StdioCollector { id: hsCtlErr }
+        onExited: function (code) {
+            if (code === 0) {
+                window.hsEditError = "";
+                if (window.hsEditId === "hs_name" || window.hsEditId === "hs_pass" || window.hsEditId.indexOf("hs_dev_") === 0) {
+                    window.hsEditId = "";
+                }
+                hotspotPoller.running = true;
+            } else {
+                window.hsEditError = hsCtlErr.text.trim() || "Could not complete that";
+            }
+        }
+    }
+
+    // Overlay card: name, password, one device, or the blocked list.
+    Rectangle {
+        id: hsEditor
+        z: 80
+        anchors.fill: parent
+        color: Qt.rgba(window.crust.r, window.crust.g, window.crust.b, window.hsEditId !== "" ? 0.35 : 0)
+        opacity: window.hsEditId !== "" ? 1 : 0
+        visible: opacity > 0.01
+        Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: window.hsEditId = ""
+        }
+
+        Rectangle {
+            id: hsCard
+            anchors.centerIn: parent
+            width: window.s(300)
+            height: hsCol.implicitHeight + window.s(32)
+            radius: window.s(18)
+            color: Qt.rgba(window.base.r, window.base.g, window.base.b, 0.96)
+            scale: window.hsEditId !== "" ? 1.0 : 0.92
+            Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+
+            // Swallow clicks so the scrim does not close the card.
+            MouseArea { anchors.fill: parent }
+
+            ColumnLayout {
+                id: hsCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: window.s(16)
+                spacing: window.s(10)
+
+                Text {
+                    Layout.fillWidth: true
+                    text: window.hsEditId === "hs_name" ? "Network name"
+                        : window.hsEditId === "hs_pass" ? "Password"
+                        : window.hsEditId === "hs_blocked" ? "Blocked devices"
+                        : window.hsEditId.indexOf("hs_dev_") === 0 ? "Device" : ""
+                    color: window.text
+                    font.family: "JetBrains Mono"
+                    font.weight: Font.Bold
+                    font.pixelSize: window.s(Typography.body)
+                }
+
+                // Name and password
+                Rectangle {
+                    visible: window.hsEditId === "hs_name" || window.hsEditId === "hs_pass"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: window.s(36)
+                    radius: window.s(12)
+                    color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
+
+                    TextInput {
+                        id: hsInput
+                        anchors.fill: parent
+                        anchors.leftMargin: window.s(12)
+                        anchors.rightMargin: window.s(12)
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: window.text
+                        selectionColor: window.overlay0
+                        selectedTextColor: window.base
+                        font.family: "JetBrains Mono"
+                        font.pixelSize: window.s(Typography.body)
+                        clip: true
+                        echoMode: (window.hsEditId === "hs_pass" && !window.hsEditShow) ? TextInput.Password : TextInput.Normal
+                        text: window.hsEditText
+                        onAccepted: window.runHs([window.hsEditId === "hs_pass" ? "set-pass" : "set-name", text])
+                    }
+                }
+
+                RowLayout {
+                    visible: window.hsEditId === "hs_name" || window.hsEditId === "hs_pass"
+                    Layout.fillWidth: true
+                    spacing: window.s(16)
+
+                    Text {
+                        visible: window.hsEditId === "hs_pass"
+                        text: window.hsEditShow ? "Hide" : "Show"
+                        color: window.subtext0
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.hsEditShow = !window.hsEditShow }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Text {
+                        text: "Cancel"
+                        color: window.subtext0
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.hsEditId = "" }
+                    }
+
+                    Text {
+                        text: "Save"
+                        color: window.text
+                        font.family: "JetBrains Mono"
+                        font.weight: Font.Bold
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs([window.hsEditId === "hs_pass" ? "set-pass" : "set-name", hsInput.text]) }
+                    }
+                }
+
+                // One device
+                Text {
+                    visible: window.hsEditId.indexOf("hs_dev_") === 0
+                    Layout.fillWidth: true
+                    text: window.hsEditId.indexOf("hs_dev_") === 0 ? window.hsEditId.substring(7) : ""
+                    color: window.subtext0
+                    elide: Text.ElideRight
+                    font.family: "JetBrains Mono"
+                    font.pixelSize: window.s(Typography.caption)
+                }
+
+                RowLayout {
+                    visible: window.hsEditId.indexOf("hs_dev_") === 0
+                    Layout.fillWidth: true
+                    spacing: window.s(16)
+
+                    Text {
+                        text: "Disconnect"
+                        color: window.text
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["kick", window.hsEditId.substring(7)]) }
+                    }
+
+                    Text {
+                        text: "Block"
+                        color: Theme.red
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["block", window.hsEditId.substring(7)]) }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Text {
+                        text: "Close"
+                        color: window.subtext0
+                        font.pixelSize: window.s(Typography.small)
+                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.hsEditId = "" }
+                    }
+                }
+
+                // Blocked list
+                Repeater {
+                    model: window.hsEditId === "hs_blocked" && window.hotspotConnected ? window.hotspotConnected.blocked : []
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: window.s(12)
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData
+                            color: window.subtext0
+                            elide: Text.ElideRight
+                            font.family: "JetBrains Mono"
+                            font.pixelSize: window.s(Typography.caption)
+                        }
+
+                        Text {
+                            text: "Unblock"
+                            color: window.text
+                            font.pixelSize: window.s(Typography.small)
+                            MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["unblock", modelData]) }
+                        }
+                    }
+                }
+
+                Text {
+                    visible: window.hsEditError !== ""
+                    Layout.fillWidth: true
+                    text: window.hsEditError
+                    color: Theme.red
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: window.s(Typography.caption)
+                }
+            }
+        }
     }
 
     Keys.onEscapePressed: (event) => {
-        if (window.pendingWifiId !== "") {
+        if (window.hsEditId !== "") {
+            window.hsEditId = "";
+            event.accepted = true;
+        } else if (window.pendingWifiId !== "") {
             window.pendingWifiId = "";
             window.pendingWifiSsid = "";
             event.accepted = true;
@@ -83,32 +291,127 @@ FocusScope {
 
     function s(val) { return scaler.s(val); }
 
+    function switchTab(dir) {
+        if (window.pendingWifiId !== "") {
+            window.pendingWifiId = ""; window.pendingWifiSsid = "";
+            return;
+        }
+        window.playSfx("switch.wav");
+        let modes = [];
+        if (window.ethPresent) modes.push("eth");
+        if (window.wifiPresent) modes.push("wifi");
+        if (window.btPresent) modes.push("bt");
+        if (window.hotspotPresent) modes.push("hotspot");
+        if (modes.length > 1) {
+            let idx = modes.indexOf(window.activeMode);
+            let nextMode = modes[(idx + dir + modes.length) % modes.length];
+            if (window.activeMode !== nextMode) {
+                activeTabHighlight.allowTabAnim = true;
+                window.powerAnimAllowed = false;
+                powerAnimBlocker.restart();
+                window.activeMode = nextMode;
+                window.triggerScan(nextMode);
+            }
+        }
+    }
+
     Shortcut {
         sequence: "Tab"
         enabled: window.visible && window.isPopupActive
-        onActivated: {
-            if (window.pendingWifiId !== "") {
-                window.pendingWifiId = ""; window.pendingWifiSsid = "";
-                return;
-            }
-            window.playSfx("switch.wav");
-            let modes = [];
-            if (window.ethPresent) modes.push("eth");
-            if (window.wifiPresent) modes.push("wifi");
-            if (window.btPresent) modes.push("bt");
-            if (window.hotspotPresent) modes.push("hotspot");
-            if (modes.length > 1) {
-                let idx = modes.indexOf(window.activeMode);
-                let nextMode = modes[(idx + 1) % modes.length];
-                if (window.activeMode !== nextMode) {
-                    activeTabHighlight.allowTabAnim = true;
-                    window.powerAnimAllowed = false;
-                    powerAnimBlocker.restart();
-                    window.activeMode = nextMode;
-                    window.triggerScan(nextMode);
-                }
-            }
+        onActivated: window.switchTab(1)
+    }
+    Shortcut {
+        sequence: "Backtab"
+        enabled: window.visible && window.isPopupActive
+        onActivated: window.switchTab(-1)
+    }
+
+    // Keyboard selection in the orbit list; -1 = none.
+    property int kbIndex: -1
+    Connections {
+        target: window
+        function onIsPopupActiveChanged() { if (!window.isPopupActive) window.kbIndex = -1; }
+    }
+
+    function kbStep(dir) {
+        const n = orbitListModel.count;
+        let i = window.kbIndex;
+        for (let k = 0; k < n; k++) {
+            i = i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n;
+            const d = orbitRepeater.itemAt(i);
+            if (d && d.card.isInteractable) { window.kbIndex = i; return; }
         }
+    }
+
+    function kbActivate() {
+        const d = window.kbIndex >= 0 ? orbitRepeater.itemAt(window.kbIndex) : null;
+        if (d) d.card.activateCard(); else window.togglePower();
+    }
+
+    function togglePower() {
+        powerToggleContainer.allowPwrAnim = true;
+        if (window.pendingWifiId !== "") { window.pendingWifiId = ""; window.pendingWifiSsid = ""; }
+
+        if (powerToggleProcess.running) powerToggleProcess.running = false;
+        powerToggleProcess.targetMode = window.activeMode;
+
+        if (window.activeMode === "eth") {
+            if (window.ethPowerPending) return;
+            window.expectedEthPower = window.ethPower === "on" ? "off" : "on";
+            window.ethPowerPending = true;
+            if (window.expectedEthPower === "on") window.playSfx("power_on.wav"); else window.playSfx("power_off.wav");
+            ethPendingReset.restart();
+            window.ethPower = window.expectedEthPower;
+            let targetDev = window.ethDeviceName !== "" ? window.ethDeviceName : (window.currentCores[0] ? window.currentCores[0].id : "");
+            if (targetDev !== "") {
+                powerToggleProcess.command = window.expectedEthPower === "on" ? ["nmcli", "device", "connect", targetDev] : ["nmcli", "device", "disconnect", targetDev];
+                powerToggleProcess.running = true;
+            }
+            ethPoller.running = true;
+        } else if (window.activeMode === "hotspot") {
+            if (window.hotspotPowerPending) return;
+            window.expectedHotspotPower = window.hotspotPower === "on" ? "off" : "on";
+            window.hotspotPowerPending = true;
+            hotspotPendingReset.restart();
+            window.hotspotPower = window.expectedHotspotPower;
+            powerToggleProcess.command = ["systemctl", window.expectedHotspotPower === "on" ? "start" : "stop", "wifi-hotspot.service"];
+            powerToggleProcess.running = true;
+            hotspotPoller.running = true;
+        } else if (window.activeMode === "wifi") {
+            if (window.wifiPowerPending) return;
+            window.expectedWifiPower = window.wifiPower === "on" ? "off" : "on";
+            window.wifiPowerPending = true;
+            if (window.expectedWifiPower === "on") window.playSfx("power_on.wav"); else window.playSfx("power_off.wav");
+            wifiPendingReset.restart();
+            window.wifiPower = window.expectedWifiPower;
+            powerToggleProcess.command = ["nmcli", "radio", "wifi", window.wifiPower];
+            powerToggleProcess.running = true;
+            wifiPoller.running = true;
+        } else {
+            if (window.btPowerPending) return;
+            window.expectedBtPower = window.btPower === "on" ? "off" : "on";
+            window.btPowerPending = true;
+            if (window.expectedBtPower === "on") window.playSfx("power_on.wav"); else window.playSfx("power_off.wav");
+            btPendingReset.restart();
+            window.btPower = window.expectedBtPower;
+            powerToggleProcess.command = ["bash", window.scriptsDir + "/bluetooth_panel_logic.sh", "--toggle"];
+            powerToggleProcess.running = true;
+            btPoller.running = true;
+        }
+    }
+
+    Keys.onPressed: (event) => {
+        if (window.hsEditId !== "" || window.pendingWifiId !== "") return;
+        switch (event.key) {
+        case Qt.Key_Space: window.togglePower(); break;
+        case Qt.Key_Return: case Qt.Key_Enter: window.kbActivate(); break;
+        case Qt.Key_Down: window.kbStep(1); break;
+        case Qt.Key_Up: window.kbStep(-1); break;
+        case Qt.Key_Right: window.switchTab(1); break;
+        case Qt.Key_Left: window.switchTab(-1); break;
+        default: return;
+        }
+        event.accepted = true;
     }
 
     function triggerScan(mode) {
@@ -445,6 +748,7 @@ FocusScope {
     }
 
     onActiveModeChanged: {
+        window.kbIndex = -1;
         if (window.activeMode === "wifi") {
             Quickshell.execDetached(["bash", "-c", "nmcli device wifi rescan 2>/dev/null || true"]);
             if (wifiPoller.running) wifiPoller.running = false;
@@ -691,6 +995,16 @@ FocusScope {
                     nodes.push({ id: "spd", name: obj.speed || "Unknown", icon: "󰓅", action: "Link Speed", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "mac", name: obj.mac || "Unknown", icon: "󰒋", action: "MAC Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                 } else if (window.activeMode === "hotspot") {
+                    nodes.push({ id: "hs_name", name: obj.name || "NixOS", icon: "󰖩", action: "Network name", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    nodes.push({ id: "hs_pass", name: obj.password ? "••••••••" : "Not set", icon: "󰌾", action: "Password", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    nodes.push({ id: "hs_band", name: obj.band || "Unknown", icon: "󰖧", action: "Band", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                    nodes.push({ id: "hs_ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                    (obj.devices || []).forEach(function (d) {
+                        nodes.push({ id: "hs_dev_" + d.mac, name: d.name || d.mac, icon: "󰡉", action: "Device", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    });
+                    if (obj.blocked && obj.blocked.length > 0) {
+                        nodes.push({ id: "hs_blocked", name: String(obj.blocked.length), icon: "󰂭", action: "Blocked", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    }
                 } else if (window.activeMode === "wifi") {
                     let sigValue = obj.signal !== undefined ? obj.signal + "%" : "Calculating...";
                     nodes.push({ id: "sig_" + i, name: sigValue, icon: obj.icon || "󰤨", action: "Signal Strength", isInfoNode: true, isActionable: false, parentIndex: cIndex });
@@ -1344,7 +1658,6 @@ FocusScope {
 
             Item {
                 id: orbitContainer
-                visible: window.activeMode !== "hotspot"
                 anchors.fill: parent
                 anchors.bottomMargin: window.s(80)
                 z: 1
@@ -1847,6 +2160,7 @@ FocusScope {
 
                         delegate: Item {
                             id: floatCardDelegateContainer
+                            property alias card: floatCard
                             width: window.s(170); height: window.s(60)
 
                             // Staggered intro for every node that enters the orbit (new or swapped in).
@@ -2003,7 +2317,7 @@ FocusScope {
                                 }
 
                                 property bool isInteractable: !isInfoNode || isActionable
-                                property bool locksList: isInteractable && (floatMa.containsMouse || floatMa.pressed)
+                                property bool locksList: isInteractable && (floatMa.containsMouse || floatMa.pressed || window.kbIndex === index)
                                 onLocksListChanged: { if (floatCard.locksList) window.hoveredCardCount++; else window.hoveredCardCount--; }
                                 Component.onDestruction: { if (floatCard.locksList) window.hoveredCardCount--; }
 
@@ -2327,6 +2641,11 @@ FocusScope {
                                         // Toggling rebuilds the orbit model and destroys this delegate; run it after the handler returns.
                                         const w = window;
                                         Qt.callLater(() => w.toggleInfoView());
+                                    } else if (isInfoNode && window.activeMode === "hotspot" && floatCard.itemId.indexOf("hs_") === 0 && action !== "IP Address") {
+                                        window.playSfx("switch.wav");
+                                        window.openHsEditor(floatCard.itemId);
+                                        floatCard.triggered = false;
+                                        drainAnim.start();
                                     } else if (isInfoNode && action === "IP Address") {
                                         if (name && name !== "No IP" && name !== "Unknown") {
                                             window.playSfx("switch.wav");
@@ -2723,57 +3042,7 @@ FocusScope {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            powerToggleContainer.allowPwrAnim = true;
-                            if (window.pendingWifiId !== "") { window.pendingWifiId = ""; window.pendingWifiSsid = ""; }
-
-                            if (powerToggleProcess.running) powerToggleProcess.running = false;
-                            powerToggleProcess.targetMode = window.activeMode;
-
-                            if (window.activeMode === "eth") {
-                                if (window.ethPowerPending) return;
-                                window.expectedEthPower = window.ethPower === "on" ? "off" : "on";
-                                window.ethPowerPending = true;
-                                if (window.expectedEthPower === "on") window.playSfx("power_on.wav"); else window.playSfx("power_off.wav");
-                                ethPendingReset.restart();
-                                window.ethPower = window.expectedEthPower;
-                                let targetDev = window.ethDeviceName !== "" ? window.ethDeviceName : (window.currentCores[0] ? window.currentCores[0].id : "");
-                                if (targetDev !== "") {
-                                    powerToggleProcess.command = window.expectedEthPower === "on" ? ["nmcli", "device", "connect", targetDev] : ["nmcli", "device", "disconnect", targetDev];
-                                    powerToggleProcess.running = true;
-                                }
-                                ethPoller.running = true;
-                            } else if (window.activeMode === "hotspot") {
-                                if (window.hotspotPowerPending) return;
-                                window.expectedHotspotPower = window.hotspotPower === "on" ? "off" : "on";
-                                window.hotspotPowerPending = true;
-                                hotspotPendingReset.restart();
-                                window.hotspotPower = window.expectedHotspotPower;
-                                powerToggleProcess.command = ["systemctl", window.expectedHotspotPower === "on" ? "start" : "stop", "wifi-hotspot.service"];
-                                powerToggleProcess.running = true;
-                                hotspotPoller.running = true;
-                            } else if (window.activeMode === "wifi") {
-                                if (window.wifiPowerPending) return;
-                                window.expectedWifiPower = window.wifiPower === "on" ? "off" : "on";
-                                window.wifiPowerPending = true;
-                                if (window.expectedWifiPower === "on") window.playSfx("power_on.wav"); else window.playSfx("power_off.wav");
-                                wifiPendingReset.restart();
-                                window.wifiPower = window.expectedWifiPower;
-                                powerToggleProcess.command = ["nmcli", "radio", "wifi", window.wifiPower];
-                                powerToggleProcess.running = true;
-                                wifiPoller.running = true;
-                            } else {
-                                if (window.btPowerPending) return;
-                                window.expectedBtPower = window.btPower === "on" ? "off" : "on";
-                                window.btPowerPending = true;
-                                if (window.expectedBtPower === "on") window.playSfx("power_on.wav"); else window.playSfx("power_off.wav");
-                                btPendingReset.restart();
-                                window.btPower = window.expectedBtPower;
-                                powerToggleProcess.command = ["bash", window.scriptsDir + "/bluetooth_panel_logic.sh", "--toggle"];
-                                powerToggleProcess.running = true;
-                                btPoller.running = true;
-                            }
-                        }
+                        onClicked: window.togglePower()
                     }
                 }
             }

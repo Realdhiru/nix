@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sole owner of the equalizer/karaoke filter-chain state (eq_state.json) and its runtime controls.
-# Usage: equalizer.sh get | apply | render | preset <Off|Stage|Bass|Karaoke>
+# Usage: equalizer.sh get | apply | render | preset <Off|Stage|Bass|Karaoke|Custom>
 #                     | karaoke-level <1|2|3|next> | set_band <1-10> <dB>
 set -u
 
@@ -10,7 +10,7 @@ qs_ensure_cache "music"
 
 STATE_FILE="$QS_STATE_MUSIC/eq_state.json"
 PRESETS="$DIR/presets.json"
-DEFAULT_STATE='{"b1":0,"b2":0,"b3":0,"b4":0,"b5":0,"b6":0,"b7":0,"b8":0,"b9":0,"b10":0,"preset":"Off","karaoke_level":1,"pending":false}'
+DEFAULT_STATE='{"b1":0,"b2":0,"b3":0,"b4":0,"b5":0,"b6":0,"b7":0,"b8":0,"b9":0,"b10":0,"c1":0,"c2":0,"c3":0,"c4":0,"c5":0,"c6":0,"c7":0,"c8":0,"c9":0,"c10":0,"preset":"Off","karaoke_level":1,"pending":false}'
 
 node_id() {
     pw-cli ls Node 2>/dev/null | awk '/id [0-9]+/ {id=$2} /node.name = "effect_input.eq10"/ {gsub(/,/, "", id); print id; exit}'
@@ -102,8 +102,12 @@ set_preset() {
     [ -n "$level" ] && s=$(jq -c --argjson l "$level" '.karaoke_level = $l' <<< "$s")
     s=$(jq -c --arg p "$name" '.preset = $p | .pending = false' <<< "$s")
     key=$(preset_key "$s")
-    s=$(jq -c --slurpfile all "$PRESETS" --arg key "$key" \
-        '. as $s | reduce range(0; 10) as $i ($s; .["b\($i + 1)"] = $all[0][$key].bands[$i])' <<< "$s")
+    if [ "$name" = Custom ]; then
+        s=$(jq -c '. as $s | reduce range(1; 11) as $i ($s; .["b\($i)"] = ($s["c\($i)"] // 0))' <<< "$s")
+    else
+        s=$(jq -c --slurpfile all "$PRESETS" --arg key "$key" \
+            '. as $s | reduce range(0; 10) as $i ($s; .["b\($i + 1)"] = $all[0][$key].bands[$i])' <<< "$s")
+    fi
     write_state "$s"
     apply
 }
@@ -119,7 +123,7 @@ case "${1:-}" in
         exec 200>"$QS_RUN_MUSIC/equalizer.lock"; flock -w 5 200 || exit 1
         case "${2:-}" in
             Off|Flat) set_preset Off ;;
-            Stage|Bass|Karaoke) set_preset "$2" ;;
+            Stage|Bass|Karaoke|Custom) set_preset "$2" ;;
         esac ;;
     karaoke-level)
         exec 200>"$QS_RUN_MUSIC/equalizer.lock"; flock -w 5 200 || exit 1
@@ -129,7 +133,7 @@ case "${1:-}" in
     set_band)
         [[ "${2:-}" =~ ^([1-9]|10)$ && "${3:-}" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || exit 1
         exec 200>"$QS_RUN_MUSIC/equalizer.lock"; flock -w 5 200 || exit 1
-        write_state "$(state | jq -c --argjson v "$3" ".b$2 = \$v | .preset = \"Custom\" | .pending = false")"
+        write_state "$(state | jq -c --argjson v "$3" ".b$2 = \$v | .preset = \"Custom\" | .pending = false | . as \$s | reduce range(1; 11) as \$i (.; .[\"c\(\$i)\"] = \$s[\"b\(\$i)\"])")"
         apply ;;
     *) echo "usage: $0 get|apply|render|preset <name>|karaoke-level <1-3|next>|set_band <n> <dB>" >&2; exit 1 ;;
 esac

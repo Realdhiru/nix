@@ -33,12 +33,12 @@ FocusScope {
         }
     }
 
-    property var presetList: ["Off", "Stage", "Bass", "Karaoke"]
+    property var presetList: ["Off", "Stage", "Bass", "Karaoke", "Custom"]
 
-    readonly property var eqPresetNames: ["Off", "Stage", "Bass", "Karaoke"]
+    readonly property var eqPresetNames: ["Off", "Stage", "Bass", "Karaoke", "Custom"]
 
     // Left/Right step through presets and stop at the ends (no wrap, so a stray press
-    // can't jump Karaoke to Off). Up/Down change the Karaoke level, 1-4 pick a preset.
+    // can't jump Karaoke to Off). Up/Down change the Karaoke level, 1-5 pick a preset.
     function stepPreset(delta) {
         var cur = eqPresetNames.indexOf(root.eqData ? root.eqData.preset : "Off");
         if (cur < 0) cur = 0;
@@ -72,7 +72,7 @@ FocusScope {
         } else if (event.key === Qt.Key_Right) {
             root.stepPreset(1);
             event.accepted = true;
-        } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_4) {
+        } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_5) {
             root.applyPresetOptimistically(root.eqPresetNames[event.key - Qt.Key_1]);
             event.accepted = true;
         } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
@@ -283,7 +283,13 @@ FocusScope {
     }
 
     function applyPresetOptimistically(presetName) {
-        var curve = root.presetCurve(presetName, root.eqData ? root.eqData.karaoke_level : 1);
+        var curve;
+        if (presetName === "Custom") {
+            curve = [];
+            for (var j = 1; j <= 10; j++) curve.push((root.eqData && root.eqData["c" + j]) || 0);
+        } else {
+            curve = root.presetCurve(presetName, root.eqData ? root.eqData.karaoke_level : 1);
+        }
         if (curve) {
             var temp = Object.assign({}, root.eqData);
             for (var i = 0; i < 10; i++) {
@@ -1198,6 +1204,7 @@ FocusScope {
                                                     temp["b" + modelData.idx] = Math.round(value);
                                                     temp.preset = "Custom";
                                                     temp.pending = true;
+                                                    for (var k = 1; k <= 10; k++) temp["c" + k] = temp["b" + k];
                                                     root.eqData = temp;
 
                                                     root.lastEqUpdate = Date.now();
@@ -1456,7 +1463,7 @@ FocusScope {
                         transform: Translate { y: root.s(20) * (1 - root.introPresets) }
 
                         Repeater {
-                            model: ["Off", "Stage", "Bass", "Karaoke"]
+                            model: ["Off", "Stage", "Bass", "Karaoke", "Custom"]
                             delegate: PresetButton { name: modelData }
                         }
                     }
