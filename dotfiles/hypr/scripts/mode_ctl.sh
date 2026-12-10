@@ -204,7 +204,7 @@ recompute_and_apply() {
             if [ "$blur_val" = "true" ]; then
                 hyprctl eval "hl.config({
                     decoration = {
-                        blur = { enabled = true, size = 8, passes = 1, vibrancy = 0.1696 },
+                        blur = { enabled = true, vibrancy = 0.1696 },
                         shadow = { enabled = $shadow_val, range = 4, render_power = 3 }
                     },
                     animations = { enabled = $anim_val },
@@ -277,6 +277,9 @@ recompute_and_apply() {
             nohup "$theme_sh" apply >/dev/null 2>&1 &
         fi
     fi
+
+    # 2c. Blur strength: re-apply the saved level (the restore above only sets enabled).
+    "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/blur_ctl.sh" apply >/dev/null 2>&1 || true
 
     # 3. Window & terminal opacity update only if opacity_solid changed (or forced on apply)
     if [ "${FORCE_APPLY:-0}" = "1" ] || [ "$solid_val" != "$old_solid" ]; then

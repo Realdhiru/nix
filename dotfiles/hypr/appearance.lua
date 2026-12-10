@@ -18,6 +18,15 @@ local anim_enabled = true
 local allow_tearing = false
 local direct_scanout = 0
 
+-- Blur strength: one level (0-100) from blur_ctl.sh drives size and passes. Level 0 is off.
+local blur_level = 33
+local bf = io.open(desktop_state .. "/blur/level", "r")
+if bf then
+    local v = tonumber(bf:read("*l"))
+    bf:close()
+    if v then blur_level = math.max(0, math.min(100, math.floor(v))) end
+end
+
 local modes_file = desktop_state .. "/modes/modes.json"
 local mf = io.open(modes_file, "r")
 if mf then
@@ -74,9 +83,9 @@ hl.config({
         },
 
         blur = {
-            enabled  = blur_enabled,
-            size     = 8,
-            passes   = 1,
+            enabled  = blur_enabled and blur_level > 0,
+            size     = 2 + math.floor((blur_level * 18 + 50) / 100),
+            passes   = 1 + math.floor(blur_level / 50),
             vibrancy = 0.1696,
         },
     },

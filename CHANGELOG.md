@@ -1,6 +1,9 @@
 # CHANGELOG
 
 ## Unreleased
+- Theme: Super+L toggles auto and the mode not currently applied (light or glass)
+- Blur: one slider (Super+Shift+B) sets blur for windows, widgets, terminal and lockscreen; level in state/blur/level, applied by blur_ctl.sh
+- Theme: light is transparent glass like glass; shell colours and surface opacity fade on one progress value in linear light (420 ms)
 - Wallpaper: all wallpapers live in one `db/` folder; `ingest.sh` renames and moves new files by color theme, replacing auto_organize.py and the organizer option
 - Music widget: the record shows the clips in dotfiles/animations (GIF, video, picture; linked to ~/Pictures/animations, was ~/Pictures/fastfetch) with seamless loops and a pixel dissolve on click; drawn themes removed; `af` reads the same folder; glass opacity is fixed and transparent, only light is raised for readability
 - Music widget: effect bars on separate pages (Tone, Space, Dynamics, Karaoke) beside the 10 bands; bars change sound while dragging; Tab cycles modes, arrows edit bars; edits are a draft with Undo and Apply

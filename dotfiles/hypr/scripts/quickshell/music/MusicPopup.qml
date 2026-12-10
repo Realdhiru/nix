@@ -714,6 +714,28 @@ FocusScope {
                                     readonly property AnimChannel chanB: flip ? chX : chY
                                     readonly property real dpr: Math.max(1, Screen.devicePixelRatio)
                                     readonly property int texSize: Math.max(128, Math.min(768, Math.round(Math.min(width, height) * dpr * 1.25)))
+                                    readonly property var palette: {
+                                        var P = Theme.primary;
+                                        var grey = P.hslSaturation < 0.08 || P.hslHue < 0;
+                                        var h = grey ? 0 : P.hslHue;
+                                        var sat = grey ? 0 : Math.max(0.38, Math.min(0.85, P.hslSaturation));
+                                        var L = [0.09, 0.22, 0.38, 0.56, 0.76, 0.94], S = [0.75, 0.9, 1.0, 1.0, 0.85, 0.5], D = [-0.025, -0.012, 0.0, 0.01, 0.02, 0.03];
+                                        var pal = [];
+                                        for (var i = 0; i < 6; i++) pal.push(Qt.hsla(((h + D[i]) % 1 + 1) % 1, sat * S[i], L[i], 1));
+                                        var hd = function (a, b) { var d = Math.abs(a - b); return Math.min(d, 1 - d); };
+                                        var toks = [Theme.red, Theme.pink, Theme.mauve, Theme.blue, Theme.sapphire, Theme.lavender];
+                                        var best = null, bestScore = 0.12, second = null, secondScore = 0.12;
+                                        for (var j = 0; j < toks.length; j++) {
+                                            var tk = toks[j];
+                                            if (tk.hslHue < 0 || tk.hslSaturation < 0.25) continue;
+                                            var score = tk.hslSaturation * Math.min(1, hd(tk.hslHue, h) / 0.12);
+                                            if (score > bestScore) { second = best; secondScore = bestScore; best = tk; bestScore = score; }
+                                            else if (score > secondScore && best && hd(tk.hslHue, best.hslHue) > 0.05) { second = tk; secondScore = score; }
+                                        }
+                                        var acc1 = best ? Qt.hsla(best.hslHue, Math.max(0.5, best.hslSaturation), 0.58, 1) : (grey ? pal[4] : Qt.hsla((h + 0.08) % 1, sat, 0.62, 1));
+                                        var acc2 = second ? Qt.hsla(second.hslHue, Math.max(0.45, second.hslSaturation), 0.7, 1) : (grey ? pal[3] : Qt.hsla(((h - 0.08) + 1) % 1, sat * 0.8, 0.7, 1));
+                                        return { pal: pal, a1: acc1, a2: acc2 };
+                                    }
 
                                     Behavior on hoverV { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
@@ -834,17 +856,20 @@ FocusScope {
                                         property real hover: disc.hoverV
                                         property real aspectA: disc.chanA.aspect
                                         property real aspectB: disc.chanB.aspect
-                                        property real loopA: disc.chanA.loopMix
-                                        property real loopB: disc.chanB.loopMix
+                                        property real paletteMix: 1.0
+                                        property color p0: disc.palette.pal[0]
+                                        property color p1: disc.palette.pal[1]
+                                        property color p2: disc.palette.pal[2]
+                                        property color p3: disc.palette.pal[3]
+                                        property color p4: disc.palette.pal[4]
+                                        property color p5: disc.palette.pal[5]
                                         property vector2d mouse: disc.mouse
                                         property vector2d click: disc.clickPos
                                         property vector4d contentA: disc.chanA.content
                                         property vector4d contentB: disc.chanB.content
                                         property color ring: Theme.primary
-                                        property var texA0: disc.chanA.texMain
-                                        property var texA1: disc.chanA.texOver
-                                        property var texB0: disc.chanB.texMain
-                                        property var texB1: disc.chanB.texOver
+                                        property var texA: disc.chanA.texMain
+                                        property var texB: disc.chanB.texMain
                                         fragmentShader: Qt.resolvedUrl("pixel_disc.frag.qsb")
                                         layer.enabled: true
                                         layer.textureSize: Qt.size(disc.texSize, disc.texSize)

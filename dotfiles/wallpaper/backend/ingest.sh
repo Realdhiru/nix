@@ -22,7 +22,7 @@ NOISE=" wallpaper wallpapers wallhaven img image dsc download photo unsplash pex
 
 theme_of() {
     local hex
-    hex=$(magick -define jpeg:size=800x800 "$1[0]" -strip -thumbnail 400x400^ -gravity center -extent 400x400 -scale 50x50 -colors 8 -format '%c\n' histogram:info: 2>/dev/null \
+    hex=$(magick -define jpeg:size=800x800 "$1[0]" -strip -thumbnail 400x400^ -gravity center -extent 400x400 jpg:- 2>/dev/null | magick jpg:- -scale 50x50 -colors 8 -format '%c\n' histogram:info: 2>/dev/null \
         | sort -nr | grep -oE '#[0-9A-Fa-f]{6}' | head -n 1 | tr -d '#' | tr 'A-F' 'a-f')
     [ ${#hex} -eq 6 ] || hex=1e1e2e
     local cat

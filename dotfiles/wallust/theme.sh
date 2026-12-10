@@ -15,7 +15,7 @@
 # Usage
 #   theme.sh apply [seed]  resolve the mode, restore or generate the palette, publish once
 #   theme.sh publish       write theme.json and notify clients from the files now in the cache
-#   theme.sh cycle         auto -> light -> glass -> auto, then apply
+#   theme.sh cycle         toggle between auto and the mode that is not applied (light or glass), then apply
 set -euo pipefail
 
 STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
@@ -121,23 +121,15 @@ resolve() {
     RESOLVED_REQUESTED=$req
 }
 
-# Surface opacities. Glass is always transparent (fixed values); light is raised until dark ink is readable over this wallpaper.
+# Surface opacities: light and glass are both transparent glass; only solid modes are opaque.
 compute_surfaces() {
-    local mean p25 p75 base ink
+
     if [ "$RESOLVED_SOLID" = true ]; then
         PANEL=1.0; CARD=1.0; BACKING=0.0
         return
     fi
-    read -r mean p25 p75 < <(wall_stats)
-    if [ "$RESOLVED_MODE" = light ]; then
-        base=$(jq -r ".base" "$CACHE/colors.json")
-        ink=$(jq -r ".subtext0" "$CACHE/colors.json")
-        PANEL=$(solve_opacity "$p25" "$base" "$ink" 0.30)
-        CARD=$(awk -v c="$(setting cardOpacity 0.04)" -v p="$PANEL" 'BEGIN { printf "%.2f\n", c + (p - 0.30) * 0.5 }')
-        BACKING=0.18
-    else
-        PANEL=$(setting popupOpacity 0.14); CARD=$(setting cardOpacity 0.04); BACKING=0.04
-    fi
+    # Light and glass are both transparent; light only tints the glass with the light base.
+    PANEL=$(setting popupOpacity 0.14); CARD=$(setting cardOpacity 0.04); BACKING=0.04
 }
 
 # Write theme.json from the palette that is in colors.json right now.
@@ -202,13 +194,15 @@ apply() {
 }
 
 cycle() {
-    local req next
+    # Two choices only: auto, and the mode that is not applied now (light <-> glass).
+    local req next shown
     req=$(requested_mode)
-    case "$req" in
-        auto)  next=light ;;
-        light) next=glass ;;
-        *)     next=auto ;;
-    esac
+    shown=$(jq -r '.mode // "glass"' "$CACHE/theme.json" 2>/dev/null || echo glass)
+    if [ "$req" = auto ]; then
+        if [ "$shown" = light ]; then next=glass; else next=light; fi
+    else
+        next=auto
+    fi
     write_state_mode "$next"
     notify-send -a "Theme" "${next^}" 2>/dev/null || true
     # Detached: a palette that is not cached takes seconds; clients update together when it is ready.

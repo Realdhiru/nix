@@ -896,7 +896,7 @@ FocusScope {
                     nodes.push({ id: "hs_name", name: obj.name || "NixOS", icon: "󰖩", action: "Network name", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     nodes.push({ id: "hs_pass", name: obj.password ? "••••••••" : "Not set", icon: "󰌾", action: "Password", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     nodes.push({ id: "hs_band", name: obj.band || "Unknown", icon: "󰖧", action: "Band", isInfoNode: true, isActionable: false, parentIndex: cIndex });
-                    nodes.push({ id: "hs_ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                    nodes.push({ id: "hs_ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     nodes.push({ id: "hs_qr", name: "Scan to join", icon: "󰐲", action: "QR code", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     (obj.devices || []).forEach(function (d) {
                         nodes.push({ id: "hs_dev_" + d.mac, name: d.name || d.mac, icon: "󰡉", action: "Device", isInfoNode: true, isActionable: true, parentIndex: cIndex });
@@ -2715,7 +2715,7 @@ FocusScope {
                                         if (name && name !== "No IP" && name !== "Unknown") {
                                             window.playSfx("switch.wav");
                                             let safeIp = name.replace(/'/g, "'\\''");
-                                            Quickshell.execDetached(["bash", "-c", "printf '%s' '" + safeIp + "' | wl-copy"]);
+                                            Quickshell.execDetached(["bash", "-c", "printf '%s' '" + safeIp + "' | wl-copy && notify-send -a 'Network' 'IP copied'"]);
                                         }
                                         floatCard.triggered = true;
                                         drainAnim.start();

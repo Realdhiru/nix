@@ -15,8 +15,4 @@ Item {
     property real cardSurfaceOpacity: Theme.surfaces.card
     property real backingOpacity: Theme.surfaces.backing
 
-    // Same timing as the colour transition in Theme, so surfaces and ink move together.
-    Behavior on panelOpacity { NumberAnimation { duration: Theme.transitionMs; easing.type: Motion.settleEasing } }
-    Behavior on cardSurfaceOpacity { NumberAnimation { duration: Theme.transitionMs; easing.type: Motion.settleEasing } }
-    Behavior on backingOpacity { NumberAnimation { duration: Theme.transitionMs; easing.type: Motion.settleEasing } }
 }
