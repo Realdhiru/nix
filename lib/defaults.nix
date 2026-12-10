@@ -1,6 +1,6 @@
 # Generic defaults for every key a module reads from `user`.
-# Per-person values go in user.nix, per-machine values in hosts/<host>/.
-# Both are merged over this file through `desktop.settings` (modules/options.nix).
+# Per-person and per-machine values go in hosts/<host>/system.nix under desktop.settings.
+# They are merged over this file through `desktop.settings` (modules/options.nix).
 {
   username = "user";
   name = "User";
@@ -21,7 +21,7 @@
     fileManager = "pcmanfm-qt";
     repositoryDirectory = "nix";
     wallpaperDirectory = "Pictures/Wallpapers";
-    wallpaperOrganizerProjectsDirectory = "Projects/Wallpapers";
+    wallpaperOrganizerProjectsDirectory = "Pictures/Wallpaper-Organizer";
     themeMode = "dark";
     refreshRate = { ac = 60; battery = 60; };
   };

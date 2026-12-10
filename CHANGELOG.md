@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
+- Music widget: record has 8 pixel-art themes (orbit, chibi, neko, koi, sakura, neon city, mecha eye, kitsune) drawn on the GPU; click changes theme with a pixel dissolve, hover runs one of 8 cursor effects and characters look at the cursor; palette spread from theme tokens; no cover art or network
 - Music widget: record is a pixel-art 3D scene rendered on the GPU (pixel_disc.frag, compile with qsb) in the palette; no cover art, thumbnails or network; DiscEffects.js removed
 - Music widget: effect bars on separate pages (Tone, Space, Dynamics, Karaoke) beside the 10 bands; bars change sound while dragging; Tab cycles modes, arrows edit bars; edits are a draft with Undo and Apply
 - Flake: `nixosModules.default` installs the desktop; settings come from `desktop.settings` over `lib/defaults.nix`; `user.nix` removed, identity moved to `hosts/nixos/system.nix`

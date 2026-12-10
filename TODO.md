@@ -30,8 +30,6 @@ Testing:
 - [ ] Test `desktop.gpu = "amd"` and `"nvidia"` on real hardware.
 
 Cleanup found in the audit:
-- [ ] `dotfiles/hypr/scripts/fuzzel_menu.sh:199,203`: remove the `~/Projects/emoji.db` and `glyph.db` fallbacks.
-- [ ] `desktop.wallpaperOrganizerProjectsDirectory` defaults to `Projects/Wallpapers` (guarded by `-d`); move it to `hosts/nixos` and drop the default.
 - [ ] Review `lib/defaults.nix` TLP block for non-Intel CPUs.
 
 Publishing:

@@ -23,13 +23,35 @@ FocusScope {
         window.hsEditError = "";
         window.hsEditShow = false;
         window.hsEditText = id === "hs_name" ? (c.name || "") : (id === "hs_pass" ? (c.password || "") : "");
-        console.log("openHsEditor", id, "name", !!c.name, "password", !!c.password);
         window.hsEditId = id;
         if (id === "hs_qr") window.makeHsQr();
+        window.hsEditorOpened();
+    }
+
+    signal hsEditorOpened()
+
+    // Close the editor when what it edits is gone: hotspot off, device left, block list empty.
+    function validateHsEditor() {
+        const id = window.hsEditId;
+        if (id === "") return;
+        const c = window.hotspotConnected;
+        if (!c) { window.hsEditId = ""; return; }
+        if (id.indexOf("hs_dev_") === 0) {
+            const mac = id.substring(7);
+            if (!(c.devices || []).some(d => d.mac === mac)) window.hsEditId = "";
+        } else if (id === "hs_blocked" && !(c.blocked && c.blocked.length > 0)) {
+            window.hsEditId = "";
+        }
     }
 
     property string hsQrSource: ""
     property color hsQrLight: "white"
+    // While the QR is open the core grows and the orbit cards fade out.
+    readonly property bool hsQrOpen: window.activeMode === "hotspot" && window.hsEditId === "hs_qr"
+    property real hsQrGrow: window.hsQrOpen ? window.s(90) : 0
+    property real hsQrFade: window.hsQrOpen ? 0.0 : 1.0
+    Behavior on hsQrGrow { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+    Behavior on hsQrFade { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
     function makeHsQr() {
         const hex = (c) => Qt.rgba(c.r, c.g, c.b, 1).toString().replace("#", "").slice(-6);
         const lum = (c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
@@ -191,6 +213,7 @@ FocusScope {
     function togglePower() {
         powerToggleContainer.allowPwrAnim = true;
         if (window.pendingWifiId !== "") { window.pendingWifiId = ""; window.pendingWifiSsid = ""; }
+        window.hsEditId = "";
 
         if (powerToggleProcess.running) powerToggleProcess.running = false;
         powerToggleProcess.targetMode = window.activeMode;
@@ -242,6 +265,8 @@ FocusScope {
 
     // Window-level shortcuts: work regardless of which item holds focus, and stay off while a text field is open.
     readonly property bool kbEnabled: window.visible && window.isPopupActive && window.hsEditId === "" && window.pendingWifiId === ""
+    // The global Escape shortcut is off while an editor is open, so close the editor here, independent of focus.
+    Shortcut { sequence: "Escape"; enabled: window.hsEditId !== ""; onActivated: window.hsEditId = "" }
     Shortcut { sequences: ["Space"]; enabled: window.kbEnabled; onActivated: window.togglePower() }
     Shortcut { sequences: ["Return", "Enter"]; enabled: window.kbEnabled; onActivated: window.kbActivate() }
     Shortcut { sequences: ["Down"]; enabled: window.kbEnabled; onActivated: window.kbStep(1) }
@@ -759,7 +784,7 @@ FocusScope {
     property var hotspotConnected: null
     readonly property bool isHotspotConn: !!window.hotspotConnected
 
-    onHotspotConnectedChanged: { syncCores(); if (window.currentConn && window.activeMode === "hotspot") updateInfoNodes(); }
+    onHotspotConnectedChanged: { window.validateHsEditor(); syncCores(); if (window.currentConn && window.activeMode === "hotspot") updateInfoNodes(); }
 
     property bool wifiPowerPending: false
     property string expectedWifiPower: ""
@@ -1530,7 +1555,7 @@ FocusScope {
 
                         property real multiShift: window.activeMode === "wifi" || window.activeMode === "eth" || window.activeMode === "hotspot" ? 0.0 : window.multiTransitionState
 
-                        width: window.currentPower ? (window.s(200) - (window.s(30) * multiShift) - (window.s(15) * Math.max(0, window.smoothedActiveCoreCount - 2))) : window.s(160)
+                        width: window.currentPower ? (window.s(200) + window.hsQrGrow - (window.s(30) * multiShift) - (window.s(15) * Math.max(0, window.smoothedActiveCoreCount - 2))) : window.s(160)
                         height: width
 
                         property real myBaseAngle: (window.coreVisualIndices[index] / Math.max(1, window.activeCoreCount)) * Math.PI * 2
@@ -1842,17 +1867,19 @@ FocusScope {
                                 Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
                                 Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
-                                // Same pattern as the Wi-Fi password layer: fill and focus when the layer becomes visible.
-                                onVisibleChanged: {
-                                    if (visible && isField) {
-                                        hsField.text = window.hsEditText;
-                                        console.log("hotspot editor open:", window.hsEditId, "prefill length", hsField.text.length);
-                                        hsFocusTimer.start();
+                                // Refill and refocus on every open, including a switch from another editor.
+                                Connections {
+                                    target: window
+                                    function onHsEditorOpened() {
+                                        if (hsLayer.isField) {
+                                            hsField.text = window.hsEditText;
+                                            hsFocusTimer.restart();
+                                        }
                                     }
                                 }
                                 Timer {
                                     id: hsFocusTimer; interval: 50
-                                    onTriggered: { hsField.forceActiveFocus(); console.log("hotspot editor focus:", hsField.activeFocus); }
+                                    onTriggered: hsField.forceActiveFocus()
                                 }
 
                                 ColumnLayout {
@@ -2161,7 +2188,7 @@ FocusScope {
 
                             // Staggered intro for every node that enters the orbit (new or swapped in).
                             property real introP: Config.animationsEnabled ? 0.0 : 1.0
-                            opacity: introP
+                            opacity: introP * window.hsQrFade
                             visible: opacity > 0.01
                             SequentialAnimation {
                                 running: Config.animationsEnabled

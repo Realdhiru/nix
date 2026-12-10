@@ -50,6 +50,9 @@ Item {
     // Raw ascii bar levels (0-100 each) from cava_topbar.conf, one per bar.
     property var cavaBars: [0, 0, 0, 0, 0, 0, 0, 0]
 
+    // Record theme chosen in the music widget (-1 = not chosen yet); kept while the shell runs.
+    property int discTheme: -1
+
     // --- Debounced refresh trigger (coalesces rapid mpris bursts) ---
     Timer {
         id: musicRefreshDebounce
