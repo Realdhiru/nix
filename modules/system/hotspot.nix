@@ -18,7 +18,7 @@ let
     width=$(echo "$info" | sed -n 's/.*width: \([0-9]*\) MHz.*/\1/p')
     center=$(echo "$info" | sed -n 's/.*center1: \([0-9]*\) MHz.*/\1/p')
     phy=phy$(echo "$info" | awk '$1=="wiphy"{print $2}')
-    usable() { iw phy "$phy" info | grep -E "\* $1 MHz" | grep -qvE 'no IR|radar|disabled'; }
+    usable() { iw phy "$phy" info | grep -E "\* $1(\.0)? MHz" | grep -qvE 'no IR|radar|disabled'; }
     # Normal AP on the client's channel when usable. Otherwise a P2P-GO, which the card
     # allows on a second channel, so the client never reconnects.
     aptype=__ap
