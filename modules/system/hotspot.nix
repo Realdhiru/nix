@@ -1,4 +1,4 @@
-{ pkgs, lib, user, ... }:
+{ config, pkgs, lib, user, ... }:
 let
   ap = "ap0";
   subnet = "10.43.9";
@@ -19,9 +19,11 @@ let
     center=$(echo "$info" | sed -n 's/.*center1: \([0-9]*\) MHz.*/\1/p')
     phy=phy$(echo "$info" | awk '$1=="wiphy"{print $2}')
     usable() { iw phy "$phy" info | grep -E "\* $1 MHz" | grep -qvE 'no IR|radar|disabled'; }
-    # The card allows managed + P2P-GO on two channels, so the AP keeps the client's channel
-    # when usable and otherwise takes its own; the client never reconnects.
+    # Normal AP on the client's channel when usable. Otherwise a P2P-GO, which the card
+    # allows on a second channel, so the client never reconnects.
+    aptype=__ap
     if ! usable "$freq"; then
+      aptype=__p2pgo
       if usable 5180; then chan=36; freq=5180; width=40; center=5190
       else chan=6; freq=2437; width=20; center=2437; fi
     fi
@@ -30,7 +32,7 @@ let
     [ "$apmac" != "$mac" ] || apmac=$(printf '%02x%s' $(( 0x''${mac%%:*} ^ 4 )) "''${mac#??}")
 
     iw dev ${ap} del 2>/dev/null || true
-    iw "$phy" interface add ${ap} type __p2pgo addr "$apmac"
+    iw "$phy" interface add ${ap} type "$aptype" addr "$apmac"
     ip addr add ${subnet}.1/24 dev ${ap}
 
     pass=/var/lib/wifi-hotspot/passphrase
@@ -65,7 +67,6 @@ let
     wpa_passphrase=$(cat $pass)
     CONF
     sed -i 's/^ *//' /run/wifi-hotspot/hostapd.conf
-    exec hostapd /run/wifi-hotspot/hostapd.conf
   '';
 
   stop = pkgs.writeShellScript "wifi-hotspot-stop" ''
@@ -73,70 +74,82 @@ let
   '';
 in
 {
-  environment.systemPackages = [ pkgs.hostapd pkgs.dnsmasq ];
+  config = lib.mkIf config.desktop.hotspot.enable {
+    environment.systemPackages = [ pkgs.hostapd pkgs.dnsmasq ];
 
-  networking.networkmanager.unmanaged = [ "interface-name:${ap}" ];
-  networking.nat = {
-    enable = true;
-    internalIPs = [ "${subnet}.0/24" ];
-  };
-  networking.firewall.interfaces.${ap} = {
-    allowedUDPPorts = [ 53 67 ];
-    allowedTCPPorts = [ 53 ];
-  };
+    networking.networkmanager.unmanaged = [ "interface-name:${ap}" ];
 
-  # Hotspot settings. Members of the wifi-hotspot group can change them from the
-  # hotspot widget; the file is created once and then kept, so edits survive rebuilds.
-  users.groups.wifi-hotspot = { };
-  users.users.${user.username}.extraGroups = [ "wifi-hotspot" ];
-  systemd.tmpfiles.rules = [
-    "d /var/lib/wifi-hotspot 0770 root wifi-hotspot -"
-    "f /var/lib/wifi-hotspot/passphrase 0660 root wifi-hotspot - 11111112"
-    "f /var/lib/wifi-hotspot/ssid 0660 root wifi-hotspot - NixOS"
-    "f /var/lib/wifi-hotspot/deny 0660 root wifi-hotspot -"
-    # z: apply owner and mode to files that already exist (created before this change).
-    "z /var/lib/wifi-hotspot 0770 root wifi-hotspot -"
-    "z /var/lib/wifi-hotspot/passphrase 0660 root wifi-hotspot -"
-    "z /var/lib/wifi-hotspot/ssid 0660 root wifi-hotspot -"
-    "z /var/lib/wifi-hotspot/deny 0660 root wifi-hotspot -"
-  ];
-
-  # Lets the network widget start and stop the hotspot without a password prompt.
-  security.polkit.extraConfig = ''
-    polkit.addRule(function(action, subject) {
-      if (action.id == "org.freedesktop.systemd1.manage-units" &&
-          (action.lookup("unit") == "wifi-hotspot.service" ||
-           action.lookup("unit") == "wifi-hotspot-dhcp.service") &&
-          subject.isInGroup("wheel")) {
-        return polkit.Result.YES;
-      }
-    });
-  '';
-
-  # SSID is the hostname. Toggle from the network widget or: systemctl start wifi-hotspot.
-  systemd.services.wifi-hotspot = {
-    description = "Wi-Fi hotspot on virtual AP interface";
-    wants = [ "wifi-hotspot-dhcp.service" ];
-    serviceConfig = {
-      ExecStart = start;
-      ExecStopPost = stop;
-      StateDirectory = "wifi-hotspot";
-      StateDirectoryMode = "0770";
-      RuntimeDirectory = "wifi-hotspot";
+    # The NixOS wpa_supplicant module restarts wpa_supplicant whenever a wlan netdev is added
+    # or removed, which dropped the client link when ap0 was created. Replace the pending RUN list for ap0 (plain = resets a list key) after 99-local.rules.
+    services.udev.packages = [
+      (pkgs.writeTextDir "lib/udev/rules.d/99-zz-hotspot-ap0.rules" ''
+        ACTION=="add|remove", SUBSYSTEM=="net", KERNEL=="${ap}", RUN="${pkgs.coreutils}/bin/true"
+      '')
+    ];
+    networking.nat = {
+      enable = true;
+      internalIPs = [ "${subnet}.0/24" ];
     };
-  };
-  systemd.services.wifi-hotspot-dhcp = {
-    description = "DHCP and DNS for the Wi-Fi hotspot";
-    bindsTo = [ "wifi-hotspot.service" ];
-    after = [ "wifi-hotspot.service" ];
-    serviceConfig = {
-      ExecStart = lib.concatStringsSep " " [
-        "${pkgs.dnsmasq}/bin/dnsmasq" "-k" "--conf-file=/dev/null" "--interface=${ap}"
-        "--bind-interfaces" "--except-interface=lo"
-        "--dhcp-range=${subnet}.10,${subnet}.100,12h" "--dhcp-option=3,${subnet}.1"
-        "--dhcp-option=6,${subnet}.1" "--no-hosts" "--pid-file="
-      ];
-      Restart = "on-failure";
+    networking.firewall.interfaces.${ap} = {
+      allowedUDPPorts = [ 53 67 ];
+      allowedTCPPorts = [ 53 ];
+    };
+
+    # Hotspot settings. Members of the wifi-hotspot group can change them from the
+    # hotspot widget; the file is created once and then kept, so edits survive rebuilds.
+    users.groups.wifi-hotspot = { };
+    users.users.${user.username}.extraGroups = [ "wifi-hotspot" ];
+    systemd.tmpfiles.rules = [
+      "d /var/lib/wifi-hotspot 0770 root wifi-hotspot -"
+      "f /var/lib/wifi-hotspot/passphrase 0660 root wifi-hotspot - 11111112"
+      "f /var/lib/wifi-hotspot/ssid 0660 root wifi-hotspot - NixOS"
+      "f /var/lib/wifi-hotspot/deny 0660 root wifi-hotspot -"
+      # z: apply owner and mode to files that already exist (created before this change).
+      "z /var/lib/wifi-hotspot 0770 root wifi-hotspot -"
+      "z /var/lib/wifi-hotspot/passphrase 0660 root wifi-hotspot -"
+      "z /var/lib/wifi-hotspot/ssid 0660 root wifi-hotspot -"
+      "z /var/lib/wifi-hotspot/deny 0660 root wifi-hotspot -"
+    ];
+
+    # Lets the network widget start and stop the hotspot without a password prompt.
+    security.polkit.extraConfig = ''
+      polkit.addRule(function(action, subject) {
+        if (action.id == "org.freedesktop.systemd1.manage-units" &&
+            (action.lookup("unit") == "wifi-hotspot.service" ||
+             action.lookup("unit") == "wifi-hotspot-dhcp.service") &&
+            subject.isInGroup("wheel")) {
+          return polkit.Result.YES;
+        }
+      });
+    '';
+
+    # SSID is the hostname. Toggle from the network widget or: systemctl start wifi-hotspot.
+    systemd.services.wifi-hotspot = {
+      description = "Wi-Fi hotspot on virtual AP interface";
+      wants = [ "wifi-hotspot-dhcp.service" ];
+      serviceConfig = {
+        # Setup runs before the unit counts as started, so dnsmasq never races the ap0 creation.
+        ExecStartPre = start;
+        ExecStart = "${pkgs.hostapd}/bin/hostapd /run/wifi-hotspot/hostapd.conf";
+        ExecStopPost = stop;
+        StateDirectory = "wifi-hotspot";
+        StateDirectoryMode = "0770";
+        RuntimeDirectory = "wifi-hotspot";
+      };
+    };
+    systemd.services.wifi-hotspot-dhcp = {
+      description = "DHCP and DNS for the Wi-Fi hotspot";
+      bindsTo = [ "wifi-hotspot.service" ];
+      after = [ "wifi-hotspot.service" ];
+      serviceConfig = {
+        ExecStart = lib.concatStringsSep " " [
+          "${pkgs.dnsmasq}/bin/dnsmasq" "-k" "--conf-file=/dev/null" "--interface=${ap}"
+          "--bind-interfaces" "--except-interface=lo"
+          "--dhcp-range=${subnet}.10,${subnet}.100,12h" "--dhcp-option=3,${subnet}.1"
+          "--dhcp-option=6,${subnet}.1" "--no-hosts" "--pid-file="
+        ];
+        Restart = "on-failure";
+      };
     };
   };
 }

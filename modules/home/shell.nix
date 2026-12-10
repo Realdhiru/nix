@@ -68,7 +68,7 @@
         local start gen flake_ref
         start=$(date -Is)
         gen=$(readlink /nix/var/nix/profiles/system)
-        flake_ref="git+file://$PWD#nixos"
+        flake_ref="git+file://$PWD''${NIX_CONFIG_HOST:+#$NIX_CONFIG_HOST}"
 
         mkdir -p "$HOME/.cache"
         printf '%s %s\n' "$start" "$gen" >> "$HOME/.cache/nix_rebuild_log"

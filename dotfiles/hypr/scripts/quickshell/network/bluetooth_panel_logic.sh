@@ -32,57 +32,80 @@ get_audio_profile() {
     echo "Connected"
 }
 
+# All BlueZ access goes over D-Bus. Each bluetoothctl launch registers an advertisement
+# monitor, which makes bluetoothd emit signals and delays connects.
+bz_objects() {
+    busctl --system call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects --json=short 2>/dev/null
+}
+
+adapter_path() {
+    local h
+    h=$(ls -1 /sys/class/bluetooth 2>/dev/null | grep -m1 '^hci[0-9]*$') || return 1
+    echo "/org/bluez/$h"
+}
+
+dev_path() { echo "$(adapter_path)/dev_${1//:/_}"; }
+
+is_powered() {
+    local ap
+    ap=$(adapter_path) || return 1
+    [ "$(busctl --system get-property org.bluez "$ap" org.bluez.Adapter1 Powered 2>/dev/null)" = "b true" ]
+}
+
+set_powered() {
+    local ap
+    ap=$(adapter_path) || return 1
+    busctl --system set-property org.bluez "$ap" org.bluez.Adapter1 Powered b "$1" 2>/dev/null
+}
+
+stop_scan() {
+    if [ -f "$PID_FILE" ]; then
+        local old_pid
+        old_pid=$(cat "$PID_FILE" 2>/dev/null || true)
+        if [ -n "$old_pid" ]; then
+            kill -- "-$old_pid" 2>/dev/null || kill "$old_pid" 2>/dev/null || true
+        fi
+        rm -f "$PID_FILE"
+    fi
+    pkill -f "bluetoothctl.*scan" 2>/dev/null || true
+}
+
 get_status() {
     if ! ls -1d /sys/class/bluetooth/hci* &>/dev/null; then
         echo "{\"present\":false,\"power\":\"off\",\"connected\":[],\"devices\":[]}"
         return
     fi
 
-    if ! command -v bluetoothctl &> /dev/null; then
-        echo "{\"present\":false,\"power\":\"off\",\"connected\":[],\"devices\":[]}"
-        return
-    fi
-
-    power="off"
-    if timeout 0.5 bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then power="on"; fi
+    local objs power
+    objs=$(bz_objects)
+    power=$(jq -r '[.data[0][] | .["org.bluez.Adapter1"] // empty][0].Powered.data // false | if . then "on" else "off" end' <<<"$objs" 2>/dev/null)
+    [ -z "$power" ] && power="off"
 
     connected_json="[]"
     devices_json="[]"
 
     if [ "$power" == "on" ]; then
-        mapfile -t connected_info_lines < <(timeout 1 bluetoothctl devices Connected 2>/dev/null | sed -r 's/\x1B\[([0-9]{1,3}(;[0-9]{1,2})?)?[mGK]//g')
         connected_macs=""
         connected_list_objs=()
         devices_list_objs=()
 
-        # 1. PROCESS CONNECTED DEVICES
-        for c_line in "${connected_info_lines[@]}"; do
-            [ -z "$c_line" ] && continue
-            rest="${c_line#Device }"
-            mac="${rest%% *}"
-            name="${rest#* }"
+        # 1. Connected devices
+        while IFS=$'\t' read -r mac name icon_type bat; do
+            [ -z "$mac" ] && continue
             connected_macs+="$mac "
-            
-            CACHE_FILE="$CACHE_DIR/bt_stat_${mac//:/_}"
-
-            if [ -f "$CACHE_FILE" ]; then
-                source "$CACHE_FILE"
-            else
-                info=$(timeout 0.5 bluetoothctl info "$mac" 2>/dev/null | sed -r 's/\x1B\[([0-9]{1,3}(;[0-9]{1,2})?)?[mGK]//g')
-                icon_type=$(echo "$info" | awk -F': ' '/Icon:/ {print $2}')
-                icon=$(get_icon "$icon_type" "$name")
-                
-                CACHE_NAME="$name"
-                CACHE_ICON="$icon"
-                declare -p CACHE_NAME CACHE_ICON > "${CACHE_FILE}.tmp.$$" && mv -f "${CACHE_FILE}.tmp.$$" "$CACHE_FILE"
-            fi
-            
+            icon=$(get_icon "$icon_type" "$name")
             profile=$(get_audio_profile "$mac")
-            bat=$(timeout 0.5 bluetoothctl info "$mac" 2>/dev/null | sed -r 's/\x1B\[([0-9]{1,3}(;[0-9]{1,2})?)?[mGK]//g' | awk -F'[(|)]' '/Battery Percentage:/ {print $2}')
-            [ -z "$bat" ] && bat="0"
-
-            connected_list_objs+=("$(jq -nc --arg mac "$mac" --arg name "$CACHE_NAME" --arg icon "$CACHE_ICON" --arg bat "$bat" --arg prof "$profile" '{id:$mac, name:$name, mac:$mac, icon:$icon, battery:$bat, profile:$prof}')")
-        done
+            connected_list_objs+=("$(jq -nc --arg mac "$mac" --arg name "$name" --arg icon "$icon" --arg bat "$bat" --arg prof "$profile" '{id:$mac, name:$name, mac:$mac, icon:$icon, battery:$bat, profile:$prof}')")
+        done < <(jq -r '
+            .data[0][]
+            | select(.["org.bluez.Device1"] != null)
+            | .["org.bluez.Device1"] as $d
+            | select($d.Connected.data == true)
+            | [ $d.Address.data,
+                ($d.Alias.data // $d.Name.data // $d.Address.data),
+                ($d.Icon.data // "unknown"),
+                ((.["org.bluez.Battery1"].Percentage.data // 0) | tostring) ]
+            | @tsv' <<<"$objs" 2>/dev/null)
 
         if [ ${#connected_list_objs[@]} -gt 0 ]; then
             connected_json=$(printf '%s\n' "${connected_list_objs[@]}" | jq -sc '.')
@@ -92,7 +115,7 @@ get_status() {
         while IFS=$'\t' read -r mac name icon_type action paired rssi; do
             [ -z "$mac" ] && continue
             [[ "$connected_macs" == *"$mac"* ]] && continue
-            
+
             mac_hyphens="${mac//:/-}"
             if [[ "$name" == "$mac" || "$name" == "$mac_hyphens" || -z "$name" ]]; then
                 continue
@@ -100,11 +123,11 @@ get_status() {
 
             icon=$(get_icon "$icon_type" "$name")
             devices_list_objs+=("$(jq -nc --arg mac "$mac" --arg name "$name" --arg icon "$icon" --arg act "$action" --argjson saved "$paired" --argjson rssi "$rssi" '{id:$mac, name:$name, mac:$mac, icon:$icon, action:$act, saved:$saved, rssi:$rssi}')")
-        done < <(busctl --system call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects --json=short 2>/dev/null | jq -r '
-            .data[0] 
-            | to_entries[] 
-            | select(.value["org.bluez.Device1"] != null) 
-            | .value["org.bluez.Device1"] as $d 
+        done < <(jq -r '
+            .data[0]
+            | to_entries[]
+            | select(.value["org.bluez.Device1"] != null)
+            | .value["org.bluez.Device1"] as $d
             | select($d.Connected.data != true)
             | select($d.RSSI.data != null and $d.RSSI.data >= -88)
             | select($d.Name.data != null and $d.Name.data != "")
@@ -118,7 +141,7 @@ get_status() {
                 $d.RSSI.data
               ]
             | @tsv
-        ' 2>/dev/null)
+        ' <<<"$objs" 2>/dev/null)
 
         if [ ${#devices_list_objs[@]} -gt 0 ]; then
             devices_json=$(printf '%s\n' "${devices_list_objs[@]}" | jq -sc '.')
@@ -138,40 +161,43 @@ toggle_power() {
     local state_ctl="$HOME/.config/hypr/scripts/quickshell/state_ctl.sh"
     [ ! -x "$state_ctl" ] && state_ctl="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/hypr/scripts/quickshell/state_ctl.sh"
 
-    if timeout 0.5 bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
-        timeout 0.5 bluetoothctl power off 2>/dev/null
+    if is_powered; then
+        set_powered false
         echo "off" > "$bt_state_dir/power.tmp.$$" && mv -f "$bt_state_dir/power.tmp.$$" "$bt_state_dir/power"
         [ -x "$state_ctl" ] && bash "$state_ctl" set bluetooth.powered false 2>/dev/null || true
     else
         rfkill unblock bluetooth 2>/dev/null
-        timeout 0.5 bluetoothctl power on 2>/dev/null
+        set_powered true
         echo "on" > "$bt_state_dir/power.tmp.$$" && mv -f "$bt_state_dir/power.tmp.$$" "$bt_state_dir/power"
         [ -x "$state_ctl" ] && bash "$state_ctl" set bluetooth.powered true 2>/dev/null || true
     fi
 }
 
-connect_dev() {
-    local mac="$1"
-    rfkill unblock bluetooth 2>/dev/null || true
-    timeout 2 bluetoothctl power on > /dev/null 2>&1 || true
-    timeout 2 bluetoothctl trust "$mac" > /dev/null 2>&1 || true
-    if ! timeout 1 bluetoothctl info "$mac" 2>/dev/null | grep -q "Paired: yes"; then
-        timeout 10 bluetoothctl pair "$mac" > /dev/null 2>&1 || true
-    fi
-    timeout 10 bluetoothctl connect "$mac" > /dev/null 2>&1 || true
+dev_prop() {
+    busctl --system get-property org.bluez "$1" org.bluez.Device1 "$2" 2>/dev/null
+}
 
-    # Verify backend connection state directly from BlueZ D-Bus/bluetoothctl
-    if timeout 1 bluetoothctl info "$mac" 2>/dev/null | grep -q "Connected: yes"; then
-        return 0
-    else
-        return 1
+connect_dev() {
+    local mac="$1" dp
+    dp=$(dev_path "$mac")
+    # Inquiry/LE scan competes with paging; stop it so the connect gets the radio.
+    stop_scan
+    is_powered || set_powered true || true
+    [ "$(dev_prop "$dp" Trusted)" = "b true" ] || \
+        busctl --system set-property org.bluez "$dp" org.bluez.Device1 Trusted b true 2>/dev/null || true
+    if [ "$(dev_prop "$dp" Paired)" != "b true" ]; then
+        busctl --system --timeout=30 call org.bluez "$dp" org.bluez.Device1 Pair >/dev/null 2>&1 || true
     fi
+    if [ "$(dev_prop "$dp" Connected)" != "b true" ]; then
+        busctl --system --timeout=15 call org.bluez "$dp" org.bluez.Device1 Connect >/dev/null 2>&1 || true
+    fi
+
+    [ "$(dev_prop "$dp" Connected)" = "b true" ]
 }
 
 disconnect_dev() {
     local mac="$1"
-    rm -f "$CACHE_DIR/bt_stat_${mac//:/_}" 2>/dev/null
-    timeout 2 bluetoothctl disconnect "$mac" > /dev/null 2>&1
+    busctl --system --timeout=5 call org.bluez "$(dev_path "$mac")" org.bluez.Device1 Disconnect >/dev/null 2>&1
 }
 
 cmd="$1"
@@ -181,29 +207,11 @@ case $cmd in
     --connect|connect) connect_dev "$2" ;;
     --disconnect|disconnect) disconnect_dev "$2" ;;
     --scan-start|scan-start)
-        rfkill unblock bluetooth 2>/dev/null
-        timeout 0.5 bluetoothctl power on > /dev/null 2>&1
-        if [ -f "$PID_FILE" ]; then
-            old_pid=$(cat "$PID_FILE" 2>/dev/null || true)
-            if [ -n "$old_pid" ]; then
-                kill -- "-$old_pid" 2>/dev/null || kill "$old_pid" 2>/dev/null || true
-            fi
-            rm -f "$PID_FILE"
-        fi
-        pkill -f "bluetoothctl.*scan" 2>/dev/null || true
+        is_powered || { rfkill unblock bluetooth 2>/dev/null; set_powered true; }
+        stop_scan
         # Bounded scan: BlueZ stops discovery when this client exits (long discovery starves A2DP).
         setsid bluetoothctl --timeout 20 scan on > /dev/null 2>&1 &
         echo $! > "$PID_FILE"
         ;;
-    --scan-stop|scan-stop)
-        if [ -f "$PID_FILE" ]; then
-            old_pid=$(cat "$PID_FILE" 2>/dev/null || true)
-            if [ -n "$old_pid" ]; then
-                kill -- "-$old_pid" 2>/dev/null || kill "$old_pid" 2>/dev/null || true
-            fi
-            rm -f "$PID_FILE"
-        fi
-        pkill -f "bluetoothctl.*scan" 2>/dev/null || true
-        timeout 1 bluetoothctl scan off > /dev/null 2>&1 || true
-        ;;
+    --scan-stop|scan-stop) stop_scan ;;
 esac

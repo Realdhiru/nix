@@ -21,7 +21,7 @@ PanelWindow {
     Shortcut {
         sequence: "Escape"
         context: Qt.WindowShortcut
-        enabled: masterWindow.isVisible
+        enabled: masterWindow.isVisible && !(widgetStack.currentItem && widgetStack.currentItem.escapeHandled)
         onActivated: switchWidget("hidden", "")
     }
 

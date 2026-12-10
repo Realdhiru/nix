@@ -27,7 +27,7 @@ The structural engineering blueprint of our declarative Nix codebase.
 
 3. [[Root Flake Topology]]
    - Dependency graph, upstream inputs, and the `follows` invariant.
-   - Parameterization of user identity in `user.nix`.
+   - Parameterization of user identity through `desktop.settings` (`modules/options.nix`).
    - Primary `nixosConfigurations.nixos` derivation output.
 
 4. [[Flake Self-Hosting Architecture]]

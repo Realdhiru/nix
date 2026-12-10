@@ -41,7 +41,7 @@ Status: plan. No code yet.
 ## Categories and what the app owns
 Owned by the settings app (no existing widget):
 - Account and security: password change, lock behaviour, biometric status.
-- Keyboard: layout and options (source: `user.nix` keyboard block, `hyprctl`).
+- Keyboard: layout and options (source: `desktop.settings.keyboard`, `hyprctl`).
 - Shortcuts: read-only list parsed from `dotfiles/hypr/keybinds.lua`.
 - Date and time: timezone and clock format (`timedatectl`).
 - Notifications: do-not-disturb state and per-app toggles.

@@ -1,17 +1,30 @@
+# ASUS Vivobook S15 OLED (K5504VA): Intel Raptor Lake + Iris Xe. Machine facts only;
+# desktop modules come from modules/default.nix.
 { lib, pkgs, user, ... }:
 {
-  imports = [
-    ./hardware-configuration.nix
-    ../../modules/system/boot.nix
-    ../../modules/system/users.nix
-    ../../modules/system/services.nix
-    ../../modules/system/hotspot.nix
-    ../../modules/system/packages.nix
-    ../../modules/system/fonts.nix
-    ../../modules/system/power.nix
-    ../../modules/system/gaming.nix
-    ../../modules/system/security.nix
-  ];
+  imports = [ ./hardware-configuration.nix ];
+
+  networking.hostName = "NixOS";
+  system.stateVersion = "25.11";
+
+  desktop = {
+    gpu = "intel";
+    gaming.enable = true;
+    networkSandbox.enable = true;
+    hotspot.enable = true;
+    settings = {
+      username = "realdhiru";
+      name = "D";
+      homeDirectory = "/home/realdhiru";
+      timeZone = "Asia/Kolkata";
+      hardwareClockInLocalTime = true;
+      keyboard.options = "grp:alt_shift_toggle";
+
+      desktop.refreshRate = { ac = 120; battery = 60; };
+      audio.echoCancelInput = "alsa_input.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Mic1__source";
+      power.platformProfiles = { ac = "performance"; battery = "balanced"; saver = "quiet"; };
+    };
+  };
 
   # Host-specific Intel GPU early KMS (i915 fastboot is always on in current kernels;
   # the old i915.fastboot= parameter was removed and is rejected by the driver).
@@ -37,131 +50,7 @@
   # re-applies it after hibernate/resume. TLP writes the same 80% value
   # (modules/system/power.nix); ASUS firmware has no start threshold.
 
-  hardware.graphics = {
-    enable = true;
-    extraPackages = with pkgs; [
-      intel-media-driver
-      intel-vaapi-driver
-      libvdpau-va-gl
-    ];
-  };
 
-  environment.sessionVariables = {
-    LIBVA_DRIVER_NAME = "iHD";
-    NIXOS_OZONE_WL = "1";
-  };
-
-  environment.variables.GSETTINGS_SCHEMA_DIR =
-    "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}/glib-2.0/schemas";
-
-  programs.zsh.enable = true;
-  networking.hostName = "NixOS";
-  networking.networkmanager = {
-    enable = true;
-    settings = {
-      connectivity = {
-        uri = "http://connectivity-check.ubuntu.com/check_network_status.txt";
-        interval = 300;
-      };
-      connection = {
-        "wifi.powersave" = 3;
-      };
-      device = {
-        "wifi.scan-rand-mac-address" = "no";
-      };
-    };
-    dispatcherScripts = [
-      {
-        source = pkgs.writeShellScript "wifi-failover" ''
-          # On lost/limited connectivity of an *established* Wi-Fi link, make ONE
-          # attempt to hop to the strongest other saved network that is visible
-          # (cached scan only). Every attempt, failed or not, starts a 120 s
-          # cooldown: a failed hop makes NM reconnect the old network, whose
-          # connectivity check briefly reads LIMITED again, and without the
-          # cooldown that re-triggers this script in a tight reconnect loop.
-          PATH=${lib.makeBinPath [ pkgs.networkmanager pkgs.gawk pkgs.coreutils ]}
-
-          # Two triggers: a connectivity change to PORTAL/LIMITED/NONE, and a Wi-Fi connection
-          # coming up. On "up" the connection must prove internet (check reads FULL) or it is
-          # dropped and the next saved network is tried.
-          case "$2" in
-            up)
-              [ "$(nmcli -g GENERAL.TYPE device show "$1" 2>/dev/null)" = wifi ] || exit 0
-              [ "$(nmcli -w 8 networking connectivity check 2>/dev/null)" = full ] && exit 0
-              ;;
-            connectivity-change)
-              case "$CONNECTIVITY_STATE" in
-                PORTAL|LIMITED|NONE) ;;
-                *) exit 0 ;;
-              esac
-              ;;
-            *) exit 0 ;;
-          esac
-
-          LOCK_DIR=/run/nm-wifi-failover
-          mkdir -p "$LOCK_DIR"
-          STAMP_FILE="$LOCK_DIR/last_attempt"
-          NOW=$(date +%s)
-          LAST=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)
-          [ $((NOW - LAST)) -ge 120 ] || exit 0
-
-          WIFI_IFACE=$(nmcli -t -f DEVICE,TYPE device status | awk -F: '$2=="wifi"{print $1; exit}')
-          [ -n "$WIFI_IFACE" ] || exit 0
-          # Only act on a fully activated link; mid-connection checks are transient.
-          case "$(nmcli -g GENERAL.STATE device show "$WIFI_IFACE" 2>/dev/null)" in
-            100*) ;;
-            *) exit 0 ;;
-          esac
-          CURRENT_CON=$(nmcli -g GENERAL.CONNECTION device show "$WIFI_IFACE" 2>/dev/null | head -n1)
-          CURRENT_SSID=$(nmcli -g 802-11-wireless.ssid connection show "$CURRENT_CON" 2>/dev/null | head -n1)
-
-          # Saved Wi-Fi profiles as "ssid<TAB>profile-name" (names/SSIDs may contain spaces).
-          SAVED=$(nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}' |
-            while IFS= read -r name; do
-              ssid=$(nmcli -g 802-11-wireless.ssid connection show "$name" 2>/dev/null | head -n1)
-              [ -n "$ssid" ] && [ "$ssid" != "$CURRENT_SSID" ] && printf '%s\t%s\n' "$ssid" "$name"
-            done)
-          [ -n "$SAVED" ] || exit 0
-
-          # Visible saved networks, strongest first. -g escapes ':' in SSIDs as '\:'.
-          CANDIDATES=$(nmcli -g SIGNAL,SSID device wifi list --rescan no 2>/dev/null | sort -t: -k1,1 -nr |
-            while IFS= read -r line; do
-              ssid=''${line#*:}
-              ssid=''${ssid//\\:/:}
-              [ -n "$ssid" ] || continue
-              printf '%s\n' "$SAVED" | awk -F'\t' -v s="$ssid" '$1==s {print $2; exit}'
-            done)
-          [ -n "$CANDIDATES" ] || exit 0
-
-          # Try candidates strongest first; keep the first one whose connectivity check
-          # reports FULL. If none does, return to the original network.
-          echo "$NOW" > "$STAMP_FILE"
-          while IFS= read -r cand; do
-            [ -n "$cand" ] || continue
-            if nmcli -w 8 connection up "$cand" >/dev/null 2>&1 &&
-               [ "$(nmcli -w 8 networking connectivity check 2>/dev/null)" = full ]; then
-              exit 0
-            fi
-          done <<< "$CANDIDATES"
-          [ -n "$CURRENT_CON" ] && nmcli -w 15 connection up "$CURRENT_CON" >/dev/null 2>&1
-        '';
-        type = "basic";
-      }
-    ];
-  };
-  systemd.services.NetworkManager-wait-online.enable = false;
-  time.timeZone = user.timeZone;
-  time.hardwareClockInLocalTime = user.hardwareClockInLocalTime;
-
-  nix.settings.experimental-features = [
-    "nix-command"
-    "flakes"
-  ];
-
-  nixpkgs.config.allowUnfree = true;
-  programs.hyprland.enable = true;
-  i18n.defaultLocale = user.locale;
-  system.stateVersion = "25.11";
 
   # ASUS Linux daemon is enabled only to hold the 80% charge ceiling.
   # Firmware profile switching and EPP linking remain disabled so TLP is the
@@ -203,6 +92,7 @@
     '';
   };
 
+
   # ASUS Vivobook S15 OLED (K5504VA) brightness-key rebind after
   # critical-battery hybrid-sleep. Keep this host workaround local.
   systemd.services."systemd-hybrid-sleep".serviceConfig.ExecStartPost = [
@@ -218,10 +108,6 @@
     '')
   ];
 
-  # The Raptor Lake Thunderbolt controllers are kept out of aggressive
-  # runtime PM after observed USBSTS 0x401 resume failures.
-  services.tlp.settings.RUNTIME_PM_DENYLIST = "00:0d.0 00:0d.3";
-
   # ASUS/ACPI lid switch uaccess is specific to this host's PNP0C0D path.
   services.udev.packages = [
     (pkgs.writeTextFile {
@@ -232,4 +118,39 @@
       '';
     })
   ];
+
+  # Passwordless audio recovery is restricted to these exact modprobe calls.
+  security.sudo.extraRules = [
+    {
+      users = [ user.username ];
+      commands = [
+        {
+          command = "/run/current-system/sw/bin/modprobe -r snd_hda_intel snd_soc_avs";
+          options = [ "NOPASSWD" ];
+        }
+        {
+          command = "/run/current-system/sw/bin/modprobe snd_hda_intel";
+          options = [ "NOPASSWD" ];
+        }
+      ];
+    }
+  ];
+
+  boot.extraModprobeConfig = ''
+    options uvcvideo nodrop=1
+  '';
+
+  # Thunderbolt controllers stay out of aggressive runtime PM after observed USBSTS 0x401 resume
+  # failures. Webcam 3277:0022 is excluded from USB power management. Intel iGPU clamp on battery.
+  services.tlp.settings = {
+    RUNTIME_PM_DENYLIST = "00:0d.0 00:0d.3";
+    USB_DENYLIST = "3277:0022";
+  } // lib.optionalAttrs user.power.balancedBatteryFirst {
+    INTEL_GPU_MIN_FREQ_ON_BAT = 300;
+    INTEL_GPU_MAX_FREQ_ON_BAT = 1100;
+    INTEL_GPU_BOOST_FREQ_ON_BAT = 1100;
+  };
+  services.udev.extraRules = ''
+    ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="3277", ATTR{idProduct}=="0022", ATTR{power/control}="on", ATTR{power/autosuspend_delay_ms}="-1"
+  '';
 }

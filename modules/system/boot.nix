@@ -25,9 +25,6 @@
   ++ lib.optional user.power.disableNmiWatchdog "nmi_watchdog=0"
   ++ lib.optional user.workarounds.disableUsbAutosuspend "usbcore.autosuspend=-1";
 
-  boot.extraModprobeConfig = ''
-    options uvcvideo nodrop=1
-  '';
 
   boot.kernelPackages = pkgs.linuxPackages_latest;
   boot.kernel.sysctl = {

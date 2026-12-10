@@ -15,21 +15,22 @@ git clone https://github.com/<your-username>/nix.git ~/nix
 cd ~/nix
 ```
 
-### Step 2: Generate Host Configuration
-Choose a short host name and run the generator from the repository root. It writes the host's system facts and a fresh hardware configuration, and refuses to overwrite existing files:
+### Step 2: Bootstrap
+Install stock NixOS first (graphical installer, no desktop, UEFI). Then run the script as your normal user:
 ```bash
-nix run .#init-host -- <host-name>
-git add hosts/<host-name>/hardware-configuration.nix hosts/<host-name>/system.nix
+./scripts/bootstrap.sh
 ```
-Review the generated host files. Set identity, home path, locale, keyboard, application defaults, theme, and personal power/audio preferences in [`user.nix`](../user.nix). Shared implementation belongs in `modules/` and `dotfiles/`; Home Manager feature modules own audio, monitors, QuickShell, wallpaper, shell, theme, and persistent desktop state, while `modules/system/power.nix` owns TLP hardware policy.
+It asks for host name, login name, GPU, time zone, locale and keyboard layout (defaults are detected), then:
+- copies `hosts/default` to `hosts/<host>/`, writes `hardware-configuration.nix` with `nixos-generate-config`, stages the files;
+- checks that the host evaluates;
+- offers to run `sudo nixos-rebuild switch --flake git+file://$HOME/nix#<host>`. The first build is slow.
 
-### Step 3: Build and Activate
-For the first installation, build and switch explicitly without staging unrelated files:
-```bash
-sudo nixos-rebuild switch --flake ~/nix#<host-name>
-```
+Options: `--host --user --name --gpu --timezone --locale --layout --yes --no-switch`.
 
-For later changes, use the `rebuild` shell function. It runs `nix flake check`, builds and switches the current working tree, then runs the repository health check and rolls back on critical failures. It never stages or commits by default. Only `rebuild -c [message]` commits already-staged files after a healthy switch; it ignores unrelated unstaged work, stops when a staged path also has unstaged edits, and rejects other arguments without switching.
+Opt-in modules (`desktop.gaming`, `desktop.networkSandbox`, `desktop.hotspot`) and per-machine facts (`desktop.refreshRate`, `audio.echoCancelInput`, `power.platformProfiles`) go in `hosts/<host>/system.nix`; defaults are in `lib/defaults.nix`.
+
+### Step 3: Later Changes
+Use the `rebuild "message"` shell function. It stages everything, builds, switches, runs the health check, rolls back on a critical failure, and commits only after the check passes.
 
 Once the switch completes, reboot your machine:
 ```bash

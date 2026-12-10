@@ -191,7 +191,8 @@ in
     '';
   };
   # Equalizer + karaoke filter-chain (default sink). Signal path per channel:
-  # dry delay | spectral karaoke -> mode mixer -> bass shelf -> 10 bands -> protection high-pass -> limiter.
+  # dry delay | spectral karaoke -> mode mixer -> stereo width -> bass shelf -> 10 bands -> treble shelf
+  # -> protection high-pass -> plate reverb (parallel send) -> limiter.
   # Template: music/equalizer.sh replaces each @node:control@ with the saved mode and writes
   # pipewire.conf.d/99-equalizer-sink.conf, so PipeWire starts with the last mode (no restore daemon).
   xdg.configFile."pipewire/equalizer.conf.in".text =
@@ -200,7 +201,7 @@ in
       ch = [ "l" "r" ];
       p = key: "@${key}@";
       bq = name: label: freq: q: ''{ type = builtin name = ${name} label = ${label} control = { "Freq" = ${freq} "Q" = ${q} "Gain" = ${p "${name}:Gain"} } }'';
-      chainNodes = c: [ "bass_${c}" ] ++ lib.imap1 (i: _: "eq_band_${toString i}_${c}") bands ++ [ "hpf_${c}" ];
+      chainNodes = c: [ "bass_${c}" ] ++ lib.imap1 (i: _: "eq_band_${toString i}_${c}") bands ++ [ "treble_${c}" "hpf_${c}" ];
       chainLinks = c: lib.concatStringsSep "\n              " (lib.zipListsWith
         (a: b: ''{ output = "${a}:Out" input = "${b}:In" }'')
         (lib.init (chainNodes c)) (lib.tail (chainNodes c)));
@@ -209,6 +210,9 @@ in
               { type = builtin label = mixer name = final${lib.toUpper c} control = { "Gain 1" = ${p "final${lib.toUpper c}:Gain 1"} "Gain 2" = ${p "final${lib.toUpper c}:Gain 2"} } }
               ${bq "bass_${c}" "bq_lowshelf" (p "bass_${c}:Freq") "0.707"}
               ${lib.concatStringsSep "\n              " (lib.imap1 (i: f: bq "eq_band_${toString i}_${c}" "bq_peaking" "${toString f}.0" "1.414") bands)}
+              ${bq "treble_${c}" "bq_highshelf" (p "treble_${c}:Freq") "0.707"}
+              { type = builtin label = mixer name = width${lib.toUpper c} control = { "Gain 1" = ${p "width${lib.toUpper c}:Gain 1"} "Gain 2" = ${p "width${lib.toUpper c}:Gain 2"} } }
+              { type = builtin label = mixer name = reverb${lib.toUpper c} control = { "Gain 1" = 1.0 "Gain 2" = ${p "reverb${lib.toUpper c}:Gain 2"} } }
               ${bq "hpf_${c}" "bq_highpass" (p "hpf_${c}:Freq") "0.707"}
 '';
     in
@@ -228,12 +232,18 @@ in
                 plugin = "${pkgs.ladspa-spectral-karaoke}/lib/ladspa/spectral_karaoke.so"
                 label = spectral_karaoke
                 control = { "Depth" = ${p "spectral_karaoke:Depth"} "Low Cutoff (Hz)" = ${p "spectral_karaoke:Low Cutoff (Hz)"} "Air Depth" = ${p "spectral_karaoke:Air Depth"}
-                            "Transient Protection" = 0.0 "Release (ms)" = 40.0 "Reverb Duck (dB)" = ${p "spectral_karaoke:Reverb Duck (dB)"} } }
-              # -1 dB ceiling leaves inter-sample headroom; 0.2 s release avoids audible pumping.
+                            "Transient Protection" = ${p "spectral_karaoke:Transient Protection"} "Release (ms)" = ${p "spectral_karaoke:Release (ms)"} "Reverb Duck (dB)" = ${p "spectral_karaoke:Reverb Duck (dB)"} } }
+              # Wet-only plate reverb fed from a mono sum; mix is set by the reverbL/R wet gains (0 = silent).
+              { type = builtin label = mixer name = reverb_send control = { "Gain 1" = ${p "reverb_send:Gain 1"} "Gain 2" = ${p "reverb_send:Gain 2"} } }
+              { type = ladspa name = plate
+                plugin = "${pkgs.ladspaPlugins}/lib/ladspa/plate_1423.so"
+                label = plate
+                control = { "Reverb time" = ${p "plate:Reverb time"} "Damping" = ${p "plate:Damping"} "Dry/wet mix" = 1.0 } }
+              # Ceiling, release and preamp are user controls (limiter keeps speakers safe at any preamp).
               { type = ladspa name = limiter
                 plugin = "${pkgs.ladspaPlugins}/lib/ladspa/fast_lookahead_limiter_1913.so"
                 label = fastLookaheadLimiter
-                control = { "Input gain (dB)" = ${p "limiter:Input gain (dB)"} "Limit (dB)" = -1.0 "Release time (s)" = 0.20 } }
+                control = { "Input gain (dB)" = ${p "limiter:Input gain (dB)"} "Limit (dB)" = ${p "limiter:Limit (dB)"} "Release time (s)" = ${p "limiter:Release time (s)"} } }
             ]
             links = [
               { output = "inL:Out" input = "delayL:In" }
@@ -244,12 +254,23 @@ in
               { output = "delayR:Out" input = "finalR:In 1" }
               { output = "spectral_karaoke:Output L" input = "finalL:In 2" }
               { output = "spectral_karaoke:Output R" input = "finalR:In 2" }
-              { output = "finalL:Out" input = "bass_l:In" }
-              { output = "finalR:Out" input = "bass_r:In" }
+              { output = "finalL:Out" input = "widthL:In 1" }
+              { output = "finalR:Out" input = "widthL:In 2" }
+              { output = "finalR:Out" input = "widthR:In 1" }
+              { output = "finalL:Out" input = "widthR:In 2" }
+              { output = "widthL:Out" input = "bass_l:In" }
+              { output = "widthR:Out" input = "bass_r:In" }
               ${chainLinks "l"}
               ${chainLinks "r"}
-              { output = "hpf_l:Out" input = "limiter:Input 1" }
-              { output = "hpf_r:Out" input = "limiter:Input 2" }
+              { output = "hpf_l:Out" input = "reverbL:In 1" }
+              { output = "hpf_r:Out" input = "reverbR:In 1" }
+              { output = "hpf_l:Out" input = "reverb_send:In 1" }
+              { output = "hpf_r:Out" input = "reverb_send:In 2" }
+              { output = "reverb_send:Out" input = "plate:Input" }
+              { output = "plate:Left output" input = "reverbL:In 2" }
+              { output = "plate:Right output" input = "reverbR:In 2" }
+              { output = "reverbL:Out" input = "limiter:Input 1" }
+              { output = "reverbR:Out" input = "limiter:Input 2" }
             ]
             inputs  = [ "inL:In" "inR:In" ]
             outputs = [ "limiter:Output 1" "limiter:Output 2" ]

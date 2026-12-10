@@ -116,7 +116,6 @@
   services.udev.extraRules = ''
     KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", TAG+="uaccess", OPTIONS+="static_node=uinput"
     ACTION=="change", SUBSYSTEM=="power_supply", ATTR{online}=="*", RUN+="${pkgs.systemd}/bin/systemctl --no-block --user -M ${user.username}@ restart hypr-refresh-rate.timer"
-    ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="3277", ATTR{idProduct}=="0022", ATTR{power/control}="on", ATTR{power/autosuspend_delay_ms}="-1"
   '';
 
   # Power management.
@@ -200,14 +199,19 @@
     };
   };
 
-  # Wi-Fi discovery burst after boot: rescan every 5 s for 60 s, then stop. Afterwards scans
-  # happen only while the network popup is open (quickshell).
+  # Wi-Fi discovery burst after boot: rescan every 5 s until 70 s of uptime, then the timer stops itself.
+  # The check lives in the service because a rebuild restarts the timer long after boot.
   systemd.services.wifi-boot-scan = {
     description = "Wi-Fi rescan during the boot discovery window";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${pkgs.networkmanager}/bin/nmcli device wifi rescan";
-    };
+    path = [ pkgs.networkmanager pkgs.systemd pkgs.coreutils ];
+    serviceConfig.Type = "oneshot";
+    script = ''
+      if [ "$(cut -d. -f1 /proc/uptime)" -ge 70 ]; then
+        systemctl stop --no-block wifi-boot-scan.timer
+        exit 0
+      fi
+      nmcli device wifi rescan
+    '';
   };
   systemd.timers.wifi-boot-scan = {
     wantedBy = [ "timers.target" ];
@@ -216,21 +220,6 @@
       OnUnitActiveSec = "5s";
       AccuracySec = "1s";
       Unit = "wifi-boot-scan.service";
-    };
-  };
-  systemd.services.wifi-boot-scan-stop = {
-    description = "End the Wi-Fi boot discovery window";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${pkgs.systemd}/bin/systemctl stop wifi-boot-scan.timer";
-    };
-  };
-  systemd.timers.wifi-boot-scan-stop = {
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnBootSec = "70s";
-      AccuracySec = "1s";
-      Unit = "wifi-boot-scan-stop.service";
     };
   };
 

@@ -14,60 +14,30 @@ Publish this repo as a NixOS-based desktop distro, like Omarchy or HyDE.
 - Nothing may depend on this machine, user name, GPU or `~/Projects`.
 - Project name is not chosen yet.
 
-## 1. Audit (do first)
+## Distro publishing: remaining
 
-- [ ] Grep `~/nix` for hardcoded user name, home paths, host name, GPU vendor, ASUS-specific values.
-- [ ] List every hit with file:line in a section below, then fix in step 2.
-- [ ] List modules that are personal and must become optional: games/Lutris, `security.nix` sandbox, TLP tuning for ASUS, `~/Projects` references.
+Done 2026-12-10: audit, `desktop.settings` layer (`lib/defaults.nix`, `modules/options.nix`), opt-in modules, `desktop.gpu`, `nixosModules.default`, `hosts/default`, `scripts/bootstrap.sh`, support matrix, CONTRIBUTING, issue templates. `nix flake check` passes; the default host VM builds and boots to a login prompt.
 
-## 2. Host options layer
-
-- [ ] Add a git-ignored `host.nix` for per-machine values: user name, host name, GPU, timezone, locale.
-- [ ] Add a generic default host in `hosts/` that builds with no personal values.
-- [ ] Replace all hits from the audit with options read from `host.nix`.
-- [ ] Move ASUS Vivobook quirks into `hosts/` only.
-
-## 3. Optional modules
-
-- [ ] Make games/Lutris/Wine an opt-in module.
-- [ ] Make the `security.nix` sandbox and `allowedWindowsPrograms` an opt-in module.
-- [ ] Make hardware tuning (TLP, fan, audio) per-host, not global.
-- [ ] Each module gets an enable option, default off unless required for the desktop.
-
-## 4. Flake outputs
-
-- [ ] Export `nixosModules.default` and `homeModules.default` so existing NixOS users can import the desktop.
-- [ ] Export `nixosConfigurations.default` built from the generic host.
-- [ ] Add a flake `templates.default` for new users.
-- [ ] Commit `flake.lock`; tag releases.
-
-## 5. Bootstrap script
-
-- [ ] Write `scripts/bootstrap.sh` in bash.
-- [ ] Steps: check running NixOS, clone repo, run `nixos-generate-config`, ask user/host/GPU, write `host.nix`, run `nixos-rebuild switch --flake`.
-- [ ] Script only bootstraps. All other config stays declarative.
-- [ ] No `curl | bash` in docs. Document `git clone` then run the script.
-- [ ] Warn that the first build is slow.
-
-## 6. Testing
-
-- [ ] `nix flake check` passes on the generic host.
-- [ ] `nixos-rebuild build-vm` boots the generic host to the desktop.
-- [ ] Test bootstrap on a clean NixOS VM.
-- [ ] Ask a second person or machine to test on non-ASUS hardware.
-
-## 7. Support and maintenance
-
-- [ ] Write a support matrix: Intel and AMD supported, NVIDIA experimental.
+Decisions:
+- [ ] Choose the project name.
 - [ ] Decide on a binary cache (Cachix) to avoid long first builds.
-- [ ] Define a flake update routine: bump, test, tag.
+- [ ] `homeModules.default` and a flake template were skipped: the Home Manager part needs `desktop.user` from the NixOS module and the dotfiles link from `~/nix`. Confirm that `nixosModules.default` is enough.
 
-## 8. Publishing
+Testing:
+- [ ] Run `scripts/bootstrap.sh` without `--no-switch` on a clean NixOS VM (only the `--no-switch` path was run).
+- [ ] Boot the default host VM with a display and confirm the Hyprland session starts.
+- [ ] Test on non-ASUS hardware (second person).
+- [ ] Test `desktop.gpu = "amd"` and `"nvidia"` on real hardware.
 
-- [ ] Choose project name.
-- [ ] README: screenshots, one-line description, install steps, support matrix.
-- [ ] Check licenses: `GPL-3.0-or-later` for the desktop, per `~/CLAUDE.md`.
-- [ ] Add CONTRIBUTING and issue templates.
+Cleanup found in the audit:
+- [ ] `dotfiles/hypr/scripts/fuzzel_menu.sh:199,203`: remove the `~/Projects/emoji.db` and `glyph.db` fallbacks.
+- [ ] `desktop.wallpaperOrganizerProjectsDirectory` defaults to `Projects/Wallpapers` (guarded by `-d`); move it to `hosts/nixos` and drop the default.
+- [ ] Check that the hotspot panel in Quickshell degrades cleanly when `desktop.hotspot.enable = false`.
+- [ ] Review `lib/defaults.nix` TLP block for non-Intel CPUs.
+
+Publishing:
+- [ ] README: add screenshots and a one-line description.
+- [ ] Tag a release after testing. Flake update routine: `update`, test, tag.
 - [ ] Publish the repo.
 
 ## 9. Hyprland upstream issue: partial Lua bind set after failed reload
@@ -102,10 +72,6 @@ Issue draft:
 - Actual: only binds before the error exist, no emergency binds.
 - Also: after fixing the file the binds were not restored until a manual `hyprctl reload`. Unknown whether autoreload fired; ask whether `m_configPaths` still watches the failed module.
 - Version: Hyprland 0.57.2 (11cbc6c), NixOS.
-
-## Audit results
-
-(Empty. Fill in during step 1, remove items as step 2 fixes them.)
 
 ## 10. Desktop fixes pending (shell, theme, hotspot)
 

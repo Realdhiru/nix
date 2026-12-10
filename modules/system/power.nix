@@ -11,9 +11,6 @@ let
     CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_power";
     CPU_BOOST_ON_BAT = 1;
     CPU_HWP_DYN_BOOST_ON_BAT = 0;
-    INTEL_GPU_MIN_FREQ_ON_BAT = 300;
-    INTEL_GPU_MAX_FREQ_ON_BAT = 1100;
-    INTEL_GPU_BOOST_FREQ_ON_BAT = 1100;
   };
 in
 {
@@ -37,7 +34,6 @@ in
 
         NMI_WATCHDOG = if user.power.disableNmiWatchdog then 0 else 1;
         USB_AUTOSUSPEND = if user.workarounds.disableUsbAutosuspend then 0 else 1;
-        USB_DENYLIST = "3277:0022";
         USB_EXCLUDE_AUDIO = 1;
         USB_EXCLUDE_BTUSB = 1;
       };

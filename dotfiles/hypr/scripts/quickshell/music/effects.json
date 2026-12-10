@@ -1,0 +1,20 @@
+[
+  {"id":"bass_gain","group":"Tone","label":"Bass shelf","min":-12,"max":12,"step":0.5,"def":0,"unit":"dB"},
+  {"id":"bass_freq","group":"Tone","label":"Bass corner","min":40,"max":300,"step":10,"def":40,"unit":"Hz","auto":true},
+  {"id":"treble_gain","group":"Tone","label":"Treble shelf","min":-12,"max":12,"step":0.5,"def":0,"unit":"dB"},
+  {"id":"treble_freq","group":"Tone","label":"Treble corner","min":2000,"max":12000,"step":500,"def":8000,"unit":"Hz"},
+  {"id":"hpf_freq","group":"Tone","label":"High-pass","min":10,"max":200,"step":5,"def":10,"unit":"Hz","auto":true},
+  {"id":"width","group":"Stereo","label":"Stereo width","min":0,"max":200,"step":5,"def":100,"unit":"%"},
+  {"id":"reverb_mix","group":"Reverb","label":"Reverb mix","min":0,"max":50,"step":1,"def":0,"unit":"%"},
+  {"id":"reverb_time","group":"Reverb","label":"Reverb time","min":0.3,"max":6,"step":0.1,"def":1.5,"unit":"s"},
+  {"id":"reverb_damp","group":"Reverb","label":"Reverb damping","min":0,"max":100,"step":5,"def":50,"unit":"%"},
+  {"id":"preamp","group":"Dynamics","label":"Preamp","min":-12,"max":12,"step":0.5,"def":0,"unit":"dB"},
+  {"id":"limit","group":"Dynamics","label":"Limiter ceiling","min":-12,"max":0,"step":0.5,"def":-1,"unit":"dB"},
+  {"id":"release","group":"Dynamics","label":"Limiter release","min":0.05,"max":1.5,"step":0.05,"def":0.2,"unit":"s"},
+  {"id":"kar_depth","group":"Karaoke","label":"Vocal removal","min":0,"max":1,"step":0.01,"def":0,"unit":""},
+  {"id":"kar_cutoff","group":"Karaoke","label":"Low cutoff","min":50,"max":300,"step":5,"def":150,"unit":"Hz"},
+  {"id":"kar_air","group":"Karaoke","label":"Air depth","min":0,"max":1,"step":0.01,"def":0.2,"unit":""},
+  {"id":"kar_transient","group":"Karaoke","label":"Transient guard","min":0,"max":1,"step":0.05,"def":0,"unit":""},
+  {"id":"kar_release","group":"Karaoke","label":"Removal release","min":20,"max":300,"step":10,"def":40,"unit":"ms"},
+  {"id":"kar_duck","group":"Karaoke","label":"Reverb duck","min":0,"max":6,"step":0.5,"def":0,"unit":"dB"}
+]

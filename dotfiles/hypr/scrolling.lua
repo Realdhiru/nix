@@ -28,32 +28,32 @@ hl.config({
 
 hl.gesture({ fingers = 3, direction = "horizontal", action = "scroll_move" })
 
-local function layout(msg)
-    return hl.dsp.layout(msg)
-end
-
--- Special workspaces use dwindle; scrolling layout messages would raise an error there.
+-- Special workspaces use dwindle; scrolling layout messages raise an error there.
+-- An open special workspace is detected by visibility, so an empty one counts too.
 local function on_scrolling_workspace()
     if hl.get_config("general:layout") ~= "scrolling" then return false end
-    for _, w in ipairs(hl.get_windows()) do
-        if w.active then return not (w.workspace and w.workspace.special) end
+    for _, ws in ipairs(hl.get_workspaces()) do
+        if ws.special and ws.visible then return false end
     end
     return true
 end
 
-local function scrolling_only(msg)
+-- Every scrolling bind goes through this: silent no-op off scrolling workspaces.
+local function layout(msg)
     return function()
-        if on_scrolling_workspace() then hl.dispatch(layout(msg)) end
+        if on_scrolling_workspace() then hl.dispatch(hl.dsp.layout(msg)) end
     end
 end
 
 -- Column width: next/previous preset, fine steps
-hl.bind(mainMod .. " + SHIFT + Tab", scrolling_only("colresize +conf"), { description = "cycle column width preset" })
+hl.bind(mainMod .. " + SHIFT + Tab", function()
+    if on_scrolling_workspace() then hl.dispatch(hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/cycle_column_width.sh")) end
+end, { description = "cycle column width preset" })
 -- Dwindle keeps plain window resize; scrolling resizes the column.
 local function resize_x(dx, msg)
     return function()
         if on_scrolling_workspace() then
-            hl.dispatch(layout(msg))
+            hl.dispatch(hl.dsp.layout(msg))
         else
             hl.dispatch(hl.dsp.window.resize({ x = dx, y = 0, relative = true }))
         end

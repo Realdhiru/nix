@@ -1,4 +1,4 @@
-{ config, pkgs, user, ... }:
+{ config, lib, osConfig, pkgs, user, ... }:
 
 {
   imports = [
@@ -14,6 +14,7 @@
   ];
 
   home.sessionVariables.NIX_CONFIG_DIR = "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}";
+  home.sessionVariables.NIX_CONFIG_HOST = lib.mkIf (osConfig.desktop.flakeHost != null) osConfig.desktop.flakeHost;
   home.sessionVariables.TERMINAL = user.desktop.terminal;
   home.sessionVariables.BROWSER = user.desktop.browser;
   home.sessionVariables.EDITOR = user.desktop.editor;
@@ -68,28 +69,30 @@
 
   # Lutris defaults: no container locale generation or runtime update checks, no
   # winemenubuilder desktop entries, large-address-aware 32-bit titles.
-  xdg.dataFile."lutris/system.yml".text = ''
-    system:
-      gamemode: false
-      gamescope: false
-      gamescope_game_res: ""
-      gamescope_output_res: ""
-      gamescope_window_mode: ""
-      env:
-        LANG: C.UTF-8
-        UMU_RUNTIME_UPDATE: "0"
-        WINEDLLOVERRIDES: winemenubuilder.exe=d
-        WINEDEBUG: -all
-        DXVK_LOG_LEVEL: error
-        WINE_LARGE_ADDRESS_AWARE: "1"
-        # Sandbox: games see a private fake home plus ~/Games only (verified with Z:\ listings).
-        # Per game, add a folder with PRESSURE_VESSEL_FILESYSTEMS_RW or opt out with PRESSURE_VESSEL_SHARE_HOME: "1".
-        PRESSURE_VESSEL_SHARE_HOME: "0"
-        PRESSURE_VESSEL_FILESYSTEMS_RW: ${config.home.homeDirectory}/Games
-        PRESSURE_VESSEL_FILESYSTEMS_RO: ${config.home.homeDirectory}/.local/share/umu:${config.home.homeDirectory}/.local/share/Steam/compatibilitytools.d
-  '';
+  xdg.dataFile."lutris/system.yml" = lib.mkIf osConfig.desktop.gaming.enable {
+    text = ''
+      system:
+        gamemode: false
+        gamescope: false
+        gamescope_game_res: ""
+        gamescope_output_res: ""
+        gamescope_window_mode: ""
+        env:
+          LANG: C.UTF-8
+          UMU_RUNTIME_UPDATE: "0"
+          WINEDLLOVERRIDES: winemenubuilder.exe=d
+          WINEDEBUG: -all
+          DXVK_LOG_LEVEL: error
+          WINE_LARGE_ADDRESS_AWARE: "1"
+          # Sandbox: games see a private fake home plus ~/Games only (verified with Z:\ listings).
+          # Per game, add a folder with PRESSURE_VESSEL_FILESYSTEMS_RW or opt out with PRESSURE_VESSEL_SHARE_HOME: "1".
+          PRESSURE_VESSEL_SHARE_HOME: "0"
+          PRESSURE_VESSEL_FILESYSTEMS_RW: ${config.home.homeDirectory}/Games
+          PRESSURE_VESSEL_FILESYSTEMS_RO: ${config.home.homeDirectory}/.local/share/umu:${config.home.homeDirectory}/.local/share/Steam/compatibilitytools.d
+    '';
+  };
 
-  xdg.dataFile."lutris/runners/wine.yml" = {
+  xdg.dataFile."lutris/runners/wine.yml" = lib.mkIf osConfig.desktop.gaming.enable {
     text = ''
       wine:
         version: GE-Proton11-12-x86_64

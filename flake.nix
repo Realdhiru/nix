@@ -67,11 +67,11 @@
 
   };
 
-  outputs = inputs@{ nixpkgs, home-manager, ... }:
+  outputs = inputs@{ nixpkgs, ... }:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-      user = import ./user.nix;
+      desktopModule = import ./modules inputs;
       hostEntries = builtins.readDir ./hosts;
       hostNames = builtins.filter (name: hostEntries.${name} == "directory")
         (builtins.attrNames hostEntries);
@@ -79,65 +79,24 @@
         let
           hostDir = ./hosts + "/${hostName}";
           systemModule = hostDir + "/system.nix";
-          hardwareModule = hostDir + "/hardware-configuration.nix";
         in
-        if !(builtins.pathExists systemModule) || !(builtins.pathExists hardwareModule) then
-          throw "Host '${hostName}' is missing system.nix or hardware-configuration.nix. Ensure hosts/${hostName}/hardware-configuration.nix exists."
+        if !(builtins.pathExists systemModule) then
+          throw "Host '${hostName}' is missing hosts/${hostName}/system.nix."
         else nixpkgs.lib.nixosSystem {
-          specialArgs = { inherit inputs user; };
           modules = [
-            ({ inputs, ... }: {
-              nixpkgs.hostPlatform = system;
-              nixpkgs.overlays = [
-                (_final: prev: {
-                  buuf-nestort-icon-theme = prev.callPackage ./pkgs/buuf-nestort.nix { };
-                  hypr-kdeconnect-portal = prev.callPackage ./pkgs/hypr-kdeconnect-portal.nix { };
-                  gameclean = prev.callPackage ./pkgs/gameclean.nix { };
-                  tesseract-fast = prev.callPackage ./pkgs/tesseract-fast.nix { };
-                  ladspa-spectral-karaoke = inputs.acapellaminus.packages.${prev.stdenv.hostPlatform.system}.default;
-                  focustime = prev.callPackage ./pkgs/focustime.nix { };
-                  pcmanfm-qt = prev.pcmanfm-qt.overrideAttrs (old: {
-                    patches = (old.patches or [ ]) ++ [ ./pkgs/pcmanfm-qt-appid.patch ];
-                  });
-                } // (
-                  let
-                    patchFHS = orig:
-                      let
-                        wrapped = args:
-                          orig (
-                            if builtins.isFunction args then
-                              (finalAttrs: (args finalAttrs) // { dieWithParent = false; })
-                            else
-                              args // { dieWithParent = false; }
-                          );
-                      in prev.lib.makeOverridable wrapped;
-                  in {
-                    buildFHSEnv = patchFHS prev.buildFHSEnv;
-                    buildFHSEnvChroot = patchFHS prev.buildFHSEnvChroot;
-                  }
-                ))
-                (final: _prev: {
-                  gamescope = inputs.gamescope-pkgs.legacyPackages.${final.stdenv.hostPlatform.system}.gamescope;
-                })
-                inputs.chatgpt.overlays.default
-                inputs.budslink.overlays.default
-              ];
-            })
+            desktopModule
             systemModule
-            home-manager.nixosModules.home-manager
             {
-              home-manager.useGlobalPkgs = true;
-              home-manager.useUserPackages = true;
-              home-manager.backupFileExtension = "hm-backup";
-              home-manager.extraSpecialArgs = { inherit inputs user; };
-              home-manager.sharedModules = [ ];
-              home-manager.users.${user.username} = import ./home.nix;
+              nixpkgs.hostPlatform = system;
+              desktop.flakeHost = hostName;
             }
           ];
         };
       motion-tokens = import ./dotfiles/hypr/motion-tokens.nix;
       motion-gen = import ./lib/motion-gen.nix { inherit (pkgs) lib; };
     in {
+    nixosModules.default = desktopModule;
+
     nixosConfigurations = builtins.listToAttrs (map (hostName: {
       name = hostName;
       value = mkConfiguration hostName;

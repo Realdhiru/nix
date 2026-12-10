@@ -11,7 +11,7 @@ Docs can lag the code: when they disagree, trust code + live state and fix the d
 4. **Docs**: Fix only doc lines your change made false (`grep -rn` for the old fact), editing in place. Add one CHANGELOG line. No new doc files, sections or narratives.
 
 ## 2. Invariants
-- **Priorities**: Longest battery in Balanced/Power Saver, full speed in Performance, zero hangs/lag. TLP is the only power-profile writer (`modules/system/power.nix`, values in `user.nix`).
+- **Priorities**: Longest battery in Balanced/Power Saver, full speed in Performance, zero hangs/lag. TLP is the only power-profile writer (`modules/system/power.nix`, defaults in `lib/defaults.nix`, per-host overrides in `hosts/<host>/system.nix`).
 - **Privacy & Safety**: Never read browser/chat/notes/screen images. Never run/test the lockscreen, toggle Coffee/user modes, run session exits, or bypass hold-to-confirm widgets.
 - **State**: Persistent state in `$DESKTOP_STATE_DIR` (`~/.local/state/desktop`); `~/.cache` only for regenerable data.
 - **Visuals**: Wallust palette + `Motion.qml` tokens only (no literal hex/durations/easings; no Back/Elastic/Bounce — flake check fails on them). Contrast ≥ 4.5:1. No new shadows, borders, pills or media widgets; don't change fonts/geometry unasked.
@@ -21,7 +21,7 @@ Docs can lag the code: when they disagree, trust code + live state and fix the d
 - **Git**: `rebuild "message"` stages everything, builds, switches, health-checks, and commits only on success. Never push unless asked.
 - **Licensing**: `GPL-3.0-or-later` (desktop/dotfiles), `AGPL-3.0-or-later` (web).
 - **External tools**: Standalone tools live in `~/Projects/<name>` as distro-agnostic repos (Makefile + `flake.nix`) and are imported here only as `github:Realdhiru/<name>` flake inputs, never local paths.
-- **Portability**: No hardcoded user/host paths; read `user.nix` values or env (`$TERMINAL`, `$BROWSER`, `$EDITOR`). Hardware acceleration must work on Intel/AMD/Nvidia.
+- **Portability**: No hardcoded user/host paths; read `user` values (`lib/defaults.nix` plus `desktop.settings`) or env (`$TERMINAL`, `$BROWSER`, `$EDITOR`). Hardware acceleration must work on Intel/AMD/Nvidia.
 - **New rules**: When the user states a rule, add one concise line here, deduplicated, keeping this file short.
 
 ## 3. Where to Look (grep these; never read them whole — system.md alone is ~10k tokens)

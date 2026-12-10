@@ -1,6 +1,16 @@
 # CHANGELOG
 
 ## Unreleased
+- Flake: `nixosModules.default` installs the desktop; settings come from `desktop.settings` over `lib/defaults.nix`; `user.nix` removed, identity moved to `hosts/nixos/system.nix`
+- Options: `desktop.gaming`, `desktop.networkSandbox`, `desktop.hotspot` (opt-in) and `desktop.gpu` (intel, amd, nvidia, none)
+- Hosts: `hosts/default` template and `scripts/bootstrap.sh` for new machines; ASUS-only settings (webcam, Intel GPU clamp, audio modprobe rule) moved into `hosts/nixos`
+- rebuild: flake host comes from `NIX_CONFIG_HOST` instead of a hardcoded `#nixos`
+- Wi-Fi boot scan: skipped when the machine has no Wi-Fi device
+- Wi-Fi boot scan: stops itself after 70 s of uptime, so a rebuild no longer leaves it scanning every 5 s
+- Hotspot: hostapd setup runs in ExecStartPre so dnsmasq no longer starts before ap0 exists
+- Network popup: guard list sync against re-entry (binding loop, shell crash in Repeater)
+- Theme: theme.sh apply takes a lock so rapid Super+L presses cannot interleave palette writes
+- Docs: support matrix in README, CONTRIBUTING, issue templates
 - Lockscreen: Quickshell fallback Lock.qml removed; hyprlock is the only lockscreen
 - Colours: no hardcoded or fallback palette; widgets read theme.json only; unused Highlight.qml removed
 - Music: record ramp sorted by palette luminance (readable in light and dark)

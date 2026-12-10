@@ -123,29 +123,36 @@ Standardized keybind conventions organized into distinct functional tiers:
 
 ## 🚀 Installation & Setup
 
-Install on a fresh NixOS system:
+Requires stock NixOS on x86_64 with UEFI. Install it with the graphical installer and no desktop, then:
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/Realdhiru/nix.git ~/nix
-   cd ~/nix
-   ```
-2. **Generate your hardware configuration**:
-   ```bash
-   nixos-generate-config --show-hardware-config > hosts/nixos/hardware-configuration.nix
-   ```
-   *(Optional)* Edit [`user.nix`](user.nix) to set your username and default applications.
-3. **Build and switch**:
-   ```bash
-   sudo nixos-rebuild switch --flake .#nixos
-   ```
+```bash
+nix-shell -p git
+git clone https://github.com/Realdhiru/nix.git ~/nix
+cd ~/nix
+./scripts/bootstrap.sh
+```
+
+The script asks for host name, login name, GPU, time zone, locale and keyboard layout, writes `hosts/<host>/`, and offers to switch. The first build is slow. Details: [`docs/installation.md`](docs/installation.md).
+
+### Support matrix
+
+| Hardware | Status |
+| :--- | :--- |
+| Intel graphics | Supported (author's machine) |
+| AMD graphics | Supported, untested on real hardware |
+| NVIDIA graphics | Experimental |
+| Hybrid laptops | Integrated GPU only |
+| BIOS (non-UEFI) boot | Not supported |
+| aarch64 | Not supported |
 
 ---
 
 ### 📁 Where Data & Customizations Live
 
-- **User Preferences**: [`user.nix`](user.nix) contains identity (username, locale, defaults) tailored for the author. **If you fork or clone this repository, you should adjust `user.nix` with your own username and preferred defaults.**
-- **Hardware Profile**: [`hosts/nixos/hardware-configuration.nix`](hosts/nixos/hardware-configuration.nix) and [`hosts/nixos/system.nix`](hosts/nixos/system.nix) contain device-specific kernel parameters (e.g. Intel Iris Xe i915 parameters, audio quirks, and drive UUIDs). **Other users must generate their own hardware configuration (`nixos-generate-config --show-hardware-config`) and verify kernel parameters before deploying to different hardware.**
+- **Settings**: [`lib/defaults.nix`](lib/defaults.nix) holds generic defaults. Override them under `desktop.settings` in `hosts/<host>/system.nix`.
+- **Opt-in modules**: `desktop.gaming.enable`, `desktop.networkSandbox.enable`, `desktop.hotspot.enable` (all off unless the host enables them).
+- **Hardware Profile**: `hosts/<host>/` holds the generated `hardware-configuration.nix` and machine facts. [`hosts/nixos`](hosts/nixos/system.nix) is the author's ASUS laptop; [`hosts/default`](hosts/default/system.nix) is the template.
+- **Use as a module**: `nixosModules.default` installs the desktop in another flake. Set `desktop.settings`, `desktop.gpu` and the feature options. Clone this repository to `~/nix`; the dotfiles are linked from there.
 - **System Fonts**: Governed strictly by [`modules/system/fonts.nix`](modules/system/fonts.nix). Fontconfig provides OS-level aliases and fallbacks for monospace, sans-serif, and symbols; QuickShell components inherit fonts via [`Theme.qml`](dotfiles/hypr/scripts/quickshell/Theme.qml) tokens (`Theme.fontMono`, `Theme.fontUi`, `Theme.fontIcon`).
 - **Wallpapers**: Stored in `~/Pictures/Wallpapers/` (default fallback in `dotfiles/wallpaper/default.jpg`).
 - **Runtime State**: Desktop state (wallpapers, modes, screen time) lives in `~/.local/state/desktop/` and persists across rebuilds.

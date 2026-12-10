@@ -135,7 +135,8 @@ cycle() {
 }
 
 case "${1:-apply}" in
-    apply) apply ;;
+    # Serialise applies so fast Super+L presses cannot interleave palette writes.
+    apply) mkdir -p "$CACHE"; exec 8>"$CACHE/.apply.lock"; flock 8; apply ;;
     write) write_theme ;;
     cycle) cycle ;;
     *) echo "usage: theme.sh {apply|write|cycle}" >&2; exit 1 ;;

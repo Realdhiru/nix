@@ -1,5 +1,5 @@
 -- Session environment for Hyprland-launched apps. Default applications come
--- from home-manager (user.nix -> sessionVariables); the literals below are
+-- from home-manager (lib/defaults.nix and desktop.settings -> sessionVariables); the literals below are
 -- only fallbacks for a session started without them.
 local function getenv_or(name, fallback)
     local v = os.getenv(name)

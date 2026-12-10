@@ -43,23 +43,17 @@ In a multi-flake configuration, each community input can declare its own `nixpkg
 
 ## 2. Parameterization and User Identity
 
-To avoid hardcoding usernames (`/home/realdhiru`) throughout nested Nix expressions, user identity is parameterized in `user.nix`:
-```nix
-{
-  username = "realdhiru";
-  name = "Dhiru";
-  hostname = "nixos";
-}
-```
-The root flake imports `user.nix` once and passes it via `specialArgs` into `nixosSystem` and Home Manager. This guarantees that renaming the user or targeting a new laptop requires editing a single line of code.
+`modules/options.nix` declares `desktop.settings`, merged over `lib/defaults.nix` into the read-only `desktop.user`, which every module receives as the `user` argument. Identity (`username`, `name`, `homeDirectory`, `timeZone`) and machine facts (display refresh rate, audio input, platform profiles) are set under `desktop.settings` in `hosts/<host>/system.nix`.
+
+Opt-in features are options: `desktop.gaming.enable`, `desktop.networkSandbox.enable`, `desktop.hotspot.enable`. `desktop.gpu` selects video drivers (`intel`, `amd`, `nvidia`, `none`).
 
 ---
 
 ## 3. Output Derivations
 
-The flake exposes one primary system derivation:
-- `nixosConfigurations.nixos`: Evaluated for `x86_64-linux` and invoked via `nixos-rebuild switch --flake ~/nix#nixos`.
-- **System Top-Level Closure**: Assembles the kernel, stage-1 initrd, systemd units, system-level packages, and embeds the Home Manager generation.
+- `nixosModules.default`: the whole desktop (system modules, overlays, Home Manager wiring). Set `desktop.settings` and the feature options in your own configuration.
+- `nixosConfigurations.<host>`: one per directory in `hosts/`, built from `modules/default.nix` plus `hosts/<host>/system.nix`. `hosts/default` is the generic template that `scripts/bootstrap.sh` copies.
+- `checks`: motion tokens, QML lint and regression guards.
 
 ## Related Nodes
 - [[Flake Self-Hosting Architecture]]

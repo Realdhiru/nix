@@ -1,15 +1,17 @@
+# Generic defaults for every key a module reads from `user`.
+# Per-person values go in user.nix, per-machine values in hosts/<host>/.
+# Both are merged over this file through `desktop.settings` (modules/options.nix).
 {
-  # Identity and personal defaults. Machine facts belong in hosts/<host>/system.nix.
-  username = "realdhiru";
-  name = "D";
-  homeDirectory = "/home/realdhiru";
+  username = "user";
+  name = "User";
+  homeDirectory = "/home/user";
 
-  timeZone = "Asia/Kolkata";
+  timeZone = "UTC";
   locale = "en_US.UTF-8";
-  hardwareClockInLocalTime = true;
+  hardwareClockInLocalTime = false;
   keyboard = {
     layout = "us";
-    options = "grp:alt_shift_toggle";
+    options = "";
   };
 
   desktop = {
@@ -21,31 +23,24 @@
     wallpaperDirectory = "Pictures/Wallpapers";
     wallpaperOrganizerProjectsDirectory = "Projects/Wallpapers";
     themeMode = "dark";
-    refreshRate = { ac = 120; battery = 60; };
+    refreshRate = { ac = 60; battery = 60; };
   };
 
   audio = {
     # Automatic power management and idle silence: disable keep-awake to allow
     # idle amplifier power gating, eliminating analog noise floor (brown noise).
     keepInternalSpeakerAwake = false;
-    # Physical mic feeding the WebRTC echo-cancel "Clean Microphone". Mic1 is the
-    # built-in digital array (its mute drives the keyboard mic LED); Mic2 is the
-    # headset jack, which records silence when nothing is plugged in.
-    echoCancelInput = "alsa_input.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Mic1__source";
+    # Physical mic feeding the WebRTC echo-cancel "Clean Microphone". null lets
+    # WirePlumber pick the default source. Set the node name per host.
+    echoCancelInput = null;
   };
 
   power = {
     disableNmiWatchdog = true;
-    # Battery-first Balanced: EPP balance_power + iGPU capped at 1100 MHz on
-    # battery. Turbo stays on (race-to-sleep), so the desktop stays responsive.
+    # Battery-first Balanced: EPP balance_power, turbo stays on (race-to-sleep).
     balancedBatteryFirst = true;
-    # User-selected TLP behavior. The host module adds only detected hardware
-    # settings (battery name, Intel GPU controls, supported platform profiles).
-    platformProfiles = {
-      ac = "performance";
-      battery = "balanced";
-      saver = "quiet";
-    };
+    # Platform profile names differ per firmware; null leaves TLP's default. Set per host.
+    platformProfiles = { ac = null; battery = null; saver = null; };
     tlpSettings = {
       CPU_SCALING_GOVERNOR_ON_AC = "powersave";
       CPU_SCALING_GOVERNOR_ON_BAT = "powersave";
@@ -92,10 +87,7 @@
   };
 
   workarounds = {
-    # USB autosuspend was disabled globally (376a0b9) for the webcam, whose
-    # failure turned out to be physical (hinge cable). The camera stays excluded
-    # via TLP USB_DENYLIST + a udev power/control=on rule, so every other USB
-    # device can autosuspend again. true = disable autosuspend system-wide.
+    # true = disable USB autosuspend system-wide. Prefer a per-device denylist in the host.
     disableUsbAutosuspend = false;
   };
 }

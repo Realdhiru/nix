@@ -49,190 +49,6 @@ FocusScope {
         }
     }
 
-    // Overlay card: name, password, one device, or the blocked list.
-    Rectangle {
-        id: hsEditor
-        z: 80
-        anchors.fill: parent
-        color: Qt.rgba(window.crust.r, window.crust.g, window.crust.b, window.hsEditId !== "" ? 0.35 : 0)
-        opacity: window.hsEditId !== "" ? 1 : 0
-        visible: opacity > 0.01
-        Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: window.hsEditId = ""
-        }
-
-        Rectangle {
-            id: hsCard
-            anchors.centerIn: parent
-            width: window.s(300)
-            height: hsCol.implicitHeight + window.s(32)
-            radius: window.s(18)
-            color: Qt.rgba(window.base.r, window.base.g, window.base.b, 0.96)
-            scale: window.hsEditId !== "" ? 1.0 : 0.92
-            Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
-
-            // Swallow clicks so the scrim does not close the card.
-            MouseArea { anchors.fill: parent }
-
-            ColumnLayout {
-                id: hsCol
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: window.s(16)
-                spacing: window.s(10)
-
-                Text {
-                    Layout.fillWidth: true
-                    text: window.hsEditId === "hs_name" ? "Network name"
-                        : window.hsEditId === "hs_pass" ? "Password"
-                        : window.hsEditId === "hs_blocked" ? "Blocked devices"
-                        : window.hsEditId.indexOf("hs_dev_") === 0 ? "Device" : ""
-                    color: window.text
-                    font.family: "JetBrains Mono"
-                    font.weight: Font.Bold
-                    font.pixelSize: window.s(Typography.body)
-                }
-
-                // Name and password
-                Rectangle {
-                    visible: window.hsEditId === "hs_name" || window.hsEditId === "hs_pass"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: window.s(36)
-                    radius: window.s(12)
-                    color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
-
-                    TextInput {
-                        id: hsInput
-                        anchors.fill: parent
-                        anchors.leftMargin: window.s(12)
-                        anchors.rightMargin: window.s(12)
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: window.text
-                        selectionColor: window.overlay0
-                        selectedTextColor: window.base
-                        font.family: "JetBrains Mono"
-                        font.pixelSize: window.s(Typography.body)
-                        clip: true
-                        echoMode: (window.hsEditId === "hs_pass" && !window.hsEditShow) ? TextInput.Password : TextInput.Normal
-                        text: window.hsEditText
-                        onAccepted: window.runHs([window.hsEditId === "hs_pass" ? "set-pass" : "set-name", text])
-                    }
-                }
-
-                RowLayout {
-                    visible: window.hsEditId === "hs_name" || window.hsEditId === "hs_pass"
-                    Layout.fillWidth: true
-                    spacing: window.s(16)
-
-                    Text {
-                        visible: window.hsEditId === "hs_pass"
-                        text: window.hsEditShow ? "Hide" : "Show"
-                        color: window.subtext0
-                        font.pixelSize: window.s(Typography.small)
-                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.hsEditShow = !window.hsEditShow }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    Text {
-                        text: "Cancel"
-                        color: window.subtext0
-                        font.pixelSize: window.s(Typography.small)
-                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.hsEditId = "" }
-                    }
-
-                    Text {
-                        text: "Save"
-                        color: window.text
-                        font.family: "JetBrains Mono"
-                        font.weight: Font.Bold
-                        font.pixelSize: window.s(Typography.small)
-                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs([window.hsEditId === "hs_pass" ? "set-pass" : "set-name", hsInput.text]) }
-                    }
-                }
-
-                // One device
-                Text {
-                    visible: window.hsEditId.indexOf("hs_dev_") === 0
-                    Layout.fillWidth: true
-                    text: window.hsEditId.indexOf("hs_dev_") === 0 ? window.hsEditId.substring(7) : ""
-                    color: window.subtext0
-                    elide: Text.ElideRight
-                    font.family: "JetBrains Mono"
-                    font.pixelSize: window.s(Typography.caption)
-                }
-
-                RowLayout {
-                    visible: window.hsEditId.indexOf("hs_dev_") === 0
-                    Layout.fillWidth: true
-                    spacing: window.s(16)
-
-                    Text {
-                        text: "Disconnect"
-                        color: window.text
-                        font.pixelSize: window.s(Typography.small)
-                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["kick", window.hsEditId.substring(7)]) }
-                    }
-
-                    Text {
-                        text: "Block"
-                        color: Theme.red
-                        font.pixelSize: window.s(Typography.small)
-                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["block", window.hsEditId.substring(7)]) }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    Text {
-                        text: "Close"
-                        color: window.subtext0
-                        font.pixelSize: window.s(Typography.small)
-                        MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.hsEditId = "" }
-                    }
-                }
-
-                // Blocked list
-                Repeater {
-                    model: window.hsEditId === "hs_blocked" && window.hotspotConnected ? window.hotspotConnected.blocked : []
-                    delegate: RowLayout {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        spacing: window.s(12)
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: modelData
-                            color: window.subtext0
-                            elide: Text.ElideRight
-                            font.family: "JetBrains Mono"
-                            font.pixelSize: window.s(Typography.caption)
-                        }
-
-                        Text {
-                            text: "Unblock"
-                            color: window.text
-                            font.pixelSize: window.s(Typography.small)
-                            MouseArea { anchors.fill: parent; anchors.margins: -window.s(6); cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["unblock", modelData]) }
-                        }
-                    }
-                }
-
-                Text {
-                    visible: window.hsEditError !== ""
-                    Layout.fillWidth: true
-                    text: window.hsEditError
-                    color: Theme.red
-                    wrapMode: Text.WordWrap
-                    font.pixelSize: window.s(Typography.caption)
-                }
-            }
-        }
-    }
-
     Keys.onEscapePressed: (event) => {
         if (window.hsEditId !== "") {
             window.hsEditId = "";
@@ -243,6 +59,9 @@ FocusScope {
             event.accepted = true;
         } else if (window.showInfoView) {
             window.showInfoView = false;
+            event.accepted = true;
+        } else if (window.kbIndex >= 0) {
+            window.kbIndex = -1;
             event.accepted = true;
         }
         // Otherwise event bubbles to Main.qml to close the window
@@ -320,17 +139,13 @@ FocusScope {
         enabled: window.visible && window.isPopupActive
         onActivated: window.switchTab(1)
     }
-    Shortcut {
-        sequence: "Backtab"
-        enabled: window.visible && window.isPopupActive
-        onActivated: window.switchTab(-1)
-    }
 
     // Keyboard selection in the orbit list; -1 = none.
     property int kbIndex: -1
+    readonly property bool escapeHandled: hsEditId !== "" || pendingWifiId !== "" || showInfoView || kbIndex >= 0
     Connections {
         target: window
-        function onIsPopupActiveChanged() { if (!window.isPopupActive) window.kbIndex = -1; }
+        function onIsPopupActiveChanged() { if (!window.isPopupActive) { window.kbIndex = -1; window.hsEditId = ""; } }
     }
 
     function kbStep(dir) {
@@ -400,19 +215,12 @@ FocusScope {
         }
     }
 
-    Keys.onPressed: (event) => {
-        if (window.hsEditId !== "" || window.pendingWifiId !== "") return;
-        switch (event.key) {
-        case Qt.Key_Space: window.togglePower(); break;
-        case Qt.Key_Return: case Qt.Key_Enter: window.kbActivate(); break;
-        case Qt.Key_Down: window.kbStep(1); break;
-        case Qt.Key_Up: window.kbStep(-1); break;
-        case Qt.Key_Right: window.switchTab(1); break;
-        case Qt.Key_Left: window.switchTab(-1); break;
-        default: return;
-        }
-        event.accepted = true;
-    }
+    // Window-level shortcuts: work regardless of which item holds focus, and stay off while a text field is open.
+    readonly property bool kbEnabled: window.visible && window.isPopupActive && window.hsEditId === "" && window.pendingWifiId === ""
+    Shortcut { sequences: ["Space"]; enabled: window.kbEnabled; onActivated: window.togglePower() }
+    Shortcut { sequences: ["Return", "Enter"]; enabled: window.kbEnabled; onActivated: window.kbActivate() }
+    Shortcut { sequences: ["Down"]; enabled: window.kbEnabled; onActivated: window.kbStep(1) }
+    Shortcut { sequences: ["Up"]; enabled: window.kbEnabled; onActivated: window.kbStep(-1) }
 
     function triggerScan(mode) {
         if (!window.isPopupActive) return;
@@ -749,6 +557,7 @@ FocusScope {
 
     onActiveModeChanged: {
         window.kbIndex = -1;
+        window.hsEditId = "";
         if (window.activeMode === "wifi") {
             Quickshell.execDetached(["bash", "-c", "nmcli device wifi rescan 2>/dev/null || true"]);
             if (wifiPoller.running) wifiPoller.running = false;
@@ -808,7 +617,17 @@ FocusScope {
             || String(a.name || a.ssid || a.id).localeCompare(String(b.name || b.ssid || b.id)));
     }
 
+    // Removing a row destroys its card, which changes hoveredCardCount and would re-enter this sync; run it once more afterwards instead.
+    property bool syncRunning: false
+    property bool syncPending: false
     function syncModel(listModel, dataArray) {
+        if (window.syncRunning) { window.syncPending = true; return; }
+        window.syncRunning = true;
+        try { window.syncModelNow(listModel, dataArray); } finally { window.syncRunning = false; }
+        if (window.syncPending) { window.syncPending = false; Qt.callLater(window.refreshOrbitModel); }
+    }
+
+    function syncModelNow(listModel, dataArray) {
         if (!dataArray || dataArray.length === 0) {
             listModel.clear();
             return;
@@ -895,7 +714,8 @@ FocusScope {
             if (nextWifiList !== null) { window.wifiList = nextWifiList; nextWifiList = null; }
             if (nextBtList !== null) { window.btList = nextBtList; nextBtList = null; }
             if (nextInfoList !== null) { window.infoList = nextInfoList; nextInfoList = null; }
-            window.refreshOrbitModel();
+            // A card releasing its hover lock can run inside a Repeater insert; refresh after it returns.
+            Qt.callLater(window.refreshOrbitModel);
         }
     }
 
@@ -1707,8 +1527,8 @@ FocusScope {
                         property bool isMyDisconnecting: !!window.disconnectingDevices[myId]
 
                         property bool showScanning: isPrimary && window.currentPower && !window.currentConn && window.pendingWifiId === "" && window.activeMode !== "eth" && window.activeMode !== "hotspot"
-                        property bool showConnected: window.currentConn && hasDevice && window.pendingWifiId === ""
-                        property bool showPassword: isPrimary && window.pendingWifiId !== "" && window.activeMode === "wifi"
+                        property bool showConnected: window.currentConn && hasDevice && window.pendingWifiId === "" && window.hsEditId === ""
+                        property bool showPassword: isPrimary && ((window.pendingWifiId !== "" && window.activeMode === "wifi") || (window.hsEditId !== "" && window.activeMode === "hotspot"))
                         property bool showEthDisconnected: isPrimary && window.currentPower && !window.currentConn && window.activeMode === "eth"
 
                         MultiEffect {
@@ -1932,9 +1752,9 @@ FocusScope {
                             Item {
                                 id: pwdLayer
                                 anchors.fill: parent
-                                opacity: showPassword ? 1.0 : 0.0
+                                opacity: showPassword && window.activeMode === "wifi" ? 1.0 : 0.0
                                 visible: opacity > 0.01
-                                scale: showPassword ? 1.0 : 0.8
+                                scale: showPassword && window.activeMode === "wifi" ? 1.0 : 0.8
                                 Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
                                 Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
@@ -1980,6 +1800,115 @@ FocusScope {
 
                                 Timer { id: deferFocusTimer; interval: 50; onTriggered: wifiPasswordField.forceActiveFocus() }
                                 onVisibleChanged: { if (visible) { wifiPasswordField.text = ""; deferFocusTimer.start(); } }
+                            }
+
+                            Item {
+                                id: hsLayer
+                                readonly property bool editing: showPassword && window.activeMode === "hotspot"
+                                readonly property bool isField: window.hsEditId === "hs_name" || window.hsEditId === "hs_pass"
+                                readonly property bool isDevice: window.hsEditId.indexOf("hs_dev_") === 0
+                                readonly property string devMac: isDevice ? window.hsEditId.substring(7) : ""
+                                readonly property var blockedList: (window.hotspotConnected && window.hotspotConnected.blocked) ? window.hotspotConnected.blocked : []
+                                anchors.fill: parent
+                                opacity: editing ? 1.0 : 0.0
+                                visible: opacity > 0.01
+                                scale: editing ? 1.0 : 0.8
+                                Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
+                                Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+
+                                onEditingChanged: { if (editing && isField) { hsField.text = window.hsEditText; hsFocusTimer.start(); } }
+                                Timer { id: hsFocusTimer; interval: 50; onTriggered: hsField.forceActiveFocus() }
+
+                                ColumnLayout {
+                                    anchors.centerIn: parent
+                                    width: hsLayer.width - window.s(40)
+                                    spacing: window.s(8)
+
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(32); color: window.crust
+                                        text: window.hsEditId === "hs_name" ? "󰖩" : (window.hsEditId === "hs_pass" ? "󰌾" : (hsLayer.isDevice ? "󰡉" : "󰂭"))
+                                    }
+
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: hsLayer.width - window.s(40)
+                                        font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: window.s(Typography.body)
+                                        color: window.crust; elide: Text.ElideRight
+                                        text: {
+                                            if (window.hsEditId === "hs_name") return "Network name";
+                                            if (window.hsEditId === "hs_pass") return "Password";
+                                            if (hsLayer.isDevice) {
+                                                const list = (window.hotspotConnected && window.hotspotConnected.devices) ? window.hotspotConnected.devices : [];
+                                                for (let i = 0; i < list.length; i++) if (list[i].mac === hsLayer.devMac) return list[i].name || list[i].mac;
+                                                return hsLayer.devMac;
+                                            }
+                                            return "Blocked";
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        visible: hsLayer.isField
+                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.preferredWidth: hsLayer.width - window.s(40); height: window.s(36)
+                                        radius: window.s(20)
+                                        color: Qt.rgba(window.crust.r, window.crust.g, window.crust.b, 0.12)
+                                        border.color: hsField.activeFocus ? window.crust : "transparent"
+                                        border.width: Config.borderWidth
+                                        Behavior on border.color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+
+                                        TextInput {
+                                            id: hsField
+                                            anchors.fill: parent
+                                            anchors.leftMargin: window.s(15); anchors.rightMargin: window.s(15)
+                                            verticalAlignment: TextInput.AlignVCenter
+                                            font.family: "JetBrains Mono"; font.pixelSize: window.s(Typography.body); color: window.crust
+                                            clip: true
+                                            onAccepted: if (text.trim() !== "") window.runHs([window.hsEditId === "hs_pass" ? "set-pass" : "set-name", text])
+                                            Keys.onEscapePressed: (event) => { window.hsEditId = ""; window.forceActiveFocus(); }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        visible: hsLayer.isDevice
+                                        Layout.alignment: Qt.AlignHCenter
+                                        spacing: window.s(18)
+                                        Text {
+                                            font.family: "JetBrains Mono"; font.pixelSize: window.s(Typography.small); color: window.crust
+                                            opacity: kickMa.containsMouse ? 1.0 : 0.7
+                                            Behavior on opacity { NumberAnimation { duration: Motion.fadeMs } }
+                                            text: "Disconnect"
+                                            MouseArea { id: kickMa; anchors.fill: parent; anchors.margins: -window.s(6); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["kick", hsLayer.devMac]) }
+                                        }
+                                        Text {
+                                            font.family: "JetBrains Mono"; font.pixelSize: window.s(Typography.small); color: window.crust
+                                            opacity: blockMa.containsMouse ? 1.0 : 0.7
+                                            Behavior on opacity { NumberAnimation { duration: Motion.fadeMs } }
+                                            text: "Block"
+                                            MouseArea { id: blockMa; anchors.fill: parent; anchors.margins: -window.s(6); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["block", hsLayer.devMac]) }
+                                        }
+                                    }
+
+                                    Repeater {
+                                        model: window.hsEditId === "hs_blocked" ? hsLayer.blockedList.slice(0, 3) : []
+                                        delegate: Text {
+                                            required property var modelData
+                                            Layout.alignment: Qt.AlignHCenter
+                                            font.family: "JetBrains Mono"; font.pixelSize: window.s(Typography.caption); color: window.crust
+                                            opacity: unblockMa.containsMouse ? 1.0 : 0.7
+                                            Behavior on opacity { NumberAnimation { duration: Motion.fadeMs } }
+                                            text: modelData + "  ×"
+                                            MouseArea { id: unblockMa; anchors.fill: parent; anchors.margins: -window.s(4); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: window.runHs(["unblock", modelData]) }
+                                        }
+                                    }
+
+                                    Text {
+                                        visible: window.hsEditError !== ""
+                                        Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: hsLayer.width - window.s(40)
+                                        font.family: "JetBrains Mono"; font.pixelSize: window.s(Typography.caption); color: window.crust
+                                        wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
+                                        text: window.hsEditError
+                                    }
+                                }
                             }
 
                             Item {
