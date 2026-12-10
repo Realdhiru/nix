@@ -29,9 +29,11 @@
   # packages (modules/system/packages.nix) so launcher starts get them too.
   # Brave's detached download-bubble popup mis-anchors on Wayland; turn its
   # partial view off once per login, before Brave can have the profile open.
+  # Energy Saver is set to "on when unplugged" (state 2) only while it was never chosen,
+  # so a later choice in Brave's settings is kept.
   systemd.user.services.brave-prefs = {
     Unit = {
-      Description = "Disable Brave download-bubble partial view";
+      Description = "Set Brave preferences (download bubble, Energy Saver)";
       ConditionPathIsDirectory = "%h/.config/BraveSoftware/Brave-Browser";
     };
     Service = {
@@ -44,6 +46,11 @@
           tmp="$pref.tmp.$$"
           ${pkgs.jq}/bin/jq '.download_bubble.partial_view_enabled = false' "$pref" > "$tmp" && mv -f "$tmp" "$pref"
         done
+        local_state="$HOME/.config/BraveSoftware/Brave-Browser/Local State"
+        if [ -f "$local_state" ] && ${pkgs.jq}/bin/jq -e '.performance_tuning.battery_saver_mode.state == null' "$local_state" >/dev/null 2>&1; then
+          tmp="$local_state.tmp.$$"
+          ${pkgs.jq}/bin/jq '.performance_tuning.battery_saver_mode.state = 2' "$local_state" > "$tmp" && mv -f "$tmp" "$local_state"
+        fi
       '');
     };
     Install.WantedBy = [ "graphical-session.target" ];

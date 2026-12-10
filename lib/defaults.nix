@@ -30,15 +30,14 @@
     # Automatic power management and idle silence: disable keep-awake to allow
     # idle amplifier power gating, eliminating analog noise floor (brown noise).
     keepInternalSpeakerAwake = false;
-    # Physical mic feeding the WebRTC echo-cancel "Clean Microphone". null lets
-    # WirePlumber pick the default source. Set the node name per host.
-    echoCancelInput = null;
   };
 
   power = {
     disableNmiWatchdog = true;
     # Battery-first Balanced: EPP balance_power, turbo stays on (race-to-sleep).
     balancedBatteryFirst = true;
+    # false when the vendor daemon (asusd) owns the charge limit.
+    chargeThresholdsByTlp = true;
     # Platform profile names differ per firmware; null leaves TLP's default. Set per host.
     platformProfiles = { ac = null; battery = null; saver = null; };
     tlpSettings = {

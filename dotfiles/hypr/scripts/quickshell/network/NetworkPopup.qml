@@ -14,14 +14,12 @@ FocusScope {
     // Hotspot editor: tapping a hotspot node opens it in the centre, like the Wi-Fi password entry.
     property string hsEditId: ""
     property string hsEditText: ""
-    property bool hsEditShow: false
     property string hsEditError: ""
     readonly property string hsCtlPath: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/network/hotspot_ctl.sh"
 
     function openHsEditor(id) {
         let c = window.hotspotConnected || {};
         window.hsEditError = "";
-        window.hsEditShow = false;
         window.hsEditText = id === "hs_name" ? (c.name || "") : (id === "hs_pass" ? (c.password || "") : "");
         window.hsEditId = id;
         if (id === "hs_qr" || id === "wf_qr") window.makeHsQr();
@@ -108,7 +106,6 @@ FocusScope {
 
     Process {
         id: hsCtl
-        stdout: StdioCollector { id: hsCtlOut }
         stderr: StdioCollector { id: hsCtlErr }
         onExited: function (code) {
             if (code === 0) {
@@ -1325,11 +1322,12 @@ FocusScope {
         onTriggered: { if (window.activeMode === "bt" && !btPoller.running) btPoller.running = true; }
     }
     // Radios never announce a newly switched-on hotspot; only a scan finds it. Scan every 5 s while
-    // the popup is open on the Wi-Fi tab, so new networks appear and saved ones connect quickly.
+    // the scan list is on screen (Wi-Fi tab, not the connected-network info view): a scan briefly
+    // leaves the connected channel, so it is skipped when nobody is looking at the list.
     Timer {
         interval: 5000
         repeat: true
-        running: window.isPopupActive && window.activeMode === "wifi" && window.wifiPower === "on"
+        running: window.isPopupActive && window.activeMode === "wifi" && window.wifiPower === "on" && !window.showInfoView
         onTriggered: Quickshell.execDetached(["nmcli", "device", "wifi", "rescan"])
     }
 

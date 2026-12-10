@@ -1,7 +1,9 @@
 # CHANGELOG
 
 ## Unreleased
-- Theme: Super+L toggles auto and the mode not currently applied (light or glass)
+- Webcam: deauthorized by udev (it does not work and stayed powered); usbcore quirk, TLP denylist and uvcvideo option removed. After the last clip a generated cyber-scene (follows the mouse) plays once before the first clip returns; clips themselves ignore the mouse.
+- Audio: echo-cancel module removed; it kept the mic and audio graph running at all times (about 13% of a core on battery).
+- Music widget: the record shows the clips in dotfiles/animations (GIF, video, picture; linked to ~/Pictures/animations, was ~/Pictures/fastfetch), recoloured with the wallpaper palette (dark or light clip backgrounds keyed out so the glass shows, slower playback); pixel grid; the picture is dragged, curled and pixelated by the cursor, three pixel-mosaic transitions picked at random, camera move + scan band + sparkles for stills, folder watched (a vanished clip switches automatically), music note when the folder is empty; clips that already loop cleanly play untouched, the rest get a cached cross-faded copy; pixel dissolve on click; drawn themes removed; `af` reads the same folder
 - Blur: slider in the Super+Shift+A effects widget sets blur for windows, widgets, terminal and lockscreen; level in state/blur/level, applied by blur_ctl.sh
 - Theme: light is transparent glass like glass; shell colours and surface opacity fade on one progress value in linear light (420 ms)
 - Wallpaper: all wallpapers live in one `db/` folder; `ingest.sh` renames and moves new files by color theme, replacing auto_organize.py and the organizer option

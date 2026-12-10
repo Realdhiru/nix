@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lists the clips and pictures for the music widget record, one per line: <kind>|<file to play>.
+# Lists the clips and pictures for the music widget record, one per line: <kind>|<file to play>|<background>.
 # kind is "video" or "image". Every video line points at a file that is ready to loop forever:
 #   - a clip whose last frame already flows into its first is played as it is (GIFs are first
 #     converted once to a cached MP4);
@@ -18,24 +18,26 @@ key() { printf '%s' "$1|$(stat -Lc '%s|%Y' "$1")" | sha1sum | cut -c1-16; }
 
 # Tiny greyscale copies of every frame are compared: the step from the last frame back to the
 # first against the steps between neighbouring frames. Within the usual range (with room to spare,
-# so a doubtful clip is left alone) it is seamless. Prints "seamless" or "blend <frames> <fps>".
+# so a doubtful clip is left alone) it is seamless. The frame border says what the background is:
+# "dark", "light" or "full" (a picture that fills the frame). Prints "<bg> seamless" or "<bg> blend <frames> <fps>".
 analyse() {
     local fps
     fps=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 "$1" 2>/dev/null | head -1)
     ffmpeg -v error -nostdin -i "$1" -an -vf "scale=32:32:flags=area,format=gray" -f rawvideo - 2>/dev/null \
         | od -An -v -tu1 -w1024 \
         | awk -v fps="${fps:-25/1}" '
-            { n++; for (i = 1; i <= NF; i++) cur[i] = $i
+            { n++; for (i = 1; i <= NF; i++) { cur[i] = $i; rr = int((i - 1) / 32); cc = (i - 1) % 32; if (rr == 0 || rr == 31 || cc == 0 || cc == 31) { bs += $i; bn++ } }
               if (n == 1) for (i = 1; i <= NF; i++) first[i] = $i
               if (n > 1) { s = 0; for (i = 1; i <= NF; i++) { d = cur[i] - prev[i]; s += d < 0 ? -d : d }; step[n - 1] = s / NF }
               for (i = 1; i <= NF; i++) prev[i] = cur[i] }
             END {
                 split(fps, f, "/"); rate = (f[2] > 0) ? f[1] / f[2] : 25
-                if (n < 8 || n > 3000) { print "seamless"; exit }
+                bm = bn > 0 ? bs / bn : 128; bg = bm < 38 ? "dark" : (bm > 217 ? "light" : "full")
+                if (n < 8 || n > 3000) { print bg, "seamless"; exit }
                 s = 0; for (i = 1; i <= NF; i++) { d = prev[i] - first[i]; s += d < 0 ? -d : d }; jump = s / NF
                 m = n - 1; for (i = 1; i <= m; i++) a[i] = step[i]; asort(a)
                 p80 = a[int(m * 0.8) > 0 ? int(m * 0.8) : 1]
-                if (jump <= p80 * 2.0 + 1.0) print "seamless"; else printf "blend %d %.4f\n", n, rate
+                if (jump <= p80 * 2.0 + 1.0) print bg, "seamless"; else printf "%s blend %d %.4f\n", bg, n, rate
             }'
 }
 
@@ -53,21 +55,21 @@ bake() {
 
 # Print the file to play for the video $1 (whose cache key is $2), preparing it if needed.
 emit_video() {
-    local src="$1" k="$2" mode
-    if [ -s "$cache/$k.mode3" ]; then mode=$(<"$cache/$k.mode3"); else mode=$(analyse "$src"); printf '%s\n' "$mode" > "$cache/$k.mode3"; fi
-    case "$mode" in
-        blend*)
-            read -r _ n fps <<< "$mode"
-            [ -s "$cache/$k.loop.mp4" ] || bake "$src" "$cache/$k.loop.mp4" "$n" "$fps" || { printf 'video|%s\n' "$src"; return; }
-            printf 'video|%s\n' "$cache/$k.loop.mp4" ;;
-        *) printf 'video|%s\n' "$src" ;;
-    esac
+    local src="$1" k="$2" mode bg m n fps
+    if [ -s "$cache/$k.mode4" ]; then mode=$(<"$cache/$k.mode4"); else mode=$(analyse "$src"); printf '%s\n' "$mode" > "$cache/$k.mode4"; fi
+    read -r bg m n fps <<< "$mode"
+    if [ "$m" = blend ]; then
+        [ -s "$cache/$k.loop.mp4" ] || bake "$src" "$cache/$k.loop.mp4" "$n" "$fps" || { printf 'video|%s|%s\n' "$src" "$bg"; return; }
+        printf 'video|%s|%s\n' "$cache/$k.loop.mp4" "$bg"
+    else
+        printf 'video|%s|%s\n' "$src" "$bg"
+    fi
 }
 
 while IFS= read -r -d '' f; do
     k=$(key "$f")
     case "${f,,}" in
-        *.png|*.jpg|*.jpeg|*.bmp) printf 'image|%s\n' "$f" ;;
+        *.png|*.jpg|*.jpeg|*.bmp) printf 'image|%s|full\n' "$f" ;;
         *.webp)
             # An animated WebP is a clip, a still one a picture.
             if ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets -of csv=p=0 "$f" 2>/dev/null | grep -qE '^([2-9]|[0-9]{2,})$'; then
@@ -75,7 +77,7 @@ while IFS= read -r -d '' f; do
                 [ -s "$mp4" ] || ffmpeg -v error -nostdin -y -i "$f" -an -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p" -c:v libx264 -crf 17 -preset veryfast -movflags +faststart -f mp4 "$mp4.tmp.$$" 2>/dev/null && mv -f "$mp4.tmp.$$" "$mp4"
                 [ -s "$mp4" ] && emit_video "$mp4" "$k"
             else
-                printf 'image|%s\n' "$f"
+                printf 'image|%s|full\n' "$f"
             fi ;;
         *.gif)
             mp4="$cache/$k.mp4"

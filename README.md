@@ -21,63 +21,17 @@
 
 Custom QML widgets built natively on [QuickShell](https://git.outfoxxed.me/outfoxxed/quickshell), driven by Wayland events with bounded sampling for live statistics:
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <b>Wallpaper Picker & Downloader</b><br/>
-      <img src="docs/assets/wallpaper_carousel.webp" alt="Wallpaper Picker" width="100%" /><br/>
-      <sub>3D parallax carousel with wallpaper browsing, favorites tracking (`\`), online search & download, and instant switching.</sub>
-    </td>
-    <td width="50%" align="center">
-      <b>Network Manager</b><br/>
-      <img src="docs/assets/radial_connectivity.webp" alt="Network Manager" width="100%" /><br/>
-      <sub>Radial interface for Wi-Fi, Ethernet, Bluetooth, and hotspot management.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <b>Media Player & Equalizer</b><br/>
-      <img src="docs/assets/media_equalizer.webp" alt="Media Player & Equalizer" width="100%" /><br/>
-      <sub>Vinyl playback animation, MPRIS controls, and native 10-band PipeWire DSP equalizer.</sub>
-    </td>
-    <td width="50%" align="center">
-      <b>Monitor Control</b><br/>
-      <img src="docs/assets/display_manager.webp" alt="Monitor Control" width="100%" /><br/>
-      <sub>Resolution, scaling, rotation, and refresh rate controls.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <b>Calendar & Weather</b><br/>
-      <img src="docs/assets/calendar_weather.webp" alt="Calendar & Weather" width="100%" /><br/>
-      <sub>TopBar clock expansion with weather, forecast, calendar, and fastfetch.</sub>
-    </td>
-    <td width="50%" align="center">
-      <b>Screen Time</b><br/>
-      <img src="docs/assets/focus_timer.webp" alt="Screen Time" width="100%" /><br/>
-      <sub>Per-app usage tracking, daily screen time charts, and focus timer.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <b>Clipboard Manager</b><br/>
-      <img src="docs/assets/clipboard_manager.webp" alt="Clipboard Manager" width="100%" /><br/>
-      <sub>Clipboard history with image previews, text snippets, and search.</sub>
-    </td>
-    <td width="50%" align="center">
-      <b>App Launcher</b><br/>
-      <img src="docs/assets/app_launcher.webp" alt="App Launcher" width="100%" /><br/>
-      <sub>Fuzzel launcher with fuzzy matching and custom icon theme.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">
-      <b>Instant File Search</b><br/>
-      <img src="docs/assets/file_search.webp" alt="File Search" width="60%" /><br/>
-      <sub>Fuzzel-powered file search with directory navigation.</sub>
-    </td>
-  </tr>
-</table>
+Demo recordings are being re-made and will be added here.
+
+- **Wallpaper Picker & Downloader**: 3D parallax carousel with wallpaper browsing, favorites tracking (`\`), online search and download, and instant switching.
+- **Network Manager**: radial interface for Wi-Fi, Ethernet, Bluetooth, and hotspot management.
+- **Media Player & Equalizer**: vinyl playback animation, MPRIS controls, and a native 10-band PipeWire DSP equalizer.
+- **Monitor Control**: resolution, scaling, rotation, and refresh rate controls.
+- **Calendar & Weather**: TopBar clock expansion with weather, forecast, calendar, and fastfetch.
+- **Screen Time**: per-app usage tracking, daily screen time charts, and focus timer.
+- **Clipboard Manager**: clipboard history with image previews, text snippets, and search.
+- **App Launcher**: Fuzzel launcher with fuzzy matching and custom icon theme.
+- **Instant File Search**: Fuzzel-powered file search with directory navigation.
 
 <sub>Wallpapers available in [Realdhiru/wallps](https://github.com/Realdhiru/wallps). Base widgets adapted from [ilyamiro/serpantinum](https://github.com/ilyamiro/serpantinum). System idles at <b>~2 GB RAM</b> with compositor, blur shaders, wallpaper engine, and QuickShell running.</sub>
 
@@ -208,7 +162,7 @@ Put your wallpapers in `~/Pictures/Wallpapers/`. Images, GIFs and videos work. A
 
 ### Changing settings
 - Nix settings: edit `hosts/<host>/system.nix`, then `rebuild "message"`.
-- Per-machine values go under `desktop.settings` (defaults in [`lib/defaults.nix`](lib/defaults.nix)): `username`, `timeZone`, `keyboard`, `desktop.terminal`, `desktop.browser`, `desktop.editor`, `desktop.refreshRate`, `audio.echoCancelInput`, `power.platformProfiles`.
+- Per-machine values go under `desktop.settings` (defaults in [`lib/defaults.nix`](lib/defaults.nix)): `username`, `timeZone`, `keyboard`, `desktop.terminal`, `desktop.browser`, `desktop.editor`, `desktop.refreshRate`, `power.platformProfiles`.
 - GPU: `desktop.gpu` (`none`, `intel`, `amd`, `nvidia`). The script detects and sets it; `none` uses plain Mesa.
 - Dotfiles (`dotfiles/`) are linked live. Edit, then `SUPER + R`. No rebuild is needed.
 

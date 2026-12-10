@@ -25,13 +25,14 @@ in
     settings = user.power.tlpSettings
       // profileSettings
       // batteryFirstSettings
-      // {
+      // lib.optionalAttrs user.power.chargeThresholdsByTlp {
         # Universal battery charge limits (TLP automatically applies to BAT0/BAT1)
         START_CHARGE_THRESH_BAT0 = lib.mkDefault 75;
         STOP_CHARGE_THRESH_BAT0 = lib.mkDefault 80;
         START_CHARGE_THRESH_BAT1 = lib.mkDefault 75;
         STOP_CHARGE_THRESH_BAT1 = lib.mkDefault 80;
-
+      }
+      // {
         NMI_WATCHDOG = if user.power.disableNmiWatchdog then 0 else 1;
         USB_AUTOSUSPEND = if user.workarounds.disableUsbAutosuspend then 0 else 1;
         USB_EXCLUDE_AUDIO = 1;

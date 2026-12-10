@@ -4,7 +4,6 @@ SCRIPT_DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 source "$SCRIPT_DIR/../../caching.sh"
 qs_ensure_cache "network"
 
-CACHE_DIR="$QS_CACHE_NETWORK"
 PID_FILE="$QS_RUN_DIR/bt_scan_pid"
 
 get_icon() {
@@ -39,9 +38,12 @@ bz_objects() {
 }
 
 adapter_path() {
-    local h
-    h=$(ls -1 /sys/class/bluetooth 2>/dev/null | grep -m1 '^hci[0-9]*$') || return 1
-    echo "/org/bluez/$h"
+    local d n
+    for d in /sys/class/bluetooth/hci*; do
+        n=${d##*/}
+        [[ $n =~ ^hci[0-9]+$ ]] && { echo "/org/bluez/$n"; return 0; }
+    done
+    return 1
 }
 
 dev_path() { echo "$(adapter_path)/dev_${1//:/_}"; }

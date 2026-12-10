@@ -291,30 +291,6 @@ in
     ]
   '';
 
-  # WebRTC echo-cancellation, noise suppression & AGC on the built-in mic.
-  # The capture target is a host fact (user.audio.echoCancelInput); null lets
-  # WirePlumber pick the default physical source.
-  xdg.configFile."pipewire/pipewire.conf.d/60-echo-cancel.conf".text = ''
-    context.modules = [
-      {
-        name = libpipewire-module-echo-cancel
-        args = {
-          monitor.mode = true
-          capture.props = {
-            node.name = "echo_cancel_capture"
-            node.passive = true
-${lib.optionalString (user.audio.echoCancelInput != null) "            target.object = \"${user.audio.echoCancelInput}\"\n"}          }
-          source.props = {
-            node.name = "echo_cancel_source"
-            node.description = "Clean Microphone (WebRTC Echo-Cancelled & Denoised)"
-            media.class = "Audio/Source"
-            priority.driver = 2100
-            priority.session = 2100
-          }
-        }
-      }
-    ]
-  '';
   services.playerctld.enable = true;
   # Writes 99-equalizer-sink.conf from the template and the saved mode after every switch.
   home.activation.renderEqualizer = lib.hm.dag.entryAfter [ "linkGeneration" ] ''

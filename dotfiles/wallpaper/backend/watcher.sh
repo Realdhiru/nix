@@ -159,7 +159,7 @@ stdbuf -oL inotifywait -m -r -q \
     -e create -e delete -e moved_from -e moved_to -e close_write \
     --exclude "(/\.git(/|$)|/previews(/|$)|/scripts(/|$)|\.tmp$|~$|\.part$|\.crdownload$)" \
     --format '%w%f' \
-    "$SRC" 2>/dev/null | while read -r changed_file; do
+    "$SRC" 2>/dev/null | while read -r _; do
     # Debounce: drain any events arriving in rapid succession within 0.5s
     while read -t 0.5 -r _; do
         :

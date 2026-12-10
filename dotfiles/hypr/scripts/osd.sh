@@ -142,7 +142,7 @@ case "${1:-}" in
         fi
         ;;
     mic-mute)
-        # The default source is usually a virtual node (WebRTC echo-cancel), but
+        # The default source can be a virtual node, but
         # the keyboard mic-mute LED follows the *hardware* capture switch. Toggle
         # the physical ALSA inputs and the default source together so the key,
         # the LED and what apps hear can never disagree. Muted if any is muted.

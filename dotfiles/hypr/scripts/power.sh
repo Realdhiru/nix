@@ -399,6 +399,26 @@ cmd_profile() {
     fi
 }
 
+# Prints "<limit percent> <1 if asusctl can change it>", or "0 0" when the battery has no charge limit.
+cmd_charge_limit() {
+    local f
+    for f in /sys/class/power_supply/BAT*/charge_control_end_threshold; do
+        if [ -r "$f" ]; then
+            printf '%s %s' "$(cat "$f")" "$(command -v asusctl >/dev/null 2>&1 && echo 1 || echo 0)"
+            return 0
+        fi
+    done
+    printf '0 0'
+}
+
+# charge-protect <percent>: set the charge limit. asusd owns it on ASUS hosts.
+cmd_charge_protect() {
+    local pct="${1:-}"
+    [[ "$pct" =~ ^[0-9]+$ ]] && [ "$pct" -ge 20 ] && [ "$pct" -le 100 ] || { echo "usage: power.sh charge-protect <20-100>" >&2; return 1; }
+    command -v asusctl >/dev/null 2>&1 || { echo "asusctl not found" >&2; return 1; }
+    asusctl battery limit "$pct"
+}
+
 cmd_auto() {
     local on_ac=0 p cur
     for p in /sys/class/power_supply/*/online; do
@@ -481,6 +501,8 @@ case "$CMD" in
     inhibit)  cmd_inhibit "$@" ;;
     display)  cmd_display "$@" ;;
     refresh) apply_refresh ;;
+    charge-limit) cmd_charge_limit ;;
+    charge-protect) cmd_charge_protect "$@" ;;
     keyboard-backlight) cmd_keyboard_backlight "$@" ;;
     dpms)     cmd_display "$@" ;;
     profile)  cmd_profile "$@" ;;
@@ -488,7 +510,7 @@ case "$CMD" in
     battery-audit|audit) cmd_battery_audit "$@" ;;
     exit|logout) cmd_exit "$@" ;;
     *)
-        echo "Usage: power.sh [lock|suspend|resume|lid close|lid open|inhibit|display <off|on|toggle>|keyboard-backlight <off|restore|up|down>|profile <performance|balanced|power-saver>|auto|battery-audit [report|status|start|stop|reset]|exit]" >&2
+        echo "Usage: power.sh [charge-limit|charge-protect <20-100>|lock|suspend|resume|lid close|lid open|inhibit|display <off|on|toggle>|keyboard-backlight <off|restore|up|down>|profile <performance|balanced|power-saver>|auto|battery-audit [report|status|start|stop|reset]|exit]" >&2
         exit 1
         ;;
 esac

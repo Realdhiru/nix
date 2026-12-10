@@ -44,6 +44,11 @@ FocusScope {
     readonly property color surface1: Theme.surface1
     readonly property color surface2: Theme.surface2
     readonly property color primary: Theme.primary
+    // Monitor illustration: dark in light mode, where crust and the surfaces are near white.
+    readonly property color monitorBody: Theme.isLightMode ? window.text : window.crust
+    readonly property color monitorStand: Theme.isLightMode ? Qt.lighter(window.text, 1.45) : window.surface1
+    readonly property color monitorNeck: Theme.isLightMode ? Qt.lighter(window.text, 1.25) : window.surface0
+    readonly property color monitorNeckInset: Theme.isLightMode ? Qt.lighter(window.text, 1.7) : window.base
 
     readonly property color mauve: Theme.mauve
     readonly property color blue: Theme.blue
@@ -757,7 +762,7 @@ FocusScope {
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: window.s(20)
                             anchors.horizontalCenter: parent.horizontalCenter
-                            color: window.surface1
+                            color: window.monitorStand
                         }
 
                         Rectangle {
@@ -766,13 +771,13 @@ FocusScope {
                             height: window.s(70)
                             anchors.bottom: standBase.top
                             anchors.horizontalCenter: parent.horizontalCenter
-                            color: window.surface0
+                            color: window.monitorNeck
                             Rectangle {
                                 width: window.s(10)
                                 height: window.s(30)
                                 radius: window.s(4)
                                 anchors.centerIn: parent
-                                color: window.base
+                                color: window.monitorNeckInset
                             }
                         }
 
@@ -797,7 +802,7 @@ FocusScope {
                             anchors.bottomMargin: window.s(-10)
                             anchors.horizontalCenter: parent.horizontalCenter
                             radius: window.s(14)
-                            color: window.crust
+                            color: window.monitorBody
                             border.color: window.surface2
                             border.width: window.s(2)
 

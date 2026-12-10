@@ -314,7 +314,6 @@ Variants {
             property real currentExtraWidth: (expandedWidth + expandedPadding) * expandProgress
             property real currentExtraLength: expandedExtraLength * expandProgress
 
-            property real totalSidebarWidth: s(35) + currentExtraWidth
 
             // =========================================================
             // --- PRECISE MATHEMATICAL WAYLAND INPUT MASK
@@ -1018,7 +1017,6 @@ Variants {
                                 asynchronous: false
 
                                 property var scaleFunc: floatingWidget.s
-                                property var mochaColors: Theme
                                 property string activeEdge: floatingWidget.activeEdge
 
                                 property bool isCurrentTarget: index === floatingWidget.activeIndex

@@ -378,7 +378,6 @@ fi
 TOP_LUM_VAL=$(awk -v l="$TOP_LUM" 'BEGIN {printf "%.1f", l}')
 
 # MODE is light | glass | dark, set by theme.sh. Glass uses the dark palette roles; only surfaces differ.
-UI_MODE="$MODE"
 [ "$MODE" = "glass" ] && MODE=dark
 IS_LIGHT_VAL=$([ "$MODE" = "light" ] && echo "true" || echo "false")
 
@@ -620,7 +619,6 @@ if [ -f "$RAW_COLORS" ]; then
     rm -f "$TARGET_CACHE/colors.json.raw" 2>/dev/null || true
 
     # 6. Contrast-safe, consistent UI roles (see roles.awk).
-    ROLE_BASE=$(jq -r '.base' "$TARGET_CACHE/colors.json")
     if awk -v mono="$MONO" -v accent="$ACCENT" -v mode="$MODE" -v ansi="$(jq -r '(.ansi + .brights) | join(" ")' "$TARGET_CACHE/colors.json")" -f "$SCRIPT_DIR/roles.awk" > "$TARGET_CACHE/roles.txt" 2>/dev/null; then
         jq --rawfile r "$TARGET_CACHE/roles.txt" '. + ($r | split("\n") | map(select(length > 0) | split(" ") | {(.[0]): .[1]}) | add)' \
             "$TARGET_CACHE/colors.json" > "$TARGET_CACHE/colors.json.tmp" && mv -f "$TARGET_CACHE/colors.json.tmp" "$TARGET_CACHE/colors.json"

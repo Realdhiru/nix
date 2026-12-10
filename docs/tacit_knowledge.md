@@ -66,7 +66,7 @@ Non-obvious preferences, traps and rejected approaches. Full pre-2026-12 text: `
 
 ## 4. Audio
 - Mic1 (`hw:0,6`, DMIC) is the built-in mic; its mute drives the mic LED (`audio-micmute` trigger). Mic2 is the headset jack (`available=no` when unplugged).
-- Echo-cancel captures `user.audio.echoCancelInput` (Mic1). `osd.sh mic-mute` toggles all physical inputs and the default source together.
+- `osd.sh mic-mute` toggles all physical inputs and the default source together.
 - Measure mic levels with `pw-record --target <node> out.wav` + `ffmpeg -af astats`; raw stdout piping gives bogus readings.
 - WirePlumber `bluetooth.autoswitch-to-headset-profile = false`: autoswitch to HFP silenced earbuds. A2DP only.
 - EQ sink `effect_input.eq10` priority 2500 > physical sinks 2150, or apps bypass the EQ when devices connect.

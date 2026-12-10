@@ -109,3 +109,32 @@ Verify each item on the live session after `rebuild`, Super+R, and a log-out/in.
 ### Visual consistency
 - [ ] Review the typography shift: sizes 9 to 26 were mapped onto the new scale. Confirm the result is acceptable.
 - [ ] Generic UI pass on the hotspot tab and the wallpaper picker, from screenshots.
+
+## 11. Audit leftovers (2026-12-11)
+
+Scripts:
+- [ ] `dotfiles/wallpaper/backend/ensure_awww.sh`: replace the 50 ms exit and readiness loops with events (`pidwait`, socket watch). Test with a daemon restart.
+- [ ] `dotfiles/hypr/scripts/pw-broadcast`: replace the 250 ms wait for the loopback node with a `pw-mon` event wait. Test with Bluetooth and wired outputs together.
+- [ ] `dotfiles/wallpaper/backend/watcher.sh`: the `sleep 0.8` is a debounce. Leave unless it causes a problem.
+
+QML and Nix refactors:
+- [ ] `network/NetworkPopup.qml` is over 3,100 lines. Move the hotspot, Wi-Fi and Bluetooth editors and node builders into their own files, one step at a time, with a visual check each step. This file's Repeater crashed Quickshell three times.
+- [ ] Put the repeated `handleEscape()` pattern into a shared base.
+- [ ] `statix`: 20 "repeated keys" warnings in `services.nix` (12), `desktop.nix` (9), `hosts/nixos/system.nix` (9), `hotspot.nix` (6), `theme.nix` (6). Merge the attribute sets.
+- [ ] Shadow effects in `NetworkPopup` (3), `MusicPopup` (4) and `MonitorPopup` (1) against the "no added shadows" rule: decide.
+
+Hotspot and firewall:
+- [ ] Client isolation (`ap_isolate=1`) so devices on the hotspot cannot reach each other. Breaks device-to-device use on the hotspot.
+- [ ] Global DNS and DHCP firewall ports (UDP 53, 67, 68 in `services.nix`) are open on every interface. Narrow them if NetworkManager shared mode (Ethernet or USB sharing) is not used.
+
+Power:
+- [ ] PSR is off (`i915.enable_psr=0`, ADR-094: it caused GPU hangs that crashed Hyprland). Retest PSR1 only (`i915.enable_psr=1`) on kernel 7.3.x. Rollback: boot the previous generation.
+- [ ] `earlyoom` and `systemd-oomd` both run. Keep one.
+- [ ] Light theme on the OLED panel draws more power than a dark theme. Use a dark mode on battery once it exists.
+- [ ] Hyprland blur and shadows stay on in Balanced mode. Measure the battery cost.
+- [ ] `gvfsd-fuse` crashes at login (2026-12-07, 2026-12-09). Cosmetic.
+
+Repo and disk:
+- [ ] Add new demo recordings to the README when they exist. `docs/assets/screenshots/*.png` can be shown until then.
+- [ ] Git history is 469 MB (old mp4 files, an ffmpeg log, a nested pre-upload pack). Decided not to rewrite history.
+- [ ] Disk: 34 system generations (`sudo nix-collect-garbage --delete-older-than 14d`), `~/.cache` 15 GB (keep `wallust`, it makes palette switching fast), Trash 921 MB.

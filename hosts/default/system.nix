@@ -13,7 +13,6 @@
     settings = {
       # Per-machine facts, for example:
       # desktop.refreshRate = { ac = 120; battery = 60; };
-      # audio.echoCancelInput = "alsa_input...";
       # power.platformProfiles = { ac = "performance"; battery = "balanced"; saver = "low-power"; };
     };
   };

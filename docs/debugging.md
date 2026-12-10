@@ -71,15 +71,18 @@ A chronological, categorized index of all system and rice issues resolved in thi
 
 ## 4. Hardware Quirks & WebCam
 
-### Internal Camera Compatibility Workaround (Unresolved)
-- **Observed issue:** The internal camera is not detected by browsers/apps and does not work. Camera troubleshooting is parked; no current fix is claimed.
-- **Current configuration:** `modules/home/audio.nix` disables WirePlumber's `libcamera` monitor. The camera (`3277:0022`) is excluded from autosuspend by TLP `USB_DENYLIST` and a udev `power/control=on` rule; global USB autosuspend is enabled again (`user.workarounds.disableUsbAutosuspend = false`) for battery life. PERSONAL.md records the fault as physical (hinge ribbon cable).
-- **Limit:** The earlier Sonix/`v4l2loopback` explanation and `/dev/video10` pipeline are not present in the current repository and should not be treated as verified diagnosis or active configuration.
+### Internal Camera (Disabled)
+- **Observed issue:** The internal camera (`3277:0022`) does not work. PERSONAL.md records the fault as physical (hinge ribbon cable).
+- **Current configuration:** a udev rule in `hosts/nixos/system.nix` sets `authorized=0`, so the camera is unpowered instead of drawing power all the time. `modules/home/audio.nix` also disables WirePlumber's `libcamera` monitor.
+- **To use it again:** remove the udev rule, then `echo 1 > /sys/bus/usb/devices/<port>/authorized`.
 
-### Single-Radio Wi-Fi Roaming vs AP Concurrency
-- **Symptom:** Investigated simultaneous Wi-Fi client (STA) and Hotspot (AP) repeating on campus network (`KIET`).
-- **Root Cause:** `iw list` confirms `#channels <= 1`. Adapter hardware has only one frequency synthesizer; dynamic 5 GHz DFS roaming drops virtual AP beacons whenever upstream AP steers channels.
-- **Solution:** Retained native NetworkManager hotspot architecture to share Ethernet/USB tethering over Wi-Fi, restoring client connection within 1s of hotspot shutdown.
+### Wi-Fi Hotspot Beside the Wi-Fi Client
+- **Limit:** `iw list` allows one channel for managed + AP (`#channels <= 1`). The AP must use the client's channel. A client on a DFS or no-IR channel cannot host an AP.
+- **Setup:** `modules/system/hotspot.nix` runs hostapd on a virtual `ap0` on the same phy. It uses a normal AP when the client's channel is usable, otherwise a P2P-GO (managed + P2P-GO allows two channels).
+- **Wi-Fi drop:** the nixpkgs wpa_supplicant udev rule restarted wpa_supplicant whenever a wlan netdev was added or removed, which dropped `wlo1` when `ap0` was created. `99-zz-hotspot-ap0.rules` replaces the pending action for `ap0` only.
+- **Channel check:** `iw` prints `5745.0 MHz [149]`. The usable-channel check must accept the `.0`. Without it every start fell back to channel 6 and hostapd failed with `Failed to set beacon parameters`.
+- **Settings folder:** `/var/lib/wifi-hotspot` is `root:wifi-hotspot 0770`, owned by tmpfiles. `StateDirectory=` resets it to `root:root`, so the unit does not use it. The start script repairs owner and mode.
+- **NetworkManager shared mode** (Ethernet or USB sharing) is separate and still uses the global DNS/DHCP firewall rules.
 
 ---
 

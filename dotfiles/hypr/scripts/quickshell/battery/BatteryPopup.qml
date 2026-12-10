@@ -21,9 +21,38 @@ FocusScope {
 
     onNotifModelChanged: Qt.callLater(window.enforceNotificationSort)
 
+    // Battery protection: cap charging at protectedLimit to slow battery ageing. 0 = not supported here.
+    property int chargeLimit: 0
+    property bool hasChargeControl: false
+    readonly property int protectedLimit: 80
+    readonly property bool chargeProtected: window.chargeLimit > 0 && window.chargeLimit < 100
+
+    function refreshChargeLimit() { limitProc.running = true; }
+    function toggleChargeProtection() {
+        if (limitSet.running) return;
+        limitSet.command = ["bash", Config.scriptsDir + "/power.sh", "charge-protect", String(window.chargeProtected ? 100 : window.protectedLimit)];
+        limitSet.running = true;
+    }
+
+    Process {
+        id: limitProc
+        command: ["bash", Config.scriptsDir + "/power.sh", "charge-limit"]
+        stdout: StdioCollector { id: limitOut }
+        onExited: {
+            const p = limitOut.text.trim().split(" ");
+            window.chargeLimit = parseInt(p[0]) || 0;
+            window.hasChargeControl = p[1] === "1";
+        }
+    }
+    Process {
+        id: limitSet
+        onExited: window.refreshChargeLimit()
+    }
+
     onVisibleChanged: {
         if (visible) {
             SysData.subscribe("battery");
+            window.refreshChargeLimit();
             window.syncBrightness();
         } else {
             SysData.unsubscribe("battery");
@@ -118,7 +147,6 @@ FocusScope {
     // Coffee state lives in SysData (single source); this popup only reads
     // SysData.coffeeActive and writes via SysData.setCoffee().
 
-    property var collapsedGroups: ({})
 
     // Keyboard navigation for the action row only. `selectedActionIndex`
     // tracks which capsule (Lock / Suspend / Reboot / Shutdown) is active;
@@ -231,6 +259,7 @@ FocusScope {
         function onBatCapacityChanged() { window.animCapacity = SysData.batCapacity; }
     }
     Component.onCompleted: {
+        window.refreshChargeLimit();
         if (visible) SysData.subscribe("battery");
         window.animCapacity = SysData.batCapacity;
         let curBri = parseInt((briView.text() || "").trim());
@@ -772,6 +801,38 @@ FocusScope {
                             cursorShape: Qt.PointingHandCursor
                             onEntered: batCanvas.requestPaint()
                             onExited: batCanvas.requestPaint()
+                        }
+
+                        // Battery protection toggle: lock closed = charging stops at the limit, open = charges to 100%.
+                        Item {
+                            id: protectToggle
+                            visible: window.chargeLimit > 0 && window.hasChargeControl
+                            width: window.s(30)
+                            height: width
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: window.s(30)
+                            opacity: protectMa.containsMouse ? 1.0 : 0.75
+                            scale: protectMa.pressed ? 0.9 : 1.0
+                            Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                            Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+
+                            Text {
+                                anchors.centerIn: parent
+                                font.family: "Iosevka Nerd Font"
+                                font.pixelSize: window.s(20)
+                                color: window.chargeProtected ? window.primary : window.subtext0
+                                text: window.chargeProtected ? "󰌾" : "󰌿"
+                                Behavior on color { ColorAnimation { duration: Motion.settleMs } }
+                            }
+
+                            MouseArea {
+                                id: protectMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: window.toggleChargeProtection()
+                            }
                         }
                     }
 

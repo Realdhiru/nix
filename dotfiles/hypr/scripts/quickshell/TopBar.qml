@@ -190,15 +190,6 @@ Variants {
             readonly property string displayTime: MusicState.displayTime
             readonly property bool hasVisibleMedia: MusicState.hasVisibleMedia
 
-            function _hexToRgb01(hex) {
-                let h = hex.replace("#", "");
-                return {
-                    r: parseInt(h.substring(0, 2), 16) / 255,
-                    g: parseInt(h.substring(2, 4), 16) / 255,
-                    b: parseInt(h.substring(4, 6), 16) / 255
-                };
-            }
-
             function cavaBarColor(barIndex, barCount, segIndex, segCount) {
                 let mode = Config.cavaGradient || "soft";
                 let topColor = barWindow.wsActiveColor;

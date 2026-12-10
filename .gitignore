@@ -48,3 +48,12 @@ docs/.obsidian/workspace*
 docs/.obsidian/cache*
 docs/.obsidian/snippets/theme.css
 
+
+# Recordings and encoder leftovers stay out of the repo; upload demos as release assets.
+docs/**/*.mp4
+docs/**/*.mkv
+docs/**/*.mov
+docs/**/*.webm
+docs/assets/*.webp
+ffmpeg2pass*
+.git-pre-*/

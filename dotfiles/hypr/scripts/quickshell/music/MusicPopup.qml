@@ -8,6 +8,7 @@ import Quickshell
 import Quickshell.Io
 import "../"
 import "."
+import Qt.labs.folderlistmodel
 
 FocusScope {
     id: root
@@ -36,7 +37,6 @@ FocusScope {
     }
     Component.onDestruction: if (root.eqData && root.eqData.pending) Quickshell.execDetached(["bash", Config.qsScriptsDir + "/music/equalizer.sh", "undo"])
 
-    property var presetList: ["Off", "Stage", "Bass", "Karaoke", "Custom"]
 
 
     // Equalizer bars are split into pages: the 10 bands, then one page per effect group
@@ -270,8 +270,8 @@ FocusScope {
         root.parseEqFile();
     }
 
-    property real catppuccinFlowOffset: 0
-    NumberAnimation on catppuccinFlowOffset {
+    property real flowOffset: 0
+    NumberAnimation on flowOffset {
         from: 0; to: 1.0
         duration: 8000 
         loops: Animation.Infinite
@@ -373,24 +373,6 @@ FocusScope {
             NumberAnimation { target: root; property: "introPresets"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
         }
     }
-
-    property var borderColors: {
-        var defaultColors = [root.mauve, root.primary, root.red, root.mauve];
-        if (!root.musicData || !root.musicData.grad) return defaultColors;
-
-        var hexRegex = /#[0-9a-fA-F]{6}/g;
-        var matches = root.musicData.grad.match(hexRegex);
-
-        if (matches && matches.length >= 3) {
-            return [matches[0], matches[1], matches[2], matches[0]]; 
-        }
-        return defaultColors;
-    }
-
-    property color bc1: (borderColors && borderColors.length > 0) ? borderColors[0] : root.mauve
-    property color bc2: (borderColors && borderColors.length > 1) ? borderColors[1] : root.primary
-    property color bc3: (borderColors && borderColors.length > 2) ? borderColors[2] : root.red
-    property color bc4: (borderColors && borderColors.length > 3) ? borderColors[3] : root.mauve
 
     property color dynamicTextColor: {
         if (root.musicData && root.musicData.textColor) {
@@ -665,7 +647,7 @@ FocusScope {
                         Rectangle {
                             anchors.fill: parent
                             radius: root.s(150)
-                            color: root.surface1
+                            color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.4)     // glass: the widget shows through
                             border.width: root.s(4)
                             border.color: root.musicData.status === "Playing" ? root.mauve : root.overlay0
                             Behavior on border.color { ColorAnimation { duration: Motion.heroMs } }
@@ -710,11 +692,21 @@ FocusScope {
                                     property vector2d mouse: Qt.vector2d(0, 0)
                                     property vector2d clickPos: Qt.vector2d(0, 0)
                                     property real speed: 0
+                                    property bool genOn: false              // the generated interlude is on show (or fading in)
+                                    property real genMix: 0                 // 0..1, fade between the clips and the interlude
+                                    property int genTheme: 0
+                                    property int lastGen: -1
+                                    property real clickT: 20                // seconds since the last click, for the interlude
+                                    property real time: 0                   // seconds; only advances while something needs it (stills, the fallback)
+                                    property real style: 0                  // transition of the change in progress
+                                    property real angle: 0
+                                    property var styleBag: []
+                                    readonly property bool needClock: root.visible && Config.animationsEnabled && (clips.length === 0 || genMix > 0.001 || chanA.kind === "image" || (changing && chanB.kind === "image"))
                                     readonly property AnimChannel chanA: flip ? chY : chX
                                     readonly property AnimChannel chanB: flip ? chX : chY
                                     readonly property real dpr: Math.max(1, Screen.devicePixelRatio)
-                                    readonly property int texSize: Math.max(128, Math.min(768, Math.round(Math.min(width, height) * dpr * 1.25)))
-                                    readonly property var palette: {
+                                    readonly property int texSize: Math.max(128, Math.min(1024, Math.round(Math.min(width, height) * dpr * 1.5)))
+                                    readonly property var wallPalette: {
                                         var P = Theme.primary;
                                         var grey = P.hslSaturation < 0.08 || P.hslHue < 0;
                                         var h = grey ? 0 : P.hslHue;
@@ -739,8 +731,8 @@ FocusScope {
 
                                     Behavior on hoverV { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
-                                    AnimChannel { id: chX; active: root.visible && (disc.chanA === chX || disc.changing); onFailed: disc.dropClip(path) }
-                                    AnimChannel { id: chY; active: root.visible && (disc.chanA === chY || disc.changing); onFailed: disc.dropClip(path) }
+                                    AnimChannel { id: chX; active: root.visible && !(disc.genOn && disc.genMix > 0.99) && (disc.chanA === chX || disc.changing); onFailed: disc.dropClip(path) }
+                                    AnimChannel { id: chY; active: root.visible && !(disc.genOn && disc.genMix > 0.99) && (disc.chanA === chY || disc.changing); onFailed: disc.dropClip(path) }
 
                                     function indexOfPath(p) {
                                         for (var i = 0; i < clips.length; i++) if (clips[i].path === p) return i;
@@ -749,6 +741,7 @@ FocusScope {
                                     function open(i) {
                                         var c = clips[i];
                                         chanA.kind = c.kind;
+                                        chanA.bg = c.bg;
                                         chanA.path = c.path;
                                         idx = i;
                                         MusicState.discClip = c.path;
@@ -757,13 +750,13 @@ FocusScope {
                                     // clip (from before the widget was closed) or the first one.
                                     function adopt(list) {
                                         clips = list;
-                                        if (list.length === 0) { chanA.path = ""; idx = -1; return; }
+                                        if (list.length === 0) { chanA.path = ""; idx = -1; genOn = false; genMix = 0; return; }
                                         if (idx < 0 || chanA.path === "") {
                                             var s = indexOfPath(MusicState.discClip);
                                             open(s >= 0 ? s : 0);
                                         } else {
                                             var j = indexOfPath(chanA.path);
-                                            if (j >= 0) idx = j; else open(0);
+                                            if (j >= 0) idx = j; else change(0, Qt.vector2d(0, 0), true);       // the clip on show is gone: move on to another
                                         }
                                     }
                                     function dropClip(p) {
@@ -783,18 +776,54 @@ FocusScope {
                                         old.path = "";                       // frees the old clip's players
                                         MusicState.discClip = chanA.path;
                                     }
-                                    function change(i, uv) {
-                                        if (clips.length < 2 || idx < 0) return;
+                                    function nextStyle() {
+                                        if (styleBag.length === 0) {
+                                            var b = [0, 1, 2];
+                                            for (var j = b.length - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)); var t = b[j]; b[j] = b[k]; b[k] = t; }
+                                            if (b[b.length - 1] === style) { var s = b[0]; b[0] = b[b.length - 1]; b[b.length - 1] = s; }
+                                            styleBag = b;
+                                        }
+                                        var bag = styleBag.slice();
+                                        style = bag.pop();
+                                        styleBag = bag;
+                                        angle = Math.random() * 6.2831853;
+                                    }
+                                    function change(i, uv, force) {
+                                        if (idx < 0 || (!force && clips.length < 2)) return;
+                                        nextStyle();
                                         if (changing) { blendAnim.stop(); finishChange(); }
                                         var c = clips[i];
                                         chanB.kind = c.kind;
+                                        chanB.bg = c.bg;
                                         chanB.path = c.path;
                                         pendingIdx = i;
                                         clickPos = uv;
                                         changing = true;
                                         if (chanB.ready) blendAnim.restart();       // otherwise it starts the moment the clip is ready
                                     }
-                                    function step(delta, uv) { change(((idx + delta) % clips.length + clips.length) % clips.length, uv); }
+                                    // The cycle is the user's clips in order, then one generated interlude, then the first clip again.
+                                    function step(delta, uv) {
+                                        var n = clips.length;
+                                        if (n === 0) return;
+                                        var cur = genOn ? n : idx;
+                                        var next = ((cur + delta) % (n + 1) + (n + 1)) % (n + 1);
+                                        if (next === n) enterGen(uv); else if (genOn) leaveGen(next); else change(next, uv);
+                                    }
+                                    function enterGen(uv) {
+                                        if (changing) { blendAnim.stop(); finishChange(); }
+                                        var t = Math.floor(Math.random() * 8);
+                                        if (t === lastGen) t = (t + 1 + Math.floor(Math.random() * 7)) % 8;
+                                        lastGen = t; genTheme = t;
+                                        clickPos = uv; clickT = 20;
+                                        genOn = true;
+                                        genAnim.to = 1; genAnim.restart();
+                                    }
+                                    function leaveGen(next) {
+                                        open(next);
+                                        genOn = false;
+                                        genAnim.to = 0; genAnim.restart();
+                                    }
+                                    NumberAnimation { id: genAnim; target: disc; property: "genMix"; duration: Motion.heroMs * 3; easing.type: Motion.fadeEasing }
 
                                     NumberAnimation {
                                         id: blendAnim
@@ -813,21 +842,40 @@ FocusScope {
                                     // a clip is listed as soon as it is ready.
                                     Process {
                                         id: scan
-                                        running: root.visible
+                                        running: false
                                         command: ["bash", Config.qsScriptsDir + "/music/animations.sh", Config.animationsDir]
                                         onStarted: disc.found = []
                                         stdout: SplitParser {
                                             onRead: (line) => {
-                                                var k = line.indexOf("|");
-                                                if (k <= 0) return;
+                                                var k = line.indexOf("|"), k2 = line.lastIndexOf("|");
+                                                if (k <= 0 || k2 <= k) return;
                                                 var f = disc.found.slice();
-                                                f.push({ kind: line.slice(0, k), path: line.slice(k + 1) });
+                                                f.push({ kind: line.slice(0, k), path: line.slice(k + 1, k2), bg: line.slice(k2 + 1) });
                                                 disc.found = f;
                                                 // Show something at once on the first run; later runs wait for the saved clip.
                                                 if (disc.idx < 0 && (MusicState.discClip === "" || f[f.length - 1].path === MusicState.discClip)) disc.adopt(f);
                                             }
                                         }
                                         onExited: disc.adopt(disc.found)
+                                    }
+
+                                    function startScan() { if (root.visible && !scan.running) scan.running = true; }
+                                    Component.onCompleted: startScan()
+
+                                    // Files added to or removed from the folder are picked up at once: the list is rescanned (new GIFs
+                                    // are converted in the background) and, if the clip on show is gone, the record moves on to another.
+                                    FolderListModel {
+                                        id: dirWatch
+                                        folder: "file://" + Config.animationsDir
+                                        showDirs: false
+                                        nameFilters: ["*.gif", "*.mp4", "*.webm", "*.mkv", "*.mov", "*.m4v", "*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp", "*.GIF", "*.MP4", "*.PNG", "*.JPG", "*.JPEG", "*.WEBP"]
+                                        onCountChanged: rescan.restart()
+                                    }
+                                    Timer { id: rescan; interval: Motion.settleMs; onTriggered: disc.startScan() }
+                                    FrameAnimation {
+                                        running: disc.needClock
+                                        property real acc: 0
+                                        onTriggered: { acc += frameTime; if (acc < 1 / 60) return; disc.time += acc; if (disc.clickT < 20) disc.clickT += acc; acc = 0; }
                                     }
 
                                     // The cursor is smoothed and only drives a slight parallax; the clock runs only while it moves.
@@ -844,26 +892,37 @@ FocusScope {
                                     }
                                     Connections {
                                         target: root
-                                        function onVisibleChanged() { if (!root.visible) disc.hoverV = 0; }
+                                        function onVisibleChanged() { if (!root.visible) disc.hoverV = 0; else disc.startScan(); }
                                     }
 
                                     ShaderEffect {
                                         id: pixelDisc
                                         anchors.fill: parent
-                                        visible: disc.clips.length > 0
+                                        opacity: 1.0 - disc.genMix
+                                        visible: disc.genMix < 0.999
                                         property real blend: disc.blend
                                         property real res: disc.texSize
                                         property real hover: disc.hoverV
                                         property real aspectA: disc.chanA.aspect
                                         property real aspectB: disc.chanB.aspect
                                         property real paletteMix: 1.0
-                                        property color p0: disc.palette.pal[0]
-                                        property color p1: disc.palette.pal[1]
-                                        property color p2: disc.palette.pal[2]
-                                        property color p3: disc.palette.pal[3]
-                                        property color p4: disc.palette.pal[4]
-                                        property color p5: disc.palette.pal[5]
-                                        property vector2d mouse: disc.mouse
+                                        property real pixelCells: 140                  // pixel grid across the disc
+                                        property real time: disc.time
+                                        property real style: disc.style
+                                        property real angle: disc.angle
+                                        property real stillA: disc.chanA.kind === "image" ? 1 : 0
+                                        property real stillB: disc.chanB.kind === "image" ? 1 : 0
+                                        property real fallback: disc.clips.length === 0 ? 1 : 0
+                                        property real playing: root.musicData.status === "Playing" ? 1 : 0
+                                        property real keyA: disc.chanA.key
+                                        property real keyB: disc.chanB.key
+                                        property real lightTheme: (0.299 * root.base.r + 0.587 * root.base.g + 0.114 * root.base.b) > 0.5 ? 1 : 0
+                                        property color p0: disc.wallPalette.pal[0]
+                                        property color p1: disc.wallPalette.pal[1]
+                                        property color p2: disc.wallPalette.pal[2]
+                                        property color p3: disc.wallPalette.pal[3]
+                                        property color p4: disc.wallPalette.pal[4]
+                                        property color p5: disc.wallPalette.pal[5]
                                         property vector2d click: disc.clickPos
                                         property vector4d contentA: disc.chanA.content
                                         property vector4d contentB: disc.chanB.content
@@ -876,30 +935,56 @@ FocusScope {
                                         layer.smooth: true
                                     }
 
-                                    // Nothing in the folder yet: an empty record with a hint.
-                                    Item {
+                                    // The generated interlude (generated.frag): plays once after the last clip, follows the mouse.
+                                    ShaderEffect {
+                                        id: genDisc
                                         anchors.fill: parent
+                                        opacity: disc.genMix
+                                        visible: disc.genMix > 0.001
+                                        property real time: disc.time
+                                        property real theme: disc.genTheme
+                                        property real theme2: disc.genTheme
+                                        property real blend: 0
+                                        property real hover: disc.hoverV
+                                        property real clickT: disc.clickT
+                                        property real res: disc.texSize
+                                        property real speed: disc.speed
+                                        property real aspectA: 1
+                                        property real aspectB: 1
+                                        property vector2d mouse: disc.mouse
+                                        property vector2d click: disc.clickPos
+                                        property vector4d tr0: Qt.vector4d(0, 0, 0, 0)
+                                        property vector4d tr1: Qt.vector4d(0, 0, 0, 0)
+                                        property vector4d tr2: Qt.vector4d(0, 0, 0, 0)
+                                        property vector4d tr3: Qt.vector4d(0, 0, 0, 0)
+                                        property vector4d tr4: Qt.vector4d(0, 0, 0, 0)
+                                        property vector4d tr5: Qt.vector4d(0, 0, 0, 0)
+                                        property vector4d tr6: Qt.vector4d(0, 0, 0, 0)
+                                        property vector4d tr7: Qt.vector4d(0, 0, 0, 0)
+                                        property color p0: disc.wallPalette.pal[0]
+                                        property color p1: disc.wallPalette.pal[1]
+                                        property color p2: disc.wallPalette.pal[2]
+                                        property color p3: disc.wallPalette.pal[3]
+                                        property color p4: disc.wallPalette.pal[4]
+                                        property color p5: disc.wallPalette.pal[5]
+                                        property color a1: disc.wallPalette.a1
+                                        property color a2: disc.wallPalette.a2
+                                        fragmentShader: Qt.resolvedUrl("generated.frag.qsb")
+                                        layer.enabled: true
+                                        layer.textureSize: Qt.size(disc.texSize, disc.texSize)
+                                        layer.smooth: true
+                                    }
+
+                                    // Nothing in the folder yet: the shader draws a music note; a small hint says where clips go.
+                                    Text {
                                         visible: disc.clips.length === 0
-                                        Repeater {
-                                            model: 6
-                                            Rectangle {
-                                                anchors.centerIn: parent
-                                                width: parent.width * (0.96 - index * 0.09); height: width; radius: width / 2
-                                                color: "transparent"
-                                                border.width: root.s(1)
-                                                border.color: Qt.rgba(root.text.r, root.text.g, root.text.b, 0.08)
-                                            }
-                                        }
-                                        Text {
-                                            anchors.centerIn: parent
-                                            width: parent.width * 0.55
-                                            horizontalAlignment: Text.AlignHCenter
-                                            wrapMode: Text.WordWrap
-                                            text: "Add GIFs, videos or pictures to\n" + Config.animationsDir.replace(Config.homeDir, "~")
-                                            color: root.overlay1
-                                            font.family: "JetBrains Mono"
-                                            font.pixelSize: root.s(Typography.caption)
-                                        }
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        anchors.bottom: parent.bottom
+                                        anchors.bottomMargin: parent.height * 0.1
+                                        text: "Add GIFs, videos or pictures to " + Config.animationsDir.replace(Config.homeDir, "~")
+                                        color: root.overlay1
+                                        font.family: "JetBrains Mono"
+                                        font.pixelSize: root.s(Typography.caption)
                                     }
 
                                     MouseArea {
@@ -910,8 +995,11 @@ FocusScope {
                                         function uvOf(mx, my) { return Qt.vector2d(mx / width * 2 - 1, my / height * 2 - 1); }
                                         onEntered: { disc.target = uvOf(mouseX, mouseY); if (disc.hoverV < 0.01) disc.mouse = disc.target; disc.hoverV = 1; }
                                         onExited: disc.hoverV = 0
-                                        onPositionChanged: (m) => { disc.target = uvOf(m.x, m.y); disc.hoverV = 1; }
-                                        onClicked: (m) => disc.step(m.button === Qt.RightButton ? -1 : 1, uvOf(m.x, m.y))
+                                        onPositionChanged: (m) => {
+                                            var uv = uvOf(m.x, m.y);
+                                            disc.target = uv; disc.hoverV = 1;
+                                        }
+                                        onClicked: (m) => { var uv = uvOf(m.x, m.y); if (disc.genOn) { disc.clickPos = uv; disc.clickT = 0; } disc.step(m.button === Qt.RightButton ? -1 : 1, uv); }
                                     }
                                 }
 
@@ -1155,7 +1243,7 @@ FocusScope {
                                         Rectangle {
                                             width: root.s(2000)
                                             height: parent.height
-                                            x: -(root.catppuccinFlowOffset * root.s(1000))
+                                            x: -(root.flowOffset * root.s(1000))
                                             gradient: Gradient {
                                                 orientation: Gradient.Horizontal
                                                 GradientStop { position: 0.0000; color: Qt.lighter(root.primary, 1.2); Behavior on color { ColorAnimation { duration: Motion.introMs } } }

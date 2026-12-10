@@ -24,5 +24,4 @@ Machine- and user-specific facts for this physical installation. Machine-indepen
   - `2200`: Virtual 10-band equalizer filter chain (`effect_input.eq10`), capturing all application streams.
   - `2150`: External physical sinks (Bluetooth A2DP AAC stereo, USB DAC, 3.5mm headphones).
   - `1000`: Internal speakers (`HiFi__Speaker__sink`).
-  - `2100`: WebRTC echo-cancel source (`echo_cancel_source` canceling `effect_input.eq10:monitor`).
   - WirePlumber: `bluetooth.autoswitch-to-headset-profile = false` locks high-quality A2DP stereo, preventing AVDTP renegotiation crashes on TWS earbuds.

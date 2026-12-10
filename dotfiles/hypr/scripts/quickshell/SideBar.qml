@@ -310,7 +310,6 @@ Variants {
             }
 
             // ── Focused Window Tracking ──
-            readonly property string focusedTitle: (Hyprland.activeToplevel && Hyprland.activeToplevel.title) ? Hyprland.activeToplevel.title : ""
 
             // ── Weather Data Process ──
             property var weatherData: null

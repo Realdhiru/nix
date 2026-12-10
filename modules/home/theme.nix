@@ -2,7 +2,6 @@
 let
   gtkTheme = if user.desktop.themeMode == "dark" then "Adwaita:dark" else "Adwaita";
   colorScheme = if user.desktop.themeMode == "dark" then "prefer-dark" else "prefer-light";
-  kdeColorScheme = if user.desktop.themeMode == "dark" then "BreezeDark" else "Breeze";
 in
 {
   home.sessionVariables.GTK_THEME = gtkTheme;

@@ -18,8 +18,9 @@
       keyboard.options = "grp:alt_shift_toggle";
 
       desktop.refreshRate = { ac = 120; battery = 60; };
-      audio.echoCancelInput = "alsa_input.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Mic1__source";
       power.platformProfiles = { ac = "performance"; battery = "balanced"; saver = "quiet"; };
+      # asusd owns the charge limit (the battery ring toggle changes it); TLP re-applying 80% would undo it.
+      power.chargeThresholdsByTlp = false;
     };
   };
 
@@ -39,8 +40,6 @@
     "i915.enable_fbc=1"
     "i915.enable_psr=0"
     "resume_offset=39880704"
-    # Webcam drops off USB when streaming starts; test: disable USB link power management (LPM) for it.
-    "usbcore.quirks=3277:0022:k"
   ];
 
   # Charge ceiling: asusd (below) owns the 80% end threshold on this ASUS host and
@@ -133,21 +132,19 @@
     }
   ];
 
-  boot.extraModprobeConfig = ''
-    options uvcvideo nodrop=1
-  '';
-
   # Thunderbolt controllers stay out of aggressive runtime PM after observed USBSTS 0x401 resume
-  # failures. Webcam 3277:0022 is excluded from USB power management. Intel iGPU clamp on battery.
+  # failures. Intel iGPU clamp on battery.
   services.tlp.settings = {
     RUNTIME_PM_DENYLIST = "00:0d.0 00:0d.3";
-    USB_DENYLIST = "3277:0022";
   } // lib.optionalAttrs user.power.balancedBatteryFirst {
     INTEL_GPU_MIN_FREQ_ON_BAT = 300;
     INTEL_GPU_MAX_FREQ_ON_BAT = 1100;
     INTEL_GPU_BOOST_FREQ_ON_BAT = 1100;
   };
+  # The internal webcam (3277:0022) does not work (hinge cable) and drew power all the time. Keep it
+  # deauthorized so it is unpowered. To use it again: remove this rule, then
+  # echo 1 > /sys/bus/usb/devices/<port>/authorized
   services.udev.extraRules = ''
-    ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="3277", ATTR{idProduct}=="0022", ATTR{power/control}="on", ATTR{power/autosuspend_delay_ms}="-1"
+    ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="3277", ATTR{idProduct}=="0022", ATTR{authorized}="0"
   '';
 }

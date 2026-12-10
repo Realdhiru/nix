@@ -2,8 +2,8 @@
 {
   networking.firewall = {
     enable = true;
-    # NetworkManager's shared hotspot interface is created at runtime and has no
-    # deterministic name in this host config, so DHCP/DNS remain global rules.
+    # NetworkManager shared connections (Ethernet or USB sharing) create an interface at runtime
+    # with no fixed name, so DHCP/DNS stay global rules. The Wi-Fi hotspot (ap0) has its own in hotspot.nix.
     allowedUDPPorts = [ 53 67 68 ];
   };
 

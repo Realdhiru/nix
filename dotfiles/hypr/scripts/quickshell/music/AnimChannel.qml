@@ -12,6 +12,9 @@ Item {
     property string kind: "video"           // "video" or "image"
     property string path: ""
     property bool active: false             // decode and play only while this is true
+    property string bg: "full"              // "dark" or "light" backgrounds are keyed out by the shader, "full" fills the frame
+    readonly property real key: bg === "dark" ? 1 : (bg === "light" ? 2 : 0)
+    property real rate: 0.75                // playback speed; clips run a little slower than they were made
     property bool videoReady: false
     readonly property bool ready: isVideo ? videoReady : imgItem.status === Image.Ready     // first frame is available
     signal failed()
@@ -44,6 +47,7 @@ Item {
         source: ch.isVideo ? ch.fileUrl() : ""
         videoOutput: vOut
         loops: MediaPlayer.Infinite
+        playbackRate: ch.rate
         onMediaStatusChanged: {
             if (mediaStatus === MediaPlayer.LoadedMedia && !ch.videoReady) {
                 ch.videoReady = true;
