@@ -41,6 +41,7 @@ FocusScope {
     
     property int navDuration: 0
     property bool previewMode: false
+    readonly property bool escapeHandled: previewMode || searchInput.text !== ""
     property bool previewAnimationDone: false
     property string fullTextPreview: ""
     property int pendingIndex: -1

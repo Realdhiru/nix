@@ -14,6 +14,8 @@ FocusScope {
     width: layoutWidth
     height: layoutHeight
 
+    readonly property bool escapeHandled: searchResultsList.visible || citySearchInput.text !== ""
+
     function showWidget() {
         window.forceActiveFocus();
         citySearchInput.forceActiveFocus();

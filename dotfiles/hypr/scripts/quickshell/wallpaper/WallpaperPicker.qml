@@ -43,6 +43,7 @@ FocusScope {
     property double lastWheelMs: 0
 
     property string currentFilter: "All"
+    readonly property bool escapeHandled: currentFilter === "Search"
     property string _lastFilter: "All"
 
     property string searchQuery: ""

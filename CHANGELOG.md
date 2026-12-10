@@ -1,7 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
-- Music widget: Effects page (tone, stereo width, plate reverb, limiter, karaoke controls) and a Custom preset that keeps the last manual settings; Apply button removed
+- Music widget: effect bars (tone, stereo width, plate reverb, limiter, karaoke) beside the 10 bands; edits are a draft with Undo and Apply, Custom keeps the applied settings
 - Flake: `nixosModules.default` installs the desktop; settings come from `desktop.settings` over `lib/defaults.nix`; `user.nix` removed, identity moved to `hosts/nixos/system.nix`
 - Options: `desktop.gaming`, `desktop.networkSandbox`, `desktop.hotspot` (opt-in) and `desktop.gpu` (intel, amd, nvidia, none)
 - Hosts: `hosts/default` template and `scripts/bootstrap.sh` for new machines; ASUS-only settings (webcam, Intel GPU clamp, audio modprobe rule) moved into `hosts/nixos`

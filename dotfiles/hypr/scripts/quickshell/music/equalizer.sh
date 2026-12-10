@@ -2,7 +2,7 @@
 # Sole owner of the equalizer/effects filter-chain state (eq_state.json) and its runtime controls.
 # Usage: equalizer.sh get | apply | render | preset <Off|Stage|Bass|Karaoke|Custom>
 #                     | karaoke-level <1|2|3|next> | set_band <1-10> <dB>
-#                     | set_fx <id> <value> | reset-custom
+#                     | set_fx <id> <value> | save | undo
 # Effect ids, ranges and defaults live in effects.json; preset values in presets.json.
 set -u
 
@@ -123,15 +123,16 @@ apply() {
     render "$v"
 }
 
-# Custom keeps the last manual bands and effect values; any manual change saves them here.
-CUSTOM_JQ='.preset = "Custom" | .pending = false
-    | .custom = {bands: [range(1; 11) as $i | .["b\($i)"]], fx: .fx}'
+# Manual edits are a draft: heard live, saved only by "save", reverted by "undo".
+# The first edit remembers what to return to (a preset, or the saved Custom).
+DRAFT_JQ='(if .pending == true then . else .base = {preset: .preset, karaoke_level: .karaoke_level, bands: [range(1; 11) as $i | .["b\($i)"]], fx: .fx} end)'
+DRAFT_END='.preset = "Custom" | .pending = true'
 
 set_preset() {
     local name="$1" level="${2:-}" s key
     s=$(state)
     [ -n "$level" ] && s=$(jq -c --argjson l "$level" '.karaoke_level = $l' <<< "$s")
-    s=$(jq -c --arg p "$name" '.preset = $p | .pending = false' <<< "$s")
+    s=$(jq -c --arg p "$name" '.preset = $p | .pending = false | del(.base)' <<< "$s")
     key=$(preset_key "$s")
     if [ "$name" = Custom ]; then
         s=$(jq -c '. as $s | reduce range(1; 11) as $i ($s; .["b\($i)"] = ($s.custom.bands[$i - 1] // 0))
@@ -144,12 +145,25 @@ set_preset() {
     apply
 }
 
+# Drop an unsaved draft: back to the mode it was started from. Nothing to drop = plain apply.
+undo_draft() {
+    write_state "$(state | jq -c '
+        . as $s | ($s.base // null) as $b
+        | if $s.pending == true and $b != null then
+            reduce range(1; 11) as $i (.; .["b\($i)"] = ($b.bands[$i - 1] // 0))
+            | .fx = $b.fx | .preset = $b.preset | .karaoke_level = ($b.karaoke_level // .karaoke_level)
+            | .pending = false | del(.base)
+          else .pending = false | del(.base) end')"
+    apply
+}
+
 [ -f "$STATE_FILE" ] || write_state "$DEFAULT_STATE"
 
 case "${1:-}" in
     get) state ;;
     render) render "$(values)" ;;
-    apply|--init|output-changed) exec 200>"$QS_RUN_MUSIC/equalizer.lock"; flock -w 5 200 && apply ;;
+    apply|output-changed) exec 200>"$QS_RUN_MUSIC/equalizer.lock"; flock -w 5 200 && apply ;;
+    --init) exec 200>"$QS_RUN_MUSIC/equalizer.lock"; flock -w 5 200 && undo_draft ;;
     preset)
         exec 200>"$QS_RUN_MUSIC/equalizer.lock"; flock -w 5 200 || exit 1
         case "${2:-}" in
@@ -165,17 +179,21 @@ case "${1:-}" in
         [[ "${2:-}" =~ ^([1-9]|10)$ && "${3:-}" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || exit 1
         exec 200>"$QS_RUN_MUSIC/equalizer.lock"; flock -w 5 200 || exit 1
         s=$(with_fx "$(state)")
-        write_state "$(jq -c --argjson v "$3" ".b$2 = \$v | $CUSTOM_JQ" <<< "$s")"
+        write_state "$(jq -c --argjson v "$3" "$DRAFT_JQ | .b$2 = \$v | $DRAFT_END" <<< "$s")"
         apply ;;
     set_fx)
         [[ "${3:-}" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] && jq -e --arg id "${2:-}" 'any(.[]; .id == $id)' "$EFFECTS" >/dev/null || exit 1
         exec 200>"$QS_RUN_MUSIC/equalizer.lock"; flock -w 5 200 || exit 1
         s=$(with_fx "$(state)")
-        s=$(jq -c --arg id "$2" --argjson v "$3" ".fx[\$id] = \$v | $CUSTOM_JQ" <<< "$s")
-        write_state "$(with_fx "$s" | jq -c "$CUSTOM_JQ")"
+        s=$(jq -c --arg id "$2" --argjson v "$3" "$DRAFT_JQ | .fx[\$id] = \$v | $DRAFT_END" <<< "$s")
+        write_state "$(with_fx "$s")"
         apply ;;
-    reset-custom)
+    save)
         exec 200>"$QS_RUN_MUSIC/equalizer.lock"; flock -w 5 200 || exit 1
-        write_state "$(state | jq -c 'del(.custom)')" && set_preset Custom ;;
-    *) echo "usage: $0 get|apply|render|preset <name>|karaoke-level <1-3|next>|set_band <n> <dB>|set_fx <id> <value>|reset-custom" >&2; exit 1 ;;
+        write_state "$(with_fx "$(state)" | jq -c '.custom = {bands: [range(1; 11) as $i | .["b\($i)"]], fx: .fx} | .preset = "Custom" | .pending = false | del(.base)')"
+        apply ;;
+    undo)
+        exec 200>"$QS_RUN_MUSIC/equalizer.lock"; flock -w 5 200 || exit 1
+        undo_draft ;;
+    *) echo "usage: $0 get|apply|render|preset <name>|karaoke-level <1-3|next>|set_band <n> <dB>|set_fx <id> <value>|save|undo" >&2; exit 1 ;;
 esac

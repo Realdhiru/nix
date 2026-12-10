@@ -30,21 +30,85 @@ FocusScope {
     onVisibleChanged: {
         if (visible) {
             root.showWidget();
+        } else {
+            root.undoEq();
         }
     }
+    Component.onDestruction: root.undoEq()
 
     property var presetList: ["Off", "Stage", "Bass", "Karaoke", "Custom"]
 
-    property int eqPage: 0
+    // Every equalizer bar: the 10 bands, then one bar per effect from effects.json.
+    // A gap precedes each new effect group.
     property var fxDefs: []
-    readonly property var fxGroups: {
-        var groups = [], idx = {};
-        for (var i = 0; i < fxDefs.length; i++) {
-            var g = fxDefs[i].group;
-            if (idx[g] === undefined) { idx[g] = groups.length; groups.push({ name: g, items: [] }); }
-            groups[idx[g]].items.push(fxDefs[i]);
+    readonly property var eqBars: {
+        var bars = [], lbl = ["31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
+        for (var i = 0; i < 10; i++)
+            bars.push({ kind: "band", idx: i + 1, lbl: lbl[i], name: lbl[i] + " Hz", unit: "dB", from: -12, to: 12, step: 1, gap: false });
+        var prev = "";
+        for (var j = 0; j < fxDefs.length; j++) {
+            var d = fxDefs[j];
+            bars.push({ kind: "fx", id: d.id, lbl: d.short, name: d.label, unit: d.unit, from: d.min, to: d.max, step: d.step,
+                        def: d.def, auto: d.auto === true, gap: d.group !== prev });
+            prev = d.group;
         }
-        return groups;
+        return bars;
+    }
+    readonly property int eqGapCount: { var n = 0; for (var i = 0; i < eqBars.length; i++) if (eqBars[i].gap) n++; return n; }
+
+    // Bar under the pointer (or being dragged), shown in the header.
+    property int eqHoverIndex: -1
+    property real eqHoverValue: 0
+    function barValue(bar) {
+        if (!root.eqData) return bar.kind === "band" ? 0 : bar.def;
+        if (bar.kind === "band") {
+            var b = Number(root.eqData["b" + bar.idx]);
+            return isNaN(b) ? 0 : b;
+        }
+        var v = root.eqData.fx ? Number(root.eqData.fx[bar.id]) : NaN;
+        return isNaN(v) ? bar.def : v;
+    }
+    function barText(bar, v) {
+        if (bar.auto && v <= bar.from) return bar.name + "  Auto";
+        var dec = (String(bar.step).split(".")[1] || "").length;
+        var u = bar.unit === "" ? "" : (bar.unit === "%" ? "%" : " " + bar.unit);
+        return bar.name + "  " + (bar.kind === "band" && v > 0 ? "+" : "") + v.toFixed(dec) + u;
+    }
+    function commitBar(bar, v) {
+        var temp = Object.assign({}, root.eqData);
+        temp.preset = "Custom";
+        temp.pending = true;
+        if (bar.kind === "band") {
+            temp["b" + bar.idx] = Math.round(v);
+            root.eqData = temp;
+            root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh set_band ${bar.idx} ${Math.round(v)}`);
+        } else {
+            temp.fx = Object.assign({}, temp.fx);
+            temp.fx[bar.id] = Number(Number(v).toFixed(3));
+            root.eqData = temp;
+            root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh set_fx ${bar.id} ${temp.fx[bar.id]}`);
+        }
+        root.lastEqUpdate = Date.now();
+    }
+
+    // Edits are a draft: Apply saves them as Custom, Undo (or closing the widget) drops them.
+    function applyEq() {
+        if (!root.eqData || !root.eqData.pending) return;
+        var temp = Object.assign({}, root.eqData);
+        var bands = [];
+        for (var i = 1; i <= 10; i++) bands.push(Number(temp["b" + i]) || 0);
+        temp.custom = { bands: bands, fx: Object.assign({}, temp.fx) };
+        temp.preset = "Custom";
+        temp.pending = false;
+        root.eqData = temp;
+        root.lastEqUpdate = Date.now();
+        root.triggerEqLightning();
+        root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh save`);
+    }
+    function undoEq() {
+        if (!root.eqData || !root.eqData.pending) return;
+        root.lastEqUpdate = 0;
+        root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh undo`);
     }
 
     readonly property var eqPresetNames: ["Off", "Stage", "Bass", "Karaoke", "Custom"]
@@ -185,7 +249,7 @@ FocusScope {
         ScriptAction { script: { root.eqLightningFade = 0.0; root.eqLightningProgress = 0.0; } }
         NumberAnimation {
             target: root; property: "eqLightningProgress";
-            from: 0.0; to: 10.0; 
+            from: 0.0; to: Math.max(10, root.eqBars.length);
             duration: Motion.heroMs; 
             easing.type: Motion.heroEasing
         }
@@ -308,34 +372,6 @@ FocusScope {
             for (var k in p) if (k !== "bands") fx[k] = p[k];
         } catch (e) {}
         return fx;
-    }
-
-    function setFx(id, v) {
-        var temp = Object.assign({}, root.eqData);
-        temp.fx = Object.assign({}, temp.fx);
-        temp.fx[id] = Number(Number(v).toFixed(3));
-        temp.preset = "Custom";
-        temp.pending = false;
-        var bands = [];
-        for (var i = 1; i <= 10; i++) bands.push(Number(temp["b" + i]) || 0);
-        temp.custom = { bands: bands, fx: Object.assign({}, temp.fx) };
-        root.eqData = temp;
-        root.lastEqUpdate = Date.now();
-        root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh set_fx ${id} ${temp.fx[id]}`);
-    }
-
-    function resetCustom() {
-        var temp = Object.assign({}, root.eqData);
-        temp.custom = null;
-        temp.preset = "Custom";
-        temp.pending = false;
-        for (var i = 1; i <= 10; i++) temp["b" + i] = 0;
-        root.eqData = temp;
-        temp.fx = root.presetFx("Custom", 1);
-        root.eqData = temp;
-        root.lastEqUpdate = Date.now();
-        root.triggerEqLightning();
-        root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh reset-custom`);
     }
 
     function applyPresetOptimistically(presetName) {
@@ -1127,50 +1163,48 @@ FocusScope {
                         transform: Translate { y: root.s(15) * (1 - root.introEqHeader) }
 
                         Text { text: "Equalizer"; color: root.mauve; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.title); font.bold: true; Layout.fillWidth: true }
+                        Text {
+                            text: root.eqHoverIndex >= 0 && root.eqHoverIndex < root.eqBars.length
+                                ? root.barText(root.eqBars[root.eqHoverIndex], root.eqHoverValue)
+                                : ((root.eqData.preset === "Karaoke") ? "Karaoke " + (root.eqData.karaoke_level || 1) + "/3" : (root.eqData.preset || "Off"))
+                            color: root.subtext0; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.body); font.bold: true
+                            Layout.rightMargin: root.s(15)
+                        }
 
                         Row {
+                            visible: root.eqData.pending === true
                             spacing: root.s(16)
-                            Repeater {
-                                model: ["Bands", "Effects"]
-                                delegate: Text {
-                                    text: modelData
-                                    color: root.eqPage === index ? root.mauve : root.overlay1
-                                    font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.body); font.bold: true
-                                    Behavior on color { ColorAnimation { duration: Motion.settleMs } }
-                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.eqPage = index }
-                                }
-                            }
                             Text {
-                                visible: root.eqPage === 1
-                                text: "Reset"
+                                text: "Undo"
                                 color: root.overlay1
                                 font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.body); font.bold: true
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.resetCustom() }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.undoEq(); root.triggerEqLightning(); } }
+                            }
+                            Text {
+                                text: "Apply"
+                                color: root.mauve
+                                font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.body); font.bold: true
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.applyEq() }
                             }
                         }
-                        Text { text: (root.eqData.preset === "Karaoke") ? "Karaoke " + (root.eqData.karaoke_level || 1) + "/3" : (root.eqData.preset || "Off"); color: root.subtext0; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.body); font.bold: true; Layout.leftMargin: root.s(15) }
                     }
 
                     Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: root.s(180)
-                        visible: root.eqPage === 0
 
                         Row {
                             id: eqSliderRow
                             anchors.fill: parent
                             z: 1 
 
+                            readonly property real colW: (width - root.s(8) * root.eqGapCount) / Math.max(1, root.eqBars.length)
+
                             Repeater {
-                                model: [
-                                    {"idx": 1, "lbl": "31"}, {"idx": 2, "lbl": "63"}, {"idx": 3, "lbl": "125"},
-                                    {"idx": 4, "lbl": "250"}, {"idx": 5, "lbl": "500"}, {"idx": 6, "lbl": "1k"},
-                                    {"idx": 7, "lbl": "2k"}, {"idx": 8, "lbl": "4k"}, {"idx": 9, "lbl": "8k"},
-                                    {"idx": 10, "lbl": "16k"}
-                                ]
+                                model: root.eqBars
                                 delegate: Item {
                                     id: sliderDelegate
-                                    width: eqSliderRow.width / 10
+                                    width: eqSliderRow.colW + (modelData.gap && index > 0 ? root.s(8) : 0)
                                     height: eqSliderRow.height
 
                                     opacity: root.introEqSliders
@@ -1178,7 +1212,7 @@ FocusScope {
                                         y: root.s(30) * (1 - root.introEqSliders) + (index * root.s(8) * (1 - root.introEqSliders))
                                     }
 
-                                    property real dist: root.eqLightningProgress - (modelData.idx - 1)
+                                    property real dist: root.eqLightningProgress - index
                                     property real hitPulse: dist >= 0 && dist < 1.0 ? Math.sin((dist) * Math.PI) : 0.0
 
                                     property real trackPulse: 0.0
@@ -1210,8 +1244,17 @@ FocusScope {
                                         NumberAnimation { target: sliderDelegate; property: "flashFade"; from: 1.0; to: 0.0; duration: Motion.introMs; easing.type: Motion.introEasing }
                                     }
 
+                                    HoverHandler {
+                                        id: barHover
+                                        onHoveredChanged: {
+                                            if (hovered) { root.eqHoverIndex = index; root.eqHoverValue = eqSlider.value; }
+                                            else if (root.eqHoverIndex === index && !eqSlider.pressed) root.eqHoverIndex = -1;
+                                        }
+                                    }
+
                                     ColumnLayout {
                                         anchors.fill: parent
+                                        anchors.leftMargin: modelData.gap && index > 0 ? root.s(8) : 0
                                         spacing: root.s(5)
                                         Slider {
                                             id: eqSlider
@@ -1219,18 +1262,14 @@ FocusScope {
                                             Layout.alignment: Qt.AlignHCenter
                                             orientation: Qt.Vertical
                                             focusPolicy: Qt.NoFocus
-                                            from: -12; to: 12
-                                            stepSize: 1
+                                            from: modelData.from; to: modelData.to
+                                            stepSize: modelData.step
 
+                                            Component.onCompleted: value = root.barValue(modelData)
                                             Connections {
                                                 target: root
                                                 function onEqDataChanged() {
-                                                    if (!eqSlider.pressed) {
-                                                        if (root.eqData && root.eqData["b" + modelData.idx] !== undefined) {
-                                                            var p = Number(root.eqData["b" + modelData.idx]);
-                                                            if (!isNaN(p)) eqSlider.value = p;
-                                                        }
-                                                    }
+                                                    if (!eqSlider.pressed) eqSlider.value = root.barValue(modelData);
                                                 }
                                             }
 
@@ -1242,22 +1281,15 @@ FocusScope {
                                                 }
                                             }
 
+                                            onValueChanged: if (pressed || barHover.hovered) { root.eqHoverIndex = index; root.eqHoverValue = value; }
                                             onPressedChanged: {
-                                                if (!pressed) {
-                                                    var temp = Object.assign({}, root.eqData);
-                                                    temp["b" + modelData.idx] = Math.round(value);
-                                                    temp.preset = "Custom";
-                                                    temp.pending = false;
-                                                    var cbands = [];
-                                                    for (var k = 1; k <= 10; k++) cbands.push(Number(temp["b" + k]) || 0);
-                                                    temp.custom = { bands: cbands, fx: temp.fx || root.presetFx("Custom", 1) };
-                                                    root.eqData = temp;
-
-                                                    root.lastEqUpdate = Date.now();
-
-                                                    root.execCmd(`${Config.qsScriptsDir}/music/equalizer.sh set_band ${modelData.idx} ${Math.round(value)}`);
+                                                if (pressed) { root.eqHoverIndex = index; root.eqHoverValue = value; }
+                                                else {
+                                                    root.commitBar(modelData, value);
+                                                    if (!barHover.hovered) root.eqHoverIndex = -1;
                                                 }
                                             }
+
 
                                             background: Rectangle {
                                                 id: trackBg
@@ -1433,7 +1465,7 @@ FocusScope {
                                     var norm = 1.0 - ((val + 12) / 24);
 
                                     var py = root.s(10) + norm * (height - root.s(35));
-                                    var px = (i - 0.5) * (width / 10);
+                                    var px = (i - 0.5) * eqSliderRow.colW;
                                     pts.push({ x: px, y: py });
                                 }
 
@@ -1501,50 +1533,6 @@ FocusScope {
                         }
                     }
 
-                    Flickable {
-                        id: fxFlick
-                        visible: root.eqPage === 1
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: root.s(180)
-                        clip: true
-                        contentWidth: width
-                        contentHeight: fxCol.implicitHeight
-                        boundsBehavior: Flickable.StopAtBounds
-                        opacity: root.introEqSliders
-
-                        ScrollBar.vertical: ScrollBar {
-                            policy: ScrollBar.AsNeeded
-                            implicitWidth: root.s(4)
-                            contentItem: Rectangle { implicitWidth: root.s(4); radius: root.s(2); color: root.overlay1; opacity: parent.active ? 0.8 : 0.0; Behavior on opacity { NumberAnimation { duration: Motion.settleMs } } }
-                            background: Item {}
-                        }
-
-                        ColumnLayout {
-                            id: fxCol
-                            width: fxFlick.width - root.s(14)
-                            spacing: root.s(8)
-
-                            Repeater {
-                                model: root.fxGroups
-                                delegate: ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: root.s(4)
-                                    Text { text: modelData.name; color: root.mauve; font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.caption); font.bold: true }
-                                    GridLayout {
-                                        Layout.fillWidth: true
-                                        columns: 2
-                                        columnSpacing: root.s(28)
-                                        rowSpacing: root.s(4)
-                                        Repeater {
-                                            model: modelData.items
-                                            delegate: FxSlider { def: modelData }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: root.s(10)
@@ -1558,62 +1546,6 @@ FocusScope {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    // One effect control. Values are sent on release, like the band sliders.
-    component FxSlider : Item {
-        id: fxs
-        property var def
-        readonly property real current: {
-            var f = root.eqData ? root.eqData.fx : null;
-            var v = f ? Number(f[def.id]) : NaN;
-            return isNaN(v) ? def.def : v;
-        }
-        readonly property int decimals: (String(def.step).split(".")[1] || "").length
-        function fmt(v) {
-            if (def.auto && v <= def.min) return "Auto";
-            return v.toFixed(decimals) + (def.unit === "" ? "" : (def.unit === "%" ? "%" : " " + def.unit));
-        }
-        Layout.fillWidth: true
-        Layout.preferredHeight: root.s(34)
-
-        Text {
-            anchors.left: parent.left; anchors.top: parent.top
-            text: def.label; color: root.subtext0
-            font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.caption)
-        }
-        Text {
-            anchors.right: parent.right; anchors.top: parent.top
-            text: fxs.fmt(fxSlider.pressed ? fxSlider.value : fxs.current); color: root.text
-            font.family: "JetBrains Mono"; font.pixelSize: root.s(Typography.caption); font.bold: true
-        }
-        Slider {
-            id: fxSlider
-            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-            height: root.s(18)
-            focusPolicy: Qt.NoFocus
-            from: def.min; to: def.max; stepSize: def.step
-
-            Component.onCompleted: value = fxs.current
-            Connections {
-                target: root
-                function onEqDataChanged() { if (!fxSlider.pressed) fxSlider.value = fxs.current; }
-            }
-            onPressedChanged: if (!pressed) root.setFx(fxs.def.id, value)
-
-            background: Rectangle {
-                x: fxSlider.leftPadding
-                y: fxSlider.topPadding + (fxSlider.availableHeight - height) / 2
-                width: fxSlider.availableWidth; height: root.s(6); radius: root.s(3)
-                color: Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.7)
-                Rectangle { width: fxSlider.visualPosition * parent.width; height: parent.height; radius: parent.radius; color: root.primary }
-            }
-            handle: Rectangle {
-                x: fxSlider.leftPadding + fxSlider.visualPosition * (fxSlider.availableWidth - width)
-                y: fxSlider.topPadding + (fxSlider.availableHeight - height) / 2
-                width: root.s(14); height: root.s(14); radius: width / 2; color: root.text
             }
         }
     }

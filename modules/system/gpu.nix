@@ -5,6 +5,11 @@ let
 in
 {
   config = lib.mkMerge [
+    # Unknown vendor: install both VA-API drivers; libva picks the one that matches the GPU.
+    (lib.mkIf (gpu == "auto") {
+      hardware.graphics.extraPackages = with pkgs; [ intel-media-driver libvdpau-va-gl ];
+    })
+
     (lib.mkIf (gpu == "intel") {
       hardware.graphics.extraPackages = with pkgs; [
         intel-media-driver

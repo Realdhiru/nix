@@ -9,9 +9,6 @@
 
   desktop = {
     gpu = "intel";
-    gaming.enable = true;
-    networkSandbox.enable = true;
-    hotspot.enable = true;
     settings = {
       username = "realdhiru";
       name = "D";

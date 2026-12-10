@@ -2,9 +2,9 @@
 
 # Outbound application firewall without a tray app: Windows programs (Wine/Proton games)
 # get no network, everything else is allowed. Blocks miners/trackers in cracked games.
-# To give a game network access, add its .exe name (e.g. "osu!.exe") to allowedWindowsPrograms.
+# To give a game network access, add its .exe name to desktop.networkSandbox.allowedWindowsPrograms.
 let
-  allowedWindowsPrograms = [ ];
+  allowedWindowsPrograms = config.desktop.networkSandbox.allowedWindowsPrograms;
 in
 {
   config = lib.mkIf config.desktop.networkSandbox.enable {

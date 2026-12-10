@@ -20,9 +20,9 @@ in
     };
 
     gpu = lib.mkOption {
-      type = lib.types.enum [ "none" "intel" "amd" "nvidia" ];
-      default = "none";
-      description = "GPU vendor of this machine. Selects video acceleration drivers. nvidia is experimental.";
+      type = lib.types.enum [ "auto" "intel" "amd" "nvidia" ];
+      default = "auto";
+      description = "GPU vendor. auto installs the Intel and AMD video-acceleration drivers and lets libva pick; nvidia is experimental.";
     };
 
     flakeHost = lib.mkOption {
@@ -31,9 +31,29 @@ in
       description = "Flake output name of this host. `rebuild` uses it; null falls back to the machine host name.";
     };
 
-    gaming.enable = lib.mkEnableOption "Wine/Proton/Lutris tooling, GameMode, MangoHud and the Lutris sandbox defaults";
-    networkSandbox.enable = lib.mkEnableOption "OpenSnitch outbound firewall that denies Windows programs network access";
-    hotspot.enable = lib.mkEnableOption "Wi-Fi hotspot service and its controls";
+    gaming.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Wine/Proton/Lutris tooling, GameMode, MangoHud and the Lutris sandbox defaults. No games are installed.";
+    };
+    networkSandbox = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "OpenSnitch outbound firewall that denies Windows programs network access.";
+      };
+      allowedWindowsPrograms = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "osu!.exe" ];
+        description = "Windows program names (.exe) that may use the network.";
+      };
+    };
+    hotspot.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Wi-Fi hotspot service. It only runs when started from the network panel.";
+    };
   };
 
   config = {

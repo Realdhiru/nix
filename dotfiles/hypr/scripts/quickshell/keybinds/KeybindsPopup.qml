@@ -71,6 +71,7 @@ FocusScope {
     property int cur: -1
     property int shownCount: 0
     property string query: ""
+    readonly property bool escapeHandled: query !== ""
     property string notice: ""
     property bool loadFailed: false
 
@@ -308,6 +309,7 @@ FocusScope {
                     Keys.onPressed: (event) => {
                         if (event.key === Qt.Key_PageUp) { root.moveSel(-8); event.accepted = true; }
                         else if (event.key === Qt.Key_PageDown) { root.moveSel(8); event.accepted = true; }
+                        else if (event.key === Qt.Key_Escape && root.query !== "") { text = ""; event.accepted = true; }
                     }
                 }
             }

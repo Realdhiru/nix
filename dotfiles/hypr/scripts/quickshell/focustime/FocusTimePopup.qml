@@ -71,6 +71,7 @@ FocusScope {
     
     // UI State for Week Overview
     property bool isWeekView: false
+    readonly property bool escapeHandled: selectedAppClass !== "" || isWeekView
     
     property var topApps: []
     property var weekData: []
