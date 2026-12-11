@@ -38,12 +38,12 @@ FocusScope {
 
     // Outputs that can play right now, from route_output.sh list (plugged-in ports, connected Bluetooth).
     property var usable: []
-
+    property bool usableReady: false
     Process {
         id: usableProc
         command: ["bash", root.routeScript, "list"]
         stdout: StdioCollector {
-            onStreamFinished: root.usable = (this.text || "").split("\n").filter(s => s.length > 0)
+            onStreamFinished: { root.usable = (this.text || "").split("\n").filter(s => s.length > 0); root.usableReady = true; }
         }
     }
 
@@ -261,7 +261,7 @@ FocusScope {
                 }
 
                 Text {
-                    visible: root.outputs.length === 0
+                    visible: root.usableReady && root.outputs.length === 0
                     text: "No output device connected"
                     color: Theme.overlay1
                     font.family: Theme.fontMono

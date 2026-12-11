@@ -2,14 +2,12 @@
 // Music widget record: shows the user's animations (GIFs, videos, pictures) in a circle,
 // recoloured with the wallpaper palette.
 //
-// - Clips are drawn smooth at full resolution; pixels show only during a change.
+// - Clips are drawn smooth at full resolution.
 // - Palette: each cell's brightness picks a colour along the palette (p0 darkest ... p5 lightest).
 //   Clips on a dark or light background have that background keyed out so the glass shows through.
 // - The clips do not react to the mouse (the generated interlude does, see generated.frag).
-// - Change: the picture pixelates coarser, swaps, then sharpens again. Three versions: all at once,
-//   as a wave sweeping across, or as a ring spreading from the click.
-// - Stills (pictures) get a slow camera move, a band of coarse pixels sweeping across, and
-//   drifting sparkles. A clip that is a video moves by itself.
+// - Change: the new picture is wiped in from the click point with a soft edge and a thin highlight.
+// - Stills (pictures) get a slow camera move, and drifting sparkles. A clip that is a video moves by itself.
 // - With nothing in the animations folder, a music note with ripples is drawn (fallback).
 // Looping is not done here: QML hands over files that already loop cleanly.
 //
@@ -31,8 +29,7 @@ layout(std140, binding = 0) uniform buf {
     float keyB;
     float lightTheme;   // 1 on a light theme: ink is dark; 0 on a dark theme: ink is light
     float time;         // seconds, for stills and the fallback
-    float style;        // which change: 0 all at once, 1 wave, 2 ring from the click
-    float angle;        // direction of the wave, radians
+    float gen;          // 0..1: the generated interlude covers the clips, growing from the click
     float stillA;       // 1 when channel A is a picture
     float stillB;
     float fallback;     // 1: draw the music note instead of clips
@@ -103,13 +100,13 @@ vec4 frame(vec2 uv, float asp, vec4 content, float key, float still, int ch) {
     return recolour(c, key) * inside;
 }
 
-// Where this pixel is in the change (0 = still A, 1 = fully B). For the wave and the ring each part
-// of the picture changes a little later than the part nearer the start.
-float phaseAt(vec2 uv) {
-    float s = 0.0, spread = 0.0;
-    if (style > 0.5 && style < 1.5) { s = dot(uv, vec2(cos(angle), sin(angle))) * 0.5 + 0.5; spread = 0.7; }
-    else if (style >= 1.5) { s = clamp(length(uv - click) / 2.0, 0.0, 1.0); spread = 0.7; }
-    return clamp(blend * (1.0 + spread) - spread * s, 0.0, 1.0);
+// Change wipe: a soft-edged circle grows from the click point; inside it the new picture shows. t = 0..1.
+// Returns the revealed share (0..1) and, in rimOut, a thin highlight along the moving edge.
+float wipe(vec2 uv, vec2 origin, float t, out float rimOut) {
+    float e = t * 2.6 - 0.1;
+    float d = length(uv - origin);
+    rimOut = exp(-pow((d - e) * 16.0, 2.0)) * sin(3.14159265 * clamp(t, 0.0, 1.0));
+    return 1.0 - smoothstep(e - 0.12, e + 0.12, d);
 }
 
 // Fallback: a music note, with ripples spreading from it.
@@ -152,17 +149,16 @@ void main() {
     if (edge <= 0.0) { fragColor = vec4(0.0); return; }
     if (fallback > 0.5) { fragColor = noteScene(uv) * edge * qt_Opacity; return; }
 
-    vec2 w = uv;
 
-    // Clips are shown smooth at full resolution. Pixels appear only while one clip changes into the next.
-    float ph = blend > 0.001 ? phaseAt(snap(uv, 28.0)) : 0.0;      // decided per block, so the pixel size is uniform inside a block
-    float coarse = pow(max(sin(PI * ph), 0.0), 0.75);
-    vec2 sp = w;
-    if (coarse > 0.002) sp = snap(w, exp(mix(log(500.0), log(9.0), coarse)));
-
-    vec4 col = frame(sp, aspectA, contentA, keyA, stillA, 0);
-    float m = smoothstep(0.42, 0.58, ph);
-    if (m > 0.0) col = mix(col, frame(sp, aspectB, contentB, keyB, stillB, 1), m);
+    // Clips are shown smooth at full resolution. A change wipes outward from the click.
+    vec4 col = frame(uv, aspectA, contentA, keyA, stillA, 0);
+    float rim = 0.0;
+    if (blend > 0.001) {
+        float m = wipe(uv, click, blend, rim);
+        if (m > 0.0) col = mix(col, frame(uv, aspectB, contentB, keyB, stillB, 1), m);
+        col.rgb += ramp(4.8) * col.a * rim * 0.22;
+    }
+    if (gen > 0.001) { float r2; col *= 1.0 - wipe(uv, click, gen, r2); }
 
 
     // sparkles drift up over a still

@@ -286,7 +286,7 @@ case "$MODE" in
                        (if (.modmask % 8) >= 4 then "Ctrl" else empty end),
                        (if (.modmask % 16) >= 8 then "Alt" else empty end),
                        (if (.modmask % 2) >= 1 then "Shift" else empty end),
-                       (.key | keyname) ] | join(" + ");
+                       (if (.key | test("^(Alt|Control|Super|Shift)_[LR]$")) then empty else (.key | keyname) end) ] | join(" + ");
           def sections: ["Launch","Windows","Workspaces","Widgets","Media & volume","Display & power","Screenshots & recording","Wallpaper & theme","Modes","Mouse & gestures","Other"];
           def section($d):
             if   ($d|test("mouse|zoom|wheel|gesture";"i")) then "Mouse & gestures"
@@ -300,9 +300,29 @@ case "$MODE" in
             elif ($d|test("window|focus|move|pin|float|tiling|fullscreen|resize|drag|close|direction|pseudo|layout|column|ribbon";"i")) then "Windows"
             elif ($d|test("launch|launcher|finder|picker|emoji|terminal|browser|editor|file|\\bapp\\b|bluetooth|audio control";"i")) then "Launch"
             else "Other" end;
+          # Extra words a person might type. Matching is exact, so meaning must be added here.
+          def key_aliases: [
+            ["Super","win windows meta mod logo"], ["Ctrl","control ctl"], ["Alt","option"],
+            ["Print Screen","prtsc prtscr printscreen"], ["Esc","escape"], ["Delete","del"],
+            ["Up|Down|Left$|Right$","arrow arrows"], ["Left click","lmb mouse1 click"], ["Right click","rmb mouse2 click"],
+            ["Wheel","scroll mousewheel"], ["/","slash"], ["Period","dot"], ["Space","spacebar"]
+          ];
+          def desc_aliases: [
+            ["close","quit exit kill"], ["fullscreen","full screen maximize"], ["screenshot|capture","snip snapshot grab"],
+            ["volume","sound audio louder quieter"], ["mute","silence"], ["brightness","backlight dim"],
+            ["terminal","console shell cli"], ["browser","web internet"], ["file manager","files explorer folder"],
+            ["wallpaper","background"], ["theme","dark light colour color appearance"], ["workspace","desktop virtual"],
+            ["lock","secure"], ["suspend|sleep","standby"], ["launcher","run menu apps applications"],
+            ["clipboard","copy paste history"], ["network","wifi internet connection"], ["bluetooth","bt"],
+            ["float","floating"], ["move","drag"], ["focus","switch"]
+          ];
+          def aliases($c; $d): ([ key_aliases[] | select(. as $a | $c | test($a[0])) | .[1] ]
+                              + [ desc_aliases[] | select(. as $a | $d | test($a[0]; "i")) | .[1] ]) | join(" ");
           [ .[] | { d: (.description // ""), c: combo, sm: (.submap // ""), mk: ([.modmask, .key, .submap] | tostring) } ] as $b
           | ($b | group_by(.mk) | map({ (.[0].mk): (map(.d) | unique | length) }) | add) as $conf
-          | $b | unique_by([.mk, .d])
+          | $b | unique_by([.c, .d])
+          | group_by([.d, .sm])
+          | map({ d: .[0].d, sm: .[0].sm, mk: .[0].mk, c1: .[0].c, c: (map(.c) | join(" / ")), cc: (map(.c | ascii_downcase | gsub(" "; "")) | join(" ")) })
           | map(. + { sec: section(.d) })
           | map(. + { si: (. as $r | sections | index($r.sec)) })
           | sort_by([.si, .c])
@@ -311,13 +331,14 @@ case "$MODE" in
           | [ (.c + (" " * ($w - (.c | length))) + "  " + .d
                + (if .sm != "" then "  [" + .sm + "]" else "" end)
                + (if $conf[.mk] > 1 then "  [conflict]" else "" end)),
-              .c,
-              (.sec + " " + .c + " " + .d) ]
+              .c1,
+              (.d + " " + .c + " " + .cc + " " + aliases(.c; .d)) ]
           | @tsv') || ROWS=""
         [ -n "$ROWS" ] || { notify-send -a "Keybinds" -u low "No binds"; exit 1; }
 
         FUZZEL_ARGS=(
             --dmenu
+            --match-mode=exact
             --anchor=center
             --width=76
             --lines=14

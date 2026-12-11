@@ -646,9 +646,8 @@ FocusScope {
                                     property int lastGen: -1
                                     property real clickT: 20                // seconds since the last click, for the interlude
                                     property real time: 0                   // seconds; only advances while something needs it (stills, the fallback)
-                                    property real style: 0                  // transition of the change in progress
-                                    property real angle: 0
-                                    property var styleBag: []
+                                    property int queued: 0                  // clicks that arrived while a change was running
+                                    property vector2d queuedUv: Qt.vector2d(0, 0)
                                     readonly property bool needClock: root.visible && Config.animationsEnabled && (clips.length === 0 || genMix > 0.001 || chanA.kind === "image" || (changing && chanB.kind === "image"))
                                     readonly property AnimChannel chanA: flip ? chY : chX
                                     readonly property AnimChannel chanB: flip ? chX : chY
@@ -723,22 +722,10 @@ FocusScope {
                                         changing = false;
                                         old.path = "";                       // frees the old clip's players
                                         MusicState.discClip = chanA.path;
-                                    }
-                                    function nextStyle() {
-                                        if (styleBag.length === 0) {
-                                            var b = [0, 1, 2];
-                                            for (var j = b.length - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)); var t = b[j]; b[j] = b[k]; b[k] = t; }
-                                            if (b[b.length - 1] === style) { var s = b[0]; b[0] = b[b.length - 1]; b[b.length - 1] = s; }
-                                            styleBag = b;
-                                        }
-                                        var bag = styleBag.slice();
-                                        style = bag.pop();
-                                        styleBag = bag;
-                                        angle = Math.random() * 6.2831853;
+                                        drain();
                                     }
                                     function change(i, uv, force) {
                                         if (idx < 0 || (!force && clips.length < 2)) return;
-                                        nextStyle();
                                         if (changing) { blendAnim.stop(); finishChange(); }
                                         var c = clips[i];
                                         chanB.kind = c.kind;
@@ -751,6 +738,17 @@ FocusScope {
                                     }
                                     // The cycle is the user's clips in order, then one generated interlude, then the first clip again.
                                     function step(delta, uv) {
+                                        // A click during a change waits its turn: the clips are stepped from where the last change ends.
+                                        if (changing || genAnim.running) { queued = Math.max(-4, Math.min(4, queued + delta)); queuedUv = uv; return; }
+                                        doStep(delta, uv);
+                                    }
+                                    function drain() {
+                                        if (queued === 0 || changing || genAnim.running) return;
+                                        var d = queued > 0 ? 1 : -1;
+                                        queued -= d;
+                                        doStep(d, queuedUv);
+                                    }
+                                    function doStep(delta, uv) {
                                         var n = clips.length;
                                         if (n === 0) return;
                                         var cur = genOn ? n : idx;
@@ -771,13 +769,13 @@ FocusScope {
                                         genOn = false;
                                         genAnim.to = 0; genAnim.restart();
                                     }
-                                    NumberAnimation { id: genAnim; target: disc; property: "genMix"; duration: Motion.heroMs * 3; easing.type: Motion.fadeEasing }
+                                    NumberAnimation { id: genAnim; target: disc; property: "genMix"; duration: disc.queued !== 0 ? Motion.heroMs * 2 : Motion.heroMs * 3; easing.type: Motion.fadeEasing; onFinished: disc.drain() }
 
                                     NumberAnimation {
                                         id: blendAnim
                                         target: disc; property: "blend"
                                         from: 0; to: 1
-                                        duration: Motion.heroMs * 3
+                                        duration: disc.queued !== 0 ? Motion.heroMs * 2 : Motion.heroMs * 3
                                         easing.type: Motion.fadeEasing
                                         onFinished: disc.finishChange()
                                     }
@@ -846,7 +844,6 @@ FocusScope {
                                     ShaderEffect {
                                         id: pixelDisc
                                         anchors.fill: parent
-                                        opacity: 1.0 - disc.genMix
                                         visible: disc.genMix < 0.999
                                         property real blend: disc.blend
                                         property real res: disc.texSize
@@ -855,8 +852,7 @@ FocusScope {
                                         property real aspectB: disc.chanB.aspect
                                         property real paletteMix: 1.0
                                         property real time: disc.time
-                                        property real style: disc.style
-                                        property real angle: disc.angle
+                                        property real gen: disc.genMix
                                         property real stillA: disc.chanA.kind === "image" ? 1 : 0
                                         property real stillB: disc.chanB.kind === "image" ? 1 : 0
                                         property real fallback: disc.clips.length === 0 ? 1 : 0
@@ -883,13 +879,13 @@ FocusScope {
                                     ShaderEffect {
                                         id: genDisc
                                         anchors.fill: parent
-                                        opacity: disc.genMix
                                         visible: disc.genMix > 0.001
+                                        property real reveal: disc.genMix
                                         property real time: disc.time
                                         property real theme: disc.genTheme
                                         property real hover: disc.hoverV
                                         property real clickT: disc.clickT
-                                        property real res: 240
+                                        property real res: Math.min(640, disc.texSize)
                                         property real speed: disc.speed
                                         property vector2d mouse: disc.mouse
                                         property vector2d click: disc.clickPos
@@ -902,8 +898,8 @@ FocusScope {
                                         property color a1: disc.wallPalette.a1
                                         fragmentShader: Qt.resolvedUrl("generated.frag.qsb")
                                         layer.enabled: true
-                                        layer.textureSize: Qt.size(240, 240)
-                                        layer.smooth: false
+                                        layer.textureSize: Qt.size(Math.min(640, disc.texSize), Math.min(640, disc.texSize))
+                                        layer.smooth: true
                                     }
 
                                     // Nothing in the folder yet: the shader draws a music note; a small hint says where clips go.

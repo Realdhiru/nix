@@ -1,8 +1,7 @@
 #version 440
-// Interlude for the music widget record: four generated cyber scenes in the wallpaper palette, drawn
-// as pixels on a transparent background. One plays after the last clip, before the first clip returns.
-// All of them follow the mouse (see MusicPopup.qml).
-//   0 neon horizon grid   1 radar   2 node network   3 circuit traces
+// Interlude for the music widget record: four lit 3D scenes in the wallpaper palette on a transparent
+// background. One plays after the last clip, before the first clip returns. All follow the mouse.
+//   0 gyroscope (three thick rings round a core)   1 metaballs   2 square tunnel   3 crystal
 // Compile after any change:  qsb --qt6 -o generated.frag.qsb generated.frag
 
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -17,6 +16,7 @@ layout(std140, binding = 0) uniform buf {
     float clickT;       // seconds since the last click (20 when none)
     float res;          // texture size in pixels
     float speed;        // cursor speed, 0..1
+    float reveal;       // 0..1: how far the scene has wiped in (from the click)
     vec2 mouse;         // smoothed cursor, disc coordinates (-1..1, y down)
     vec2 click;         // where the last click landed
     vec4 p0; vec4 p1; vec4 p2; vec4 p3; vec4 p4; vec4 p5;   // wallpaper palette, dark to light
@@ -24,11 +24,8 @@ layout(std140, binding = 0) uniform buf {
 };
 
 const float PI = 3.14159265;
-const float TAU = 6.2831853;
-const float CELLS = 120.0;       // pixel grid across the disc
-
-float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
-float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2 gM;                 // cursor, y up
+float gPulse;            // 0..1 after a click
 
 vec3 pal(int i) {
     if (i <= 0) return p0.rgb;
@@ -43,114 +40,134 @@ vec3 ramp(float x) {
     int i = int(floor(x));
     return mix(pal(i), pal(i + 1), x - float(i));
 }
-// glow of a thin feature: sharp core plus a soft halo, in pixels so it stays crisp on the grid
-float core(float d, float w) { return 1.0 - smoothstep(0.0, w, d); }
-float halo(float d, float k) { return exp(-d * k); }
-float segd(vec2 p, vec2 a, vec2 b) {
-    vec2 pa = p - a, ba = b - a;
-    return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
-}
-vec4 add(vec3 c, float k) { return vec4(c * k, k); }
+vec3 rotX(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z); }
+vec3 rotY(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z); }
+vec3 rotZ(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z); }
+float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+float sdTorus(vec3 p, vec2 t) { return length(vec2(length(p.xz) - t.x, p.y)) - t.y; }
+float sdOcta(vec3 p, float s) { p = abs(p); return (p.x + p.y + p.z - s) * 0.57735027; }
 
-// 0: neon horizon grid with a striped sun; the vanishing point and horizon follow the mouse.
-vec4 sceneGrid(vec2 q, vec2 m) {
-    float h = 0.04 - m.y * 0.22;
-    float vx = m.x * 0.35;
-    vec4 c = vec4(0.0);
-    if (q.y < h) {
-        float dz = h - q.y;
-        float z = 1.0 / dz;
-        float u = (q.x - vx) * z * 3.0;
-        float dx = abs(fract(u + 0.5) - 0.5) / (z * 3.0);                                  // distance to the nearest line running away from us
-        float v = z * 0.35 - time * (0.35 + speed * 0.8);
-        float dv = abs(fract(v + 0.5) - 0.5) * dz * dz / 0.35;                            // distance to the nearest line across
-        float fade = smoothstep(0.03, 0.4, dz);
-        float line = max(core(dx, 0.014 + dz * 0.03), core(dv, 0.012 + dz * 0.03));
-        c += add(ramp(3.8), line * fade);
-        c += add(ramp(2.6), halo(min(dx, dv), 30.0) * 0.16 * fade);
+float gMat;              // which part of the object was nearest (for colour)
+
+// the cursor turns every solid object
+vec3 turn(vec3 p) { p = rotY(p, gM.x * 1.3); return rotX(p, -gM.y * 1.0); }
+
+float mapGyro(vec3 p) {
+    p = turn(p);
+    float k = 1.0 + 0.05 * gPulse;
+    float r1 = sdTorus(rotX(p, time * 0.7), vec2(0.95 * k, 0.085));
+    float r2 = sdTorus(rotX(rotZ(p, time * 0.6), 1.25), vec2(0.72 * k, 0.085));
+    float r3 = sdTorus(rotZ(rotY(p, time * 0.9), 1.5708), vec2(0.5 * k, 0.08));
+    float core = length(p) - (0.2 + 0.03 * sin(time * 3.0) + 0.05 * gPulse);
+    float d = min(min(r1, r2), min(r3, core));
+    gMat = d == core ? 3.0 : (d == r1 ? 0.0 : (d == r2 ? 1.0 : 2.0));
+    return d;
+}
+float mapBlobs(vec3 p) {
+    float d = 1e3;
+    vec3 mp = vec3(gM * 0.9, 0.0);
+    for (int i = 0; i < 5; i++) {
+        float fi = float(i);
+        vec3 c = 0.62 * vec3(sin(time * (0.5 + 0.13 * fi) + fi * 1.7), cos(time * (0.43 + 0.11 * fi) + fi * 2.3), 0.6 * sin(time * (0.37 + 0.1 * fi) + fi * 3.1));
+        c += (mp - c) * (0.22 + 0.5 * step(float(i), 0.5)) * hover;
+        d = smin(d, length(p - c) - (0.26 + 0.03 * gPulse), 0.42);
     }
-    vec2 s = q - vec2(vx * 0.6, h + 0.3);
-    float sun = 1.0 - smoothstep(0.30, 0.31, length(s));
-    float band = step(0.0, sin((s.y + time * 0.04) * 38.0) + 0.9 + s.y * 3.2);
-    if (q.y > h) c += add(mix(ramp(2.6), ramp(4.6), clamp(s.y * 1.8 + 0.5, 0.0, 1.0)), sun * band * 0.95);
-    c += add(ramp(4.4), core(abs(q.y - h), 0.008) * 0.9);
-    return c;
+    gMat = 0.0;
+    return d;
 }
-
-// 1: radar. The sweep speeds up when the cursor moves; a bright contact follows the cursor.
-vec4 sceneRadar(vec2 q, vec2 m) {
-    float r = length(q);
-    float ang = atan(q.y, q.x);
-    vec4 c = vec4(0.0);
-    for (int i = 1; i <= 4; i++) c += add(ramp(2.2), core(abs(r - float(i) * 0.235), 0.007) * 0.5);
-    c += add(ramp(2.2), core(abs(q.x), 0.005) * 0.35 * step(r, 0.94));
-    c += add(ramp(2.2), core(abs(q.y), 0.005) * 0.35 * step(r, 0.94));
-    float sw = time * (0.9 + speed * 2.5);
-    float d = mod(sw - ang, TAU);
-    c += add(ramp(3.4), exp(-d * 2.4) * step(r, 0.94) * 0.65);
-    c += add(ramp(4.8), core(d * r, 0.01) * step(r, 0.94));
+float mapCrystal(vec3 p) {
+    p = turn(p);
+    float s = 0.68 + 0.05 * gPulse;
+    float a = sdOcta(rotY(p, time * 0.5), s);
+    float b = sdOcta(rotY(rotX(p, 0.9), -time * 0.4), s * 0.82);
+    float d = min(a, b);
+    float sat = 1e3;
     for (int i = 0; i < 6; i++) {
         float fi = float(i);
-        float a = hash(fi + 1.0) * TAU + time * 0.05 * (hash(fi + 7.0) - 0.5);
-        float rr = 0.2 + 0.7 * hash(fi + 3.0);
-        vec2 b = rr * vec2(cos(a), sin(a));
-        float seen = exp(-mod(sw - a, TAU) * 1.1);
-        c += add(ramp(4.4), core(length(q - b) - 0.018, 0.012) * (0.25 + 0.75 * seen));
+        vec3 q = rotY(p, time * 0.6 + fi * 1.0472) - vec3(1.02, 0.28 * sin(time + fi * 2.0), 0.0);
+        sat = min(sat, sdOcta(rotX(q, time * 1.5), 0.17));
     }
-    vec2 mc = m;
-    float ping = fract(time * 0.7);
-    c += add(ramp(4.8), core(length(q - mc) - 0.022, 0.014) * hover);
-    c += add(ramp(3.4), core(abs(length(q - mc) - ping * 0.18), 0.008) * (1.0 - ping) * hover);
-    return c;
+    gMat = sat < d ? 2.0 : (a < b ? 0.0 : 1.0);
+    return min(d, sat);
+}
+float mapScene(vec3 p, int s) {
+    if (s == 0) return mapGyro(p);
+    if (s == 1) return mapBlobs(p);
+    return mapCrystal(p);
+}
+vec3 normalAt(vec3 p, int s) {
+    vec2 e = vec2(0.002, -0.002);
+    return normalize(e.xyy * mapScene(p + e.xyy, s) + e.yyx * mapScene(p + e.yyx, s) +
+                     e.yxy * mapScene(p + e.yxy, s) + e.xxx * mapScene(p + e.xxx, s));
 }
 
-// 2: node network. Nodes drift; they lean toward the cursor, which links to the nearest ones.
-vec4 sceneNet(vec2 q, vec2 m) {
-    vec2 n[10];
-    vec4 c = vec4(0.0);
-    for (int i = 0; i < 10; i++) {
-        float fi = float(i);
-        vec2 p = 0.72 * vec2(sin(time * (0.12 + 0.1 * hash(fi)) + fi * 2.1), cos(time * (0.1 + 0.1 * hash(fi + 5.0)) + fi * 1.7));
-        vec2 t = m - p;
-        p += t * 0.35 * hover * exp(-dot(t, t) * 1.6);
-        n[i] = p;
+// A solid scene by ray marching: key light, rim light, specular and ambient occlusion, mapped onto the palette.
+vec4 solid(vec2 uv, int s) {
+    vec3 ro = vec3(0.0, 0.0, -3.1);
+    vec3 rd = normalize(vec3(uv * 0.5, 1.0));
+    float t = 0.0, dmin = 1e3, dEdge = 1e3;
+    bool hit = false;
+    for (int i = 0; i < 56; i++) {
+        float d = mapScene(ro + rd * t, s);
+        dEdge = min(dEdge, d / max(t, 0.1));
+        dmin = min(dmin, d);
+        if (d < 0.0012) { hit = true; break; }
+        t += d;
+        if (t > 6.0) break;
     }
-    for (int i = 0; i < 10; i++) {
-        float di = length(q - n[i]);
-        c += add(ramp(4.6), core(di - 0.022, 0.012));
-        c += add(ramp(3.0), halo(max(di - 0.02, 0.0), 22.0) * 0.18);
-        float dm = length(n[i] - m);
-        float lm = hover * smoothstep(0.75, 0.2, dm);
-        if (lm > 0.0) c += add(ramp(4.2), core(segd(q, n[i], m), 0.009) * lm);
-        for (int j = i + 1; j < 10; j++) {
-            float dd = length(n[i] - n[j]);
-            if (dd < 0.7) c += add(ramp(2.8), core(segd(q, n[i], n[j]), 0.006) * (1.0 - dd / 0.7) * 0.8);
-        }
+    float px = 2.0 / res * 0.5;                                   // angle covered by one pixel
+    if (!hit) {
+        float cov = 1.0 - smoothstep(0.0, px * 1.5, dEdge);          // soft silhouette edge
+        float glow = exp(-dmin * 7.0) * 0.28;
+        vec3 edgeCol = ramp(3.4);
+        float a = max(cov * 0.9, glow);
+        return vec4(edgeCol * a, a);
     }
-    c += add(ramp(4.8), core(length(q - m) - 0.012, 0.01) * hover);
-    return c;
+    vec3 p = ro + rd * t;
+    float mat = gMat;
+    vec3 n = normalAt(p, s);
+    vec3 L = normalize(vec3(-0.55, 0.75, -0.65));
+    float diff = max(dot(n, L), 0.0);
+    float fres = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+    float spec = pow(max(dot(reflect(rd, n), L), 0.0), 40.0);
+    float ao = 1.0;
+    for (int i = 1; i <= 3; i++) { float h = 0.06 * float(i); ao -= (h - mapScene(p + n * h, s)) * (0.9 / float(i + 1)); }
+    ao = clamp(ao, 0.25, 1.0);
+    float back = max(dot(n, -L), 0.0);
+    float x = 0.4 + diff * 2.9 * ao + 0.5 * ao + spec * 1.6 + mat * 0.2;
+    vec3 col = ramp(x);
+    col += ramp(4.7) * fres * 0.55 + ramp(3.0) * back * fres * 0.4;                 // rim light
+    col = mix(col, ramp(1.0), clamp(0.5 - ao * 0.5, 0.0, 0.4));
+    return vec4(col, 1.0);
 }
 
-// 3: circuit traces. Pulses run along the traces away from the cursor, or from the last click.
-vec4 sceneCircuit(vec2 q, vec2 m) {
-    float cell = 0.2;
-    vec2 id = floor(q / cell);
-    vec2 f = fract(q / cell) - 0.5;
-    float hsh = hash2(id);
-    float horiz = step(0.5, hash2(id + 11.0));
-    vec2 centre = (id + 0.5) * cell;
-    float line = horiz > 0.5 ? abs(f.y) : abs(f.x);
-    float along = horiz > 0.5 ? f.x : f.y;
-    float on = step(0.25, hsh);
-    vec4 c = add(ramp(3.4), core(line * cell, 0.008) * on * 0.75);
-    vec2 origin = clickT < 3.0 ? click : (hover > 0.05 ? m : vec2(sin(time * 0.3) * 0.5, cos(time * 0.23) * 0.5));
-    float wave = sin(length(centre - origin) * 9.0 - time * 3.0);
-    float pulse = smoothstep(0.3, 0.9, wave) * on;
-    c += add(ramp(4.6), core(line * cell, 0.011) * pulse);
-    float node = step(0.7, hsh) * on;
-    c += add(ramp(4.0), core(length(f * cell) - 0.02, 0.012) * node * (0.5 + 0.5 * pulse));
-    c += add(ramp(3.0), core(abs(along * cell) - 0.07, 0.006) * on * 0.0);
-    return c;
+// 2: square tunnel of thick bevelled frames flying toward you; the cursor steers it.
+vec4 tunnel(vec2 uv) {
+    vec2 c = uv - gM * 0.35 * (0.4 + 0.6 * hover);
+    float r = max(abs(c.x), abs(c.y));
+    float rr = max(r, 0.02);
+    float z = 0.3 / rr;
+    float f = fract(z * 0.9 - time * (0.5 + speed * 0.9));
+    float band = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.34, 0.40, f));          // the frame
+    float along = clamp(f / 0.37, 0.0, 1.0);                                            // 0 front edge .. 1 back edge of the frame
+    float depthK = smoothstep(0.03, 0.7, r);                                            // far = small r
+    float side = abs(c.x) > abs(c.y) ? 1.0 : 0.0;
+    float lit = 0.5 + 0.5 * (1.0 - along) + 0.25 * side;                                 // bevel: the front edge catches the light
+    vec3 col = ramp(0.6 + 2.6 * lit * (0.35 + 0.65 * depthK));
+    col += ramp(4.8) * pow(1.0 - along, 6.0) * 0.5 * depthK;
+    float fade = 1.0 - smoothstep(0.8, 1.3, r);
+    float a = band * smoothstep(0.02, 0.18, r) * fade;
+    float gl = (1.0 - band) * smoothstep(0.03, 0.4, r) * 0.07;
+    return vec4(col * a + ramp(2.2) * gl, clamp(a + gl, 0.0, 1.0));
+}
+
+// Change wipe: a soft-edged circle grows from the click point; inside it the new picture shows. t = 0..1.
+// Returns the revealed share (0..1) and, in rimOut, a thin highlight along the moving edge.
+float wipe(vec2 uv, vec2 origin, float t, out float rimOut) {
+    float e = t * 2.6 - 0.1;
+    float d = length(uv - origin);
+    rimOut = exp(-pow((d - e) * 16.0, 2.0)) * sin(3.14159265 * clamp(t, 0.0, 1.0));
+    return 1.0 - smoothstep(e - 0.12, e + 0.12, d);
 }
 
 void main() {
@@ -159,15 +176,13 @@ void main() {
     float px = 2.0 / res;
     float edge = 1.0 - smoothstep(1.0 - px * 1.5, 1.0, r);
     if (edge <= 0.0) { fragColor = vec4(0.0); return; }
-    vec2 g = (floor((uv * 0.5 + 0.5) * CELLS) + 0.5) / CELLS * 2.0 - 1.0;     // pixel grid
-    vec2 q = vec2(g.x, -g.y);
-    vec2 m = vec2(mouse.x, -mouse.y);
+    vec2 q = vec2(uv.x, -uv.y);
+    gM = vec2(mouse.x, -mouse.y) * (0.35 + 0.65 * hover);
+    gPulse = exp(-clickT * 3.0);
     int s = int(theme + 0.5);
-    vec4 c;
-    if (s == 1) c = sceneRadar(q, m);
-    else if (s == 2) c = sceneNet(q, m);
-    else if (s == 3) c = sceneCircuit(q, m);
-    else c = sceneGrid(q, m);
-    c = clamp(c, 0.0, 1.0);
-    fragColor = c * edge * qt_Opacity;
+    vec4 c = s == 2 ? tunnel(q) : solid(q, s);
+    float rim;
+    float m = reveal < 0.999 ? wipe(uv, click, reveal, rim) : 1.0;
+    if (reveal < 0.999) c = c * m + vec4(ramp(4.8) * rim * 0.22, rim * 0.22) * (reveal > 0.001 ? 1.0 : 0.0);
+    fragColor = clamp(c, 0.0, 1.0) * edge * qt_Opacity;
 }

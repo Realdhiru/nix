@@ -291,21 +291,9 @@ in
     ]
   '';
 
-  services.playerctld.enable = true;
   # Writes 99-equalizer-sink.conf from the template and the saved mode after every switch.
   home.activation.renderEqualizer = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     PATH="${lib.makeBinPath [ pkgs.jq pkgs.gnused pkgs.coreutils pkgs.pipewire pkgs.util-linux ]}:$PATH" \
       ${pkgs.bash}/bin/bash ${config.xdg.configHome}/hypr/scripts/quickshell/music/equalizer.sh render || true
   '';
-
-  systemd.user.services.playerctld = {
-    Unit = {
-      StartLimitIntervalSec = "60s";
-      StartLimitBurst = 3;
-    };
-    Service = {
-      Restart = "on-failure";
-      RestartSec = "5s";
-    };
-  };
 }
