@@ -1,6 +1,8 @@
 # CHANGELOG
 
 ## Unreleased
+
+## v2.0.0 - 2026-12-11
 - Keybinds: `SUPER + /` opens a fuzzel list (exact word matching with aliases such as win, wifi, quit; Enter copies the combo) as `fuzzel_menu.sh keybinds`; the Quickshell KeybindsPopup is removed
 - Battery widget: replace charge-protection lock icon with shield (`󰒘` / `󰦞`).
 - System: enable PSR1 (`i915.enable_psr=1`) for testing and remove `earlyoom` (keep `systemd-oomd`).
@@ -98,3 +100,6 @@
 - Lock screen restored to the grim snapshot (hyprlock `path = screenshot` ignored monitor rotation).
 
 Entries before 2026-12 are in git: `git show ac71bf1:CHANGELOG.md`.
+
+## v1.0.0 - 2026-12-05
+- First release: the repo as pushed on 2026-12-05 (commit 5377f27), before the light theme. Older entries above are listed under v2.0.0.
