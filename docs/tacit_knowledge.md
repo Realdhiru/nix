@@ -59,7 +59,7 @@ Non-obvious preferences, traps and rejected approaches. Full pre-2026-12 text: `
 - Wake invariant: keep `misc.mouse_move_enables_dpms = true` and the power-key bind; with Coffee mode on, they are the only way out of manual DPMS-off.
 - DPMS from scripts: `hyprctl eval "hl.dispatch(hl.dsp.dpms({action='off'}))"` (plain `dispatch dpms off` fails under Lua).
 - Thunderbolt controllers `00:0d.0 00:0d.3` are in TLP `RUNTIME_PM_DENYLIST`; otherwise Type-C drops after D3cold (`xHC error in resume`).
-- `i915.enable_psr=0`: PSR caused `rcs0` GPU hangs that crashed Hyprland.
+- `i915.enable_psr=1`: PSR1 enabled for testing on kernel 7.3.x (`i915.enable_psr=0` was set after earlier `rcs0` GPU hangs).
 - Keep `debug.damage_tracking = 2`; full-monitor redraws at 2880×1620@120 Hz cause stutter.
 - Wi-Fi card has one radio (`#channels <= 1`): no simultaneous station + 5 GHz DFS hotspot.
 - Webcam (USB 3277:0022) disconnects the moment streaming starts: hinge-cable fault, not software.

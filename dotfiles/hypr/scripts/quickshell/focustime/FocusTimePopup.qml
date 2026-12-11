@@ -275,10 +275,9 @@ FocusScope {
             cmd.push("--app");
             cmd.push(window.selectedAppClass);
         }
-        cmd.push("--db-dir");
-        cmd.push(Caching.getStateDir("focustime"));
         statsPoller.command = cmd;
-        statsPoller.running = true;
+        if (statsPoller.running) statsPoller.rerun = true;
+        else statsPoller.running = true;
     }
 
     // --- LIVE FILE READER (For Real-Time State) ---
@@ -312,6 +311,10 @@ FocusScope {
     // --- NATIVE RUST STATS FETCHER (For History & Specific Apps) ---
     Process {
         id: statsPoller
+        property bool rerun: false
+        onExited: {
+            if (rerun) { rerun = false; running = true; }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 let raw = this.text.trim();

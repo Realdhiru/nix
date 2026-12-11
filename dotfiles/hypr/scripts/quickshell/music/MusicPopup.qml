@@ -811,8 +811,8 @@ FocusScope {
                                     }
                                     function enterGen(uv) {
                                         if (changing) { blendAnim.stop(); finishChange(); }
-                                        var t = Math.floor(Math.random() * 8);
-                                        if (t === lastGen) t = (t + 1 + Math.floor(Math.random() * 7)) % 8;
+                                        var t = Math.floor(Math.random() * 4);
+                                        if (t === lastGen) t = (t + 1 + Math.floor(Math.random() * 3)) % 4;
                                         lastGen = t; genTheme = t;
                                         clickPos = uv; clickT = 20;
                                         genOn = true;
@@ -906,7 +906,6 @@ FocusScope {
                                         property real aspectA: disc.chanA.aspect
                                         property real aspectB: disc.chanB.aspect
                                         property real paletteMix: 1.0
-                                        property real pixelCells: 140                  // pixel grid across the disc
                                         property real time: disc.time
                                         property real style: disc.style
                                         property real angle: disc.angle
@@ -943,24 +942,12 @@ FocusScope {
                                         visible: disc.genMix > 0.001
                                         property real time: disc.time
                                         property real theme: disc.genTheme
-                                        property real theme2: disc.genTheme
-                                        property real blend: 0
                                         property real hover: disc.hoverV
                                         property real clickT: disc.clickT
                                         property real res: disc.texSize
                                         property real speed: disc.speed
-                                        property real aspectA: 1
-                                        property real aspectB: 1
                                         property vector2d mouse: disc.mouse
                                         property vector2d click: disc.clickPos
-                                        property vector4d tr0: Qt.vector4d(0, 0, 0, 0)
-                                        property vector4d tr1: Qt.vector4d(0, 0, 0, 0)
-                                        property vector4d tr2: Qt.vector4d(0, 0, 0, 0)
-                                        property vector4d tr3: Qt.vector4d(0, 0, 0, 0)
-                                        property vector4d tr4: Qt.vector4d(0, 0, 0, 0)
-                                        property vector4d tr5: Qt.vector4d(0, 0, 0, 0)
-                                        property vector4d tr6: Qt.vector4d(0, 0, 0, 0)
-                                        property vector4d tr7: Qt.vector4d(0, 0, 0, 0)
                                         property color p0: disc.wallPalette.pal[0]
                                         property color p1: disc.wallPalette.pal[1]
                                         property color p2: disc.wallPalette.pal[2]
@@ -968,7 +955,6 @@ FocusScope {
                                         property color p4: disc.wallPalette.pal[4]
                                         property color p5: disc.wallPalette.pal[5]
                                         property color a1: disc.wallPalette.a1
-                                        property color a2: disc.wallPalette.a2
                                         fragmentShader: Qt.resolvedUrl("generated.frag.qsb")
                                         layer.enabled: true
                                         layer.textureSize: Qt.size(disc.texSize, disc.texSize)

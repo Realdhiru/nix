@@ -77,26 +77,27 @@ fn check_pid_is_hyprlock(pid: u32) -> bool {
     }
 }
 
-fn query_active_window(hypr_dir: &Path) -> (String, String) {
+fn query_active_window(hypr_dir: &Path) -> Option<(String, String)> {
+    let d = || Some(("Desktop".to_string(), "Desktop".to_string()));
     let sock_path = hypr_dir.join(".socket.sock");
     let mut stream = match UnixStream::connect(&sock_path) {
         Ok(s) => s,
-        Err(_) => return ("Desktop".to_string(), "Desktop".to_string()),
+        Err(_) => return None,
     };
     let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
 
     if stream.write_all(b"j/activewindow").is_err() {
-        return ("Desktop".to_string(), "Desktop".to_string());
+        return None;
     }
 
     let mut text = String::new();
     if stream.read_to_string(&mut text).is_err() {
-        return ("Desktop".to_string(), "Desktop".to_string());
+        return None;
     }
 
     if text.trim() == "{}" || text.trim().is_empty() {
-        return ("Desktop".to_string(), "Desktop".to_string());
+        return d();
     }
 
     if let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) {
@@ -114,22 +115,22 @@ fn query_active_window(hypr_dir: &Path) -> (String, String) {
         let cls_lower = cls.to_lowercase();
         let title_lower = title.to_lowercase();
         if cls_lower.contains("quickshell") || title_lower.contains("qs-master") || cls_lower.contains("qs-master") {
-            return ("Quickshell".to_string(), "Quickshell".to_string());
+            return Some(("Quickshell".to_string(), "Quickshell".to_string()));
         }
         if common::is_system_class(&cls) {
-            return ("Desktop".to_string(), "Desktop".to_string());
+            return d();
         }
 
         if cls.is_empty() {
-            return ("Desktop".to_string(), "Desktop".to_string());
+            return d();
         }
 
         let mut cache = common::DESKTOP_CACHE.lock().unwrap();
         let clean_name = cache.resolve_app_name(&cls, &title);
-        return (cls, clean_name);
+        return Some((cls, clean_name));
     }
 
-    ("Desktop".to_string(), "Desktop".to_string())
+    None
 }
 
 struct TickRecord {
@@ -241,17 +242,15 @@ fn main() {
                     if let Ok(stream) = UnixStream::connect(&sock2_path) {
                         hypr_connected.store(true, Ordering::SeqCst);
                         // Query immediately on connection so current window is captured
-                        let (cls, title) = query_active_window(&instance_dir);
-                        {
-                            let mut cur = current_window.lock().unwrap();
-                            *cur = (cls, title);
+                        if let Some(w) = query_active_window(&instance_dir) {
+                            *current_window.lock().unwrap() = w;
                         }
                         let reader = BufReader::new(stream);
                         for line in reader.lines().map_while(Result::ok) {
                             if line.starts_with("activewindow>>") {
-                                let (cls, title) = query_active_window(&instance_dir);
-                                let mut cur = current_window.lock().unwrap();
-                                *cur = (cls, title);
+                                if let Some(w) = query_active_window(&instance_dir) {
+                                    *current_window.lock().unwrap() = w;
+                                }
                             }
                         }
                     }
@@ -364,7 +363,7 @@ fn main() {
             }
         }
 
-        if buffer.len() >= 60 {
+        if buffer.len() >= 15 {
             flush_buffer(&mut conn, &mut buffer);
         }
     }

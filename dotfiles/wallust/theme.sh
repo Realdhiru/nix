@@ -128,8 +128,8 @@ compute_surfaces() {
         PANEL=1.0; CARD=1.0; BACKING=0.0
         return
     fi
-    # Light and glass are both transparent; light only tints the glass with the light base.
-    PANEL=$(setting popupOpacity 0.14); CARD=$(setting cardOpacity 0.04); BACKING=0.04
+    # No coloured background: the panel keeps 0.06 only because Hyprland skips blur below ignore_alpha 0.05.
+    PANEL=0.06; CARD=0.0; BACKING=0.0
 }
 
 # Write theme.json from the palette that is in colors.json right now.

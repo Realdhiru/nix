@@ -128,8 +128,8 @@ Hotspot and firewall:
 - [ ] Global DNS and DHCP firewall ports (UDP 53, 67, 68 in `services.nix`) are open on every interface. Narrow them if NetworkManager shared mode (Ethernet or USB sharing) is not used.
 
 Power:
-- [ ] PSR is off (`i915.enable_psr=0`, ADR-094: it caused GPU hangs that crashed Hyprland). Retest PSR1 only (`i915.enable_psr=1`) on kernel 7.3.x. Rollback: boot the previous generation.
-- [ ] `earlyoom` and `systemd-oomd` both run. Keep one.
+- [x] PSR is off (`i915.enable_psr=0`, ADR-094: it caused GPU hangs that crashed Hyprland). Retest PSR1 only (`i915.enable_psr=1`) on kernel 7.3.x. Rollback: boot the previous generation.
+- [x] `earlyoom` and `systemd-oomd` both run. Keep one.
 - [ ] Light theme on the OLED panel draws more power than a dark theme. Use a dark mode on battery once it exists.
 - [ ] Hyprland blur and shadows stay on in Balanced mode. Measure the battery cost.
 - [ ] `gvfsd-fuse` crashes at login (2026-12-07, 2026-12-09). Cosmetic.

@@ -21,7 +21,7 @@ boot.initrd.kernelModules = [ "i915" ];
 # Kernel parameters:
 boot.kernelParams = [
   "i915.enable_fbc=1"       # Enables Framebuffer Compression, saving ~2.2 GB/s memory bandwidth
-  "i915.enable_psr=0"       # Panel Self Refresh disabled: prevents Intel Iris Xe (rcs0) GPU hangs & compositor crashes
+  "i915.enable_psr=1"       # PSR1 enabled (retesting on kernel 7.3.x; was 0 for earlier rcs0 hangs)
   "resume_offset=39880704"  # Physical swapfile offset for instant disk hibernate resume
 ];
 ```

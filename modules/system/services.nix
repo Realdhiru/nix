@@ -128,19 +128,6 @@
     criticalPowerAction = "Hibernate";
   };
 
-  # Userspace OOM guard: without this, RAM exhaustion (e.g. repack
-  # decompressor + Electron app) thrashes into a hard freeze because the
-  # 24GB of swap (16G swapfile + zram) keeps the kernel OOM killer from ever firing in time.
-  # Mem-driven (swap threshold 100 = effectively memory-only): SIGTERM the
-  # biggest hog below 5% available, SIGKILL if still critical. Selection is
-  # by oom_score (RSS-heavy hogs); compositor/shell are small and never
-  # picked in practice. (earlyoom 1.9.0 has no avoid/prefer flags.)
-  services.earlyoom = {
-    enable = true;
-    freeMemThreshold = 5;
-    freeSwapThreshold = 100;
-  };
-
   # Removable drives & UDisks2 NTFS mount options (allows user ownership and dirty bit recovery)
   services.udisks2.enable = true;
   environment.etc."udisks2/mount_options.conf".text = ''

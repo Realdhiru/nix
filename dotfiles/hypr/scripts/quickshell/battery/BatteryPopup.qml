@@ -803,7 +803,7 @@ FocusScope {
                             onExited: batCanvas.requestPaint()
                         }
 
-                        // Battery protection toggle: lock closed = charging stops at the limit, open = charges to 100%.
+                        // Battery protection toggle: shield on = charging stops at the limit, off = charges to 100%.
                         Item {
                             id: protectToggle
                             visible: window.chargeLimit > 0 && window.hasChargeControl
@@ -822,7 +822,7 @@ FocusScope {
                                 font.family: "Iosevka Nerd Font"
                                 font.pixelSize: window.s(20)
                                 color: window.chargeProtected ? window.primary : window.subtext0
-                                text: window.chargeProtected ? "󰌾" : "󰌿"
+                                text: window.chargeProtected ? "󰒘" : "󰦞"
                                 Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                             }
 

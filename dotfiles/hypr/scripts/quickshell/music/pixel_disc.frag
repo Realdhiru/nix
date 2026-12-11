@@ -1,9 +1,8 @@
 #version 440
 // Music widget record: shows the user's animations (GIFs, videos, pictures) in a circle,
-// recoloured with the wallpaper palette and drawn on a fine pixel grid.
+// recoloured with the wallpaper palette.
 //
-// - Pixels: the picture is sampled on a grid of pixelCells cells across the disc (fine enough to
-//   read as a high-resolution pixel picture, coarse enough to see the pixels).
+// - Clips are drawn smooth at full resolution; pixels show only during a change.
 // - Palette: each cell's brightness picks a colour along the palette (p0 darkest ... p5 lightest).
 //   Clips on a dark or light background have that background keyed out so the glass shows through.
 // - The clips do not react to the mouse (the generated interlude does, see generated.frag).
@@ -38,7 +37,6 @@ layout(std140, binding = 0) uniform buf {
     float stillB;
     float fallback;     // 1: draw the music note instead of clips
     float playing;      // 1 while music plays (the fallback's ripples quicken)
-    float pixelCells;   // pixel grid: cells across the disc
     vec2 click;         // where the last click landed
     vec4 contentA;      // where the picture sits inside the texture: x, y, width, height (0..1)
     vec4 contentB;
@@ -156,29 +154,16 @@ void main() {
 
     vec2 w = uv;
 
-    float cells = pixelCells;
-    float scan = 0.0;
-    if (stillA > 0.5 && blend < 0.001) {                             // a band of coarse pixels sweeps over a still
-        float by = sin(time * 0.5) * 1.05;
-        scan = smoothstep(0.22, 0.0, abs(w.y - by));
-        cells = mix(cells, 20.0, scan);
-    }
-        float ph = blend > 0.001 ? phaseAt(snap(uv, 28.0)) : 0.0;      // decided per block, so the pixel size is uniform inside a block
+    // Clips are shown smooth at full resolution. Pixels appear only while one clip changes into the next.
+    float ph = blend > 0.001 ? phaseAt(snap(uv, 28.0)) : 0.0;      // decided per block, so the pixel size is uniform inside a block
     float coarse = pow(max(sin(PI * ph), 0.0), 0.75);
-    float cellsT = mix(cells, 9.0, coarse);
-    vec2 sp = snap(w, cellsT);
+    vec2 sp = w;
+    if (coarse > 0.002) sp = snap(w, exp(mix(log(500.0), log(9.0), coarse)));
 
     vec4 col = frame(sp, aspectA, contentA, keyA, stillA, 0);
     float m = smoothstep(0.42, 0.58, ph);
     if (m > 0.0) col = mix(col, frame(sp, aspectB, contentB, keyB, stillB, 1), m);
 
-    // pixel edges, so the cells read as pixels
-    if (cellsT < 400.0) {
-        vec2 cuv = fract((w * 0.5 + 0.5) * cellsT);
-        float gl = max(step(cuv.x, 0.09), step(cuv.y, 0.09));
-        col.rgb *= 1.0 - 0.10 * gl;
-    }
-    col.rgb += ramp(4.8) * col.a * scan * 0.08;
 
     // sparkles drift up over a still
     if (stillA > 0.5 && blend < 0.001) {
