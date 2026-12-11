@@ -1,8 +1,8 @@
 {
   "Off":      {"bands":[0,0,0,0,0,0,0,0,0,0]},
-  "Stage":    {"bands":[1,1,1,-1,0,1,2,3,3,2], "bass_gain":2, "preamp":3, "width":125, "reverb_mix":8, "reverb_time":1.2, "reverb_damp":60},
-  "Bass":     {"bands":[3,3,2,-1,-1,0,1,2,1,1], "bass_gain":4, "preamp":1},
-  "Karaoke1": {"bands":[1,1,1,0,0,1,2,3,3,2], "bass_gain":1, "preamp":2, "kar_depth":0.94, "kar_cutoff":150, "kar_air":0.20, "kar_duck":0},
-  "Karaoke2": {"bands":[2,2,1,0,-1,0,1,2,2,2], "bass_gain":2, "preamp":3, "kar_depth":0.96, "kar_cutoff":110, "kar_air":0.08, "kar_duck":2},
-  "Karaoke3": {"bands":[2,2,1,0,-2,-2,0,2,3,3], "bass_gain":2, "preamp":3, "kar_depth":0.995, "kar_cutoff":70, "kar_air":0.02, "kar_duck":6}
+  "Stage":    {"bands":[1,1,1,0,0,1,1,-1,-1,1], "bass_gain":1.5, "preamp":0, "width":112, "reverb_mix":6, "reverb_time":0.9, "reverb_damp":75, "limit":-1, "release":0.4},
+  "Bass":     {"bands":[2,3,3,1,-1,0,0,-1,-1,0], "bass_gain":3, "preamp":-2, "limit":-1, "release":0.4},
+  "Karaoke1": {"bands":[1,1,1,0,0,1,1,0,-1,1], "bass_gain":1, "preamp":0, "kar_depth":0.94, "kar_cutoff":150, "kar_air":0.20, "kar_duck":0},
+  "Karaoke2": {"bands":[2,2,1,0,-1,0,1,0,-1,1], "bass_gain":1.5, "preamp":0, "kar_depth":0.96, "kar_cutoff":110, "kar_air":0.08, "kar_duck":2},
+  "Karaoke3": {"bands":[2,2,1,0,-1,-1,0,0,-1,1], "bass_gain":1.5, "preamp":0, "kar_depth":0.995, "kar_cutoff":70, "kar_air":0.02, "kar_duck":6}
 }

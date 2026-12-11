@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
+- Keybinds: `SUPER + /` opens a fuzzel list (searchable, Enter copies the combo) as `fuzzel_menu.sh keybinds`; the Quickshell KeybindsPopup is removed
 - Battery widget: replace charge-protection lock icon with shield (`󰒘` / `󰦞`).
 - System: enable PSR1 (`i915.enable_psr=1`) for testing and remove `earlyoom` (keep `systemd-oomd`).
 - Webcam: deauthorized by udev (it does not work and stayed powered); usbcore quirk, TLP denylist and uvcvideo option removed. After the last clip a generated cyber-scene (follows the mouse) plays once before the first clip returns; clips themselves ignore the mouse.

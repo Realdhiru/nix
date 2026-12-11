@@ -53,17 +53,29 @@ bake() {
         && mv -f "$tmp" "$out" || { rm -f "$tmp"; return 1; }
 }
 
+# Copy of $1 at a steady 60 fps, slowed to about 0.75x: each source frame is held a whole number of frames, so
+# the frame pacing is even on 60 Hz and 120 Hz screens and the player needs no playback-rate change.
+pace() {
+    local in="$1" out="$2" fps hold tmp="$2.tmp.$$"
+    fps=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 "$in" 2>/dev/null | head -1)
+    hold=$(awk -v f="${fps:-25/1}" 'BEGIN { split(f, a, "/"); r = (a[2] > 0) ? a[1] / a[2] : 25; h = int(60 / (r * 0.75) + 0.5); print (h < 1 ? 1 : h) }')
+    ffmpeg -v error -nostdin -y -i "$in" -an -vf "setpts=N*$hold/(60*TB),fps=60,format=yuv420p" \
+        -c:v libx264 -crf 17 -preset veryfast -movflags +faststart -f mp4 "$tmp" 2>/dev/null \
+        && mv -f "$tmp" "$out" || { rm -f "$tmp"; return 1; }
+}
+
 # Print the file to play for the video $1 (whose cache key is $2), preparing it if needed.
 emit_video() {
     local src="$1" k="$2" mode bg m n fps
     if [ -s "$cache/$k.mode4" ]; then mode=$(<"$cache/$k.mode4"); else mode=$(analyse "$src"); printf '%s\n' "$mode" > "$cache/$k.mode4"; fi
     read -r bg m n fps <<< "$mode"
+    local play="$src"
     if [ "$m" = blend ]; then
         [ -s "$cache/$k.loop.mp4" ] || bake "$src" "$cache/$k.loop.mp4" "$n" "$fps" || { printf 'video|%s|%s\n' "$src" "$bg"; return; }
-        printf 'video|%s|%s\n' "$cache/$k.loop.mp4" "$bg"
-    else
-        printf 'video|%s|%s\n' "$src" "$bg"
+        play="$cache/$k.loop.mp4"
     fi
+    [ -s "$cache/$k.play.mp4" ] || pace "$play" "$cache/$k.play.mp4" || { printf 'video|%s|%s\n' "$play" "$bg"; return; }
+    printf 'video|%s|%s\n' "$cache/$k.play.mp4" "$bg"
 }
 
 while IFS= read -r -d '' f; do

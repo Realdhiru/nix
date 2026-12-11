@@ -275,15 +275,7 @@ FocusScope {
         from: 0; to: 1.0
         duration: 8000 
         loops: Animation.Infinite
-        running: root.visible && Config.animationsEnabled
-    }
-
-    property real globalOrbitAngle: 0
-    NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2
-        duration: 90000
-        loops: Animation.Infinite
-        running: root.visible && Config.animationsEnabled
+        running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
     }
 
     property real eqLightningProgress: 0.0
@@ -561,50 +553,6 @@ FocusScope {
             radius: root.s(10)
 
 
-            layer.enabled: true
-
-            Rectangle {
-                id: innerBgMask
-                anchors.fill: parent
-                radius: root.s(10)
-                visible: false
-
-                layer.enabled: true
-            }
-
-            Item {
-                id: bgEffectsLayer
-                anchors.fill: parent
-
-                layer.enabled: true
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: innerBgMask
-                }
-
-                Rectangle {
-                    width: parent.width * 0.8; height: width; radius: width / 2
-                    x: (parent.width / 2 - width / 2) + Math.cos(root.globalOrbitAngle * 2) * root.s(150)
-                    y: (parent.height / 2 - height / 2) + Math.sin(root.globalOrbitAngle * 2) * root.s(100)
-
-                    opacity: root.musicData.status === "Playing" ? 0.08 : (root.musicData.status === "Paused" ? 0.04 : 0.0)
-                    color: root.musicData.status === "Playing" ? root.mauve : root.surface2
-                    Behavior on color { ColorAnimation { duration: Motion.introMs } }
-                    Behavior on opacity { NumberAnimation { duration: Motion.introMs } }
-                }
-
-                Rectangle {
-                    width: parent.width * 0.9; height: width; radius: width / 2
-                    x: (parent.width / 2 - width / 2) + Math.sin(root.globalOrbitAngle * 1.5) * root.s(-150)
-                    y: (parent.height / 2 - height / 2) + Math.cos(root.globalOrbitAngle * 1.5) * root.s(-100)
-
-                    opacity: root.musicData.status === "Playing" ? 0.08 : (root.musicData.status === "Paused" ? 0.02 : 0.0)
-                    color: root.musicData.status === "Playing" ? root.primary : root.surface1
-                    Behavior on color { ColorAnimation { duration: Motion.introMs } }
-                    Behavior on opacity { NumberAnimation { duration: Motion.introMs } }
-                }
-            }
-
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: root.s(20)
@@ -705,7 +653,7 @@ FocusScope {
                                     readonly property AnimChannel chanA: flip ? chY : chX
                                     readonly property AnimChannel chanB: flip ? chX : chY
                                     readonly property real dpr: Math.max(1, Screen.devicePixelRatio)
-                                    readonly property int texSize: Math.max(128, Math.min(1024, Math.round(Math.min(width, height) * dpr * 1.5)))
+                                    readonly property int texSize: Math.max(128, Math.min(900, Math.round(Math.min(width, height) * dpr)))
                                     readonly property var wallPalette: {
                                         var P = Theme.primary;
                                         var grey = P.hslSaturation < 0.08 || P.hslHue < 0;
@@ -875,7 +823,7 @@ FocusScope {
                                     FrameAnimation {
                                         running: disc.needClock
                                         property real acc: 0
-                                        onTriggered: { acc += frameTime; if (acc < 1 / 60) return; disc.time += acc; if (disc.clickT < 20) disc.clickT += acc; acc = 0; }
+                                        onTriggered: { acc += frameTime; if (acc < 1 / 30) return; disc.time += acc; if (disc.clickT < 20) disc.clickT += acc; acc = 0; }
                                     }
 
                                     // The cursor is smoothed and only drives a slight parallax; the clock runs only while it moves.
@@ -929,9 +877,6 @@ FocusScope {
                                         property var texA: disc.chanA.texMain
                                         property var texB: disc.chanB.texMain
                                         fragmentShader: Qt.resolvedUrl("pixel_disc.frag.qsb")
-                                        layer.enabled: true
-                                        layer.textureSize: Qt.size(disc.texSize, disc.texSize)
-                                        layer.smooth: true
                                     }
 
                                     // The generated interlude (generated.frag): plays once after the last clip, follows the mouse.
@@ -944,7 +889,7 @@ FocusScope {
                                         property real theme: disc.genTheme
                                         property real hover: disc.hoverV
                                         property real clickT: disc.clickT
-                                        property real res: disc.texSize
+                                        property real res: 240
                                         property real speed: disc.speed
                                         property vector2d mouse: disc.mouse
                                         property vector2d click: disc.clickPos
@@ -957,8 +902,8 @@ FocusScope {
                                         property color a1: disc.wallPalette.a1
                                         fragmentShader: Qt.resolvedUrl("generated.frag.qsb")
                                         layer.enabled: true
-                                        layer.textureSize: Qt.size(disc.texSize, disc.texSize)
-                                        layer.smooth: true
+                                        layer.textureSize: Qt.size(240, 240)
+                                        layer.smooth: false
                                     }
 
                                     // Nothing in the folder yet: the shader draws a music note; a small hint says where clips go.

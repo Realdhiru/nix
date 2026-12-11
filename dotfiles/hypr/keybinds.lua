@@ -227,7 +227,7 @@ hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(scripts .. "reload.sh"), { descriptio
 -- Essential Daily Widgets (2-Button: SUPER + <key>)
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle network"), { description = "toggle network widget" })
 hl.bind(mainMod .. " + U", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle battery"), { description = "toggle battery widget" })
-hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle keybinds"), { description = "toggle keybinds widget" })
+hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd(scripts .. "fuzzel_menu.sh keybinds"), { description = "keybinds list" })
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle clipboard"), { description = "toggle clipboard widget" })
 hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle audio"), { description = "toggle audio widget" })
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle music"), { description = "toggle music widget" })

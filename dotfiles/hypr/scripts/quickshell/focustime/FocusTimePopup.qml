@@ -340,9 +340,24 @@ FocusScope {
         return isToday ? "Today" : `${monthName} ${dateNum}`;
     }
 
+    readonly property bool nextBlocked: {
+        let t = new Date();
+        let a = new Date(window.activeDate);
+        if (window.isWeekView) {
+            let m = new Date(a); m.setDate(a.getDate() - ((a.getDay() + 6) % 7));
+            let tm = new Date(t); tm.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+            return getIsoDate(m) >= getIsoDate(tm);
+        }
+        return getIsoDate(a) >= getIsoDate(t);
+    }
+
     function changeDay(offsetDays) {
         let d = new Date(window.activeDate);
         d.setDate(d.getDate() + offsetDays);
+        if (offsetDays > 0 && window.nextBlocked) return;
+        let now = new Date();
+        if (d > now) d = now;
+        if (getIsoDate(d) === getIsoDate(window.activeDate)) return;
         if (window.selectedAppClass === "") {
             window.globalDate = d;
         } else {
@@ -692,10 +707,12 @@ FocusScope {
                         Layout.preferredWidth: window.s(40)
                         Layout.preferredHeight: window.s(40)
                         radius: window.s(20)
-                        color: nextWeekMa.containsMouse ? window.surface1 : "transparent"
+                        opacity: window.nextBlocked ? 0.3 : 1.0
+                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs } }
+                        color: nextWeekMa.containsMouse && !window.nextBlocked ? window.surface1 : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                         Text { anchors.centerIn: parent; font.family: "Iosevka Nerd Font"; text: "󰅂"; color: window.text; font.pixelSize: window.s(Typography.subheading) }
-                        MouseArea { id: nextWeekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: changeDay(window.isWeekView ? 7 : 1) }
+                        MouseArea { id: nextWeekMa; anchors.fill: parent; hoverEnabled: true; enabled: !window.nextBlocked; cursorShape: Qt.PointingHandCursor; onClicked: changeDay(window.isWeekView ? 7 : 1) }
                     }
                 }
 
@@ -895,6 +912,7 @@ FocusScope {
                                             MouseArea {
                                                 id: barMa
                                                 anchors.fill: parent
+                                                enabled: model.total !== -1
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
@@ -906,6 +924,7 @@ FocusScope {
                                                 anchors.bottom: dayLbl.top
                                                 anchors.bottomMargin: window.s(8)
                                                 anchors.horizontalCenter: parent.horizontalCenter
+                                                visible: model.total !== -1
                                                 width: window.s(45) 
                                                 // Tied strictly to the introAppBars multiplier for fluid simultaneous fill
                                                 height: Math.max(window.s(4), (parent.height - window.s(25)) * (model.total / Math.max(window.maxWeekTotal, 1)) * window.introAppBars)

@@ -14,7 +14,7 @@ Item {
     property bool active: false             // decode and play only while this is true
     property string bg: "full"              // "dark" or "light" backgrounds are keyed out by the shader, "full" fills the frame
     readonly property real key: bg === "dark" ? 1 : (bg === "light" ? 2 : 0)
-    property real rate: 0.75                // playback speed; clips run a little slower than they were made
+    property real rate: 1.0                 // animations.sh bakes the slow-down into the file
     property bool videoReady: false
     readonly property bool ready: isVideo ? videoReady : imgItem.status === Image.Ready     // first frame is available
     signal failed()

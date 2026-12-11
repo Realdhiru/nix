@@ -270,7 +270,7 @@ fn main() {
         let d = monday + Duration::days(i);
         let d_str = d.format("%Y-%m-%d").to_string();
         let is_target = d_str == target_str;
-        let total = *week_map.get(&d_str).unwrap_or(&0);
+        let total = if d > today { -1 } else { *week_map.get(&d_str).unwrap_or(&0) };
         week_data.push(DayStat {
             date: d_str,
             day: days_str[i as usize].to_string(),
@@ -324,7 +324,7 @@ fn main() {
         let d = NaiveDate::from_ymd_opt(target_date.year(), target_date.month(), day).unwrap();
         let d_str = d.format("%Y-%m-%d").to_string();
         let is_target = d_str == target_str;
-        let total = *month_map.get(&d_str).unwrap_or(&0);
+        let total = if d > today { -1 } else { *month_map.get(&d_str).unwrap_or(&0) };
         month_data.push(MonthStat {
             date: d_str,
             total,

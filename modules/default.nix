@@ -1,7 +1,7 @@
 # NixOS module that installs the whole desktop: system modules, overlays and Home Manager wiring.
 # Used by the host configurations and exported as `nixosModules.default`.
 inputs:
-{ config, lib, ... }:
+{ config, ... }:
 
 {
   imports = [

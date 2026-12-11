@@ -270,8 +270,83 @@ case "$MODE" in
         done
         ;;
 
+    keybinds|keys)
+        # Rows are "display<TAB>combo<TAB>search text". Data is the live `hyprctl binds -j`.
+        ROWS=$(hyprctl binds -j | jq -r '
+          def keyname: . as $k | ({
+            "XF86AudioRaiseVolume":"Volume up","XF86AudioLowerVolume":"Volume down","XF86AudioMute":"Mute",
+            "XF86AudioMicMute":"Mic mute","XF86MonBrightnessUp":"Brightness up","XF86MonBrightnessDown":"Brightness down",
+            "XF86AudioPlay":"Play","XF86AudioPause":"Pause","XF86AudioNext":"Next track","XF86AudioPrev":"Previous track",
+            "XF86AudioStop":"Stop","XF86KbdBrightnessUp":"Keyboard light up","XF86KbdBrightnessDown":"Keyboard light down",
+            "XF86Display":"Display","XF86PowerOff":"Power","SPACE":"Space","PERIOD":"Period","slash":"/","Print":"Print Screen",
+            "escape":"Esc","Escape":"Esc","mouse:272":"Left click","mouse:273":"Right click","mouse_up":"Wheel up",
+            "mouse_down":"Wheel down","switch:on:Lid Switch":"Lid close","switch:off:Lid Switch":"Lid open"
+          }[$k] // (if ($k | length) == 1 then ($k | ascii_upcase) else $k end));
+          def combo: [ (if (.modmask % 128) >= 64 then "Super" else empty end),
+                       (if (.modmask % 8) >= 4 then "Ctrl" else empty end),
+                       (if (.modmask % 16) >= 8 then "Alt" else empty end),
+                       (if (.modmask % 2) >= 1 then "Shift" else empty end),
+                       (.key | keyname) ] | join(" + ");
+          def sections: ["Launch","Windows","Workspaces","Widgets","Media & volume","Display & power","Screenshots & recording","Wallpaper & theme","Modes","Mouse & gestures","Other"];
+          def section($d):
+            if   ($d|test("mouse|zoom|wheel|gesture";"i")) then "Mouse & gestures"
+            elif ($d|test("screenshot|capture|ocr|record";"i")) then "Screenshots & recording"
+            elif ($d|test("widget|quickshell|topbar|keybinds|\\bbar\\b|sunset|kde connect|tray";"i")) then "Widgets"
+            elif ($d|test("wallpaper|theme";"i")) then "Wallpaper & theme"
+            elif ($d|test("\\bmode\\b|gaming|saver|lock all keybinds|unlock keybinds";"i")) then "Modes"
+            elif ($d|test("volume|media|play|pause|track|mute|microphone|stop|brightness|backlight";"i")) then "Media & volume"
+            elif ($d|test("display|monitor|power|suspend|lock|lid|rotate|sleep|inhibit";"i")) then "Display & power"
+            elif ($d|test("workspace|magic|special|empty";"i")) then "Workspaces"
+            elif ($d|test("window|focus|move|pin|float|tiling|fullscreen|resize|drag|close|direction|pseudo|layout|column|ribbon";"i")) then "Windows"
+            elif ($d|test("launch|launcher|finder|picker|emoji|terminal|browser|editor|file|\\bapp\\b|bluetooth|audio control";"i")) then "Launch"
+            else "Other" end;
+          [ .[] | { d: (.description // ""), c: combo, sm: (.submap // ""), mk: ([.modmask, .key, .submap] | tostring) } ] as $b
+          | ($b | group_by(.mk) | map({ (.[0].mk): (map(.d) | unique | length) }) | add) as $conf
+          | $b | unique_by([.mk, .d])
+          | map(. + { sec: section(.d) })
+          | map(. + { si: (. as $r | sections | index($r.sec)) })
+          | sort_by([.si, .c])
+          | (map(.c | length) | max) as $w
+          | .[]
+          | [ (.c + (" " * ($w - (.c | length))) + "  " + .d
+               + (if .sm != "" then "  [" + .sm + "]" else "" end)
+               + (if $conf[.mk] > 1 then "  [conflict]" else "" end)),
+              .c,
+              (.sec + " " + .c + " " + .d) ]
+          | @tsv') || ROWS=""
+        [ -n "$ROWS" ] || { notify-send -a "Keybinds" -u low "No binds"; exit 1; }
+
+        FUZZEL_ARGS=(
+            --dmenu
+            --anchor=center
+            --width=76
+            --lines=14
+            --line-height=22
+            --font="JetBrainsMono Nerd Font:size=9.5"
+            --horizontal-pad=16
+            --vertical-pad=10
+            --inner-pad=6
+            --border-radius=12
+            --layer=overlay
+            --keyboard-focus=exclusive
+            --with-nth=1
+            --match-nth=3
+            --accept-nth=2
+            --nth-delimiter=$'\t'
+            --prompt="󰌌 "
+            --placeholder="Search keybinds..."
+        )
+        SELECTION=""
+        EXIT_CODE=0
+        SELECTION=$(printf '%s\n' "$ROWS" | fuzzel "${COLOR_ARGS[@]}" "${FUZZEL_ARGS[@]}" 2>/dev/null) || EXIT_CODE=$?
+        if [ "$EXIT_CODE" -eq 0 ] && [ -n "$SELECTION" ]; then
+            printf '%s' "$SELECTION" | wl-copy --type text/plain\;charset=utf-8
+            notify-send -a "Keybinds" -u low "Copied $SELECTION"
+        fi
+        ;;
+
     *)
-        echo "Usage: $0 {app|file|emoji|glyph}"
+        echo "Usage: $0 {app|file|emoji|glyph|keybinds}"
         exit 1
         ;;
 esac
