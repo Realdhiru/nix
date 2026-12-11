@@ -560,12 +560,12 @@ FocusScope {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: root.s(300)
+                    Layout.preferredHeight: root.s(340)
                     spacing: root.s(25)
 
                     Item {
-                        Layout.preferredWidth: root.s(300)
-                        Layout.preferredHeight: root.s(300)
+                        Layout.preferredWidth: root.s(340)
+                        Layout.preferredHeight: root.s(340)
                         Layout.alignment: Qt.AlignVCenter
 
                         opacity: root.introCover
@@ -591,10 +591,9 @@ FocusScope {
                                 blur: 1.0
                             }
                         }
-
                         Rectangle {
                             anchors.fill: parent
-                            radius: root.s(150)
+                            radius: root.s(170)
                             color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.4)     // glass: the widget shows through
                             border.width: root.s(4)
                             border.color: root.musicData.status === "Playing" ? root.mauve : root.overlay0
@@ -623,7 +622,7 @@ FocusScope {
                                 // Record: the user's animations. GIFs, videos and pictures from the animations folder
                                 // (Config.animationsDir, default ~/Pictures/animations) are shown in the circle, each
                                 // looping without a seam (see AnimChannel.qml). Click for the next one, right click for
-                                // the previous; the change is a pixel dissolve spreading out from the click.
+                                // the previous; the change is a wipe spreading out from the click.
                                 Item {
                                     id: disc
                                     anchors.fill: parent
@@ -635,20 +634,19 @@ FocusScope {
                                     property bool changing: false
                                     property int pendingIdx: -1
                                     property real blend: 0
-                                    property real hoverV: 0
-                                    property vector2d target: Qt.vector2d(0, 0)
-                                    property vector2d mouse: Qt.vector2d(0, 0)
                                     property vector2d clickPos: Qt.vector2d(0, 0)
-                                    property real speed: 0
-                                    property bool genOn: false              // the generated interlude is on show (or fading in)
-                                    property real genMix: 0                 // 0..1, fade between the clips and the interlude
-                                    property int genTheme: 0
-                                    property int lastGen: -1
-                                    property real clickT: 20                // seconds since the last click, for the interlude
                                     property real time: 0                   // seconds; only advances while something needs it (stills, the fallback)
                                     property int queued: 0                  // clicks that arrived while a change was running
                                     property vector2d queuedUv: Qt.vector2d(0, 0)
-                                    readonly property bool needClock: root.visible && Config.animationsEnabled && (clips.length === 0 || genMix > 0.001 || chanA.kind === "image" || (changing && chanB.kind === "image"))
+                                    property bool coverOn: false             // the album cover is on show (or growing in)
+                                    property real coverMix: 0
+                                    property real hoverV: 0
+                                    property real mx: 0
+                                    property real my: 0
+                                    Behavior on hoverV { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                                    Behavior on mx { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                                    Behavior on my { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                                    readonly property bool needClock: root.visible && Config.animationsEnabled && (clips.length === 0 || chanA.kind === "image" || (changing && chanB.kind === "image"))
                                     readonly property AnimChannel chanA: flip ? chY : chX
                                     readonly property AnimChannel chanB: flip ? chX : chY
                                     readonly property real dpr: Math.max(1, Screen.devicePixelRatio)
@@ -676,10 +674,9 @@ FocusScope {
                                         return { pal: pal, a1: acc1, a2: acc2 };
                                     }
 
-                                    Behavior on hoverV { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
-                                    AnimChannel { id: chX; active: root.visible && !(disc.genOn && disc.genMix > 0.99) && (disc.chanA === chX || disc.changing); onFailed: disc.dropClip(path) }
-                                    AnimChannel { id: chY; active: root.visible && !(disc.genOn && disc.genMix > 0.99) && (disc.chanA === chY || disc.changing); onFailed: disc.dropClip(path) }
+                                    AnimChannel { id: chX; active: root.visible && !(disc.coverOn && disc.coverMix > 0.99) && (disc.chanA === chX || disc.changing); onFailed: disc.dropClip(path) }
+                                    AnimChannel { id: chY; active: root.visible && !(disc.coverOn && disc.coverMix > 0.99) && (disc.chanA === chY || disc.changing); onFailed: disc.dropClip(path) }
 
                                     function indexOfPath(p) {
                                         for (var i = 0; i < clips.length; i++) if (clips[i].path === p) return i;
@@ -697,10 +694,12 @@ FocusScope {
                                     // clip (from before the widget was closed) or the first one.
                                     function adopt(list) {
                                         clips = list;
-                                        if (list.length === 0) { chanA.path = ""; idx = -1; genOn = false; genMix = 0; return; }
+                                        if (list.length === 0) { chanA.path = ""; idx = -1; return; }
                                         if (idx < 0 || chanA.path === "") {
-                                            var s = indexOfPath(MusicState.discClip);
-                                            open(s >= 0 ? s : 0);
+                                            var wasScene = MusicState.discClip === "@scene";
+            var s = indexOfPath(MusicState.discClip);
+            open(s >= 0 ? s : 0);
+                                            if (wasScene) { coverOn = true; coverMix = 1; MusicState.discClip = "@scene"; }
                                         } else {
                                             var j = indexOfPath(chanA.path);
                                             if (j >= 0) idx = j; else change(0, Qt.vector2d(0, 0), true);       // the clip on show is gone: move on to another
@@ -736,14 +735,14 @@ FocusScope {
                                         changing = true;
                                         if (chanB.ready) blendAnim.restart();       // otherwise it starts the moment the clip is ready
                                     }
-                                    // The cycle is the user's clips in order, then one generated interlude, then the first clip again.
+                                    // Click: next clip (right click: previous); the clips loop in order.
                                     function step(delta, uv) {
                                         // A click during a change waits its turn: the clips are stepped from where the last change ends.
-                                        if (changing || genAnim.running) { queued = Math.max(-4, Math.min(4, queued + delta)); queuedUv = uv; return; }
+                                        if (changing || coverAnim.running) { queued = Math.max(-4, Math.min(4, queued + delta)); queuedUv = uv; return; }
                                         doStep(delta, uv);
                                     }
                                     function drain() {
-                                        if (queued === 0 || changing || genAnim.running) return;
+                                        if (queued === 0 || changing || coverAnim.running) return;
                                         var d = queued > 0 ? 1 : -1;
                                         queued -= d;
                                         doStep(d, queuedUv);
@@ -751,25 +750,24 @@ FocusScope {
                                     function doStep(delta, uv) {
                                         var n = clips.length;
                                         if (n === 0) return;
-                                        var cur = genOn ? n : idx;
-                                        var next = ((cur + delta) % (n + 1) + (n + 1)) % (n + 1);
-                                        if (next === n) enterGen(uv); else if (genOn) leaveGen(next); else change(next, uv);
+                                        var m = n + 1;
+                                        var cur = coverOn ? n : idx;
+                                        var next = ((cur + delta) % m + m) % m;
+                                        if (next === n) enterCover(uv); else if (coverOn) leaveCover(next, uv); else change(next, uv);
                                     }
-                                    function enterGen(uv) {
-                                        if (changing) { blendAnim.stop(); finishChange(); }
-                                        var t = Math.floor(Math.random() * 4);
-                                        if (t === lastGen) t = (t + 1 + Math.floor(Math.random() * 3)) % 4;
-                                        lastGen = t; genTheme = t;
-                                        clickPos = uv; clickT = 20;
-                                        genOn = true;
-                                        genAnim.to = 1; genAnim.restart();
+                                    function enterCover(uv) {
+                                        MusicState.discClip = "@scene";
+                                        clickPos = uv;
+                                        coverOn = true;
+                                        coverAnim.to = 1; coverAnim.restart();
                                     }
-                                    function leaveGen(next) {
+                                    function leaveCover(next, uv) {
                                         open(next);
-                                        genOn = false;
-                                        genAnim.to = 0; genAnim.restart();
+                                        clickPos = uv;
+                                        coverOn = false;
+                                        coverAnim.to = 0; coverAnim.restart();
                                     }
-                                    NumberAnimation { id: genAnim; target: disc; property: "genMix"; duration: disc.queued !== 0 ? Motion.heroMs * 2 : Motion.heroMs * 3; easing.type: Motion.fadeEasing; onFinished: disc.drain() }
+                                    NumberAnimation { id: coverAnim; target: disc; property: "coverMix"; duration: disc.queued !== 0 ? Motion.heroMs * 2 : Motion.heroMs * 3; easing.type: Motion.fadeEasing; onFinished: disc.drain() }
 
                                     NumberAnimation {
                                         id: blendAnim
@@ -821,38 +819,24 @@ FocusScope {
                                     FrameAnimation {
                                         running: disc.needClock
                                         property real acc: 0
-                                        onTriggered: { acc += frameTime; if (acc < 1 / 30) return; disc.time += acc; if (disc.clickT < 20) disc.clickT += acc; acc = 0; }
+                                        onTriggered: { acc += frameTime; if (acc < 1 / 30) return; disc.time += acc; acc = 0; }
                                     }
 
-                                    // The cursor is smoothed and only drives a slight parallax; the clock runs only while it moves.
-                                    FrameAnimation {
-                                        running: disc.hoverV > 0.01 || disc.speed > 0.01
-                                        onTriggered: {
-                                            var k = 1 - Math.exp(-frameTime * 9);
-                                            var mx = disc.mouse.x + (disc.target.x - disc.mouse.x) * k;
-                                            var my = disc.mouse.y + (disc.target.y - disc.mouse.y) * k;
-                                            var dist = Math.sqrt(Math.pow(disc.target.x - mx, 2) + Math.pow(disc.target.y - my, 2));
-                                            disc.speed += (Math.min(1, dist * 6) - disc.speed) * k;
-                                            disc.mouse = Qt.vector2d(mx, my);
-                                        }
-                                    }
                                     Connections {
                                         target: root
-                                        function onVisibleChanged() { if (!root.visible) disc.hoverV = 0; else disc.startScan(); }
+                                        function onVisibleChanged() { if (root.visible) disc.startScan(); }
                                     }
 
                                     ShaderEffect {
                                         id: pixelDisc
                                         anchors.fill: parent
-                                        visible: disc.genMix < 0.999
+                                        visible: disc.coverMix < 0.999
                                         property real blend: disc.blend
                                         property real res: disc.texSize
-                                        property real hover: disc.hoverV
                                         property real aspectA: disc.chanA.aspect
                                         property real aspectB: disc.chanB.aspect
                                         property real paletteMix: 1.0
                                         property real time: disc.time
-                                        property real gen: disc.genMix
                                         property real stillA: disc.chanA.kind === "image" ? 1 : 0
                                         property real stillB: disc.chanB.kind === "image" ? 1 : 0
                                         property real fallback: disc.clips.length === 0 ? 1 : 0
@@ -875,19 +859,19 @@ FocusScope {
                                         fragmentShader: Qt.resolvedUrl("pixel_disc.frag.qsb")
                                     }
 
-                                    // The generated interlude (generated.frag): plays once after the last clip, follows the mouse.
+                                    // The interlude (ascii_disc.frag): a tunnel of ASCII lines with depth that follows the mouse.
+                                    // It is the last stop of the cycle, after the clips, and stays until you click on.
                                     ShaderEffect {
-                                        id: genDisc
+                                        id: sceneDisc
                                         anchors.fill: parent
-                                        visible: disc.genMix > 0.001
-                                        property real reveal: disc.genMix
-                                        property real time: disc.time
-                                        property real theme: disc.genTheme
+                                        visible: disc.coverMix > 0.001
+                                        property real cells: 52
+                                        property real time: 0
+                                        property real reveal: disc.coverMix
+                                        property real res: disc.texSize
+                                        property real lightTheme: (0.299 * root.base.r + 0.587 * root.base.g + 0.114 * root.base.b) > 0.5 ? 1 : 0
                                         property real hover: disc.hoverV
-                                        property real clickT: disc.clickT
-                                        property real res: Math.min(640, disc.texSize)
-                                        property real speed: disc.speed
-                                        property vector2d mouse: disc.mouse
+                                        property vector2d mouse: Qt.vector2d(disc.mx, disc.my)
                                         property vector2d click: disc.clickPos
                                         property color p0: disc.wallPalette.pal[0]
                                         property color p1: disc.wallPalette.pal[1]
@@ -895,11 +879,12 @@ FocusScope {
                                         property color p3: disc.wallPalette.pal[3]
                                         property color p4: disc.wallPalette.pal[4]
                                         property color p5: disc.wallPalette.pal[5]
-                                        property color a1: disc.wallPalette.a1
-                                        fragmentShader: Qt.resolvedUrl("generated.frag.qsb")
-                                        layer.enabled: true
-                                        layer.textureSize: Qt.size(Math.min(640, disc.texSize), Math.min(640, disc.texSize))
-                                        layer.smooth: true
+                                        fragmentShader: Qt.resolvedUrl("ascii_disc.frag.qsb")
+                                        FrameAnimation {
+                                            running: root.visible && Config.animationsEnabled && disc.coverMix > 0.001
+                                            property real acc: 0
+                                            onTriggered: { acc += frameTime; if (acc < 1 / 30) return; sceneDisc.time += acc; acc = 0; }
+                                        }
                                     }
 
                                     // Nothing in the folder yet: the shader draws a music note; a small hint says where clips go.
@@ -919,14 +904,9 @@ FocusScope {
                                         hoverEnabled: true
                                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                                         cursorShape: disc.clips.length > 1 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                        function uvOf(mx, my) { return Qt.vector2d(mx / width * 2 - 1, my / height * 2 - 1); }
-                                        onEntered: { disc.target = uvOf(mouseX, mouseY); if (disc.hoverV < 0.01) disc.mouse = disc.target; disc.hoverV = 1; }
+                                        onPositionChanged: (m) => { disc.mx = m.x / width * 2 - 1; disc.my = m.y / height * 2 - 1; disc.hoverV = 1; }
                                         onExited: disc.hoverV = 0
-                                        onPositionChanged: (m) => {
-                                            var uv = uvOf(m.x, m.y);
-                                            disc.target = uv; disc.hoverV = 1;
-                                        }
-                                        onClicked: (m) => { var uv = uvOf(m.x, m.y); if (disc.genOn) { disc.clickPos = uv; disc.clickT = 0; } disc.step(m.button === Qt.RightButton ? -1 : 1, uv); }
+                                        onClicked: (m) => disc.step(m.button === Qt.RightButton ? -1 : 1, Qt.vector2d(m.x / width * 2 - 1, m.y / height * 2 - 1))
                                     }
                                 }
 

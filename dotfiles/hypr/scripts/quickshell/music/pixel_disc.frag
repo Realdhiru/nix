@@ -5,8 +5,8 @@
 // - Clips are drawn smooth at full resolution.
 // - Palette: each cell's brightness picks a colour along the palette (p0 darkest ... p5 lightest).
 //   Clips on a dark or light background have that background keyed out so the glass shows through.
-// - The clips do not react to the mouse (the generated interlude does, see generated.frag).
-// - Change: the new picture is wiped in from the click point with a soft edge and a thin highlight.
+// - The clips do not react to the mouse.
+// - Change: the picture turns into ASCII characters cell by cell from the click point, then into the next picture.
 // - Stills (pictures) get a slow camera move, and drifting sparkles. A clip that is a video moves by itself.
 // - With nothing in the animations folder, a music note with ripples is drawn (fallback).
 // Looping is not done here: QML hands over files that already loop cleanly.
@@ -21,7 +21,6 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     float blend;        // 0..1: how far the change from A to B has gone
     float res;          // texture size in pixels
-    float hover;        // 0..1, eased in QML
     float aspectA;      // width / height of the picture in channel A
     float aspectB;
     float paletteMix;   // 0 = the clip's own colours, 1 = fully recoloured
@@ -29,7 +28,6 @@ layout(std140, binding = 0) uniform buf {
     float keyB;
     float lightTheme;   // 1 on a light theme: ink is dark; 0 on a dark theme: ink is light
     float time;         // seconds, for stills and the fallback
-    float gen;          // 0..1: the generated interlude covers the clips, growing from the click
     float stillA;       // 1 when channel A is a picture
     float stillB;
     float fallback;     // 1: draw the music note instead of clips
@@ -100,13 +98,30 @@ vec4 frame(vec2 uv, float asp, vec4 content, float key, float still, int ch) {
     return recolour(c, key) * inside;
 }
 
-// Change wipe: a soft-edged circle grows from the click point; inside it the new picture shows. t = 0..1.
-// Returns the revealed share (0..1) and, in rimOut, a thin highlight along the moving edge.
-float wipe(vec2 uv, vec2 origin, float t, out float rimOut) {
-    float e = t * 2.6 - 0.1;
-    float d = length(uv - origin);
-    rimOut = exp(-pow((d - e) * 16.0, 2.0)) * sin(3.14159265 * clamp(t, 0.0, 1.0));
-    return 1.0 - smoothstep(e - 0.12, e + 0.12, d);
+// 5x5 pixel-font characters by density: space . : - = + * #  (one bit per dot, row-major, top row first)
+int glyphBits(int g) {
+    if (g == 1) return 131072;
+    if (g == 2) return 131200;
+    if (g == 3) return 31744;
+    if (g == 4) return 1016800;
+    if (g == 5) return 4357252;
+    if (g == 6) return 4526404;
+    if (g >= 7) return 11512810;
+    return 0;
+}
+// One character cell of the ASCII change: brightness v (0..1) picks the character and its palette colour.
+vec4 asciiCell(vec2 uv, float cells, float v) {
+    vec2 f = fract((uv * 0.5 + 0.5) * cells);
+    vec2 px = floor(f * 6.0);                                   // 6x6 sub-grid: a 5x5 character with a gap
+    if (px.x > 4.0 || px.y > 4.0) return vec4(0.0);
+    int bit = int(px.y) * 5 + int(px.x);
+    if (((glyphBits(int(floor(clamp(v, 0.0, 1.0) * 7.99))) >> bit) & 1) == 0) return vec4(0.0);
+    return vec4(lightTheme > 0.5 ? ramp(3.6 - v * 3.2) : ramp(1.4 + v * 3.4), 1.0);
+}
+// How much ink a picture has at a point: its coverage times its brightness (darkness on a light theme).
+float inkOf(vec4 f) {
+    float l = dot(f.rgb, vec3(0.299, 0.587, 0.114)) / max(f.a, 0.001);
+    return f.a * (lightTheme > 0.5 ? 1.0 - l : l);
 }
 
 // Fallback: a music note, with ripples spreading from it.
@@ -150,15 +165,22 @@ void main() {
     if (fallback > 0.5) { fragColor = noteScene(uv) * edge * qt_Opacity; return; }
 
 
-    // Clips are shown smooth at full resolution. A change wipes outward from the click.
+    // Clips are shown smooth at full resolution. A change turns the picture into ASCII characters, cell by cell,
+    // spreading out from the click, and the characters resolve into the next picture.
     vec4 col = frame(uv, aspectA, contentA, keyA, stillA, 0);
-    float rim = 0.0;
     if (blend > 0.001) {
-        float m = wipe(uv, click, blend, rim);
-        if (m > 0.0) col = mix(col, frame(uv, aspectB, contentB, keyB, stillB, 1), m);
-        col.rgb += ramp(4.8) * col.a * rim * 0.22;
+        float cells = 56.0;
+        vec2 cell = floor((uv * 0.5 + 0.5) * cells);
+        vec2 cuv = (cell + 0.5) / cells * 2.0 - 1.0;
+        float t = blend * 2.4 - length(cuv - click) * 0.5 - hash21(cell) * 0.25;
+        if (t >= 0.7) {
+            col = frame(uv, aspectB, contentB, keyB, stillB, 1);
+        } else if (t > 0.3) {
+            float la = inkOf(frame(cuv, aspectA, contentA, keyA, stillA, 0));
+            float lb = inkOf(frame(cuv, aspectB, contentB, keyB, stillB, 1));
+            col = asciiCell(uv, cells, mix(la, lb, smoothstep(0.3, 0.7, t)));
+        }
     }
-    if (gen > 0.001) { float r2; col *= 1.0 - wipe(uv, click, gen, r2); }
 
 
     // sparkles drift up over a still

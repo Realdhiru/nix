@@ -36,7 +36,7 @@ Item {
     }
 
     // --- State (live-aliased by both bars) ---
-    property var musicData: { "status": "Stopped", "title": "", "timeStr": "" }
+    property var musicData: { "status": "Stopped", "title": "", "artUrl": "", "timeStr": "", "artReady": "false" }
     readonly property bool isMediaActive: musicData.status !== "Stopped" && musicData.title !== ""
     readonly property bool isSpotify: isMediaActive && (
         (musicData.playerName && musicData.playerName.toLowerCase().indexOf("spotify") !== -1) ||
@@ -44,6 +44,8 @@ Item {
     )
     readonly property string displayTitle: isMediaActive ? musicData.title : ""
     readonly property string displayTime: isMediaActive ? musicData.timeStr : ""
+    readonly property string displayArtUrl: isMediaActive ? musicData.artUrl : ""
+    readonly property bool displayArtReady: isMediaActive && musicData.artReady === "true"
     readonly property bool hasVisibleMedia: displayTitle !== ""
     readonly property bool visualizerVisible: Config.topBarVisible && Config.topBarPosition === "top" && hasVisibleMedia && musicData.status === "Playing"
 
@@ -52,7 +54,6 @@ Item {
 
     // Clip the music widget record was showing, so it comes back to it after the widget is closed (kept while the shell runs).
     property string discClip: ""
-
     // --- Debounced refresh trigger (coalesces rapid mpris bursts) ---
     Timer {
         id: musicRefreshDebounce
@@ -122,9 +123,11 @@ Item {
                 let posDiff = Math.abs(newData.position - (oldData.position || 0));
 
                 if (oldData.title !== newData.title || oldData.status !== newData.status ||
-                    oldData.artist !== newData.artist ||
+                    oldData.artUrl !== newData.artUrl || oldData.blur !== newData.blur ||
+                    oldData.artReady !== newData.artReady || oldData.artist !== newData.artist ||
                     oldData.deviceName !== newData.deviceName || oldData.deviceIcon !== newData.deviceIcon ||
                     oldData.grad !== newData.grad || oldData.textColor !== newData.textColor ||
+                    JSON.stringify(oldData.accents) !== JSON.stringify(newData.accents) ||
                     posDiff > 3) {
                     root.musicData = newData;
                 }
