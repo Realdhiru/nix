@@ -17,6 +17,8 @@
 - Docs: pruned redundant markdown files, folded non-obvious facts into `docs/system.md`, updated broken links, and removed `TODO.md`
 - Power: moved driver/Intel-specific TLP settings (`CPU_SCALING_GOVERNOR_*`, `CPU_HWP_DYN_BOOST_*`, `CPU_MAX_PERF_*`) from `lib/defaults.nix` to `hosts/nixos/system.nix`
 - Portability: `dotfiles/fastfetch.jsonc` reads `/sys/class/power_supply/BAT*/uevent` via shell glob instead of hardcoded `BAT0`
+- QuickShell: hide `Floating.qml` `peekBar` and `sidebarContainer` when closed (`visible`/`opacity`) so bar position switches do not flash the corner widget
+- QuickShell: stagger `TopBar.qml` and `SideBar.qml` unmap by 80 ms on position switch so `exclusiveZone` hands off without bouncing windows
 
 ## v2.0.0 - 2026-12-11
 - Keybinds: `SUPER + /` opens a fuzzel list (exact word matching with aliases such as win, wifi, quit; Enter copies the combo) as `fuzzel_menu.sh keybinds`; the Quickshell KeybindsPopup is removed

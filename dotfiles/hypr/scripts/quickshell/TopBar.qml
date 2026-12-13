@@ -18,11 +18,31 @@ Variants {
             // Without this, the outgoing top strip and incoming left strip
             // animate as one top-originated move.
             property bool isUnmappingForReload: false
-            visible: Config.topBarVisible && Config.topBarPosition !== "left" && !barWindow.isUnmappingForReload
+            property bool holdingForHandoff: false
+            readonly property bool wantsVisible: Config.topBarVisible && Config.topBarPosition !== "left" && !barWindow.isUnmappingForReload
+            visible: wantsVisible || holdingForHandoff
+
+            Timer {
+                id: handoffTimer
+                interval: 80
+                repeat: false
+                onTriggered: barWindow.holdingForHandoff = false
+            }
 
             Connections {
                 target: Config
+                function onTopBarPositionChanged() {
+                    if (Config.topBarVisible && Config.topBarPosition === "left" && barWindow.visible) {
+                        barWindow.holdingForHandoff = true;
+                        handoffTimer.restart();
+                    } else {
+                        barWindow.holdingForHandoff = false;
+                        handoffTimer.stop();
+                    }
+                }
                 function onPrepareForReload() {
+                    barWindow.holdingForHandoff = false;
+                    handoffTimer.stop();
                     barWindow.isUnmappingForReload = true;
                 }
             }

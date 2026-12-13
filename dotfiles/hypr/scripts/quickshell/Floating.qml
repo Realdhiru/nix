@@ -743,6 +743,7 @@ Variants {
             // =========================================================
             Rectangle {
                 id: peekBar
+                visible: opacity > 0
                 width: floatingWidget.activeEdge === "bottom" ? Math.max(floatingWidget.s(20), floatingWidget.baseSidebarH - floatingWidget.s(20)) : floatingWidget.s(12)
                 height: floatingWidget.activeEdge === "bottom" ? floatingWidget.s(12) : Math.max(floatingWidget.s(20), floatingWidget.baseSidebarH - floatingWidget.s(20))
                 radius: floatingWidget.s(8)
@@ -856,6 +857,8 @@ Variants {
             // =========================================================
             Item {
                 id: sidebarContainer
+                visible: floatingWidget.isSidebarVisible || floatingWidget.visibleProgress > 0
+                opacity: floatingWidget.visibleProgress
 
                 width: floatingWidget.sidebarW
                 height: floatingWidget.baseSidebarH
