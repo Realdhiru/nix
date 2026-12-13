@@ -1,12 +1,18 @@
-{ pkgs, user, ... }:
+{ lib, pkgs, user, ... }:
 
 {
   hardware.graphics.enable = true;
 
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
 
-  environment.variables.GSETTINGS_SCHEMA_DIR =
-    "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}/glib-2.0/schemas";
+  environment.variables = {
+    EDITOR = lib.mkForce user.desktop.editor;
+    TERMINAL = user.desktop.terminal;
+    BROWSER = user.desktop.browser;
+    FILEMANAGER = user.desktop.fileManager;
+    GSETTINGS_SCHEMA_DIR =
+      "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}/glib-2.0/schemas";
+  };
 
   programs.zsh.enable = true;
   programs.hyprland.enable = true;

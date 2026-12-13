@@ -20,6 +20,7 @@
 - QuickShell: hide `Floating.qml` `peekBar` and `sidebarContainer` when closed (`visible`/`opacity`) so bar position switches do not flash the corner widget
 - QuickShell: stagger `TopBar.qml` and `SideBar.qml` unmap by 80 ms on position switch so `exclusiveZone` hands off without bouncing windows
 - Keybinds: launch `gram -n` on `SUPER + C` so pressing it opens a new window when Gram is already running
+- System: export `EDITOR` (`lib.mkForce`), `TERMINAL`, `BROWSER`, `FILEMANAGER` in `modules/system/base.nix` so Hyprland sees `user.desktop.*` at login
 
 ## v2.0.0 - 2026-12-11
 - Keybinds: `SUPER + /` opens a fuzzel list (exact word matching with aliases such as win, wifi, quit; Enter copies the combo) as `fuzzel_menu.sh keybinds`; the Quickshell KeybindsPopup is removed
