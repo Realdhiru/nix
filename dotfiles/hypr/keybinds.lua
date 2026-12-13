@@ -53,7 +53,8 @@ hl.bind(mainMod .. " + ALT + T", hl.dsp.exec_cmd(default_terminal .. " -o font.s
 hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(default_browser), { description = "launch default web browser" })
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("env QT_QPA_PLATFORMTHEME=qt6ct " .. default_filemanager),
     { description = "launch default file manager" })
-hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(default_editor), { description = "launch default editor" })
+local editor_cmd = default_editor == "gram" and "gram -n" or default_editor
+hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(editor_cmd), { description = "launch default editor" })
 
 hl.bind(mainMod .. " + ALT + B", hl.dsp.exec_cmd("blueman-manager"), { description = "launch bluetooth manager" })
 hl.bind(mainMod .. " + ALT + V", hl.dsp.exec_cmd("pwvucontrol"), { description = "launch audio control" })
