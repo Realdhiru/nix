@@ -1,12 +1,18 @@
 # CHANGELOG
 
 ## Unreleased
+- Wallpaper picker: GIF previews load (thumbs are `<name>.gif.jpg`); a failed preview no longer sticks to a recycled card
+- Wallpaper: order is type, colour theme, then hue with greys last; picker, colour filters and cycle_wallpaper.sh use the indexer order
+- Wallpaper: theme colour comes from `dominant_hex.sh` (strongest colour family) instead of the most common pixel colour; db/ files renamed to their new theme
+- Wallpaper: thumbnail.sh no longer deletes and re-encodes every GIF mp4 on each run; GIF mp4 encodes write to a temp file first
 - Scrolling layout: on window close the view is clamped like niri (content that fits is left-aligned, wider content ends on the screen edge); `scrolling.lua` header no longer says "no hooks"
 - Scrolling layout: view clamp also runs after column resize and uses pixel moves; `fit tobeg/toend` resized columns and is no longer used there
 - Idle: hypridle PATH set in the system unit (programs.hyprland drop-in overrode it and had no bash, so auto-lock never ran)
 - Hyprland: internal panel name, native mode and refresh come from sysfs and `HYPR_REFRESH_*` instead of hardcoded eDP-1 2880x1620
 - Host nixos: removed unused passwordless sudo rule for modprobe (no script calls it)
 - Scrolling layout: Home, End and BackSpace move the view by pixels (`fit` resized columns); flake guard 13 rejects any `fit` message
+- Audio: `audio.quantum/minQuantum/maxQuantum/headroom` per host (null = stock PipeWire); health check warns on unmanaged pipewire/wireplumber files
+- bootstrap.sh: asks panel refresh rates, Windows dual boot and ASUS (asusd); `--refresh-ac`, `--refresh-battery`, `--windows`, `--asus`
 - Audio: speaker volume ceiling is 100% when no limiter chain is in front; amixer card comes from the PipeWire sink, not a fixed 0
 
 ## v2.0.0 - 2026-12-11

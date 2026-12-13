@@ -23,7 +23,7 @@ if ! flock -w 1 9; then
 fi
 
 
-# Shared jq definitions for canonical sort order (Videos -> GIFs -> Static, Band 1 -> Band 0, colorKey, name)
+# Shared jq definitions for canonical sort order (Videos -> GIFs -> Static, theme, shade, name; same as indexer.sh)
 JQ_SORT_PREAMBLE='
   def clean_name:
     if startswith("000_") then .[4:]
@@ -37,8 +37,8 @@ JQ_SORT_PREAMBLE='
   def sorted_items:
     .items | sort_by(
       type_rank,
-      -(.band // 0),
-      (.colorKey // 0),
+      (.themeRank // 99),
+      (.shade // 0),
       ((.cleanName // (.fileName | clean_name)) | ascii_downcase)
     );
 '
