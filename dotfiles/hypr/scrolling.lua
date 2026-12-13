@@ -73,46 +73,70 @@ hl.bind(mainMod .. " + X", hl.dsp.window.resize(), { mouse = true, description =
 -- Ribbon navigation and fitting
 hl.bind(mainMod .. " + ALT + mouse_down", layout("move +col"), { description = "scroll ribbon right" })
 hl.bind(mainMod .. " + ALT + mouse_up", layout("move -col"), { description = "scroll ribbon left" })
-hl.bind(mainMod .. " + Home", layout("fit tobeg"), { description = "snap ribbon to beginning" })
-hl.bind(mainMod .. " + End", layout("fit toend"), { description = "snap ribbon to end" })
-hl.bind(mainMod .. " + BackSpace", layout("fit active"), { description = "fit active column into view" })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "resize window with mouse" })
 
 -- Niri-style view clamp: after a window closes, never leave empty space beside the columns.
 -- Content that fits is left-aligned; wider content is pulled back so the ribbon ends on the screen edge.
 -- window.destroy runs after the layout recalculated, so positions are final here.
-function clamp_view()
-    if not on_scrolling_workspace() then return end
+-- Screen edges and column extent of the focused monitor's workspace. nil when there are no tiled windows.
+-- `fit` layout messages resize columns in this Hyprland, so the view is only ever moved by pixels.
+local function view_geometry()
     local mon = hl.get_monitors()
     local m
     for _, x in ipairs(mon) do if x.focused then m = x break end end
     m = m or mon[1]
-    if not m then return end
+    if not m then return nil end
     local ws = m.active_workspace
     local go, gi = hl.get_config("general:gaps_out"), hl.get_config("general:gaps_in")
     local edge = go.left + gi.left
-    local left = m.x + m.reserved.left + edge
-    local right = m.x + m.width / m.scale - m.reserved.right - edge
-    local minx, maxr
+    local g = {
+        left = m.x + m.reserved.left + edge,
+        right = m.x + m.width / m.scale - m.reserved.right - edge,
+    }
     for _, w in ipairs(hl.get_windows()) do
         if w.mapped and not w.floating and w.workspace and w.workspace.id == ws.id then
-            minx = math.min(minx or w.at.x, w.at.x)
-            maxr = math.max(maxr or w.at.x + w.size.x, w.at.x + w.size.x)
+            g.minx = math.min(g.minx or w.at.x, w.at.x)
+            g.maxr = math.max(g.maxr or w.at.x + w.size.x, w.at.x + w.size.x)
         end
     end
-    if not minx then return end
-    -- "fit tobeg/toend" resizes the columns in this Hyprland; only pixel moves are safe here.
-    local slack = 3
-    local delta = 0
-    if maxr - minx <= right - left + slack then
-        delta = left - minx
-    elseif minx > left + slack then
-        delta = left - minx
-    elseif maxr < right - slack then
-        delta = right - maxr
-    end
-    if math.abs(delta) > slack then
+    return g.minx and g or nil
+end
+
+local function move_view(delta)
+    if math.abs(delta) > 3 then
         hl.dispatch(hl.dsp.layout("move " .. (delta > 0 and "+" or "") .. math.floor(delta)))
     end
 end
+
+-- Niri-style view clamp: after a window closes or a column is resized, never leave empty space beside the columns.
+-- Content that fits is left-aligned; wider content is pulled back so the ribbon ends on the screen edge.
+-- window.destroy runs after the layout recalculated, so positions are final here.
+function clamp_view()
+    if not on_scrolling_workspace() then return end
+    local g = view_geometry()
+    if not g then return end
+    local slack = 3
+    if g.maxr - g.minx <= g.right - g.left + slack or g.minx > g.left + slack then
+        move_view(g.left - g.minx)
+    elseif g.maxr < g.right - slack then
+        move_view(g.right - g.maxr)
+    end
+end
 hl.on("window.destroy", clamp_view)
+
+local function bind_view(key, desc, delta_of)
+    hl.bind(mainMod .. " + " .. key, function()
+        if not on_scrolling_workspace() then return end
+        local g = view_geometry()
+        if g then move_view(delta_of(g)) end
+    end, { description = desc })
+end
+bind_view("Home", "snap ribbon to beginning", function(g) return g.left - g.minx end)
+bind_view("End", "snap ribbon to end", function(g) return g.right - g.maxr end)
+bind_view("BackSpace", "bring active column into view", function(g)
+    local w = hl.get_active_window()
+    if not w then return 0 end
+    if w.at.x < g.left then return g.left - w.at.x end
+    if w.at.x + w.size.x > g.right then return g.right - (w.at.x + w.size.x) end
+    return 0
+end)

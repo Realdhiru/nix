@@ -14,12 +14,16 @@ Usage: scripts/bootstrap.sh [options]
   --timezone TZ     default: current system time zone
   --locale LOCALE   default: $LANG or en_US.UTF-8
   --layout LAYOUT   keyboard layout (default: current layout or us)
+  --refresh-ac HZ   internal panel refresh rate on AC (asked only when a panel exists; default 60)
+  --refresh-battery HZ  internal panel refresh rate on battery (default 60)
+  --windows yes|no  Windows dual boot, keeps the hardware clock in local time (default: detected)
+  --asus yes|no     enable asusd and let it own the charge limit (asked only on ASUS hardware)
   --yes             accept every default and switch without asking
   --no-switch       write and check the host, do not build or switch
 EOF
 }
 
-host="" user="" fullname="" gpu="" tz="" locale="" layout="" assume_yes=0 switch=1
+host="" user="" fullname="" gpu="" tz="" locale="" layout="" refresh_ac="" refresh_bat="" windows="" asus="" assume_yes=0 switch=1
 while [ $# -gt 0 ]; do
   case $1 in
     --host) host=${2:?}; shift 2 ;;
@@ -29,6 +33,10 @@ while [ $# -gt 0 ]; do
     --timezone) tz=${2:?}; shift 2 ;;
     --locale) locale=${2:?}; shift 2 ;;
     --layout) layout=${2:?}; shift 2 ;;
+    --refresh-ac) refresh_ac=${2:?}; shift 2 ;;
+    --refresh-battery) refresh_bat=${2:?}; shift 2 ;;
+    --windows) windows=${2:?}; shift 2 ;;
+    --asus) asus=${2:?}; shift 2 ;;
     --yes) assume_yes=1; shift ;;
     --no-switch) switch=0; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -83,6 +91,17 @@ ask tz "Time zone" "${def_tz:-UTC}"
 ask locale "Locale" "${LANG:-en_US.UTF-8}"
 ask layout "Keyboard layout" "${def_layout:-us}"
 
+has_panel=0
+for d in /sys/class/drm/card*-eDP-* /sys/class/drm/card*-LVDS-* /sys/class/drm/card*-DSI-*; do [ -e "$d" ] && has_panel=1; done
+if [ "$has_panel" -eq 1 ]; then
+  ask refresh_ac "Internal panel refresh on AC (Hz, highest your panel supports)" 60
+  ask refresh_bat "Internal panel refresh on battery (Hz, lower saves power)" 60
+fi
+def_win=no
+{ ls /boot/EFI/Microsoft /boot/efi/EFI/Microsoft; } >/dev/null 2>&1 && def_win=yes
+ask windows "Windows on this machine (dual boot)? yes/no" "$def_win"
+if grep -qi asus /sys/class/dmi/id/sys_vendor 2>/dev/null; then ask asus "ASUS laptop: enable asusd (charge limit, fan profiles)? yes/no" yes; else asus=no; fi
+
 [[ $host =~ ^[a-z][a-z0-9-]*$ ]] || die "host name must match [a-z][a-z0-9-]*."
 [ "$host" != default ] || die "'default' is the template host. Pick another name."
 [[ $user =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid login name."
@@ -90,6 +109,9 @@ ask layout "Keyboard layout" "${def_layout:-us}"
 [[ $tz =~ ^[A-Za-z0-9_/+-]+$ ]] || die "invalid time zone."
 [[ $locale =~ ^[A-Za-z0-9_.@-]+$ ]] || die "invalid locale."
 [[ $layout =~ ^[A-Za-z0-9_,-]+$ ]] || die "invalid keyboard layout."
+for r in "$refresh_ac" "$refresh_bat"; do [[ -z $r || $r =~ ^[0-9]+$ ]] || die "refresh rate must be a number."; done
+[[ $windows =~ ^(yes|no)$ ]] || die "--windows must be yes or no."
+[[ $asus =~ ^(yes|no)$ ]] || die "--asus must be yes or no."
 fullname=${fullname//[\"\\\$]/}
 dest=$repo/hosts/$host
 [ ! -e "$dest" ] || die "hosts/$host already exists."
@@ -113,10 +135,14 @@ trap 'rm -f "$identity"' EXIT
   echo "      timeZone = \"$tz\";"
   echo "      locale = \"$locale\";"
   echo "      keyboard.layout = \"$layout\";"
+  [ -z "$refresh_ac" ] || echo "      desktop.refreshRate = { ac = $refresh_ac; battery = $refresh_bat; };"
+  [ "$windows" != yes ] || echo "      hardwareClockInLocalTime = true;"
+  [ "$asus" != yes ] || echo "      power.chargeThresholdsByTlp = false;"
   [ "$repo_rel" = nix ] || echo "      desktop.repositoryDirectory = \"$repo_rel\";"
   echo
 } > "$identity"
 sed -i "/^    settings = {\$/r $identity" "$dest/system.nix"
+[ "$asus" != yes ] || sed -i '/^  system.stateVersion/a\  services.asusd.enable = true;' "$dest/system.nix"
 
 git -C "$repo" add -A "hosts/$host"
 echo "Wrote hosts/$host (staged). Checking that it evaluates..."

@@ -6,7 +6,8 @@
 - Idle: hypridle PATH set in the system unit (programs.hyprland drop-in overrode it and had no bash, so auto-lock never ran)
 - Hyprland: internal panel name, native mode and refresh come from sysfs and `HYPR_REFRESH_*` instead of hardcoded eDP-1 2880x1620
 - Host nixos: removed unused passwordless sudo rule for modprobe (no script calls it)
-- Flake check: guard 13 rejects `fit tobeg/toend` in the scrolling view clamp
+- Scrolling layout: Home, End and BackSpace move the view by pixels (`fit` resized columns); flake guard 13 rejects any `fit` message
+- Audio: speaker volume ceiling is 100% when no limiter chain is in front; amixer card comes from the PipeWire sink, not a fixed 0
 
 ## v2.0.0 - 2026-12-11
 - Keybinds: `SUPER + /` opens a fuzzel list (exact word matching with aliases such as win, wifi, quit; Enter copies the combo) as `fuzzel_menu.sh keybinds`; the Quickshell KeybindsPopup is removed

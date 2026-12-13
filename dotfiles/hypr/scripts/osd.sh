@@ -52,6 +52,9 @@ get_physical_sink_id() {
 
 get_volume_ceiling() {
     local phys_id name
+    # Without the limiter chain in front, gain above 100% clips the speaker.
+    name=$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk -F'"' '/node.name/ {print $2; exit}')
+    if [[ "$name" == alsa_output.*Speaker* ]]; then echo "1.00"; return; fi
     phys_id=$(get_physical_sink_id)
     if [ -n "$phys_id" ]; then
         name=$(pw-dump "$phys_id" 2>/dev/null | jq -r '.[].info.props["node.name"] // empty' 2>/dev/null || true)

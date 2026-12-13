@@ -149,6 +149,7 @@ in
             }
           }
         }
+${lib.optionalString (user.audio.headroom != null) ''
         {
           matches = [
             {
@@ -157,11 +158,11 @@ in
           ]
           actions = {
             update-props = {
-              "api.alsa.headroom" = 1024
+              "api.alsa.headroom" = ${toString user.audio.headroom}
             }
           }
         }
-      ]
+        ''}      ]
 
       wireplumber.settings = {
         "linking.allow-moving-streams" = true
@@ -179,14 +180,14 @@ in
     '';
   };
 
-  # PipeWire: Quantum bounds to eliminate buffer underruns on Intel SOF DSP
-  xdg.configFile."pipewire/pipewire.conf.d/10-quantum.conf" = {
+  # PipeWire: quantum bounds, only when the host sets them (stock PipeWire values otherwise).
+  xdg.configFile."pipewire/pipewire.conf.d/10-quantum.conf" = lib.mkIf (user.audio.quantum != null) {
     force = true;
     text = ''
       context.properties = {
-          default.clock.min-quantum = 128
-          default.clock.max-quantum = 2048
-          default.clock.quantum = 1024
+          default.clock.min-quantum = ${toString user.audio.minQuantum}
+          default.clock.max-quantum = ${toString user.audio.maxQuantum}
+          default.clock.quantum = ${toString user.audio.quantum}
       }
     '';
   };

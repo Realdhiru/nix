@@ -107,9 +107,12 @@ switch_to_profile() {
     link_eq_to_sink "$new_sink" "$target_node" "$desc"
 }
 
+# Card index of the internal ALSA output, not a fixed 0.
+alsa_card() { timeout 3 pw-dump 2>/dev/null | jq -r '[.[] | select((.info.props["node.name"] // "") | startswith("alsa_output.")) | .info.props["alsa.card"] // empty][0] // 0' 2>/dev/null || echo 0; }
+
 # Check if 3.5mm wired headphones are physically plugged in via ALSA kernel jack switch
 jack_connected=false
-if amixer -c 0 contents 2>/dev/null | grep -A 2 -i "Headphone Jack" | grep -q "values=on"; then
+if amixer -c "$(alsa_card)" contents 2>/dev/null | grep -A 2 -i "Headphone Jack" | grep -q "values=on"; then
     jack_connected=true
 fi
 

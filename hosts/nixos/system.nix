@@ -21,6 +21,7 @@
       power.platformProfiles = { ac = "performance"; battery = "balanced"; saver = "quiet"; };
       # asusd owns the charge limit (the battery ring toggle changes it); TLP re-applying 80% would undo it.
       power.chargeThresholdsByTlp = false;
+      audio = { quantum = 1024; minQuantum = 128; maxQuantum = 2048; headroom = 1024; };
     };
   };
 

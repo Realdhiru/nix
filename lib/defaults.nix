@@ -30,6 +30,12 @@
     # Automatic power management and idle silence: disable keep-awake to allow
     # idle amplifier power gating, eliminating analog noise floor (brown noise).
     keepInternalSpeakerAwake = false;
+    # PipeWire buffer tuning. null keeps PipeWire's own defaults; set per host after measuring xruns
+    # (pw-top ERR column). headroom is ALSA frames added to the sink buffer.
+    quantum = null;
+    minQuantum = 32;
+    maxQuantum = 2048;
+    headroom = null;
   };
 
   power = {

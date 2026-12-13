@@ -26,10 +26,11 @@ if pw_cli info 0 >/dev/null 2>&1 \
         wpctl set-mute "$nid" 0 2>/dev/null || true
     done < <(pw_cli ls Node 2>/dev/null | awk '/id [0-9]+/ {id=$2} /node.name = "alsa_output.*"/ {gsub(/,/, "", id); print id}')
     if command -v amixer >/dev/null 2>&1; then
-        timeout 3 env amixer -c 0 sset Master unmute >/dev/null 2>&1 || true
-        timeout 3 env amixer -c 0 sset Headphone unmute >/dev/null 2>&1 || true
-        timeout 3 env amixer -c 0 sset Speaker unmute >/dev/null 2>&1 || true
-        timeout 3 env amixer -c 0 sset 'Auto-Mute Mode' Disabled >/dev/null 2>&1 || true
+        card=$(timeout 3 pw-dump 2>/dev/null | jq -r '[.[] | select((.info.props["node.name"] // "") | startswith("alsa_output.")) | .info.props["alsa.card"] // empty][0] // 0' 2>/dev/null || echo 0)
+        timeout 3 env amixer -c "$card" sset Master unmute >/dev/null 2>&1 || true
+        timeout 3 env amixer -c "$card" sset Headphone unmute >/dev/null 2>&1 || true
+        timeout 3 env amixer -c "$card" sset Speaker unmute >/dev/null 2>&1 || true
+        timeout 3 env amixer -c "$card" sset 'Auto-Mute Mode' Disabled >/dev/null 2>&1 || true
     fi
 
     # Notify user
