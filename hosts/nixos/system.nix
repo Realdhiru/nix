@@ -119,6 +119,15 @@
   # Thunderbolt controllers stay out of aggressive runtime PM after observed USBSTS 0x401 resume
   # failures. Intel iGPU clamp on battery.
   services.tlp.settings = {
+    CPU_SCALING_GOVERNOR_ON_AC = "powersave";
+    CPU_SCALING_GOVERNOR_ON_BAT = "powersave";
+    CPU_SCALING_GOVERNOR_ON_SAV = "powersave";
+    CPU_HWP_DYN_BOOST_ON_AC = 1;
+    CPU_HWP_DYN_BOOST_ON_BAT = 0;
+    CPU_HWP_DYN_BOOST_ON_SAV = 0;
+    CPU_MAX_PERF_ON_AC = 100;
+    CPU_MAX_PERF_ON_BAT = 100;
+    CPU_MAX_PERF_ON_SAV = 60;
     RUNTIME_PM_DENYLIST = "00:0d.0 00:0d.3";
   } // lib.optionalAttrs user.power.balancedBatteryFirst {
     INTEL_GPU_MIN_FREQ_ON_BAT = 300;

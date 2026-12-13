@@ -4,7 +4,7 @@
   inputs = {
     # nixos-unstable: floating, no pins. 2026-08-16 the flake was pinned to
     # e2587ca as a TEMPORARY recovery measure for the i915 GPU-hang storm
-    # (see docs/decisions.md); the pin has been removed. Newer nixpkgs,
+    # (see docs/system.md); the pin has been removed. Newer nixpkgs,
     # kernels, Mesa, WezTerm are expected and welcome; rebuild()'s health
     # gate is the safety net, not a version lock.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

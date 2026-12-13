@@ -42,7 +42,7 @@ Demo recordings are being re-made and will be added here.
 | Component | Software | Description |
 | :--- | :--- | :--- |
 | **OS & Packages** | [NixOS](https://nixos.org) (Unstable) + [Flakes](https://wiki.nixos.org/wiki/Flakes) | Atomic, fully declarative system configuration with automated rollback gates |
-| **Compositor** | [Hyprland](https://hyprland.org) | Wayland dynamic compositor with continuous scrolling ribbon (`scrolling.lua`) & Dwindle mode parity (`SUPER + F10`) |
+| **Compositor** | [Hyprland](https://hyprland.org) | Wayland dynamic compositor with continuous scrolling ribbon (`scrolling.lua`) & Dwindle mode (`SUPER + F10`); `SUPER + SHIFT + arrows` resize columns, `SUPER + Home/End/BackSpace` move the view |
 | **Desktop Shell** | [QuickShell](https://git.outfoxxed.me/outfoxxed/quickshell) (Qt6 / QML) | Event-driven UI with exclusive focus grab (`WlrKeyboardFocus`); FocusTime and battery audit use bounded sampling |
 | **Theming** | [Wallust](https://codeberg.org/explosion-mental/wallust) | Sub-millisecond wallpaper-derived color extraction across UI, terminals & GTK |
 | **Audio Engine** | [PipeWire](https://pipewire.org) (`filter-chain`) | Low-latency audio routing with 10-band C DSP equalizer, spectral vocal subtraction LADSPA plugin, & smart volume ceilings |
@@ -94,17 +94,18 @@ Standardized keybind conventions organized into distinct functional tiers:
 nix-shell -p git
 git clone https://github.com/Realdhiru/nix.git ~/nix
 cd ~/nix
-./scripts/bootstrap.sh
+./scripts/install.sh
 ```
 The clone must be in `~/nix` (the dotfiles are linked from there).
 
 The script:
 - detects your GPU, time zone and keyboard layout (you never type a GPU name);
 - asks for a host name, login name, full name, time zone, locale and keyboard layout, showing a detected default for each (press Enter to accept);
+- detects Windows (keeps the hardware clock in local time) and ASUS hardware (enables `asusd`) without asking;
 - writes `hosts/<host>/` with your hardware configuration and settings, and stages it in git;
 - checks that it evaluates, then offers to build and switch.
 
-Options: `--host --user --name --gpu --timezone --locale --layout --yes --no-switch`.
+Options: `--host --user --name --gpu --timezone --locale --layout --refresh-ac --refresh-battery --windows --asus --yes --no-switch`. `--yes` accepts every default. Refresh rates are not asked (default 60 Hz); pass `--refresh-ac` and `--refresh-battery` to change them.
 
 ### Step 3: First login
 1. Reboot. A text login (tuigreet) appears; log in and the Hyprland session starts.
@@ -114,6 +115,8 @@ Options: `--host --user --name --gpu --timezone --locale --layout --yes --no-swi
 Put your wallpapers in `~/Pictures/Wallpapers/`. Images, GIFs and videos work. A default wallpaper is used until you add some.
 
 ### Hardware support
+
+Nothing in `modules/` or `dotfiles/` names a device. The internal panel, battery, keyboard backlight and sound card are found at run time. Machine facts (refresh rates, platform profiles, audio buffer sizes, vendor daemons) live in `hosts/<host>/system.nix`.
 
 | Hardware | Status |
 | :--- | :--- |
@@ -164,6 +167,8 @@ Put your wallpapers in `~/Pictures/Wallpapers/`. Images, GIFs and videos work. A
 - Nix settings: edit `hosts/<host>/system.nix`, then `rebuild "message"`.
 - Per-machine values go under `desktop.settings` (defaults in [`lib/defaults.nix`](lib/defaults.nix)): `username`, `timeZone`, `keyboard`, `desktop.terminal`, `desktop.browser`, `desktop.editor`, `desktop.refreshRate`, `power.platformProfiles`.
 - GPU: `desktop.gpu` (`none`, `intel`, `amd`, `nvidia`). The script detects and sets it; `none` uses plain Mesa.
+- Audio buffers: `audio.quantum`, `audio.minQuantum`, `audio.maxQuantum`, `audio.headroom`. `null` keeps stock PipeWire values. Set them only after measuring crackle with `pw-top` (ERR column).
+- Files in `~/.config/pipewire` and `~/.config/wireplumber` must come from nix. The health check warns about any other file.
 - Dotfiles (`dotfiles/`) are linked live. Edit, then `SUPER + R`. No rebuild is needed.
 
 ### If something breaks
@@ -203,12 +208,11 @@ Put your wallpapers in `~/Pictures/Wallpapers/`. Images, GIFs and videos work. A
 
 Architecture, hardware notes, and recovery specs documented in [`docs/`](docs/):
 
-| Area | Focus | Key Topics |
+| Area | Document | Focus |
 | :--- | :--- | :--- |
-| 🏛️ **Architecture** | [Flake & System](docs/02%20-%20Flake%20&%20System%20Architecture/) | Flake topology, modular structure, declarative ownership |
-| 🖥️ **Compositor & UI** | [Hyprland Engine](docs/03%20-%20Compositor%20&%20Hyprland%20Engine/) · [QuickShell](docs/04%20-%20QuickShell%20QML%20Desktop/) · [Wallust](docs/05%20-%20Theming%20&%20Wallust%20Engine/) | Dual layout switcher, Qt6/QML widgets, semantic color palette |
-| ⚡ **Hardware & Power** | [Power Authority](docs/06%20-%20Power%20&%20Hardware%20Authority/) · [Audio Pipeline](docs/07%20-%20Audio%20&%20Media%20Pipeline/) | TLP power policy, PipeWire 10-band DSP equalizer, LADSPA plugins |
-| 🛡️ **Recovery & ADR** | [Recovery Procedures](docs/08%20-%20Operational%20Flow%20&%20Recovery/) · [Decisions](docs/decisions.md) · [Tacit Knowledge](docs/tacit_knowledge.md) | Emergency rollbacks, architecture decision records, hardware quirks |
+| 🏛️ **Architecture** | [`docs/system.md`](docs/system.md) | Flake topology, QuickShell, Wallust, PipeWire, TLP, Hyprland |
+| 🚀 **Installation** | [`docs/installation.md`](docs/installation.md) | Stock NixOS setup, `install.sh` options, first login |
+| 🛡️ **Recovery** | [`docs/flow.md`](docs/flow.md) | Rebuild gate, automatic rollback, emergency recovery |
 
 ---
 

@@ -58,7 +58,7 @@
     bottles
     protonup-qt      # GUI for installing GE-Proton/Wine-GE builds into Steam/Lutris
     bubblewrap
-    gameclean        # Wine/Proton/Lutris leftover scanner & janitor (see docs/gameclean.md)
+    gameclean        # Wine/Proton/Lutris leftover scanner & janitor
     umu-launcher     # `umu-run` for manual Proton runs outside Lutris
 
     # gamescope stays installed but off: windows paint then vanish on this iGPU (see ~/Games/AGENTS.md).

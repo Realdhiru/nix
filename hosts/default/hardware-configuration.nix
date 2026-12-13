@@ -1,5 +1,5 @@
 # Placeholder so the generic host evaluates and builds a VM.
-# scripts/bootstrap.sh replaces this file with `nixos-generate-config --show-hardware-config`.
+# scripts/install.sh replaces this file with `nixos-generate-config --show-hardware-config`.
 { ... }:
 {
   fileSystems."/" = {

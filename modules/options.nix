@@ -22,7 +22,7 @@ in
     gpu = lib.mkOption {
       type = lib.types.enum [ "none" "intel" "amd" "nvidia" ];
       default = "none";
-      description = "GPU vendor, set by scripts/bootstrap.sh. none uses plain Mesa. nvidia is experimental.";
+      description = "GPU vendor, set by scripts/install.sh. none uses plain Mesa. nvidia is experimental.";
     };
 
     flakeHost = lib.mkOption {

@@ -8,6 +8,6 @@ Machine model:
 
 GPU vendor and driver:
 
-Did `scripts/bootstrap.sh` finish? What failed?
+Did `scripts/install.sh` finish? What failed?
 
 Output of `nix flake check` on your host:

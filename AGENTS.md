@@ -26,9 +26,6 @@ Docs can lag the code: when they disagree, trust code + live state and fix the d
 - **New rules**: When the user states a rule, add one concise line here, deduplicated, keeping this file short.
 
 ## 3. Where to Look (grep these; never read them whole — system.md alone is ~10k tokens)
-- `docs/system.md` — architecture, widgets, audio, wallpaper, power.
-- `docs/tacit_knowledge.md` — non-obvious bugs, rejected approaches, udev/sysfs/DRM quirks.
+- `docs/system.md` — architecture, widgets, audio, wallpaper, power, hardware quirks.
 - `hosts/<host>/PERSONAL.md` — this machine's hardware facts and intentional settings.
-- `docs/decisions.md` — historical ADRs (may reference removed files; history, not current state).
-- `docs/flow.md`, `docs/08 - Operational Flow & Recovery/` — rebuild, rollback, recovery.
-- `docs/monitors_troubleshooting.md` — external displays, mirroring, resolution.
+- `docs/flow.md` — rebuild, rollback, recovery.

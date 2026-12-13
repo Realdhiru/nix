@@ -1,4 +1,4 @@
-# Generic host. scripts/bootstrap.sh copies this directory to hosts/<name>/ and fills in the values.
+# Generic host. scripts/install.sh copies this directory to hosts/<name>/ and fills in the values.
 { ... }:
 {
   imports = [ ./hardware-configuration.nix ];

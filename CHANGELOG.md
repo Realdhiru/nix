@@ -12,8 +12,11 @@
 - Host nixos: removed unused passwordless sudo rule for modprobe (no script calls it)
 - Scrolling layout: Home, End and BackSpace move the view by pixels (`fit` resized columns); flake guard 13 rejects any `fit` message
 - Audio: `audio.quantum/minQuantum/maxQuantum/headroom` per host (null = stock PipeWire); health check warns on unmanaged pipewire/wireplumber files
-- bootstrap.sh: asks panel refresh rates, Windows dual boot and ASUS (asusd); `--refresh-ac`, `--refresh-battery`, `--windows`, `--asus`
+- install.sh (was bootstrap.sh): detects Windows and ASUS without asking; `--refresh-ac`, `--refresh-battery`, `--windows`, `--asus` override
 - Audio: speaker volume ceiling is 100% when no limiter chain is in front; amixer card comes from the PipeWire sink, not a fixed 0
+- Docs: pruned redundant markdown files, folded non-obvious facts into `docs/system.md`, updated broken links, and removed `TODO.md`
+- Power: moved driver/Intel-specific TLP settings (`CPU_SCALING_GOVERNOR_*`, `CPU_HWP_DYN_BOOST_*`, `CPU_MAX_PERF_*`) from `lib/defaults.nix` to `hosts/nixos/system.nix`
+- Portability: `dotfiles/fastfetch.jsonc` reads `/sys/class/power_supply/BAT*/uevent` via shell glob instead of hardcoded `BAT0`
 
 ## v2.0.0 - 2026-12-11
 - Keybinds: `SUPER + /` opens a fuzzel list (exact word matching with aliases such as win, wifi, quit; Enter copies the combo) as `fuzzel_menu.sh keybinds`; the Quickshell KeybindsPopup is removed

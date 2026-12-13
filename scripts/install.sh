@@ -3,10 +3,10 @@
 # stages it, checks that it evaluates, then offers to switch. Run on an installed NixOS system.
 set -euo pipefail
 
-die() { printf 'bootstrap: %s\n' "$*" >&2; exit 1; }
+die() { printf 'install: %s\n' "$*" >&2; exit 1; }
 usage() {
   cat <<'EOF'
-Usage: scripts/bootstrap.sh [options]
+Usage: scripts/install.sh [options]
   --host NAME       flake host name (default: this machine's host name)
   --user NAME       login name (default: current user)
   --name TEXT       full name (default: from passwd)
@@ -91,16 +91,11 @@ ask tz "Time zone" "${def_tz:-UTC}"
 ask locale "Locale" "${LANG:-en_US.UTF-8}"
 ask layout "Keyboard layout" "${def_layout:-us}"
 
-has_panel=0
-for d in /sys/class/drm/card*-eDP-* /sys/class/drm/card*-LVDS-* /sys/class/drm/card*-DSI-*; do [ -e "$d" ] && has_panel=1; done
-if [ "$has_panel" -eq 1 ]; then
-  ask refresh_ac "Internal panel refresh on AC (Hz, highest your panel supports)" 60
-  ask refresh_bat "Internal panel refresh on battery (Hz, lower saves power)" 60
-fi
 def_win=no
 { ls /boot/EFI/Microsoft /boot/efi/EFI/Microsoft; } >/dev/null 2>&1 && def_win=yes
-ask windows "Windows on this machine (dual boot)? yes/no" "$def_win"
-if grep -qi asus /sys/class/dmi/id/sys_vendor 2>/dev/null; then ask asus "ASUS laptop: enable asusd (charge limit, fan profiles)? yes/no" yes; else asus=no; fi
+[ -n "$windows" ] || windows=$def_win
+if [ -z "$asus" ]; then if grep -qi asus /sys/class/dmi/id/sys_vendor 2>/dev/null; then asus=yes; else asus=no; fi; fi
+[ -z "$refresh_ac" ] || : ${refresh_bat:=60}
 
 [[ $host =~ ^[a-z][a-z0-9-]*$ ]] || die "host name must match [a-z][a-z0-9-]*."
 [ "$host" != default ] || die "'default' is the template host. Pick another name."

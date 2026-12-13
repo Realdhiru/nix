@@ -47,10 +47,7 @@
     # Platform profile names differ per firmware; null leaves TLP's default. Set per host.
     platformProfiles = { ac = null; battery = null; saver = null; };
     tlpSettings = {
-      CPU_SCALING_GOVERNOR_ON_AC = "powersave";
-      CPU_SCALING_GOVERNOR_ON_BAT = "powersave";
-      CPU_SCALING_GOVERNOR_ON_SAV = "powersave";
-
+      # Governor, HWP dynamic boost, and CPU_MAX_PERF are driver/Intel-specific; set per host.
       CPU_ENERGY_PERF_POLICY_ON_AC = "performance";
       CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_performance";
       CPU_ENERGY_PERF_POLICY_ON_SAV = "power";
@@ -58,14 +55,6 @@
       CPU_BOOST_ON_AC = 1;
       CPU_BOOST_ON_BAT = 1;
       CPU_BOOST_ON_SAV = 0;
-
-      CPU_HWP_DYN_BOOST_ON_AC = 1;
-      CPU_HWP_DYN_BOOST_ON_BAT = 0;
-      CPU_HWP_DYN_BOOST_ON_SAV = 0;
-
-      CPU_MAX_PERF_ON_AC = 100;
-      CPU_MAX_PERF_ON_BAT = 100;
-      CPU_MAX_PERF_ON_SAV = 60;
 
       RUNTIME_PM_ON_AC = "auto";
       RUNTIME_PM_ON_BAT = "auto";

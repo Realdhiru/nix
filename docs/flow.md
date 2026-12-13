@@ -91,4 +91,4 @@ sudo nixos-rebuild switch --rollback --flake ~/nix#nixos
 
 The failed generation remains available for diagnosis and boot during the
 14-day retention window. See
-[`debugging.md`](debugging.md) for investigation procedures.
+[`system.md`](system.md) for architecture and subsystem invariants.

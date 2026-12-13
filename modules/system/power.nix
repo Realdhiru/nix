@@ -10,7 +10,6 @@ let
   batteryFirstSettings = lib.optionalAttrs user.power.balancedBatteryFirst {
     CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_power";
     CPU_BOOST_ON_BAT = 1;
-    CPU_HWP_DYN_BOOST_ON_BAT = 0;
   };
 in
 {
