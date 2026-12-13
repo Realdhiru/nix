@@ -74,7 +74,8 @@ if [[ -n "$CURRENT_RAW" ]]; then
         --arg sec "$security" \
         --arg ip "$IP" \
         --arg freq "$FREQ" \
-        '{id: $ssid, ssid: $ssid, icon: $icon, signal: $signal, security: $sec, ip: $ip, freq: $freq, profile: $profile, autoconnect: $auto}')
+        --arg iface "$IFACE" \
+        '{id: $ssid, ssid: $ssid, icon: $icon, signal: $signal, security: $sec, ip: $ip, freq: $freq, iface: $iface, profile: $profile, autoconnect: $auto}')
 else
     ssid=""
     CONNECTED_JSON="null"

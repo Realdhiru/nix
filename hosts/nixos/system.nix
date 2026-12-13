@@ -115,23 +115,6 @@
     })
   ];
 
-  # Passwordless audio recovery is restricted to these exact modprobe calls.
-  security.sudo.extraRules = [
-    {
-      users = [ user.username ];
-      commands = [
-        {
-          command = "/run/current-system/sw/bin/modprobe -r snd_hda_intel snd_soc_avs";
-          options = [ "NOPASSWD" ];
-        }
-        {
-          command = "/run/current-system/sw/bin/modprobe snd_hda_intel";
-          options = [ "NOPASSWD" ];
-        }
-      ];
-    }
-  ];
-
   # Thunderbolt controllers stay out of aggressive runtime PM after observed USBSTS 0x401 resume
   # failures. Intel iGPU clamp on battery.
   services.tlp.settings = {

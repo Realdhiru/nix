@@ -53,6 +53,11 @@
   # Hyprlock PAM session verification & instant authentication (<20ms)
   security.pam.services.hyprlock = {};
   programs.hyprlock.enable = true;
+  # programs.hyprland ships its own hypridle unit whose PATH drop-in overrides the home-manager one;
+  # without bash there, lock_cmd and the dim/DPMS hooks fail with "env: bash: No such file".
+  systemd.user.services.hypridle.path = with pkgs; [
+    bash coreutils findutils gnugrep gnused gawk util-linux jq brightnessctl grim libnotify bluez curl glib
+  ];
 
   # D-Bus thumbnailer service for low-priority asynchronous thumbnail caching
   services.tumbler.enable = true;

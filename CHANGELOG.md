@@ -1,12 +1,18 @@
 # CHANGELOG
 
 ## Unreleased
+- Scrolling layout: on window close the view is clamped like niri (content that fits is left-aligned, wider content ends on the screen edge); `scrolling.lua` header no longer says "no hooks"
+- Scrolling layout: view clamp also runs after column resize and uses pixel moves; `fit tobeg/toend` resized columns and is no longer used there
+- Idle: hypridle PATH set in the system unit (programs.hyprland drop-in overrode it and had no bash, so auto-lock never ran)
+- Hyprland: internal panel name, native mode and refresh come from sysfs and `HYPR_REFRESH_*` instead of hardcoded eDP-1 2880x1620
+- Host nixos: removed unused passwordless sudo rule for modprobe (no script calls it)
+- Flake check: guard 13 rejects `fit tobeg/toend` in the scrolling view clamp
 
 ## v2.0.0 - 2026-12-11
 - Keybinds: `SUPER + /` opens a fuzzel list (exact word matching with aliases such as win, wifi, quit; Enter copies the combo) as `fuzzel_menu.sh keybinds`; the Quickshell KeybindsPopup is removed
 - Battery widget: replace charge-protection lock icon with shield (`󰒘` / `󰦞`).
 - System: enable PSR1 (`i915.enable_psr=1`) for testing and remove `earlyoom` (keep `systemd-oomd`).
-- Webcam: deauthorized by udev (it does not work and stayed powered); usbcore quirk, TLP denylist and uvcvideo option removed. Music record: your clips, then an ASCII tunnel scene with depth that follows the mouse and stays until you click on (no cover art); a click turns the picture into ASCII cells that resolve into the next one, then the first clip again; record 340 px.
+- Webcam: deauthorized by udev (it does not work and stayed powered); usbcore quirk, TLP denylist and uvcvideo option removed. Music record: the round audio spectrum is the default (smooth outline with drifting dust that follows the music like cava and fades out slowly when it stops); your clips follow it when you click on; when nothing plays the spectrum scene replaces your clips (no music note); clip-to-spectrum wipes take 0.54 s and a clip loads before the spectrum wipes away,
 - Audio: echo-cancel module removed; it kept the mic and audio graph running at all times (about 13% of a core on battery).
 - Music widget: the record shows the clips in dotfiles/animations (GIF, video, picture; linked to ~/Pictures/animations, was ~/Pictures/fastfetch), recoloured with the wallpaper palette (dark or light clip backgrounds keyed out so the glass shows, slower playback); pixel grid; the picture is dragged, curled and pixelated by the cursor, three pixel-mosaic transitions picked at random, camera move + scan band + sparkles for stills, folder watched (a vanished clip switches automatically), music note when the folder is empty; clips that already loop cleanly play untouched, the rest get a cached cross-faded copy; pixel dissolve on click; drawn themes removed; `af` reads the same folder
 - Blur: slider in the Super+Shift+A effects widget sets blur for windows, widgets, terminal and lockscreen; level in state/blur/level, applied by blur_ctl.sh

@@ -138,7 +138,7 @@ if [[ "$EXT" =~ ^(mp4|mkv|mov|webm|gif)$ ]]; then
             (
                 mkdir -p "$GIF_CACHE_DIR"
                 if command -v ffmpeg >/dev/null 2>&1; then
-                    ffmpeg -hide_banner -loglevel error -y -i "$WALL" -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -c:v libx264 -preset ultrafast -pix_fmt yuv420p -an "$target_mp4" 2>/dev/null || true
+                    ffmpeg -hide_banner -loglevel error -y -i "$WALL" -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -c:v libx264 -preset ultrafast -pix_fmt yuv420p -an -f mp4 "$target_mp4.tmp" 2>/dev/null && mv -f "$target_mp4.tmp" "$target_mp4" || rm -f "$target_mp4.tmp"
                 fi
             ) &
         fi

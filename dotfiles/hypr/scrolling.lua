@@ -1,6 +1,6 @@
 -- =============================================================================
 -- scrolling.lua — native Hyprland scrolling layout (niri-style ribbon).
--- Uses only built-in layout messages; no move/resize correction hooks.
+-- Uses built-in layout messages; one window.destroy hook clamps the view.
 -- Preset widths (0.333/0.5/0.667/1.0) cycle like niri's Mod+R.
 -- =============================================================================
 
@@ -49,11 +49,13 @@ end
 hl.bind(mainMod .. " + SHIFT + Tab", function()
     if on_scrolling_workspace() then hl.dispatch(hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/cycle_column_width.sh")) end
 end, { description = "cycle column width preset" })
+local clamp_view
 -- Dwindle keeps plain window resize; scrolling resizes the column.
 local function resize_x(dx, msg)
     return function()
         if on_scrolling_workspace() then
             hl.dispatch(hl.dsp.layout(msg))
+            clamp_view()
         else
             hl.dispatch(hl.dsp.window.resize({ x = dx, y = 0, relative = true }))
         end
@@ -75,3 +77,42 @@ hl.bind(mainMod .. " + Home", layout("fit tobeg"), { description = "snap ribbon 
 hl.bind(mainMod .. " + End", layout("fit toend"), { description = "snap ribbon to end" })
 hl.bind(mainMod .. " + BackSpace", layout("fit active"), { description = "fit active column into view" })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "resize window with mouse" })
+
+-- Niri-style view clamp: after a window closes, never leave empty space beside the columns.
+-- Content that fits is left-aligned; wider content is pulled back so the ribbon ends on the screen edge.
+-- window.destroy runs after the layout recalculated, so positions are final here.
+function clamp_view()
+    if not on_scrolling_workspace() then return end
+    local mon = hl.get_monitors()
+    local m
+    for _, x in ipairs(mon) do if x.focused then m = x break end end
+    m = m or mon[1]
+    if not m then return end
+    local ws = m.active_workspace
+    local go, gi = hl.get_config("general:gaps_out"), hl.get_config("general:gaps_in")
+    local edge = go.left + gi.left
+    local left = m.x + m.reserved.left + edge
+    local right = m.x + m.width / m.scale - m.reserved.right - edge
+    local minx, maxr
+    for _, w in ipairs(hl.get_windows()) do
+        if w.mapped and not w.floating and w.workspace and w.workspace.id == ws.id then
+            minx = math.min(minx or w.at.x, w.at.x)
+            maxr = math.max(maxr or w.at.x + w.size.x, w.at.x + w.size.x)
+        end
+    end
+    if not minx then return end
+    -- "fit tobeg/toend" resizes the columns in this Hyprland; only pixel moves are safe here.
+    local slack = 3
+    local delta = 0
+    if maxr - minx <= right - left + slack then
+        delta = left - minx
+    elseif minx > left + slack then
+        delta = left - minx
+    elseif maxr < right - slack then
+        delta = right - maxr
+    end
+    if math.abs(delta) > slack then
+        hl.dispatch(hl.dsp.layout("move " .. (delta > 0 and "+" or "") .. math.floor(delta)))
+    end
+end
+hl.on("window.destroy", clamp_view)

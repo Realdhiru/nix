@@ -217,9 +217,8 @@ FocusScope {
                 let clean = item.cleanName || window.getCleanName(fn);
                 let hex = item.hex || "#1e1e2e";
                 let bucket = item.bucket || "Dark";
-                let score = (item.band !== undefined && item.colorKey !== undefined) ?
-                    { band: item.band, key: item.colorKey } :
-                    window.hexToColorScore(hex);
+                // The indexer already sorted items (type, theme, shade); position is the sort key
+                let score = i;
 
                 catMap[fn] = bucket;
                 colorMap[fn] = hex.replace("#", "");
@@ -248,7 +247,7 @@ FocusScope {
 
             let isDifferent = (localProxyModel.count !== batchAll.length);
             if (!isDifferent) {
-                for (let k = 0; k < Math.min(20, batchAll.length); k++) {
+                for (let k = 0; k < batchAll.length; k++) {
                     if (localProxyModel.get(k).fileName !== batchAll[k].fileName) {
                         isDifferent = true;
                         break;
@@ -700,9 +699,7 @@ FocusScope {
     }
 
     onCurrentFilterChanged: {
-        if (window.currentFilter !== "Search" && window.currentFilter !== "GIFs" && window.currentFilter !== "Videos" && window.currentFilter !== "All" && window.currentFilter !== "Favorites" && window.currentFilter !== "Fav") {
-            window.updateCategoryProxyModel();
-        }
+        window.updateCategoryProxyModel();
         window.isFilterAnimating = true;
         filterAnimationTimer.restart();
         let returningFromSearch = (window._lastFilter === "Search" && window.currentFilter !== "Search");
@@ -789,33 +786,6 @@ FocusScope {
     }
 
 
-    function hexToColorScore(hex) {
-        if (!hex || hex.length < 6) return { band: 2, key: 999 };
-        let r = parseInt(hex.substring(0, 2), 16) / 255.0;
-        let g = parseInt(hex.substring(2, 4), 16) / 255.0;
-        let b = parseInt(hex.substring(4, 6), 16) / 255.0;
-        let max = Math.max(r, g, b), min = Math.min(r, g, b);
-        let d = max - min;
-        let l = (max + min) / 2.0;
-        let s = 0.0;
-        let h = 0.0;
-        if (d !== 0) {
-            s = l > 0.5 ? d / (2.0 - max - min) : d / (max + min);
-            switch (max) {
-                case r: h = ((g - b) / d + (g < b ? 6.0 : 0.0)); break;
-                case g: h = ((b - r) / d + 2.0); break;
-                case b: h = ((r - g) / d + 4.0); break;
-            }
-            h *= 60.0;
-        }
-        // Achromatic / neutral (very low saturation or near black/white): sort band 0 by lightness
-        if (s < 0.14 || l < 0.08 || l > 0.92) {
-            return { band: 0, key: l * 100.0 };
-        }
-        // Chromatic: sort band 1 by hue wheel (0° to 360°)
-        return { band: 1, key: h };
-    }
-
     function sortListModel(model) {
         if (!model || model.count === 0) return;
         let arr = [];
@@ -827,30 +797,19 @@ FocusScope {
             }
         }
         arr.sort(function(a, b) {
-            let aType = window.getFileTypeRank(a.fileName);
-            let bType = window.getFileTypeRank(b.fileName);
-            if (aType !== bType) return aType - bType;
-
             let aClean = window.getCleanName(a.fileName);
             let bClean = window.getCleanName(b.fileName);
-
-            let aScore = window.wallpaperScoreMap[a.fileName] || window.wallpaperScoreMap[aClean] || null;
-            if (!aScore) {
-                let aHex = window.wallpaperColorMap[a.fileName] || window.wallpaperColorMap[aClean] || "";
-                aScore = window.hexToColorScore(aHex);
+            let aRank = window.wallpaperScoreMap[a.fileName] ?? window.wallpaperScoreMap[aClean];
+            let bRank = window.wallpaperScoreMap[b.fileName] ?? window.wallpaperScoreMap[bClean];
+            // Items not yet indexed go last, grouped by type
+            if (aRank === undefined || bRank === undefined) {
+                if (aRank !== bRank) return aRank === undefined ? 1 : -1;
+                let aType = window.getFileTypeRank(a.fileName);
+                let bType = window.getFileTypeRank(b.fileName);
+                if (aType !== bType) return aType - bType;
+            } else if (aRank !== bRank) {
+                return aRank - bRank;
             }
-
-            let bScore = window.wallpaperScoreMap[b.fileName] || window.wallpaperScoreMap[bClean] || null;
-            if (!bScore) {
-                let bHex = window.wallpaperColorMap[b.fileName] || window.wallpaperColorMap[bClean] || "";
-                bScore = window.hexToColorScore(bHex);
-            }
-
-            // Continuous color gradient sorting:
-            // Band 1: Chromatic (sorted by hue angle 0° to 360°)
-            // Band 0: Achromatic / Monochrome (sorted by lightness 0 to 100)
-            if (aScore.band !== bScore.band) return bScore.band - aScore.band;
-            if (aScore.key !== bScore.key) return aScore.key - bScore.key;
 
             let aName = aClean.toLowerCase();
             let bName = bClean.toLowerCase();
@@ -1344,7 +1303,6 @@ FocusScope {
         let cat = String(window.currentFilter).toLowerCase();
         if (cat === "all" || cat === "favorites" || cat === "fav" || cat === "gifs" || cat === "videos" || cat === "search") return;
         
-        categoryProxyModel.clear();
         let batch = [];
         for (let i = 0; i < localProxyModel.count; i++) {
             let item = localProxyModel.get(i);
@@ -1355,10 +1313,11 @@ FocusScope {
                 }
             }
         }
-        if (batch.length > 0) {
-            categoryProxyModel.append(batch);
-        }
-        window.sortListModel(categoryProxyModel);
+        // localProxyModel is already in index order, so the filtered list needs no re-sort
+        window.isModelChanging = true;
+        categoryProxyModel.clear();
+        if (batch.length > 0) categoryProxyModel.append(batch);
+        window.isModelChanging = false;
     }
 
     function getModelForFilter(filter) {
@@ -1481,9 +1440,6 @@ FocusScope {
     function applyFilters(forceSnap) {
         if (!window.isFilterVisible(window.currentFilter) && window.currentFilter !== "Search") {
             window.currentFilter = "All";
-        }
-        if (window.currentFilter !== "Search" && window.currentFilter !== "GIFs" && window.currentFilter !== "Videos" && window.currentFilter !== "All" && window.currentFilter !== "Favorites" && window.currentFilter !== "Fav") {
-            window.updateCategoryProxyModel();
         }
         let targetModel = window.getModelForFilter(window.currentFilter);
         if (!targetModel || targetModel.count === 0) {
@@ -2002,7 +1958,7 @@ FocusScope {
                 if (!safeFileName) return "";
                 return window.currentFilter === "Search"
                     ? encodeURI(window.searchDir + "/" + safeFileName)
-                    : encodeURI("file://" + Caching.getCacheDir("wallpaper_picker") + "/thumbs/" + (isVideo ? safeFileName + ".jpg" : safeFileName));
+                    : encodeURI("file://" + Caching.getCacheDir("wallpaper_picker") + "/thumbs/" + (isVideo || /\.gif$/i.test(safeFileName) ? safeFileName + ".jpg" : safeFileName));
             }
 
             readonly property bool isValidItem: safeFileName !== "" && index >= 0 && index < window.activeModel.count
@@ -2058,13 +2014,15 @@ FocusScope {
                         width: (window.itemWidth * 1.5) + ((window.itemHeight + window.s(30)) * Math.abs(window.skewFactor)) + window.s(50)
                         height: window.itemHeight + window.s(30)
                         fillMode: Image.PreserveAspectCrop
-                        source: thumbPath
+                        // Fallback keyed to thumbPath so a recycled delegate never keeps the previous card's image
+                        property string failedPath: ""
+                        source: failedPath !== "" && failedPath === thumbPath ? encodeURI(window.flatSrcDir + "/" + delegateRoot.safeFileName) : thumbPath
                         sourceSize: Qt.size(400, 400)
                         asynchronous: true
                         cache: true
                         onStatusChanged: {
                             if (status === Image.Error && thumbPath !== "" && !delegateRoot.isVideo && window.currentFilter !== "Search") {
-                                source = encodeURI(window.flatSrcDir + "/" + delegateRoot.safeFileName);
+                                failedPath = thumbPath;
                             }
                         }
 

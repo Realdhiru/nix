@@ -20,7 +20,20 @@ local function ac_online()
     p:close()
     return out:find("1", 1, true) ~= nil
 end
-hl.monitor({ output = "eDP-1", mode = ac_online() and "2880x1620@120" or "2880x1620@60", position = "auto", scale = "auto", bitdepth = 10, cm = "srgb" })
+-- Internal panel: name and native mode come from sysfs, refresh from HYPR_REFRESH_* (lib/defaults.nix).
+local function internal_panel()
+    local p = io.popen([[for d in /sys/class/drm/card*-eDP-* /sys/class/drm/card*-LVDS-* /sys/class/drm/card*-DSI-*; do
+        [ -r "$d/modes" ] || continue; b=${d##*/}; printf '%s %s' "${b#*-}" "$(head -n1 "$d/modes")"; break; done]])
+    if not p then return nil end
+    local out = p:read("*a") or ""
+    p:close()
+    return out:match("^(%S+) (%d+x%d+)$")
+end
+local panel, native = internal_panel()
+local refresh = tonumber(os.getenv(ac_online() and "HYPR_REFRESH_AC" or "HYPR_REFRESH_BATTERY") or "")
+if panel then
+    hl.monitor({ output = panel, mode = refresh and (native .. "@" .. refresh) or "preferred", position = "auto", scale = "auto", bitdepth = 10, cm = "srgb" })
+end
 
 -- 2. Dynamic layout intent manager (persisted in $DESKTOP_STATE_DIR/monitors/intent.json)
 local connected_monitors = {}

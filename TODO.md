@@ -138,3 +138,10 @@ Repo and disk:
 - [ ] Add new demo recordings to the README when they exist. `docs/assets/screenshots/*.png` can be shown until then.
 - [ ] Git history is 469 MB (old mp4 files, an ffmpeg log, a nested pre-upload pack). Decided not to rewrite history.
 - [ ] Disk: 34 system generations (`sudo nix-collect-garbage --delete-older-than 14d`), `~/.cache` 15 GB (keep `wallust`, it makes palette switching fast), Trash 921 MB.
+
+## 12. Niri-style scrolling features in Hyprland (paused 2026-12-12)
+- Done: view clamp on window close (`dotfiles/hypr/scrolling.lua`, `window.destroy` hook).
+- Open: native overview (live windows, no Quickshell, no plugin), dynamic workspaces, tabbed columns and stacking, center options.
+- Overview idea: scale and translate the real workspace render via `renderAllClientsForWorkspace` (`src/render/Renderer.cpp:1200`); niri stacks workspaces vertically.
+- Source: `~/Projects/hyprland` (v0.57.2). Build: `nix develop .`, add `libsysprof-capture.dev` to `PKG_CONFIG_PATH`, `cmake --build build --target Hyprland`. The full target fails in hyprtester (wayland-scanner not found).
+- Upstream rule: Hypr AI policy. The user writes and understands the patch; AI only explains and may write local-only patches. AI never writes PR or issue text. Policy: https://github.com/hyprwm/.github/blob/main/policies/AI_USAGE.md

@@ -51,6 +51,8 @@ if [ -d "$FLAT_DIR" ] && [ -d "$COLOR_DIR" ]; then
             cat = sc["cat"];
             if (is_vid == "true") cat = "Videos";
             else if (tolower(fn) ~ /\.gif$/) cat = "Gifs";
+            # GIFs and videos have no Light/Dark split: hue wheel first, then greys
+            if (cat == "Videos" || cat == "Gifs") sc["rank"] = (sc["band"] == 1) ? 1 : 2;
 
             # Canonical sort order matching WallpaperPicker.qml:
             # Videos first (0), GIFs second (1), static images third (2)
@@ -63,7 +65,7 @@ if [ -d "$FLAT_DIR" ] && [ -d "$COLOR_DIR" ]; then
             inv_band = (sc["band"] == 1 ? 0 : 1);
             s_key = sprintf("%d_%d_%08.2f_%s", type_rank, inv_band, sc["key"], fn_low);
 
-            json_str = sprintf("{\"fileName\":\"%s\",\"cleanName\":\"%s\",\"filePath\":\"%s\",\"hex\":\"#%s\",\"band\":%d,\"colorKey\":%.2f,\"bucket\":\"%s\",\"theme\":\"%s\",\"isVideo\":%s}", fn_sym, fn, real_path, hex, sc["band"], sc["key"], cat, tolower(cat), is_vid);
+            json_str = sprintf("{\"fileName\":\"%s\",\"cleanName\":\"%s\",\"filePath\":\"%s\",\"hex\":\"#%s\",\"band\":%d,\"colorKey\":%.2f,\"themeRank\":%d,\"shade\":%.2f,\"bucket\":\"%s\",\"theme\":\"%s\",\"isVideo\":%s}", fn_sym, fn, real_path, hex, sc["band"], sc["key"], sc["rank"], sc["shade"], cat, tolower(cat), is_vid);
 
             count++;
             sort_keys[count] = s_key;
@@ -106,10 +108,11 @@ elif [ -d "$COLOR_DIR" ]; then
         cat = sc["cat"];
         if (tolower(fname) ~ /\.(mp4|mkv|mov|webm)$/) cat = "Videos";
         else if (tolower(fname) ~ /\.gif$/) cat = "Gifs";
+        if (cat == "Videos" || cat == "Gifs") sc["rank"] = (sc["band"] == 1) ? 1 : 2;
 
         if (!first) printf ",\n";
         first=0;
-        printf "{\"fileName\":\"%s\",\"filePath\":\"%s/%s\",\"hex\":\"#%s\",\"band\":%d,\"colorKey\":%.2f,\"bucket\":\"%s\",\"theme\":\"%s\"}", fname, src, fname, hex, sc["band"], sc["key"], cat, tolower(cat);
+        printf "{\"fileName\":\"%s\",\"filePath\":\"%s/%s\",\"hex\":\"#%s\",\"band\":%d,\"colorKey\":%.2f,\"themeRank\":%d,\"shade\":%.2f,\"bucket\":\"%s\",\"theme\":\"%s\"}", fname, src, fname, hex, sc["band"], sc["key"], sc["rank"], sc["shade"], cat, tolower(cat);
     }
     END {
         print "\n]}"
@@ -131,8 +134,8 @@ if [ -f "$OUTPUT_FILE" ]; then
 
       .items |= sort_by(
           type_rank,
-          -(.band // 0),
-          (.colorKey // 0),
+          (.themeRank // 99),
+          (.shade // 0),
           ((.cleanName // (.fileName | clean_name)) | ascii_downcase)
         )
     ' "$OUTPUT_FILE" > "${OUTPUT_FILE}.tmp" 2>/dev/null && mv -f "${OUTPUT_FILE}.tmp" "$OUTPUT_FILE" 2>/dev/null || true

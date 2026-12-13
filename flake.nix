@@ -355,6 +355,12 @@
             fi
           done < <(find dotfiles/ -type l)
 
+          echo "Guard 13: scrolling view clamp must not use fit (it resizes columns)"
+          if grep -nE 'layout\("fit (tobeg|toend)"\)' dotfiles/hypr/scrolling.lua | grep -v 'bind'; then
+            echo "FAIL: clamp_view must move the view with pixel moves"
+            fail=1
+          fi
+
           mkdir -p "$out"
           exit "$fail"
         '';

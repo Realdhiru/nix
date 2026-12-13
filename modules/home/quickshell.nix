@@ -42,7 +42,6 @@ in
     Unit = sessionUnit "Hyprland idle daemon";
     Service = {
       ExecStart = "${pkgs.hypridle}/bin/hypridle";
-      Environment = [ "PATH=${hyprPath}" ];
       Restart = "on-failure";
       RestartSec = 2;
     };

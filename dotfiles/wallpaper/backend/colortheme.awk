@@ -1,6 +1,6 @@
-# Shared by indexer.sh and ingest.sh: hex -> band/key/cat. cat comes from lightness and hue only.
+# Shared by indexer.sh and ingest.sh: hex (from dominant_hex.sh) -> band/key/cat/rank/shade.
 function hex2score(hex, res,   r, g, b, max_c, min_c, d, l, s, h) {
-    if (length(hex) < 6) { res["band"] = 0; res["key"] = 0; return; }
+    if (length(hex) < 6) { res["band"] = 0; res["key"] = 0; res["cat"] = "Dark"; res["rank"] = 99; res["shade"] = 500; return; }
     r = strtonum("0x" substr(hex, 1, 2)) / 255.0;
     g = strtonum("0x" substr(hex, 3, 2)) / 255.0;
     b = strtonum("0x" substr(hex, 5, 2)) / 255.0;
@@ -39,4 +39,8 @@ function hex2score(hex, res,   r, g, b, max_c, min_c, d, l, s, h) {
     else if (h < 205) res["cat"] = "Nord";
     else if (h < 255) res["cat"] = "Ocean";
     else res["cat"] = "Synthwave";
+    # Picker order: hue themes around the wheel from red, then Light, then Dark; shade orders within a theme
+    res["rank"] = index("Sakura Sunset Gruvbox Emerald Nord Ocean Synthwave Light Dark ", res["cat"] " ");
+    # Tinted Light/Dark images follow the hue wheel too; greys come last, brightest first
+    res["shade"] = (res["band"] == 0) ? 500 - l * 100 : (h + 45) % 360;
 }

@@ -86,30 +86,24 @@ if [ -d "$COLOR_DIR" ] && [ -d "$FLAT_DIR" ]; then
     done
 fi
 
-# 4. Sweep converted_gifs for orphaned mp4s
+# 4. Sweep converted_gifs for orphaned mp4s (sources live in db/, so match against flat/ link names)
 if [ -d "$GIF_DIR" ] && [ -d "$FLAT_DIR" ]; then
+    declare -A live_gifs=()
+    for l in "$FLAT_DIR"/*_*.[gG][iI][fF]; do
+        [ -L "$l" ] || continue
+        b="${l##*/}"; b="${b#*_}"
+        live_gifs["${b%.*}"]=1
+    done
     for g in "$GIF_DIR"/*.mp4; do
         [ -f "$g" ] || continue
         g_name=$(basename "$g" .mp4)
-        clean_gif="${g_name#*_}"
-        gif_name1="$clean_gif"
-        gif_name2="${clean_gif%.gif}.gif"
-        raw_name1="$g_name"
-        raw_name2="${g_name%.gif}.gif"
-
-        found=0
-        for candidate in "$raw_name1" "$raw_name2" "$gif_name1" "$gif_name2"; do
-            if [ -e "$FLAT_DIR/$candidate" ] || [ -f "$SRC/$candidate" ]; then
-                found=1
-                break
-            fi
-        done
-        [ "$found" -eq 0 ] && rm -f "$g" 2>/dev/null || true
+        [ -n "${live_gifs[$g_name]:-}" ] || rm -f "$g" 2>/dev/null || true
     done
 fi
 
 # Export variables so they are accessible by the xargs subshells
-export SRC THUMB COLOR_DIR FLAT_DIR GIF_DIR
+HEX_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dominant_hex.sh"
+export SRC THUMB COLOR_DIR FLAT_DIR GIF_DIR HEX_SCRIPT
 
 # Define the processing logic as an exported function.
 process_wallpaper() {
@@ -148,7 +142,7 @@ process_wallpaper() {
         fi
         local gif_mp4="$GIF_DIR/${raw_name%.*}.mp4"
         if [ ! -s "$gif_mp4" ]; then
-            ffmpeg -hide_banner -loglevel error -y -i "$file" -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -c:v libx264 -preset ultrafast -pix_fmt yuv420p -an "$gif_mp4" 2>/dev/null || true
+            ffmpeg -hide_banner -loglevel error -y -i "$file" -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -c:v libx264 -preset ultrafast -pix_fmt yuv420p -an -f mp4 "$gif_mp4.tmp" 2>/dev/null && mv -f "$gif_mp4.tmp" "$gif_mp4" || rm -f "$gif_mp4.tmp"
         fi
     else
         # Image processing block
@@ -171,7 +165,7 @@ process_wallpaper() {
         rm -f "$COLOR_DIR/${name}_"* 2>/dev/null || true
 
         local hex
-        hex=$(magick "$target" -scale 50x50 -colors 8 -format "%c\n" histogram:info: 2>/dev/null | sort -nr | grep -oE '#[0-9A-Fa-f]{6}' | head -n 1 | tr -d '#' | tr '[:upper:]' '[:lower:]' || true)
+        hex=$("$HEX_SCRIPT" "$target" || true)
         if [ -z "$hex" ] || [ "${#hex}" -ne 6 ]; then
             hex=$(magick "$target" -resize 1x1\! -format "%[hex:p{0,0}]" info: 2>/dev/null | cut -c 1-6 | tr '[:upper:]' '[:lower:]' || true)
         fi

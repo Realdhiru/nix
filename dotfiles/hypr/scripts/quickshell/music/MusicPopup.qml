@@ -574,23 +574,6 @@ FocusScope {
                         scale: root.musicData.status === "Playing" ? 1.0 : 0.90
                         Behavior on scale { enabled: root.visible; NumberAnimation { duration: Motion.introMs; easing.type: Motion.heroEasing } }
 
-                        // Soft glow in the palette's mid tone, behind the disc (blurred).
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: parent.width * 1.3
-                            height: width
-                            radius: width / 2
-                            color: root.accentStops[Math.floor(root.accentStops.length / 2)]
-                            opacity: root.musicData.status === "Playing" ? 0.45 : 0.2
-                            Behavior on color { ColorAnimation { duration: Motion.heroMs } }
-                            Behavior on opacity { NumberAnimation { duration: Motion.heroMs } }
-                            layer.enabled: true
-                            layer.effect: MultiEffect {
-                                blurEnabled: true
-                                blurMax: 48
-                                blur: 1.0
-                            }
-                        }
                         Rectangle {
                             anchors.fill: parent
                             radius: root.s(170)
@@ -598,23 +581,6 @@ FocusScope {
                             border.width: root.s(4)
                             border.color: root.musicData.status === "Playing" ? root.mauve : root.overlay0
                             Behavior on border.color { ColorAnimation { duration: Motion.heroMs } }
-
-                            Rectangle {
-                                z: -1
-                                anchors.centerIn: parent
-                                width: parent.width + root.s(20)
-                                height: parent.height + root.s(20)
-                                radius: width / 2
-                                color: root.mauve
-                                opacity: root.musicData.status === "Playing" ? 0.5 : 0.0
-                                Behavior on opacity { NumberAnimation { duration: Motion.heroMs } }
-                                layer.enabled: opacity > 0.01
-                                layer.effect: MultiEffect {
-                                    blurEnabled: true
-                                    blurMax: 32
-                                    blur: 1.0
-                                }
-                            }
 
                             Item {
                                 anchors.fill: parent
@@ -639,13 +605,13 @@ FocusScope {
                                     property int queued: 0                  // clicks that arrived while a change was running
                                     property vector2d queuedUv: Qt.vector2d(0, 0)
                                     property bool coverOn: false             // the album cover is on show (or growing in)
+                                    property bool leaving: false             // going back to a clip: it loads under the scene first, then the scene wipes away
+                                    property vector2d leaveUv: Qt.vector2d(0, 0)
                                     property real coverMix: 0
-                                    property real hoverV: 0
-                                    property real mx: 0
-                                    property real my: 0
-                                    Behavior on hoverV { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
-                                    Behavior on mx { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
-                                    Behavior on my { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                                    // Nothing playing: the dynamic scene takes over from the clips (the selected stop is kept for when music starts).
+                                    property real idleMix: root.musicData.status === "Playing" ? 0 : 1
+                                    Behavior on idleMix { NumberAnimation { duration: Motion.heroMs * 1.5; easing.type: Motion.fadeEasing } }
+                                    readonly property real shown: Math.max(coverMix, idleMix)
                                     readonly property bool needClock: root.visible && Config.animationsEnabled && (clips.length === 0 || chanA.kind === "image" || (changing && chanB.kind === "image"))
                                     readonly property AnimChannel chanA: flip ? chY : chX
                                     readonly property AnimChannel chanB: flip ? chX : chY
@@ -675,8 +641,8 @@ FocusScope {
                                     }
 
 
-                                    AnimChannel { id: chX; active: root.visible && !(disc.coverOn && disc.coverMix > 0.99) && (disc.chanA === chX || disc.changing); onFailed: disc.dropClip(path) }
-                                    AnimChannel { id: chY; active: root.visible && !(disc.coverOn && disc.coverMix > 0.99) && (disc.chanA === chY || disc.changing); onFailed: disc.dropClip(path) }
+                                    AnimChannel { id: chX; active: root.visible && !(disc.coverOn && disc.coverMix > 0.99 && !disc.leaving) && (disc.chanA === chX || disc.changing); onFailed: disc.dropClip(path) }
+                                    AnimChannel { id: chY; active: root.visible && !(disc.coverOn && disc.coverMix > 0.99 && !disc.leaving) && (disc.chanA === chY || disc.changing); onFailed: disc.dropClip(path) }
 
                                     function indexOfPath(p) {
                                         for (var i = 0; i < clips.length; i++) if (clips[i].path === p) return i;
@@ -694,9 +660,9 @@ FocusScope {
                                     // clip (from before the widget was closed) or the first one.
                                     function adopt(list) {
                                         clips = list;
-                                        if (list.length === 0) { chanA.path = ""; idx = -1; return; }
+                                        if (list.length === 0) { chanA.path = ""; idx = -1; coverOn = true; coverMix = 1; return; }
                                         if (idx < 0 || chanA.path === "") {
-                                            var wasScene = MusicState.discClip === "@scene";
+                                            var wasScene = MusicState.discClip === "@scene" || MusicState.discClip === "";            // the dynamic scene is the default
             var s = indexOfPath(MusicState.discClip);
             open(s >= 0 ? s : 0);
                                             if (wasScene) { coverOn = true; coverMix = 1; MusicState.discClip = "@scene"; }
@@ -712,6 +678,7 @@ FocusScope {
                                         if (wasChanging) { changing = false; blendAnim.stop(); blend = 0; chanB.path = ""; }
                                         if (chanA.path === p) { chanA.path = ""; idx = -1; }
                                         adopt(keep);
+                                        if (leaving) startLeave();
                                     }
                                     function finishChange() {
                                         var old = chanA;
@@ -738,11 +705,11 @@ FocusScope {
                                     // Click: next clip (right click: previous); the clips loop in order.
                                     function step(delta, uv) {
                                         // A click during a change waits its turn: the clips are stepped from where the last change ends.
-                                        if (changing || coverAnim.running) { queued = Math.max(-4, Math.min(4, queued + delta)); queuedUv = uv; return; }
+                                        if (changing || coverAnim.running || leaving) { queued = Math.max(-4, Math.min(4, queued + delta)); queuedUv = uv; return; }
                                         doStep(delta, uv);
                                     }
                                     function drain() {
-                                        if (queued === 0 || changing || coverAnim.running) return;
+                                        if (queued === 0 || changing || coverAnim.running || leaving) return;
                                         var d = queued > 0 ? 1 : -1;
                                         queued -= d;
                                         doStep(d, queuedUv);
@@ -762,18 +729,29 @@ FocusScope {
                                         coverAnim.to = 1; coverAnim.restart();
                                     }
                                     function leaveCover(next, uv) {
+                                        leaving = true;
+                                        leaveUv = uv;
                                         open(next);
-                                        clickPos = uv;
+                                        if (chanA.ready) startLeave();
+                                    }
+                                    function startLeave() {
+                                        if (!leaving) return;
+                                        leaving = false;
+                                        clickPos = leaveUv;
                                         coverOn = false;
                                         coverAnim.to = 0; coverAnim.restart();
                                     }
-                                    NumberAnimation { id: coverAnim; target: disc; property: "coverMix"; duration: disc.queued !== 0 ? Motion.heroMs * 2 : Motion.heroMs * 3; easing.type: Motion.fadeEasing; onFinished: disc.drain() }
+                                    Connections {
+                                        target: disc.chanA
+                                        function onReadyChanged() { if (disc.leaving && disc.chanA.ready) disc.startLeave(); }
+                                    }
+                                    NumberAnimation { id: coverAnim; target: disc; property: "coverMix"; duration: disc.queued !== 0 ? Motion.heroMs : Motion.heroMs * 1.5; easing.type: Motion.fadeEasing; onFinished: disc.drain() }
 
                                     NumberAnimation {
                                         id: blendAnim
                                         target: disc; property: "blend"
                                         from: 0; to: 1
-                                        duration: disc.queued !== 0 ? Motion.heroMs * 2 : Motion.heroMs * 3
+                                        duration: disc.queued !== 0 ? Motion.heroMs : Motion.heroMs * 2
                                         easing.type: Motion.fadeEasing
                                         onFinished: disc.finishChange()
                                     }
@@ -830,7 +808,7 @@ FocusScope {
                                     ShaderEffect {
                                         id: pixelDisc
                                         anchors.fill: parent
-                                        visible: disc.coverMix < 0.999
+                                        visible: disc.shown < 0.999
                                         property real blend: disc.blend
                                         property real res: disc.texSize
                                         property real aspectA: disc.chanA.aspect
@@ -859,20 +837,38 @@ FocusScope {
                                         fragmentShader: Qt.resolvedUrl("pixel_disc.frag.qsb")
                                     }
 
-                                    // The interlude (ascii_disc.frag): a tunnel of ASCII lines with depth that follows the mouse.
-                                    // It is the last stop of the cycle, after the clips, and stays until you click on.
+                                    Binding { target: MusicState; property: "widgetVisualizer"; value: root.visible && disc.shown > 0.001 }
+                                    // The interlude (ascii_disc.frag): a round audio spectrum in pixel blocks. It is the last stop of the
+                                    // cycle, after the clips, and stays until you click on.
                                     ShaderEffect {
                                         id: sceneDisc
                                         anchors.fill: parent
-                                        visible: disc.coverMix > 0.001
-                                        property real cells: 52
-                                        property real time: 0
-                                        property real reveal: disc.coverMix
+                                        visible: disc.shown > 0.001
+                                        property real cells: 60
+                                        property real reveal: disc.shown
                                         property real res: disc.texSize
                                         property real lightTheme: (0.299 * root.base.r + 0.587 * root.base.g + 0.114 * root.base.b) > 0.5 ? 1 : 0
-                                        property real hover: disc.hoverV
-                                        property vector2d mouse: Qt.vector2d(disc.mx, disc.my)
-                                        property vector2d click: disc.clickPos
+                                        property real time: 0
+                                        property vector2d click: disc.idleMix > disc.coverMix ? Qt.vector2d(0, 0) : disc.clickPos
+                                        property var peaks: new Array(32).fill(0)
+                                        property var w: new Array(32).fill(0)           // smoothed band levels, 0..1: they rise with the music and fade out slowly when it stops
+                                        property bool alive: false
+                                        property vector4d l0: Qt.vector4d(w[0], w[1], w[2], w[3])
+                                        property vector4d l1: Qt.vector4d(w[4], w[5], w[6], w[7])
+                                        property vector4d l2: Qt.vector4d(w[8], w[9], w[10], w[11])
+                                        property vector4d l3: Qt.vector4d(w[12], w[13], w[14], w[15])
+                                        property vector4d l4: Qt.vector4d(w[16], w[17], w[18], w[19])
+                                        property vector4d l5: Qt.vector4d(w[20], w[21], w[22], w[23])
+                                        property vector4d l6: Qt.vector4d(w[24], w[25], w[26], w[27])
+                                        property vector4d l7: Qt.vector4d(w[28], w[29], w[30], w[31])
+                                        property vector4d k0: Qt.vector4d(peaks[0], peaks[1], peaks[2], peaks[3])
+                                        property vector4d k1: Qt.vector4d(peaks[4], peaks[5], peaks[6], peaks[7])
+                                        property vector4d k2: Qt.vector4d(peaks[8], peaks[9], peaks[10], peaks[11])
+                                        property vector4d k3: Qt.vector4d(peaks[12], peaks[13], peaks[14], peaks[15])
+                                        property vector4d k4: Qt.vector4d(peaks[16], peaks[17], peaks[18], peaks[19])
+                                        property vector4d k5: Qt.vector4d(peaks[20], peaks[21], peaks[22], peaks[23])
+                                        property vector4d k6: Qt.vector4d(peaks[24], peaks[25], peaks[26], peaks[27])
+                                        property vector4d k7: Qt.vector4d(peaks[28], peaks[29], peaks[30], peaks[31])
                                         property color p0: disc.wallPalette.pal[0]
                                         property color p1: disc.wallPalette.pal[1]
                                         property color p2: disc.wallPalette.pal[2]
@@ -880,10 +876,27 @@ FocusScope {
                                         property color p4: disc.wallPalette.pal[4]
                                         property color p5: disc.wallPalette.pal[5]
                                         fragmentShader: Qt.resolvedUrl("ascii_disc.frag.qsb")
+                                        // Each bar's peak marker holds, then falls slowly.
                                         FrameAnimation {
-                                            running: root.visible && Config.animationsEnabled && disc.coverMix > 0.001
+                                            running: root.visible && Config.animationsEnabled && disc.shown > 0.001 && (root.musicData.status === "Playing" || sceneDisc.alive)
                                             property real acc: 0
-                                            onTriggered: { acc += frameTime; if (acc < 1 / 30) return; sceneDisc.time += acc; acc = 0; }
+                                            onTriggered: {
+                                                acc += frameTime;
+                                                if (acc < 1 / 60) return;
+                                                sceneDisc.time += acc;
+                                                var lv = sceneDisc.w.slice(), p = sceneDisc.peaks.slice(), live = root.musicData.status === "Playing", any = false;
+                                                for (var i = 0; i < 32; i++) {
+                                                    var tgt = live ? MusicState.waveBars[i] / 100 : 0;
+                                                    lv[i] += (tgt - lv[i]) * (1 - Math.exp(-acc * (tgt > lv[i] ? 8 : 2.2)));        // quick-ish rise, slow fall: smooth, no blinking
+                                                    if (lv[i] < 0.002) lv[i] = 0;
+                                                    p[i] = Math.max(lv[i], p[i] - acc * 0.3);
+                                                    if (lv[i] > 0.002 || p[i] > 0.002) any = true;
+                                                }
+                                                sceneDisc.w = lv;
+                                                sceneDisc.peaks = p;
+                                                sceneDisc.alive = any;
+                                                acc = 0;
+                                            }
                                         }
                                     }
 
@@ -904,8 +917,6 @@ FocusScope {
                                         hoverEnabled: true
                                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                                         cursorShape: disc.clips.length > 1 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                        onPositionChanged: (m) => { disc.mx = m.x / width * 2 - 1; disc.my = m.y / height * 2 - 1; disc.hoverV = 1; }
-                                        onExited: disc.hoverV = 0
                                         onClicked: (m) => disc.step(m.button === Qt.RightButton ? -1 : 1, Qt.vector2d(m.x / width * 2 - 1, m.y / height * 2 - 1))
                                     }
                                 }
@@ -1011,6 +1022,7 @@ FocusScope {
                                     }
                                 }
                             }
+
 
                             Text {
                                 text: root.musicData.artist ? "BY " + root.musicData.artist : ""

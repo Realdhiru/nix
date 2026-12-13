@@ -39,15 +39,10 @@ Nix unpacks upstream's `.tar.gz`, patches the embedded binaries, wraps Electron 
 ## 2. Mechanism 2: FHS User Environments (`buildFHSEnv`)
 
 ### How It Works
-For proprietary, highly dynamic software that downloads unpatched binaries at runtime (e.g. Steam, Claude Desktop, IntelliJ language plugins):
+For proprietary, highly dynamic software that downloads unpatched binaries at runtime (e.g. Steam, IntelliJ language plugins):
 - Nix uses Linux kernel namespaces (`user_namespaces`, `mount_namespaces`) to construct a transient, chrooted FHS directory tree in memory.
 - Inside the environment, `/lib64`, `/usr/lib`, and `/usr/bin` exist and point to Nix store libraries.
 - The binary executes inside this sandbox, believing it is running on a standard Ubuntu or Arch system.
-
-### Applied Case: Steam and Claude Desktop
-In our separate repository (`Realdhiru/claude-desktop-nix`), Claude Desktop unpacks the official Ubuntu `.deb` and wraps it in `buildFHSEnv`:
-- Claude spawns language servers, QEMU microVMs, and node runtimes that expect standard `/usr/bin/env` paths.
-- Running inside an FHS wrapper allows these dynamic processes to spawn without manual patching.
 
 ### Trade-offs
 - **Advantages**: Runs proprietary, closed-source binaries that cannot be easily patchelfed; isolates foreign filesystem expectations.
@@ -126,7 +121,7 @@ By setting `NIXOS_OZONE_WL = "1"` in `hosts/nixos/system.nix`, the wrapper detec
 | Mechanism | When to Use | Performance Cost | Maintenance Effort |
 | :--- | :--- | :--- | :--- |
 | **Native Derivation + `autoPatchelfHook`** | Standard software packaged in Nixpkgs or stable open/closed source binaries | Zero overhead | Medium (defining buildInputs) |
-| **`buildFHSEnv`** | Complex software downloading foreign binaries (Steam, Claude Desktop) | Low (namespace mount) | Low once defined |
+| **`buildFHSEnv`** | Complex software downloading foreign binaries (Steam) | Low (namespace mount) | Low once defined |
 | **`programs.appimage` (`binfmt_misc`)** | Quick one-off execution of standalone portable tools | Low (squashfs mount) | Zero (system feature flag) |
 | **`makeWrapper` / `symlinkJoin`** | Injecting runtime env vars, search paths, or flags into existing packages | Zero (shell wrapper) | Very Low (minutes to write) |
 

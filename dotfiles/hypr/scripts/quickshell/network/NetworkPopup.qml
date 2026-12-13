@@ -339,6 +339,49 @@ FocusScope {
         }
     }
 
+    // Live throughput of the connected Wi-Fi, Ethernet or hotspot interface: /proc/net/dev counters sampled once a second, only while the connected-network view is open.
+    property string netSpeedText: "…"
+    property real speedRx: -1
+    property real speedTx: 0
+    property real speedAt: 0
+    function fmtRate(b) {
+        if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB/s";
+        if (b >= 1024) return Math.round(b / 1024) + " KB/s";
+        return Math.round(b) + " B/s";
+    }
+    FileView {
+        id: netDevFile
+        path: "/proc/net/dev"
+        watchChanges: false
+        onLoaded: {
+            let c = window.activeMode === "eth" ? window.ethConnected : (window.activeMode === "hotspot" ? window.hotspotConnected : window.wifiConnected);
+            if (Array.isArray(c)) c = c[0];
+            const iface = c ? (c.iface || (window.activeMode === "wifi" ? "" : c.id) || "") : "";
+            if (!iface) return;
+            const lines = (text() || "").split("\n");
+            for (let i = 0; i < lines.length; i++) {
+                const l = lines[i].trim();
+                if (l.indexOf(iface + ":") !== 0) continue;
+                const f = l.substring(iface.length + 1).trim().split(/\s+/);
+                const rx = Number(f[0]), tx = Number(f[8]), now = Date.now();
+                if (window.speedRx >= 0 && now > window.speedAt) {
+                    const dt = (now - window.speedAt) / 1000;
+                    window.netSpeedText = "↓ " + window.fmtRate((rx - window.speedRx) / dt) + "  ↑ " + window.fmtRate((tx - window.speedTx) / dt);
+                    window.updateInfoNodes();
+                }
+                window.speedRx = rx; window.speedTx = tx; window.speedAt = now;
+                break;
+            }
+        }
+    }
+    Timer {
+        interval: 1000
+        repeat: true
+        running: window.isPopupActive && window.showInfoView && window.currentConn && window.activeMode !== "bt"
+        onRunningChanged: { window.speedRx = -1; window.netSpeedText = "…"; }
+        onTriggered: netDevFile.reload()
+    }
+
     FileView {
         id: btCacheFile
         path: window.cacheDir + "/last_bt.json"
@@ -888,12 +931,14 @@ FocusScope {
                 if (window.activeMode === "eth") {
                     nodes.push({ id: "ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     nodes.push({ id: "spd", name: obj.speed || "Unknown", icon: "󰓅", action: "Link Speed", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                    nodes.push({ id: "net_speed", name: window.netSpeedText, icon: "󰓅", action: "Current Speed", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "mac", name: obj.mac || "Unknown", icon: "󰒋", action: "MAC Address", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                 } else if (window.activeMode === "hotspot") {
                     nodes.push({ id: "hs_name", name: obj.name || "NixOS", icon: "󰖩", action: "Network name", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     nodes.push({ id: "hs_pass", name: obj.password ? "••••••••" : "Not set", icon: "󰌾", action: "Password", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     nodes.push({ id: "hs_band", name: obj.band || "Unknown", icon: "󰖧", action: "Band", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "hs_ip", name: obj.ip || "No IP", icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: true, parentIndex: cIndex });
+                    nodes.push({ id: "net_speed", name: window.netSpeedText, icon: "󰓅", action: "Current Speed", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     nodes.push({ id: "hs_qr", name: "Scan to join", icon: "󰐲", action: "QR code", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     (obj.devices || []).forEach(function (d) {
                         nodes.push({ id: "hs_dev_" + d.mac, name: d.name || d.mac, icon: "󰡉", action: "Device", isInfoNode: true, isActionable: true, parentIndex: cIndex });
@@ -907,6 +952,7 @@ FocusScope {
                     nodes.push({ id: "sec_" + i, name: obj.security || "Open", icon: "󰦝", action: "Security", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     if (obj.ip) nodes.push({ id: "ip_" + i, name: obj.ip, icon: "󰩟", action: "IP Address", isInfoNode: true, isActionable: true, parentIndex: cIndex });
                     if (obj.freq) nodes.push({ id: "freq_" + i, name: obj.freq, icon: "󰖧", action: "Band", isInfoNode: true, isActionable: false, parentIndex: cIndex });
+                    if (obj.iface) nodes.push({ id: "net_speed", name: window.netSpeedText, icon: "󰓅", action: "Current Speed", isInfoNode: true, isActionable: false, parentIndex: cIndex });
                     if (obj.profile) {
                         nodes.push({ id: "wf_auto_" + i, name: obj.autoconnect === "yes" ? "On" : "Off", icon: "󰑓", action: "Auto-connect", isInfoNode: true, isActionable: true, cmdStr: "nmcli connection modify id " + window.shq(obj.profile) + " connection.autoconnect " + (obj.autoconnect === "yes" ? "no" : "yes"), parentIndex: cIndex });
                         nodes.push({ id: "wf_qr", name: "Scan to join", icon: "󰐲", action: "Share network", isInfoNode: true, isActionable: true, parentIndex: cIndex });

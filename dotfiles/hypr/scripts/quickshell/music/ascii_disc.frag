@@ -1,8 +1,9 @@
 #version 440
-// Interlude scene: an uneven ASCII tunnel with depth. Noise bends the walls, the centre snakes, spacing and speed
-// drift, speed streaks rush outward, near lines are bold and far ones faint. Hovering distorts the pixels around
-// the cursor: blocks of characters snap to a coarse grid, tear sideways and flicker. Wallpaper palette; dark ink
-// on a light theme, light ink on a dark theme. reveal 0..1 turns the characters on cell by cell from the click point.
+// Interlude scene: a round audio spectrum in pixel blocks. 64 bars (32 bands, mirrored) grow outward from a ring
+// as the music gets louder; a bigger block marks each bar's falling peak. Colour follows the distance from the
+// centre along the wallpaper palette (dark ink on a light theme, light ink on a dark theme), never the loudness.
+// reveal 0..1 turns the cells on from the click point.
+//
 // Compile after any change:  qsb --qt6 -o ascii_disc.frag.qsb ascii_disc.frag
 
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -11,14 +12,14 @@ layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
-    float cells;        // characters across the disc
-    float time;         // seconds, frozen while nothing needs it
+    float cells;        // blocks across the disc
     float reveal;       // 0..1
     float res;          // texture size in pixels
     float lightTheme;   // 1 on a light theme
-    float hover;        // 0..1, eased in QML
-    vec2 mouse;         // cursor in disc coordinates (-1..1), eased in QML
+    float time;         // seconds, advances while the scene is alive
     vec2 click;
+    vec4 l0; vec4 l1; vec4 l2; vec4 l3; vec4 l4; vec4 l5; vec4 l6; vec4 l7;   // 32 band levels, 0..1
+    vec4 k0; vec4 k1; vec4 k2; vec4 k3; vec4 k4; vec4 k5; vec4 k6; vec4 k7;   // 32 peak levels, 0..1
     vec4 p0; vec4 p1; vec4 p2; vec4 p3; vec4 p4; vec4 p5;
 };
 
@@ -38,10 +39,10 @@ vec3 ramp(float x) {
     return mix(pal(i), pal(i + 1), x - float(i));
 }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+float pick(vec4 a, vec4 b, vec4 c, vec4 d, vec4 e, vec4 f, vec4 g, vec4 h, int i) {
+    int j = i / 4;
+    vec4 v = j == 0 ? a : j == 1 ? b : j == 2 ? c : j == 3 ? d : j == 4 ? e : j == 5 ? f : j == 6 ? g : h;
+    return v[i - j * 4];
 }
 
 void main() {
@@ -55,56 +56,40 @@ void main() {
     float t = reveal * 2.4 - length(cuv - click) * 0.5 - hash(cell) * 0.25;
     if (t <= 0.3) { fragColor = vec4(0.0); return; }
 
-    // hover: pixel distortion around the cursor. Blocks of characters snap to a coarse grid and tear sideways.
-    float w = hover * smoothstep(0.6, 0.05, length(cuv - mouse));
-    vec2 block = floor(cell / 3.0);
-    float tear = hash(vec2(block.y, floor(time * 9.0))) - 0.5;
-    vec2 sq = (block * 3.0 + 1.5) / cells * 2.0 - 1.0;
-    vec2 pc = mix(cuv, sq, step(0.35, w) * step(0.4, hash(block + floor(time * 6.0))));
-    pc.x += tear * w * 0.45;
+    float r = length(cuv);
+    float u = fract(atan(cuv.y, cuv.x) / (2.0 * PI) + 0.25 + time * 0.012);    // 0..1 round the disc, drifting slowly
+    float pos = (u < 0.5 ? u : 1.0 - u) * 2.0 * 31.0;               // mirrored: left and right halves match
+    int i0 = int(floor(pos));
+    int i1 = min(i0 + 1, 31);
+    float f = smoothstep(0.0, 1.0, fract(pos));                     // blend neighbouring bands: a smooth outline, no steps
+    float L = mix(pick(l0, l1, l2, l3, l4, l5, l6, l7, i0), pick(l0, l1, l2, l3, l4, l5, l6, l7, i1), f);
+    float P = mix(pick(k0, k1, k2, k3, k4, k5, k6, k7, i0), pick(k0, k1, k2, k3, k4, k5, k6, k7, i1), f);
+    float e = dot(l0 + l1 + l2 + l3 + l4 + l5 + l6 + l7, vec4(1.0)) / 32.0;            // overall energy: 0 when silent
+    float live = smoothstep(0.0, 0.05, e);
+    // lift quiet bands and keep a slow swell going while there is sound, so the disc stays full
+    float swell = 0.06 * (1.0 + sin(u * 6.2831853 * 3.0 + time * 0.5) * 0.7 + sin(u * 6.2831853 * 5.0 - time * 0.33) * 0.3) * live;
+    L = clamp(pow(L, 0.75) * 1.25 + swell, 0.0, 1.0);
+    P = clamp(pow(P, 0.75) * 1.25 + swell, 0.0, 1.0);
+    float r0 = 0.12, span = 0.85, c1 = 1.0 / cells;
 
-    // an uneven tunnel: its centre snakes, the walls are warped by noise, the speed surges
-    float tt = time + 0.7 * sin(time * 0.6);
-    vec2 warp = vec2(vnoise(pc * 2.6 + tt * 0.35), vnoise(pc * 2.6 - tt * 0.3 + 7.0)) - 0.5;
-    vec2 look = vec2(sin(tt * 0.5), cos(tt * 0.37)) * 0.18 + warp * 0.25;
-    vec2 d = pc - look;
-    float rr = max(length(d), 0.02);
-    float a = atan(d.y, d.x);
-    float z = 0.38 / rr + tt * 1.3 + 1.4 * vnoise(vec2(a * 1.5, tt * 0.3)) + 0.5 * sin(a * 2.0 + tt * 0.7);
-    float near = smoothstep(0.04, 0.95, rr);
+    // block size follows the level continuously, so the tips grow and shrink instead of switching on and off
+    float body = r >= r0 ? clamp((r0 + L * span - r) / c1 + 0.5, 0.0, 1.0) : 0.0;
+    float peak = P > 0.03 ? 1.0 - clamp(abs(r - (r0 + P * span)) / (c1 * 1.2), 0.0, 1.0) : 0.0;
+    float ringDot = step(abs(r - (r0 - 0.05)), c1 * 0.5);          // a quiet ring of dots marks where the bars start
+    float half_ = max(0.34 * body, 0.42 * peak);
+    // dust: small dots that swell and fade one by one, more of them the louder it is
+    float dph = fract(time * 0.16 + hash(cell + 3.7));
+    float dust = step(hash(cell + 9.1), 0.07 + 0.22 * e * 4.0) * sin(dph * PI) * step(r, 0.97);
+    bool isDust = half_ < 0.05 && dust > 0.05 && live > 0.0;
+    if (isDust) half_ = 0.05 + 0.2 * dust * live;
+    if (half_ < 0.05) half_ = ringDot * 0.12;
+    if (half_ < 0.05) { fragColor = vec4(0.0); return; }
 
-    // rings round the tunnel and ribs along it, with spacing and count that drift
-    float ring = smoothstep(0.5, 0.95, sin(z * (2.4 + 1.2 * vnoise(vec2(a * 2.0, z * 0.2))) + sin(a * 3.0 + tt * 0.5) * 0.9));
-    float rib = smoothstep(0.78, 1.0, sin(a * (6.0 + 4.0 * vnoise(vec2(z * 0.3, 1.0))) + z * 0.5 + tt * 0.3));
-    // speed streaks rushing outward, each lane at its own pace
-    float lane = floor((a + PI) / (2.0 * PI) * 28.0);
-    float sp = 0.6 + hash(vec2(lane, 3.0));
-    float streak = step(0.78, hash(vec2(lane, 1.0))) * step(fract(rr * 2.2 - tt * 0.55 * sp + hash(vec2(lane, 2.0))), 0.22);
+    vec2 q = (floor(fract((uv * 0.5 + 0.5) * cells) * 8.0) + 0.5) / 8.0 - 0.5;
+    if (max(abs(q.x), abs(q.y)) > half_) { fragColor = vec4(0.0); return; }
 
-    float dens = max(max(ring, rib * 0.85), streak);
-    dens = max(dens, w * step(0.5, hash(cell + floor(time * 12.0))) * 0.9);        // glitch specks under the cursor
-    dens *= 0.22 + 0.78 * near;
-    if (dens < 0.2) {
-        float tile = 0.05 + 0.08 * near;                                           // faint tiles keep the depth readable
-        vec3 rgb0 = lightTheme > 0.5 ? ramp(2.6) : ramp(1.6);
-        fragColor = vec4(rgb0 * tile, tile) * edge * qt_Opacity;
-        return;
-    }
-
-    // glyph angle: round the ring, along the rib, outward on a streak
-    float ga = a + 0.5 * PI;
-    if (rib > ring) ga = a + 0.25 * sin(z);
-    if (streak > 0.5) ga = a;
-
-    vec2 q = (floor(fract((uv * 0.5 + 0.5) * cells) * 8.0) + 0.5) / 8.0 - 0.5;    // 8x8 pixels in the character
-    vec2 dir = vec2(cos(ga), sin(ga));
-    float len = 0.12 + 0.34 * dens;
-    float dist = length(q - dir * clamp(dot(q, dir), -len, len));
-    float width = 0.09 + 0.07 * near;
-    if (dist > width) { fragColor = vec4(0.0); return; }
-
-    float c = clamp(near * 0.75 + dens * 0.25, 0.0, 1.0);
-    vec3 rgb = lightTheme > 0.5 ? ramp(0.4 + (1.0 - c) * 2.6) : ramp(4.6 - (1.0 - c) * 2.8);
-    float al = 0.45 + 0.55 * near;
-    fragColor = vec4(rgb * al, al) * edge * qt_Opacity;
+    float c = clamp((r - r0) / span, 0.0, 1.0);
+    vec3 rgb = lightTheme > 0.5 ? ramp(0.5 + c * 2.6) : ramp(4.4 - c * 2.8);
+    float al = isDust ? 0.7 : (max(body, peak) < 0.1 ? 0.45 : 1.0);
+    fragColor = vec4(rgb * al, al) * edge * qt_Opacity * smoothstep(0.3, 0.7, t);
 }
