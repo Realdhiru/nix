@@ -47,6 +47,10 @@ PanelWindow {
              Theme.reload();
         }
 
+        function wake(): void {
+             Config.wakeUp();
+        }
+
         function forceReload(): void {
             Config.prepareForReload();
             masterWindow.saveReopenState();

@@ -355,6 +355,7 @@ Variants {
             }
 
             Component.onCompleted: {
+                barWindow.updateClock(new Date());
                 barWindow.updateNativeWorkspaces();
                 barWindow.requestWsUpdate();
                 wsStartupSyncTimer.start();
@@ -375,25 +376,30 @@ Variants {
             // brightness feedback is the osd.sh → notification → NotifTicker
             // OSD path; network/bluetooth popups own their own fetchers.
 
-            // Clock shows HH:mm only, so it fires once per minute instead of
-            // once per second — re-armed just past each minute boundary.
-            // (Presentation clock; this is the one legitimate timer here.)
-            Timer {
-                id: clockTimer
-                interval: 0
-                running: true
-                repeat: true
-                triggeredOnStart: true
-                onTriggered: {
-                    let d = new Date();
-                    barWindow.timeStr = Qt.formatDateTime(d, "HH:mm");
-                    barWindow.fullDateStr = Qt.formatDateTime(d, "dddd, MMMM dd");
-                    if (barWindow.typeInIndex >= barWindow.fullDateStr.length) {
-                        barWindow.typeInIndex = barWindow.fullDateStr.length;
-                    }
-                    interval = 60000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + 50;
-                    restart();
+            function updateClock(d) {
+                let dt = d || new Date();
+                barWindow.timeStr = Qt.formatDateTime(dt, "HH:mm");
+                barWindow.fullDateStr = Qt.formatDateTime(dt, "dddd, MMMM dd");
+                if (barWindow.typeInIndex >= barWindow.fullDateStr.length) {
+                    barWindow.typeInIndex = barWindow.fullDateStr.length;
                 }
+            }
+
+            onVisibleChanged: {
+                if (visible) updateClock(new Date());
+            }
+
+            // Wall-clock precision handles suspend/resume; Config.wakeUp() forces an immediate sync on wake.
+            SystemClock {
+                id: sysClock
+                precision: SystemClock.Minutes
+                enabled: barWindow.visible
+                onDateChanged: barWindow.updateClock(sysClock.date)
+            }
+
+            Connections {
+                target: Config
+                function onWakeUp() { barWindow.updateClock(new Date()); }
             }
 
             // Typewriter: one character every 40 ms, driven by an animation (no timer).

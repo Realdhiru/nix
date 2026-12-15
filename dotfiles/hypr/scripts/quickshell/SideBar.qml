@@ -47,6 +47,7 @@ Variants {
             onVisibleChanged: {
                 if (visible) {
                     barWindow.updateNativeWorkspaces();
+                    barWindow.updateClock(new Date());
                 }
             }
             required property var modelData
@@ -162,21 +163,25 @@ Variants {
             property string dayNumStr: ""
             property string monthStr: ""
 
-            Timer {
-                id: clockTimer
-                interval: 0
-                running: true
-                repeat: true
-                triggeredOnStart: true
-                onTriggered: {
-                    let d = new Date();
-                    barWindow.timeStr = Qt.formatDateTime(d, "HH:mm");
-                    barWindow.fullDateStr = Qt.formatDateTime(d, "dddd, MMMM dd");
-                    barWindow.dayNumStr = Qt.formatDateTime(d, "dd");
-                    barWindow.monthStr = Qt.formatDateTime(d, "MMM");
-                    interval = 60000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + 50;
-                    restart();
-                }
+            function updateClock(d) {
+                let dt = d || new Date();
+                barWindow.timeStr = Qt.formatDateTime(dt, "HH:mm");
+                barWindow.fullDateStr = Qt.formatDateTime(dt, "dddd, MMMM dd");
+                barWindow.dayNumStr = Qt.formatDateTime(dt, "dd");
+                barWindow.monthStr = Qt.formatDateTime(dt, "MMM");
+            }
+
+            // Wall-clock precision handles suspend/resume; Config.wakeUp() forces an immediate sync on wake.
+            SystemClock {
+                id: sysClock
+                precision: SystemClock.Minutes
+                enabled: barWindow.visible
+                onDateChanged: barWindow.updateClock(sysClock.date)
+            }
+
+            Connections {
+                target: Config
+                function onWakeUp() { barWindow.updateClock(new Date()); }
             }
 
             // ── Recording state ──
@@ -322,6 +327,7 @@ Variants {
             }
 
             Component.onCompleted: {
+                barWindow.updateClock(new Date());
                 barWindow.updateNativeWorkspaces();
                 barWindow.requestWsUpdate();
                 barWindow.checkRecording();

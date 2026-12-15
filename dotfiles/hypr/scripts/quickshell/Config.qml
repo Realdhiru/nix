@@ -58,6 +58,7 @@ Item {
     }
     signal requestWidgetCommand(string cmd, string targetWidget, string arg)
     signal prepareForReload()
+    signal wakeUp()
 
     function setTopBarPosition(pos) {
         if (pos !== "top" && pos !== "left") pos = "top";

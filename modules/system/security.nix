@@ -37,9 +37,10 @@ in
         duration = "always";
         operator = {
           type = "regexp";
-          operand = "process.command";
+          # Match Wine binaries, not ".exe" in argv: umu-run/Lutris carry the game path and stalled ~40s on dropped runtime checks.
+          operand = "process.path";
           sensitive = false;
-          data = ''\.exe\b'';
+          data = ''/(wine|wine64|wine-preloader|wine64-preloader|wineserver)$'';
         };
       };
       "010-allow-nix-store" = {

@@ -152,6 +152,8 @@ cmd_resume() {
         cmd_lock >/dev/null 2>&1 &
     fi
 
+    timeout 2 quickshell ipc -p "$HOME/.config/hypr/scripts/quickshell/Shell.qml" call main wake >/dev/null 2>&1 &
+
     if grep -iq "closed" /proc/acpi/button/lid/*/state 2>/dev/null; then
         cmd_lid close
     else

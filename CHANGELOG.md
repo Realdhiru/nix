@@ -21,6 +21,9 @@
 - QuickShell: stagger `TopBar.qml` and `SideBar.qml` unmap by 80 ms on position switch so `exclusiveZone` hands off without bouncing windows
 - Keybinds: launch `gram -n` on `SUPER + C` so pressing it opens a new window when Gram is already running
 - System: export `EDITOR` (`lib.mkForce`), `TERMINAL`, `BROWSER`, `FILEMANAGER` in `modules/system/base.nix` so Hyprland sees `user.desktop.*` at login
+- QuickShell: replace monotonic `clockTimer` with `SystemClock` in `TopBar.qml`/`SideBar.qml` and trigger `main wake` on resume so bar time updates immediately after sleep
+- XXDEL
+- OpenSnitch: Windows-program deny rule matches Wine binaries by path instead of `.exe` in argv; umu-run no longer stalls ~40s on dropped runtime checks when launching games
 
 ## v2.0.0 - 2026-12-11
 - Keybinds: `SUPER + /` opens a fuzzel list (exact word matching with aliases such as win, wifi, quit; Enter copies the combo) as `fuzzel_menu.sh keybinds`; the Quickshell KeybindsPopup is removed
