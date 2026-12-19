@@ -89,12 +89,12 @@ Variants {
                 y: 0
                 height: toastWindow.s(40)
                 width: toastWindow.isOsd
-                    ? toastWindow.s(320)
+                    ? Math.min(toastWindow.s(820), Math.max(toastWindow.s(320), osdRow.implicitWidth + toastWindow.s(32)))
                     : Math.min(toastWindow.s(820), Math.max(toastWindow.s(180), contentRow.implicitWidth + toastWindow.s(32)))
                 radius: toastWindow.s(14)
                 color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.toastOpacity)
-                border.width: Config.borderWidth
-                border.color: Config.borderWidth > 0 ? (cardMa.containsMouse ? toastWindow.pillBorderHover : toastWindow.pillBorder) : Qt.rgba(1, 1, 1, Config.glassSpecular)
+                border.width: Config.effectiveBorderWidth
+                border.color: Config.isSolidMode ? (cardMa.containsMouse ? toastWindow.pillBorderHover : toastWindow.pillBorder) : (Config.borderWidth > 0 ? (cardMa.containsMouse ? toastWindow.pillBorderHover : toastWindow.pillBorder) : Qt.rgba(1, 1, 1, Config.glassSpecular))
                 clip: true
 
                 Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
@@ -168,6 +168,7 @@ Variants {
 
                 // OSD slider row (Volume / Brightness / Microphone - identical to TopBar.qml:1010-1090)
                 RowLayout {
+                    id: osdRow
                     anchors.centerIn: parent
                     spacing: toastWindow.s(16)
                     visible: toastWindow.isOsd

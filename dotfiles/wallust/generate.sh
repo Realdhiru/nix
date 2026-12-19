@@ -211,59 +211,76 @@ emit_neutral_theme() {
   "base": "#000000",
   "mantle": "#000000",
   "crust": "#000000",
-  "surface0": "#111116",
-  "surface1": "#181820",
-  "surface2": "#22222a",
-  "overlay0": "#6c7086",
-  "overlay1": "#7f849c",
-  "overlay2": "#9399b2",
+  "surface0": "#1C1C1C",
+  "surface1": "#262626",
+  "surface2": "#333333",
+  "overlay0": "#767676",
+  "overlay1": "#8A8A8A",
+  "overlay2": "#9E9E9E",
   "text": "#F5F5F5",
   "subtext0": "#D4D4D4",
   "subtext1": "#A8A8A8",
-  "blue": "#7E7E7F",
-  "sapphire": "#8B8C8E",
-  "peach": "#828284",
-  "green": "#5E5E60",
-  "red": "#484849",
+  "blue": "#9A9A9A",
+  "sapphire": "#A4A4A4",
+  "peach": "#B0B0B0",
+  "green": "#9E9E9E",
+  "red": "#8A8A8A",
   "mauve": "#F5F5F5",
-  "pink": "#B4B5B7",
-  "yellow": "#747576",
-  "maroon": "#4C4D4F",
-  "teal": "#ADADAF",
+  "pink": "#BDBDBD",
+  "yellow": "#A8A8A8",
+  "maroon": "#949494",
+  "teal": "#B8B8B8",
   "lavender": "#F5F5F5",
   "isLight": false,
   "topLuminance": 0.0,
   "primary": "#F5F5F5",
   "accent": "#F5F5F5",
+  "on_accent": "#000000",
   "background": "#000000",
   "foreground": "#F5F5F5",
   "opacity": 1.0,
   "cursor_bg": "#FFFFFF",
   "cursor_fg": "#000000",
   "cursor_border": "#FFFFFF",
-  "selection_bg": "#313131",
+  "selection_bg": "#333333",
   "selection_fg": "#FFFFFF",
   "active_border_1": "#F5F5F5",
   "active_border_2": "#D4D4D4",
-  "inactive_border": "#151515",
+  "inactive_border": "#1C1C1C",
+  "term0": "#262626",
+  "term1": "#8A8A8A",
+  "term2": "#9E9E9E",
+  "term3": "#A8A8A8",
+  "term4": "#9A9A9A",
+  "term5": "#F5F5F5",
+  "term6": "#B8B8B8",
+  "term7": "#D4D4D4",
+  "term8": "#767676",
+  "term9": "#949494",
+  "term10": "#A8A8A8",
+  "term11": "#B0B0B0",
+  "term12": "#A4A4A4",
+  "term13": "#BDBDBD",
+  "term14": "#E6E6E6",
+  "term15": "#FFFFFF",
   "ansi": [
-    "#151515",
-    "#484849",
-    "#5E5E60",
-    "#747576",
-    "#7E7E7F",
-    "#878889",
-    "#ADADAF",
-    "#EAEBEC"
+    "#1C1C1C",
+    "#8A8A8A",
+    "#9E9E9E",
+    "#A8A8A8",
+    "#9A9A9A",
+    "#F5F5F5",
+    "#B8B8B8",
+    "#D4D4D4"
   ],
   "brights": [
-    "#404040",
-    "#4C4D4F",
-    "#6A6A6C",
-    "#828284",
-    "#8B8C8E",
-    "#B4B5B7",
-    "#E6E7E9",
+    "#767676",
+    "#949494",
+    "#A8A8A8",
+    "#B0B0B0",
+    "#A4A4A4",
+    "#BDBDBD",
+    "#E6E6E6",
     "#FFFFFF"
   ]
 }
@@ -275,30 +292,30 @@ EOF
 [color]
 gradient = 1
 gradient_count = 8
-gradient_color_1 = '#42403d'
-gradient_color_2 = '#5a5854'
-gradient_color_3 = '#736f6a'
-gradient_color_4 = '#8b8781'
-gradient_color_5 = '#a39f98'
-gradient_color_6 = '#bcb6ae'
-gradient_color_7 = '#d4cec5'
+gradient_color_1 = '#424242'
+gradient_color_2 = '#5a5a5a'
+gradient_color_3 = '#737373'
+gradient_color_4 = '#8b8b8b'
+gradient_color_5 = '#a3a3a3'
+gradient_color_6 = '#bcbcbc'
+gradient_color_7 = '#d4d4d4'
 gradient_color_8 = '#f5f5f5'
 EOF
 
     # Substitute EVERY placeholder the templates declare cleanly.
-    render_ui_templates "#F5F5F5" "#5E5E60" "#747576" "#000000" "#F5F5F5" "#111116" "#22222a"
-    emit_kdeglobals "#000000" "#F5F5F5" "#111116" "#22222a" "#F5F5F5" "#5E5E60" "$TARGET_CACHE/kdeglobals"
+    render_ui_templates "#F5F5F5" "#9E9E9E" "#A8A8A8" "#000000" "#F5F5F5" "#1C1C1C" "#333333"
+    emit_kdeglobals "#000000" "#F5F5F5" "#1C1C1C" "#333333" "#F5F5F5" "#9E9E9E" "$TARGET_CACHE/kdeglobals"
     cat <<'EOF' > "$TARGET_CACHE/hyprland-colors.conf"
 $active_border_col_1 = rgb(F5F5F5)
 $active_border_col_2 = rgb(D4D4D4)
-$inactive_border_col = rgb(282828)
+$inactive_border_col = rgb(262626)
 $text = rgb(F5F5F5)
 $subtext = rgb(D4D4D4)
-$surface = rgba(111116cc)
-$surface_solid = rgb(111116)
+$surface = rgba(1C1C1Ccc)
+$surface_solid = rgb(1C1C1C)
 $accent = rgb(F5F5F5)
 $fail = rgb(CC2222)
-$check = rgb(5E5E60)
+$check = rgb(9E9E9E)
 EOF
 
 
@@ -312,23 +329,23 @@ text = "#000000"
 cursor = "#FFFFFF"
 
 [colors.normal]
-black = "#111116"
-red = "#484849"
-green = "#5E5E60"
-yellow = "#747576"
+black = "#1C1C1C"
+red = "#8A8A8A"
+green = "#9E9E9E"
+yellow = "#A8A8A8"
 blue = "#F5F5F5"
-magenta = "#B4B5B7"
-cyan = "#ADADAF"
+magenta = "#BDBDBD"
+cyan = "#B8B8B8"
 white = "#F5F5F5"
 
 [colors.bright]
-black = "#22222a"
-red = "#4C4D4F"
-green = "#6A6A6C"
-yellow = "#828284"
+black = "#333333"
+red = "#949494"
+green = "#A8A8A8"
+yellow = "#B0B0B0"
 blue = "#F5F5F5"
-magenta = "#B4B5B7"
-cyan = "#E6E7E9"
+magenta = "#BDBDBD"
+cyan = "#E6E6E6"
 white = "#FFFFFF"
 
 [window]

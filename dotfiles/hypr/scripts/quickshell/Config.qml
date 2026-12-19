@@ -164,7 +164,7 @@ Item {
     // against pure-black OLED backgrounds without violating minimalism.
     readonly property int effectiveBorderWidth: config.isSolidMode ? 1 : config.borderWidth
     readonly property color effectiveBorderColor: config.isSolidMode
-        ? Qt.rgba(Theme.surface1.r, Theme.surface1.g, Theme.surface1.b, 0.40)
+        ? Qt.rgba(Theme.surface2.r, Theme.surface2.g, Theme.surface2.b, 0.75)
         : ((config.borderWidth > 0 && config.borderOpacity > 0)
             ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, config.borderOpacity)
             : Qt.rgba(255, 255, 255, config.glassSpecular))

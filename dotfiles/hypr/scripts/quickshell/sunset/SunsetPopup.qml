@@ -86,8 +86,9 @@ FocusScope {
             } else if (root.selectedControl === 4) {
                 let nextCrt = Math.max(0, root.currentCrt - 2);
                 root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, nextCrt);
+            } else if (root.selectedControl === 5) {
+                root.setBlur(root.currentBlur - 2);
             }
-            if (root.selectedControl === 5) root.setBlur(root.currentBlur - 2);
             event.accepted = true;
         } else if (event.key === Qt.Key_Right) {
             if (root.selectedControl === 0) {
@@ -105,8 +106,9 @@ FocusScope {
             } else if (root.selectedControl === 4) {
                 let nextCrt = Math.min(100, root.currentCrt + 2);
                 root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, nextCrt);
+            } else if (root.selectedControl === 5) {
+                root.setBlur(root.currentBlur + 2);
             }
-            if (root.selectedControl === 5) root.setBlur(root.currentBlur + 2);
             event.accepted = true;
         } else if (event.key === Qt.Key_1) {
             if (root.selectedControl === 0) root.applyBackend(6500, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt);
@@ -114,6 +116,7 @@ FocusScope {
             else if (root.selectedControl === 2) root.applyBackend(root.currentTemp, root.currentGamma, 0, root.currentGrain, root.currentCrt);
             else if (root.selectedControl === 3) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, 0, root.currentCrt);
             else if (root.selectedControl === 4) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, 0);
+            else if (root.selectedControl === 5) root.setBlur(0);
             event.accepted = true;
         } else if (event.key === Qt.Key_2) {
             if (root.selectedControl === 0) root.applyBackend(4500, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt);
@@ -121,6 +124,7 @@ FocusScope {
             else if (root.selectedControl === 2) root.applyBackend(root.currentTemp, root.currentGamma, 33, root.currentGrain, root.currentCrt);
             else if (root.selectedControl === 3) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, 25, root.currentCrt);
             else if (root.selectedControl === 4) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, 25);
+            else if (root.selectedControl === 5) root.setBlur(33);
             event.accepted = true;
         } else if (event.key === Qt.Key_3) {
             if (root.selectedControl === 0) root.applyBackend(3000, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt);
@@ -128,6 +132,7 @@ FocusScope {
             else if (root.selectedControl === 2) root.applyBackend(root.currentTemp, root.currentGamma, 66, root.currentGrain, root.currentCrt);
             else if (root.selectedControl === 3) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, 50, root.currentCrt);
             else if (root.selectedControl === 4) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, 50);
+            else if (root.selectedControl === 5) root.setBlur(66);
             event.accepted = true;
         } else if (event.key === Qt.Key_4) {
             if (root.selectedControl === 0) root.applyBackend(1500, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt);
@@ -135,6 +140,7 @@ FocusScope {
             else if (root.selectedControl === 2) root.applyBackend(root.currentTemp, root.currentGamma, 100, root.currentGrain, root.currentCrt);
             else if (root.selectedControl === 3) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, 100, root.currentCrt);
             else if (root.selectedControl === 4) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, 100);
+            else if (root.selectedControl === 5) root.setBlur(100);
             event.accepted = true;
         } else if (event.key === Qt.Key_R || event.key === Qt.Key_0) {
             root.resetAll();
@@ -143,8 +149,6 @@ FocusScope {
     }
 
     property string stateFile: Caching.stateJsonFile
-    property string shaderFile: Quickshell.env("HOME") + "/.cache/screen_shader.frag"
-    property string satShaderFile: Quickshell.env("HOME") + "/.cache/screen_saturation.frag"
 
     property bool applyInFlight: false
     property var pendingSunset: null
@@ -243,8 +247,6 @@ FocusScope {
             let next = root.pendingSunset;
             root.pendingSunset = null;
             root.doApplyBackend(next);
-        } else if (!root.applyInFlight) {
-            root.doApplyBackend();
         }
     }
 
@@ -257,96 +259,11 @@ FocusScope {
             crt: root.currentCrt
         };
 
-        let isDefault = (p.temp === 6500 && p.gamma === 100 && p.sat === 100 && p.grain === 0 && p.crt === 0);
-        if (isDefault) {
-            root.resetAll();
-            return;
-        }
-
         root.applyInFlight = true;
 
-        let satFloat = (p.sat / 100.0).toFixed(3);
-        let grainFloat = (p.grain / 100.0 * 1.5).toFixed(3);
-        let crtFloat = (p.crt / 100.0).toFixed(3);
-
-        let needsShader = (p.sat !== 100 || p.grain > 0 || p.crt > 0);
-
         let script = `
-            # 1. Hardware CTM (ensure hyprsunset daemon is active)
-            if ! pgrep -x hyprsunset >/dev/null 2>&1; then
-                systemctl --user start hyprsunset.service 2>/dev/null || hyprsunset -i >/dev/null 2>&1 &
-            fi
-
-            if [ "${p.temp}" -ne 6500 ] || [ "${p.gamma}" -ne 100 ]; then
-                timeout 3 hyprctl hyprsunset temperature ${p.temp} >/dev/null 2>&1 || true
-                timeout 3 hyprctl hyprsunset gamma ${p.gamma} >/dev/null 2>&1 || true
-            else
-                timeout 3 hyprctl hyprsunset identity >/dev/null 2>&1 || true
-            fi
-
-            # 2. Dynamic Shader Pipeline (Sat / Grain / CRT)
-            rm -f "${root.satShaderFile}"
-            if [ "${needsShader ? 1 : 0}" -eq 0 ]; then
-                timeout 3 hyprctl eval "hl.config({ decoration = { screen_shader = '' } })" >/dev/null 2>&1 || true
-                rm -f "${root.shaderFile}"
-            else
-                cat <<'EOF' > "${root.shaderFile}"
-#version 300 es
-#define HYPRLAND_HOOK debug:damage_tracking 1
-precision highp float;
-
-in vec2 v_texcoord;
-uniform sampler2D tex;
-out vec4 fragColor;
-
-float paper_grain(vec2 uv){
-    mediump float g = fract(sin(dot(uv * 800.0, vec2(12.9898,78.233))) * 43758.5453);
-    return g * 0.12 - 0.06;
-}
-
-vec2 crtCurve(vec2 uv, float strength){
-    if (strength <= 0.0) return uv;
-    vec2 p = uv * 2.0 - 1.0;
-    vec2 off = abs(p.yx) / 4.8;
-    p += (p * off * off) * strength;
-    return p * 0.5 + 0.5;
-}
-
-void main(){
-    vec2 uv0 = v_texcoord;
-
-    float crtStrength = ${crtFloat};
-    vec2 uv = crtCurve(uv0, crtStrength);
-
-    // Zoom fix for CRT corners (compensates CRT empty corners)
-    float ZOOM = mix(1.0, 1.015, crtStrength);
-    uv = (uv - 0.5) / ZOOM + 0.5;
-
-    vec4 pix = texture(tex, clamp(uv, 0.0, 1.0));
-    vec3 col = pix.rgb;
-
-    // Saturation pass
-    float sat = ${satFloat};
-    if (sat != 1.0) {
-        float gray = dot(col, vec3(0.299, 0.587, 0.114));
-        col = mix(vec3(gray), col, sat);
-    }
-
-    // Paper grain pass
-    float grainVal = ${grainFloat};
-    if (grainVal > 0.0) {
-        float g = paper_grain(uv0);
-        col = clamp(col + g * grainVal, 0.0, 1.0);
-    }
-
-    fragColor = vec4(col, pix.a);
-}
-EOF
-                timeout 3 hyprctl eval "hl.config({ decoration = { screen_shader = '${root.shaderFile}' } })" >/dev/null 2>&1 || true
-            fi
-
-            # 3. Save persistent state in canonical state.json
             bash "${Config.qsScriptsDir}/state_ctl.sh" sunset ${p.temp} ${p.gamma} ${p.sat} ${p.grain} ${p.crt} true
+            bash "${Config.qsScriptsDir}/restore_state.sh" --sunset-only
         `;
 
         sunsetProcess.command = ["bash", "-c", script];
@@ -354,6 +271,7 @@ EOF
     }
 
     function resetAll() {
+        applyDebounceTimer.stop();
         root.pendingSunset = null;
         root.applyInFlight = false;
         root.currentTemp = 6500;
@@ -364,11 +282,8 @@ EOF
         root.isActive = false;
 
         let script = `
-            timeout 3 hyprctl hyprsunset identity >/dev/null 2>&1 || true
-            timeout 3 hyprctl hyprsunset gamma 100 >/dev/null 2>&1 || true
-            timeout 3 hyprctl eval "hl.config({ decoration = { screen_shader = '' } })" >/dev/null 2>&1 || true
-            rm -f "${root.shaderFile}" "${root.satShaderFile}"
             bash "${Config.qsScriptsDir}/state_ctl.sh" sunset 6500 100 100 0 0 false
+            bash "${Config.qsScriptsDir}/restore_state.sh" --sunset-only
         `;
 
         Quickshell.execDetached(["bash", "-c", script]);
@@ -403,7 +318,7 @@ EOF
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.s(64)
                 radius: root.s(14)
-                color: root.selectedControl === 0 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
+                color: root.selectedControl === 0 ? Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.75) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.60)
                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
                 border.color: "transparent"
@@ -521,7 +436,7 @@ EOF
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.s(64)
                 radius: root.s(14)
-                color: root.selectedControl === 1 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
+                color: root.selectedControl === 1 ? Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.75) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.60)
                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
                 border.color: "transparent"
@@ -639,7 +554,7 @@ EOF
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.s(64)
                 radius: root.s(14)
-                color: root.selectedControl === 2 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
+                color: root.selectedControl === 2 ? Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.75) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.60)
                 Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                 border.width: 0
                 border.color: "transparent"

@@ -13,6 +13,7 @@ Item {
     property bool isActive: false
     property real px: 1
     property bool selectable: true
+    property bool isSource: false
 
     readonly property real vol: (node && node.audio) ? node.audio.volume : 0
     readonly property bool muted: (node && node.audio) ? node.audio.muted : false
@@ -77,7 +78,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Quickshell.execDetached([row.osd, "node-mute", String(row.node.id)])
+                onClicked: Quickshell.execDetached(row.isSource ? [row.osd, "mic-mute"] : [row.osd, "node-mute", String(row.node.id)])
             }
         }
     }

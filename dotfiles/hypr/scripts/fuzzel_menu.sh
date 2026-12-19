@@ -21,16 +21,25 @@ if [ -r "$THEME_JSON" ]; then
     tok() { jq -r --arg k "$1" '.[$k] // empty' "$THEME_JSON" | tr -d '#'; }
     alpha() { awk -v a="$(jq -r --arg k "$1" '.surfaces[$k]' "$THEME_JSON")" 'BEGIN { printf "%02x", a * 255 }'; }
     panel_a=$(alpha panel)
-    if [ "$(jq -r '.solid' "$THEME_JSON")" = "true" ]; then panel_a=ff; fi
-    if [ "$(jq -r '.mode' "$THEME_JSON")" = "glass" ]; then sel_a=80; else sel_a=ff; fi
+    is_solid=$(jq -r '.solid // false' "$THEME_JSON")
+    if [ "$is_solid" = "true" ]; then
+        panel_a=ff
+        sel_a=ff
+        sel_col=$(tok surface2)
+        border_col="$(tok surface2)c0"
+    else
+        sel_col=$(tok surface1)
+        border_col="$(tok surface2)00"
+        if [ "$(jq -r '.mode' "$THEME_JSON")" = "glass" ]; then sel_a=80; else sel_a=ff; fi
+    fi
     COLOR_ARGS=(
         "--background-color=$(tok base)$panel_a"
-        "--border-color=$(tok surface2)00"
+        "--border-color=$border_col"
         "--text-color=$(tok text)ff"
         "--input-color=$(tok text)ff"
         "--prompt-color=$(tok subtext0)ff"
         "--placeholder-color=$(tok overlay0)ff"
-        "--selection-color=$(tok surface1)$sel_a"
+        "--selection-color=${sel_col}${sel_a}"
         "--selection-text-color=$(tok text)ff"
         "--match-color=$(tok accent)ff"
         "--selection-match-color=$(tok accent)ff"

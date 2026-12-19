@@ -1,6 +1,9 @@
 # CHANGELOG
 
 ## Unreleased
+- Wallpaper picker: fix startup index/folder-model race by sorting or populating immediately in `loadIndexData`, keep `_localSyncedCount` / `categoryProxyModel` in sync on delete, and animate item removal smoothly instead of snapping/applying mid-transition
+- Shaders & QuickShell: set `debug:damage_tracking = 0` while `crt > 0` (restoring `2` otherwise); deduplicate shader/state logic into `restore_state.sh`/`state_ctl.sh`, fix `toggle_sunset.sh` grain/CRT save, and launch QuickShell via `systemd-run --user` in `qs_manager.sh`
+- Neutral OLED mode, Fuzzel, OSD & Audio: neutral gray surfaces/4.5:1 semantic roles + `on_accent` in `generate.sh`; opaque `surface2` selection in `fuzzel_menu.sh` when `solid`; visible borders/hovers in QuickShell; auto-sized `NotifToast` OSD width; `AudioPopup` tracks `defaultAudioSource` and `AudioNodeRow`/`osd.sh` route source mute through `mic-mute`
 - Wallpaper picker: GIF previews load (thumbs are `<name>.gif.jpg`); a failed preview no longer sticks to a recycled card
 - Wallpaper: order is type, colour theme, then hue with greys last; picker, colour filters and cycle_wallpaper.sh use the indexer order
 - Wallpaper: theme colour comes from `dominant_hex.sh` (strongest colour family) instead of the most common pixel colour; db/ files renamed to their new theme

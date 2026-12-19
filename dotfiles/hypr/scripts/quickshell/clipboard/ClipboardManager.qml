@@ -550,7 +550,7 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             height: mainBg.separatorHeight
-            color: Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.5)
+            color: Qt.rgba(window.surface2.r, window.surface2.g, window.surface2.b, 0.75)
         }
 
         GridView {
@@ -679,7 +679,7 @@ FocusScope {
                     
                     radius: window.s(8)
                     
-                    color: ma.containsMouse && index !== clipList.currentIndex ? Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.4) : "transparent"
+                    color: ma.containsMouse && index !== clipList.currentIndex ? Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, Config.isSolidMode ? 0.85 : 0.55) : "transparent"
                     Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                     Rectangle {
@@ -690,7 +690,7 @@ FocusScope {
                         height: window.s(22)
                         radius: window.s(8)
                         
-                        color: index === clipList.currentIndex ? window.crust : Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.85)
+                        color: index === clipList.currentIndex ? window.crust : Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.90)
                         Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                         
                         Text {

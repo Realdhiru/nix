@@ -91,6 +91,10 @@ case "${1:-}" in
         ;;
     node-mute)
         node="${2:?node id}"
+        media_class=$(pw-dump "$node" 2>/dev/null | jq -r '.[0].info.props["media.class"] // empty' 2>/dev/null || true)
+        if [ "$media_class" = "Audio/Source" ]; then
+            exec "$0" mic-mute
+        fi
         wpctl set-mute "$node" toggle
         read -r pct mute < <(get_audio_info "$node")
         if [ "$mute" = "muted" ]; then

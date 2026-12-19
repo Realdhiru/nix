@@ -56,6 +56,14 @@ FocusScope {
 
     readonly property var outputs: allNodes.filter(n => n.isSink && !n.isStream && n.audio && root.usable.indexOf(n.name) !== -1)
     readonly property var microphones: allNodes.filter(n => !n.isSink && !n.isStream && n.audio && /^(alsa|bluez)_input\./.test(n.name))
+    readonly property var activeMicrophone: {
+        let def = Pipewire.defaultAudioSource;
+        if (def) {
+            let match = microphones.find(n => n.id === def.id);
+            if (match) return match;
+        }
+        return microphones.length > 0 ? microphones[0] : null;
+    }
     readonly property var apps: allNodes.filter(n => n.isStream && !n.isSink && n.audio)
 
     // The output the equalizer currently feeds.
@@ -271,7 +279,7 @@ FocusScope {
 
                 // ── Microphone ──
                 Text {
-                    visible: root.microphones.length > 0
+                    visible: root.activeMicrophone !== null
                     text: "MICROPHONE"
                     color: Theme.overlay2
                     font.family: Theme.fontMono
@@ -282,13 +290,14 @@ FocusScope {
                 }
 
                 Repeater {
-                    model: root.microphones.length > 0 ? [root.microphones[0]] : []
+                    model: root.activeMicrophone ? [root.activeMicrophone] : []
                     delegate: AudioNodeRow {
                         required property var modelData
                         Layout.fillWidth: true
                         px: scaler.baseScale
                         node: modelData
                         isActive: true
+                        isSource: true
                         selectable: false
                     }
                 }

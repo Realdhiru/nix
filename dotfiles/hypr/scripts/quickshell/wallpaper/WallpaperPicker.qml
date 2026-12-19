@@ -255,8 +255,15 @@ FocusScope {
                 }
             }
 
-            if (isDifferent && window.visible) {
-                window._pendingIndexData = output;
+            if (isDifferent && window.visible && localProxyModel.count > 0) {
+                if (localProxyModel.count === batchAll.length) {
+                    window.sortListModel(localProxyModel);
+                    window.sortListModel(favoritesProxyModel);
+                    window.sortListModel(gifsProxyModel);
+                    window.sortListModel(videosProxyModel);
+                } else {
+                    window._pendingIndexData = output;
+                }
             } else if (isDifferent) {
                 window._pendingIndexData = "";
                 window.isModelChanging = true;
@@ -881,6 +888,30 @@ FocusScope {
         return false;
     }
 
+    property string _pendingApplyAfterDelete: ""
+    Timer {
+        id: deleteApplyTimer
+        interval: Motion.moveMs
+        repeat: false
+        onTriggered: {
+            if (window._pendingApplyAfterDelete !== "") {
+                let target = window._pendingApplyAfterDelete;
+                window._pendingApplyAfterDelete = "";
+                window.applyWallpaper(target, window.isVideoFile(target));
+            }
+        }
+    }
+
+    function removeFileFromModel(m, fileName) {
+        if (!m || m.count === 0) return;
+        for (let i = 0; i < m.count; i++) {
+            if (m.get(i).fileName === fileName) {
+                m.remove(i);
+                return;
+            }
+        }
+    }
+
     function deleteCurrentWallpaper() {
         let targetModel = window.getModelForFilter(window.currentFilter);
         if (!targetModel || targetModel.count === 0) return;
@@ -934,20 +965,19 @@ FocusScope {
                 window.downloadedSearchMap = map;
             }
 
-            window.isModelChanging = true;
             targetModel.remove(idx);
-            window.isModelChanging = false;
 
             if (idx >= targetModel.count) idx = Math.max(0, targetModel.count - 1);
-            view.currentIndex = idx;
+            if (view.currentIndex !== idx) view.currentIndex = idx;
             window.updateVisibleCount();
             window.statusToast = "Wallpaper deleted";
             toastTimer.restart();
             return;
         }
 
-        // Local filters (All, GIFs, Videos)
+        // Local filters (All, GIFs, Videos, Favorites, Categories)
         window._suppressSync = true;
+        if (window._localSyncedCount > 0) window._localSyncedCount--;
         let flatPath = window.flatSrcDir.replace("file://", "") + "/" + fileName;
         let deleteLocalScript = `
             export FLAT_PATH="${escapeBash(flatPath)}"
@@ -970,50 +1000,11 @@ FocusScope {
         `;
         Quickshell.execDetached(["bash", "-c", deleteLocalScript]);
 
-        window.isModelChanging = true;
         targetModel.remove(idx);
-        if (targetModel !== localProxyModel) {
-            for (let i = 0; i < localProxyModel.count; i++) {
-                if (localProxyModel.get(i).fileName === fileName) {
-                    localProxyModel.remove(i);
-                    break;
-                }
-            }
+        let otherModels = [localProxyModel, favoritesProxyModel, gifsProxyModel, videosProxyModel, categoryProxyModel];
+        for (let m of otherModels) {
+            if (m !== targetModel) window.removeFileFromModel(m, fileName);
         }
-        if (targetModel === localProxyModel) {
-            for (let i = 0; i < favoritesProxyModel.count; i++) {
-                if (favoritesProxyModel.get(i).fileName === fileName) {
-                    favoritesProxyModel.remove(i);
-                    break;
-                }
-            }
-            for (let i = 0; i < gifsProxyModel.count; i++) {
-                if (gifsProxyModel.get(i).fileName === fileName) {
-                    gifsProxyModel.remove(i);
-                    break;
-                }
-            }
-            for (let i = 0; i < videosProxyModel.count; i++) {
-                if (videosProxyModel.get(i).fileName === fileName) {
-                    videosProxyModel.remove(i);
-                    break;
-                }
-            }
-        } else if (targetModel === favoritesProxyModel) {
-            for (let i = 0; i < gifsProxyModel.count; i++) {
-                if (gifsProxyModel.get(i).fileName === fileName) {
-                    gifsProxyModel.remove(i);
-                    break;
-                }
-            }
-            for (let i = 0; i < videosProxyModel.count; i++) {
-                if (videosProxyModel.get(i).fileName === fileName) {
-                    videosProxyModel.remove(i);
-                    break;
-                }
-            }
-        }
-        window.isModelChanging = false;
 
         if (idx >= targetModel.count) idx = Math.max(0, targetModel.count - 1);
         let nextTarget = "";
@@ -1024,11 +1015,12 @@ FocusScope {
         window.targetWallName = nextTarget;
         window._pendingDeleteTarget = nextTarget;
         window._pendingDeleteIndex = idx;
-        view.currentIndex = idx;
+        if (view.currentIndex !== idx) view.currentIndex = idx;
 
         let isCurrentActive = (window.activeWallpaperName === fileName || window.getCleanName(window.activeWallpaperName) === window.getCleanName(fileName));
         if (isCurrentActive && nextTarget !== "") {
-            window.applyWallpaper(nextTarget, window.isVideoFile(nextTarget));
+            window._pendingApplyAfterDelete = nextTarget;
+            deleteApplyTimer.restart();
         }
 
         window.updateVisibleCount();
@@ -2276,7 +2268,7 @@ FocusScope {
                         id: swatchCard
                         anchors.fill: parent
                         radius: window.s(10)
-                        color: window.currentFilter === modelData.name ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.28) : (filterMouse.containsMouse ? Qt.rgba(Theme.surface1.r, Theme.surface1.g, Theme.surface1.b, 0.40) : Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Config.effectiveCardOpacity))
+                        color: window.currentFilter === modelData.name ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.28) : (filterMouse.containsMouse ? Qt.rgba(Theme.surface2.r, Theme.surface2.g, Theme.surface2.b, 0.75) : Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Config.effectiveCardOpacity))
                         border.color: window.currentFilter === modelData.name ? Theme.primary : (filterMouse.containsMouse ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.25) : Qt.alpha(Theme.surface1, 0.3))
                         border.width: window.currentFilter === modelData.name ? window.s(2) : Config.borderWidth
                         property real targetScale: filterMouse.pressed ? 0.90 : (window.currentFilter === modelData.name ? 1.08 : (filterMouse.containsMouse ? 1.04 : 1.0))

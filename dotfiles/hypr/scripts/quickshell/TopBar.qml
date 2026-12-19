@@ -134,7 +134,7 @@ Variants {
 
             readonly property color pillBorder: Config.isSolidMode ? Config.effectiveBorderColor : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, Config.borderOpacity) : "transparent")
 
-            readonly property color pillBorderHover: Config.isSolidMode ? Qt.rgba(Theme.surface2.r, Theme.surface2.g, Theme.surface2.b, 0.60) : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, Config.borderOpacity * 2) : "transparent")
+            readonly property color pillBorderHover: Config.isSolidMode ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.30) : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, Config.borderOpacity * 2) : "transparent")
 
             property bool isRecording: false
 
@@ -1193,7 +1193,7 @@ Variants {
                                 Rectangle {
                                     id: sysBatPill
                                     property bool isHovered: batMouse.containsMouse
-                                    color: isHovered ? Qt.rgba(Theme.surface1.r, Theme.surface1.g, Theme.surface1.b, 0.6) : Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, 0.4)
+                                    color: isHovered ? Qt.rgba(Theme.surface2.r, Theme.surface2.g, Theme.surface2.b, 0.80) : Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, 0.65)
                                     radius: barWindow.s(10); height: sysLayout.pillHeight;
                                     clip: true
 

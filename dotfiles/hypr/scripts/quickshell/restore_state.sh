@@ -21,33 +21,9 @@ mkdir -p "$STATE_DIR" "$MODES_DIR" "$POWER_DIR" "$REC_DIR"
 # geometry (masterWindow.screen → Quickshell.screens), and the monitor popup polls
 # Hyprland directly. Nothing reads monitors.json anymore.
 
-# Initialize default state JSON if missing or empty
+# Initialize default state JSON via state_ctl.sh (locked + atomic) if missing or empty
 if [ ! -s "$STATE_FILE" ]; then
-    cat <<'EOF' > "$STATE_FILE"
-{
-  "version": 1,
-  "sunset": {
-    "temp": 6500,
-    "gamma": 100,
-    "sat": 100,
-    "grain": 0,
-    "crt": 0,
-    "active": false
-  },
-  "modes": {
-    "gaming": false,
-    "wallpaperKilled": false,
-    "coffee": false
-  },
-  "power": {
-    "profile": "balanced"
-  },
-  "ui": {
-    "wallpaperFilter": "All",
-    "networkMode": "wifi"
-  }
-}
-EOF
+    bash "$SCRIPTS_DIR/quickshell/state_ctl.sh" >/dev/null 2>&1 || true
 fi
 
 # Parse state JSON via jq
@@ -92,16 +68,17 @@ if [ "$SUNSET_ACTIVE" = "true" ] && { [ "$SAT" -ne 100 ] || [ "$GRAIN" -gt 0 ] |
 fi
 
 if [ "$NEEDS_SHADER" -eq 0 ]; then
-    hyprctl eval "hl.config({ decoration = { screen_shader = '' } })" >/dev/null 2>&1 || true
+    hyprctl eval "hl.config({ decoration = { screen_shader = '' }, debug = { damage_tracking = 2 } })" >/dev/null 2>&1 || true
     rm -f "$SHADER_FILE"
 else
     SAT_FLOAT=$(awk -v s="$SAT" 'BEGIN { printf "%.3f", s/100.0 }')
     GRAIN_FLOAT=$(awk -v g="$GRAIN" 'BEGIN { printf "%.3f", (g/100.0)*1.5 }')
     CRT_FLOAT=$(awk -v c="$CRT" 'BEGIN { printf "%.3f", c/100.0 }')
+    DAMAGE_MODE=2
+    [ "$CRT" -gt 0 ] && DAMAGE_MODE=0
 
     cat <<EOF > "$SHADER_FILE"
 #version 300 es
-#define HYPRLAND_HOOK debug:damage_tracking 1
 precision highp float;
 
 in vec2 v_texcoord;
@@ -151,7 +128,7 @@ void main(){
     fragColor = vec4(col, pix.a);
 }
 EOF
-    hyprctl eval "hl.config({ decoration = { screen_shader = '${SHADER_FILE}' } })" >/dev/null 2>&1 || true
+    hyprctl eval "hl.config({ decoration = { screen_shader = '${SHADER_FILE}' }, debug = { damage_tracking = ${DAMAGE_MODE} } })" >/dev/null 2>&1 || true
 fi
 
 if [ "$SUNSET_ONLY" -eq 1 ]; then

@@ -66,8 +66,22 @@ shell_is_running() {
 
 start_shell() {
     mkdir -p "$QS_LOG_DIR"
-    # Launch QuickShell directly without a lingering flock wrapper.
-    # Close lock file descriptors (9>&-) so child processes never inherit them.
+    # Launch QuickShell in its own transient user service so it survives if the
+    # caller's process group is reaped (e.g. non-interactive/agent shells).
+    if command -v systemd-run >/dev/null 2>&1 && \
+       systemd-run --user --collect --quiet \
+           -p "StandardOutput=file:$QS_LOG_FILE" \
+           -p "StandardError=file:$QS_LOG_FILE" \
+           "$QS_BIN" -p "$SHELL_QML_PATH" >/dev/null 2>&1; then
+        local qs_pid
+        qs_pid=$(pgrep -n -f -- "$SHELL_QML_PATH" 2>/dev/null || true)
+        if [[ "$qs_pid" =~ ^[0-9]+$ ]]; then
+            printf '%s\n' "$qs_pid" > "$QS_PID_FILE.tmp"
+            mv -f "$QS_PID_FILE.tmp" "$QS_PID_FILE"
+        fi
+        return 0
+    fi
+    # Fallback when systemd user session is unavailable
     nohup "$QS_BIN" -p "$SHELL_QML_PATH" > "$QS_LOG_FILE" 2>&1 </dev/null 9>&- &
     local qs_pid=$!
     printf '%s\n' "$qs_pid" > "$QS_PID_FILE.tmp"
