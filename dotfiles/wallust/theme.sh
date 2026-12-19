@@ -29,8 +29,8 @@ SHELL_QML="$HOME/.config/hypr/scripts/quickshell/Shell.qml"
 CONTRAST_TARGET=4.6   # ink vs blended surface; 4.5 minimum plus margin
 OPACITY_CAP=0.72
 LIGHT_BIAS=0.05      # light must need this much less opacity than glass to win auto
-# Representative glass and light base/ink (subtext0), used only to compare modes in auto.
-GLASS_BASE="#141210"; GLASS_INK="#C3B8B6"; LIGHT_BASE="#F8F7F7"; LIGHT_INK="#544B45"
+# Representative glass and light base/ink, used only to compare modes in auto.
+GLASS_BASE="#141210"; GLASS_INK="#E6E7E4"; LIGHT_BASE="#F8F7F7"; LIGHT_INK="#544B45"
 # Files generate.sh writes that clients read; cached together so a mode switch restores all of them.
 CLIENT_FILES=(colors.json alacritty-colors.toml gtk.css hyprland-colors.conf kdeglobals qtct.conf qt-style.qss gsettings.ini)
 
@@ -110,7 +110,8 @@ resolve() {
         read -r mean p25 p75 < <(wall_stats)
         need_glass=$(solve_opacity "$p75" "$GLASS_BASE" "$GLASS_INK" 0)
         need_light=$(solve_opacity "$p25" "$LIGHT_BASE" "$LIGHT_INK" 0)
-        if awk -v m="$mean" -v g="$need_glass" -v l="$need_light" -v b="$LIGHT_BIAS" 'BEGIN { exit !(m > 0.5 || l + b < g) }'; then
+        # Threshold mean at 50% linear luminance (~0.735 sRGB) so mid-dark/neon scenes stay glass.
+        if awk -v m="$mean" -v g="$need_glass" -v l="$need_light" -v b="$LIGHT_BIAS" 'BEGIN { lm = m <= 0.04045 ? m / 12.92 : ((m + 0.055) / 1.055) ^ 2.4; exit !(lm > 0.5 || l + b < g) }'; then
             RESOLVED_MODE=light
         else
             RESOLVED_MODE=glass

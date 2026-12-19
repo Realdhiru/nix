@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
+- Theme auto-mode: use `#E6E7E4` for `GLASS_INK` and threshold wallpaper mean at 50% linear luminance in `theme.sh` so mid-dark/neon wallpapers pick `glass` instead of `light`
 - Wallpaper picker: fix startup index/folder-model race by sorting or populating immediately in `loadIndexData`, keep `_localSyncedCount` / `categoryProxyModel` in sync on delete, and animate item removal smoothly instead of snapping/applying mid-transition
 - Shaders & QuickShell: set `debug:damage_tracking = 0` while `crt > 0` (restoring `2` otherwise); deduplicate shader/state logic into `restore_state.sh`/`state_ctl.sh`, fix `toggle_sunset.sh` grain/CRT save, and launch QuickShell via `systemd-run --user` in `qs_manager.sh`
 - Neutral OLED mode, Fuzzel, OSD & Audio: neutral gray surfaces/4.5:1 semantic roles + `on_accent` in `generate.sh`; opaque `surface2` selection in `fuzzel_menu.sh` when `solid`; visible borders/hovers in QuickShell; auto-sized `NotifToast` OSD width; `AudioPopup` tracks `defaultAudioSource` and `AudioNodeRow`/`osd.sh` route source mute through `mic-mute`
