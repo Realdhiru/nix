@@ -12,7 +12,7 @@
         "narHash": "sha256-zeVZmk0eNxl6ntLH+rSMvDBH/v9L2XvPiiO1J25avIA=",
         "owner": "Realdhiru",
         "repo": "acapellaminus",
-        "rev": "d9013972363ade701f9b01f50690db99296a27f4",
+        "rev": "1c4f6e992887b2328519403412eeb998968fceb4",
         "type": "github"
       },
       "original": {
@@ -29,11 +29,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1788770549,
-        "narHash": "sha256-2GlQV9NaKm8AhHc5ccK9J9ur2UALuRabZ5dQGEs8UZo=",
+        "lastModified": 1795185182,
+        "narHash": "sha256-gWQzwlFerQZ4r7mx8hnuXx9ivf8hcJGqCSOvgITY3Uw=",
         "owner": "Notenlish",
         "repo": "anifetch",
-        "rev": "335eba0075509d1e1c7437836c5bc7324a2bcc32",
+        "rev": "054a07d45cabe98905bd94d933c917bbb761df5f",
         "type": "github"
       },
       "original": {
@@ -49,11 +49,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794252786,
-        "narHash": "sha256-1gNl8xkFUW2PvYZqNGSkQ6EjgHVL8+NS5imKZEFStx8=",
+        "lastModified": 1797280049,
+        "narHash": "sha256-3HPYmdhCileQq5n86xVYONaqZ7dILxRGk0IOWfZjQVE=",
         "owner": "Realdhiru",
         "repo": "budslink-flake",
-        "rev": "8e7987b9667ef2cfccf83537eb1c48c3ac6cd70c",
+        "rev": "32de3ec0b7bcda4df7ef2aacae2a7e2385be00be",
         "type": "github"
       },
       "original": {
@@ -69,11 +69,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794545470,
-        "narHash": "sha256-K6ebEnQbtHnLjEbyfmHs3tWlLERcmBGLfGqOwHUCgR4=",
+        "lastModified": 1797671467,
+        "narHash": "sha256-Dkw43L/BH0+/NalZS2x0gjjG+NQX6ywN9ShSRHmRcrI=",
         "owner": "Realdhiru",
         "repo": "codex-flake",
-        "rev": "a80e3f4d795bbc9af30769d1c8ab107cb5e839e3",
+        "rev": "ee92a81292cd329c358c2415c57ab1f0b4a7de2f",
         "type": "github"
       },
       "original": {
@@ -146,7 +146,7 @@
         "narHash": "sha256-fLsVihlSyMzVkTCf5UNMEEW6eff/vWbmDN1YDrKwDnU=",
         "owner": "Realdhiru",
         "repo": "fray",
-        "rev": "3595be69ce7805f5f022af74bfb35aa8ec17c6b8",
+        "rev": "959543f197d745da8bcd2764c3dc0c8d4e52b87f",
         "type": "github"
       },
       "original": {
@@ -220,11 +220,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794585340,
-        "narHash": "sha256-jO7WGLnwlfyQOvnEki8Rlb2vt74XaPkB47kpcObZd7I=",
+        "lastModified": 1797604894,
+        "narHash": "sha256-gfy0WLkhKqyWZ35ar75zTik7xpjmbXxo1ZGZ1Xa2Rjk=",
         "owner": "oxcl",
         "repo": "nix-flake-helium-browser",
-        "rev": "1230f02322b369aae7c0c560ccfc4235ca76546a",
+        "rev": "9db24f88937943a467cf628b225264df0947555b",
         "type": "github"
       },
       "original": {
@@ -240,11 +240,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794278858,
-        "narHash": "sha256-rkrJwLgLSHBnXfgoSKIDa+2LLGdTqynsV3GAxOTGhUU=",
+        "lastModified": 1797631142,
+        "narHash": "sha256-c9rrvbLgGgexQwot/5DPVymKy+qTZk0YuGo+g38OV9I=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "82ce401aa350502897c3f2e85f384d61cd3b0b6d",
+        "rev": "6249d08823f93dc35cb6fdfaeab58acce9de216a",
         "type": "github"
       },
       "original": {
@@ -271,11 +271,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1794386569,
-        "narHash": "sha256-x9sADJvoVG0L6RejZB+/BB4YiGZFBZrfTlhF4uBq1tQ=",
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "d4f25a3e562008648d45bcf2d70bcc7422cad84e",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
         "type": "github"
       },
       "original": {
@@ -336,11 +336,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794485155,
-        "narHash": "sha256-jSphi+tOrTZV2wxItPoGUMHAoI3k0kjRKl/zihvFfsQ=",
+        "lastModified": 1796929783,
+        "narHash": "sha256-rO61ASN/a2ExoWbgd9nBKcef3mxPOxaQiEto3pWeVIw=",
         "owner": "Realdhiru",
         "repo": "zen-browser-flake",
-        "rev": "27bedd5a894fc923b3e11416c1f56745fda912d6",
+        "rev": "b8aec0f45e9c05f40ca0a7358515814c456228d2",
         "type": "github"
       },
       "original": {
