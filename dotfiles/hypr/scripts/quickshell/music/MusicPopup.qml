@@ -1208,14 +1208,14 @@ FocusScope {
                             MouseArea {
                                 width: root.s(30); height: root.s(30)
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.execCmd("playerctl position 10-")
+                                onClicked: root.execCmd(`${Config.qsScriptsDir}/music/player_control.sh seek-back "" "" "${root.musicData.playerName || ""}"`)
                                 Text { anchors.centerIn: parent; text: "󰑎"; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(Typography.heading) }
                             }
 
                             MouseArea {
                                 width: root.s(30); height: root.s(30)
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.execCmd("playerctl previous")
+                                onClicked: root.execCmd(`${Config.qsScriptsDir}/music/player_control.sh prev "" "" "${root.musicData.playerName || ""}"`)
                                 Text { anchors.centerIn: parent; text: ""; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(Typography.display) }
                             }
                             MouseArea {
@@ -1228,7 +1228,7 @@ FocusScope {
                                     var temp = Object.assign({}, root.musicData);
                                     temp.status = (temp.status === "Playing" ? "Paused" : "Playing");
                                     root.musicData = temp;
-                                    root.execCmd(Config.qsScriptsDir + "/music/player_control.sh play-pause");
+                                    root.execCmd(`${Config.qsScriptsDir}/music/player_control.sh play-pause "" "" "${root.musicData.playerName || ""}"`);
                                 }
 
                                 Rectangle {
@@ -1278,7 +1278,7 @@ FocusScope {
                             MouseArea {
                                 width: root.s(30); height: root.s(30)
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.execCmd("playerctl next")
+                                onClicked: root.execCmd(`${Config.qsScriptsDir}/music/player_control.sh next "" "" "${root.musicData.playerName || ""}"`)
                                 Text { anchors.centerIn: parent; text: ""; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(Typography.display) }
                             }
 
@@ -1286,7 +1286,7 @@ FocusScope {
                             MouseArea {
                                 width: root.s(30); height: root.s(30)
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.execCmd("playerctl position 10+")
+                                onClicked: root.execCmd(`${Config.qsScriptsDir}/music/player_control.sh seek-fwd "" "" "${root.musicData.playerName || ""}"`)
                                 Text { anchors.centerIn: parent; text: "󰑋"; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(Typography.heading) }
                             }
                         }

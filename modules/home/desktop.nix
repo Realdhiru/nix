@@ -142,11 +142,8 @@
     force = true;
   };
 
-  # Declarative mpv MPRIS plugin symlink (auto-tracked across nix store generations)
-  xdg.configFile."mpv/scripts/mpris.so" = {
-    source = "${pkgs.mpvScripts.mpris}/share/mpv/scripts/mpris.so";
-    force = true;
-  };
+  # Event-driven MPRIS tracker so newly launched local players (mpv, etc.) are followed live.
+  services.playerctld.enable = true;
 
   # Hide misleading / unused entries from application launcher (Fuzzel)
   xdg.desktopEntries."pcmanfm-qt-desktop-pref" = {

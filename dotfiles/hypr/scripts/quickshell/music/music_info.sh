@@ -20,20 +20,26 @@ if [ ! -f "$PLACEHOLDER" ]; then
     magick -size 500x500 xc:"$(theme_hex surface0)" "$PLACEHOLDER" 2>/dev/null || convert -size 500x500 xc:"$(theme_hex surface0)" "$PLACEHOLDER"
 fi
 
-# Detect active/current player name and status (prioritize playing > paused > any)
+# Detect active/current player name and status (Playing MPRIS > running PipeWire stream > Paused MPRIS)
 ACTIVE_PLAYER=$(playerctl -a metadata -f "{{playerName}} {{status}}" 2>/dev/null | grep -i "Playing" | head -n 1 | awk '{print $1}')
+STREAM=""
 if [ -z "$ACTIVE_PLAYER" ]; then
+    STREAM=$(pw-dump 2>/dev/null | jq -c 'first(.[] | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == "Stream/Output/Audio" and .info.state == "running" and .info.props["application.name"] != null) | {id, app: .info.props["application.name"]})') || STREAM=""
+fi
+if [ -z "$ACTIVE_PLAYER" ] && [ -z "$STREAM" ]; then
     ACTIVE_PLAYER=$(playerctl -a metadata -f "{{playerName}} {{status}}" 2>/dev/null | grep -i "Paused" | head -n 1 | awk '{print $1}')
 fi
-if [ -z "$ACTIVE_PLAYER" ]; then
+if [ -z "$ACTIVE_PLAYER" ] && [ -z "$STREAM" ]; then
     ACTIVE_PLAYER=$($PT metadata -f "{{playerName}}" 2>/dev/null | head -n 1)
 fi
 
 if [ -n "$ACTIVE_PLAYER" ]; then
     PT="timeout 1.5 playerctl -p $ACTIVE_PLAYER"
     STATUS=$($PT metadata -f "{{status}}" 2>/dev/null)
-else
+elif [ -z "$STREAM" ]; then
     STATUS=$($PT status 2>/dev/null)
+else
+    STATUS=""
 fi
 
 format_time() {
@@ -294,7 +300,7 @@ if [ "$STATUS" = "Playing" ] || [ "$STATUS" = "Paused" ]; then
             accents: $accents
         }'
 
-elif STREAM=$(pw-dump 2>/dev/null | jq -c 'first(.[] | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == "Stream/Output/Audio" and .info.state == "running" and .info.props["application.name"] != null) | {id, app: .info.props["application.name"]})') && [ -n "$STREAM" ]; then
+elif [ -n "$STREAM" ]; then
     # No MPRIS player, but an app (e.g. a Wine game) is playing audio. It cannot be paused from
     # outside, so the widget's play/pause mutes the stream instead (playerName "stream:<id>").
     sid=$(jq -r .id <<< "$STREAM"); app=$(jq -r .app <<< "$STREAM"); app="${app%.exe}"

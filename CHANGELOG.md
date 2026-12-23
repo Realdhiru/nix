@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
+- MPRIS & local playback: enable `services.playerctld`, remove duplicate `mpv/scripts/mpris.so` in `desktop.nix`, route `MusicPopup.qml`/`player_control.sh` to the active `Playing` player, and prioritize running PipeWire streams over `Paused` MPRIS in `music_info.sh`
 - File management: set `ThumbnailLocalFilesOnly=true` and `MaxThumbnailFileSize=16384` for `pcmanfm-qt` in `desktop.nix`, and add `android-tools` (`adb`) in `packages.nix`
 - Theme auto-mode: use `#E6E7E4` for `GLASS_INK` and threshold wallpaper mean at 50% linear luminance in `theme.sh` so mid-dark/neon wallpapers pick `glass` instead of `light`
 - Wallpaper picker: fix startup index/folder-model race by sorting or populating immediately in `loadIndexData`, keep `_localSyncedCount` / `categoryProxyModel` in sync on delete, and animate item removal smoothly instead of snapping/applying mid-transition

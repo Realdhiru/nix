@@ -29,15 +29,21 @@ run_seek_worker() {
     done
 }
 
+pick_player() {
+    local list
+    list=$(timeout 2 playerctl -a metadata -f '{{playerName}} {{status}}' 2>/dev/null || true)
+    awk '$2=="Playing" {print $1; found=1; exit} END {if (!found) exit 1}' <<< "$list" && return 0
+    awk '$2=="Paused" {print $1; found=1; exit} END {if (!found) exit 1}' <<< "$list" && return 0
+    timeout 2 playerctl status -f '{{playerName}}' 2>/dev/null | head -n 1 || true
+}
+
 command_name="${1:-}"
 arg="${2:-}"
 length="${3:-}"
 player="${4:-}"
 
 if [[ "$command_name" == seek ]]; then
-    if [[ -z "$player" ]]; then
-        player=$(timeout 2 playerctl status -f '{{playerName}}' 2>/dev/null | head -n 1 || true)
-    fi
+    [[ -n "$player" ]] || player=$(pick_player)
     [[ -n "$player" ]] || exit 0
 
     exec 9>"$SEEK_LOCK"
@@ -68,7 +74,7 @@ if [[ "$command_name" == play-pause ]]; then
 fi
 
 if [[ -z "$player" ]]; then
-    player=$(timeout 2 playerctl status -f '{{playerName}}' 2>/dev/null | head -n 1 || true)
+    player=$(pick_player)
 fi
 [[ -n "$player" ]] || exit 0
 
@@ -76,4 +82,6 @@ case "$command_name" in
     next) timeout 3 playerctl -p "$player" next ;;
     prev) timeout 3 playerctl -p "$player" previous ;;
     play-pause) timeout 3 playerctl -p "$player" play-pause ;;
+    seek-back) timeout 3 playerctl -p "$player" position 10- ;;
+    seek-fwd) timeout 3 playerctl -p "$player" position 10+ ;;
 esac
