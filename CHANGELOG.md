@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
+- File management: set `ThumbnailLocalFilesOnly=true` and `MaxThumbnailFileSize=16384` for `pcmanfm-qt` in `desktop.nix`, and add `android-tools` (`adb`) in `packages.nix`
 - Theme auto-mode: use `#E6E7E4` for `GLASS_INK` and threshold wallpaper mean at 50% linear luminance in `theme.sh` so mid-dark/neon wallpapers pick `glass` instead of `light`
 - Wallpaper picker: fix startup index/folder-model race by sorting or populating immediately in `loadIndexData`, keep `_localSyncedCount` / `categoryProxyModel` in sync on delete, and animate item removal smoothly instead of snapping/applying mid-transition
 - Shaders & QuickShell: set `debug:damage_tracking = 0` while `crt > 0` (restoring `2` otherwise); deduplicate shader/state logic into `restore_state.sh`/`state_ctl.sh`, fix `toggle_sunset.sh` grain/CRT save, and launch QuickShell via `systemd-run --user` in `qs_manager.sh`

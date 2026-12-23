@@ -91,6 +91,7 @@ in
     webp-pixbuf-loader
     libheif
     libjxl
+    android-tools
 
     # Launchers & Clipboard
     fuzzel
