@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
+- Firewall: allow UDP `32768–60999` in `modules/system/services.nix` for Chromecast/DIAL discovery replies and Cast mirroring streams
 - Networking: enable `services.avahi` (`nssmdns4`, `openFirewall`) in `modules/system/services.nix` for mDNS/`.local` discovery (screencast receivers, printers)
 - Browser safety: add `kdePackages.kdialog` (so Chromium/Electron profile-lock errors show an unlock dialog instead of failing silently) and `browser-stale-locks` login oneshot service to clean dead-PID `SingletonLock` files
 - Packages: add `eshare` (`pkgs/eshare.nix`, v7.7.0721) packaged from the official `.deb` with `autoPatchelfHook` and `pactl`/GStreamer wrappers

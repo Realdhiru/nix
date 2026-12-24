@@ -5,6 +5,8 @@
     # NetworkManager shared connections (Ethernet or USB sharing) create an interface at runtime
     # with no fixed name, so DHCP/DNS stay global rules. The Wi-Fi hotspot (ap0) has its own in hotspot.nix.
     allowedUDPPorts = [ 53 67 68 ];
+    # Ephemeral UDP range for Chromecast/DIAL discovery replies and Cast mirroring streams.
+    allowedUDPPortRanges = [ { from = 32768; to = 60999; } ];
   };
 
   security.apparmor.enable = true;
