@@ -148,6 +148,7 @@ in
 
     # Desktop Integration
     libnotify
+    kdePackages.kdialog
     polkit_gnome
     hypridle
     quickshellWrapped

@@ -107,6 +107,13 @@
     ];
   };
 
+  # mDNS discovery (.local hostnames, printers, screencast receivers).
+  services.avahi = {
+    enable = true;
+    nssmdns4 = true;
+    openFirewall = true;
+  };
+
   # Screen recording.
   programs.gpu-screen-recorder.enable = true;
 

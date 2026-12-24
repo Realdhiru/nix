@@ -1,6 +1,8 @@
 # CHANGELOG
 
 ## Unreleased
+- Networking: enable `services.avahi` (`nssmdns4`, `openFirewall`) in `modules/system/services.nix` for mDNS/`.local` discovery (screencast receivers, printers)
+- Browser safety: add `kdePackages.kdialog` (so Chromium/Electron profile-lock errors show an unlock dialog instead of failing silently) and `browser-stale-locks` login oneshot service to clean dead-PID `SingletonLock` files
 - Packages: add `eshare` (`pkgs/eshare.nix`, v7.7.0721) packaged from the official `.deb` with `autoPatchelfHook` and `pactl`/GStreamer wrappers
 - Fuzzel: bind `Up`/`Down`/`Ctrl+{p,n,k,j}` to `prev-with-wrap`/`next-with-wrap` in `fuzzel.ini`
 - Scrolling layout: keep `special:*` on `dwindle` while deferring `clamp_view()` until special workspaces close, hook `window.move_to_workspace`/`workspace.active`/`workspace.special_active` in `scrolling.lua`, and call `clamp_view()` after `cycle_column_width.sh`

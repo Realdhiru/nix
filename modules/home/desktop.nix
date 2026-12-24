@@ -56,6 +56,38 @@
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
+  # Clean stale Chromium/Electron SingletonLock files from crashes once per login.
+  # Only removes locks belonging to this hostname whose PID is gone (cross-host
+  # locks are left to kdialog's interactive unlock prompt to stay NFS-safe).
+  systemd.user.services.browser-stale-locks = {
+    Unit = {
+      Description = "Remove dead-PID Chromium/Electron profile locks";
+      ConditionPathIsDirectory = "%h/.config";
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = toString (pkgs.writeShellScript "browser-stale-locks" ''
+        host="$(${pkgs.coreutils}/bin/uname -n)"
+        for lock in "$HOME/.config"/*/SingletonLock "$HOME/.config"/*/*/SingletonLock; do
+          [ -L "$lock" ] || continue
+          target="$(${pkgs.coreutils}/bin/readlink "$lock" 2>/dev/null)" || continue
+          case "$target" in
+            "$host"-*) pid="''${target#"$host"-}" ;;
+            *) continue ;;
+          esac
+          case "$pid" in
+            ""|*[!0-9]*) continue ;;
+          esac
+          if ! kill -0 "$pid" 2>/dev/null; then
+            dir="$(${pkgs.coreutils}/bin/dirname "$lock")"
+            ${pkgs.coreutils}/bin/rm -f "$dir/SingletonLock" "$dir/SingletonCookie" "$dir/SingletonSocket"
+          fi
+        done
+      '');
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
   # High-Efficiency Image Thumbnailers for File Managers (PCManFM-Qt, Loupe):
   # heif.thumbnailer extracts embedded previews from HEIF/HEIC containers directly (<1ms).
   # raw.thumbnailer uses ImageMagick LibRaw header thumbnail extraction for DNG and camera RAWs (<2ms)
