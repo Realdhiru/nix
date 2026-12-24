@@ -1,6 +1,9 @@
 # CHANGELOG
 
 ## Unreleased
+- Packages: add `eshare` (`pkgs/eshare.nix`, v7.7.0721) packaged from the official `.deb` with `autoPatchelfHook` and `pactl`/GStreamer wrappers
+- Fuzzel: bind `Up`/`Down`/`Ctrl+{p,n,k,j}` to `prev-with-wrap`/`next-with-wrap` in `fuzzel.ini`
+- Scrolling layout: keep `special:*` on `dwindle` while deferring `clamp_view()` until special workspaces close, hook `window.move_to_workspace`/`workspace.active`/`workspace.special_active` in `scrolling.lua`, and call `clamp_view()` after `cycle_column_width.sh`
 - MPRIS & local playback: enable `services.playerctld`, remove duplicate `mpv/scripts/mpris.so` in `desktop.nix`, route `MusicPopup.qml`/`player_control.sh` to the active `Playing` player, and prioritize running PipeWire streams over `Paused` MPRIS in `music_info.sh`
 - File management: set `ThumbnailLocalFilesOnly=true` and `MaxThumbnailFileSize=16384` for `pcmanfm-qt` in `desktop.nix`, and add `android-tools` (`adb`) in `packages.nix`
 - Theme auto-mode: use `#E6E7E4` for `GLASS_INK` and threshold wallpaper mean at 50% linear luminance in `theme.sh` so mid-dark/neon wallpapers pick `glass` instead of `light`

@@ -1,4 +1,9 @@
-{ lib, pkgs, inputs, ... }:
+{
+  lib,
+  pkgs,
+  inputs,
+  ...
+}:
 
 let
   # Quickshell's stock wrapper only exposes qtbase/qtdeclarative/qtwayland/
@@ -73,6 +78,7 @@ in
     inputs.zen-browser.packages.${pkgs.stdenv.hostPlatform.system}.default
     inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.default
     braveAccelerated
+    chromium
 
     # Communication
     thunderbird
@@ -118,6 +124,7 @@ in
     ffmpeg
     imagemagick
     kdePackages.kimageformats
+    eshare
 
     # Documents & Creative
     kdePackages.okular

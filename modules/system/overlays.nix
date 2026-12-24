@@ -9,6 +9,7 @@
       tesseract-fast = prev.callPackage ../../pkgs/tesseract-fast.nix { };
       ladspa-spectral-karaoke = inputs.acapellaminus.packages.${prev.stdenv.hostPlatform.system}.default;
       focustime = prev.callPackage ../../pkgs/focustime.nix { };
+      eshare = prev.callPackage ../../pkgs/eshare.nix { };
       pcmanfm-qt = prev.pcmanfm-qt.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [ ../../pkgs/pcmanfm-qt-appid.patch ];
       });

@@ -37,8 +37,9 @@ if [ "$fits" = "true" ] && [ "$new_x" != "$anchor" ]; then
     delta=$((anchor - new_x))
     [ "$delta" -gt 0 ] && delta="+$delta"
     hl_eval "hl.dispatch(hl.dsp.layout(\"move $delta\"))"
-    new_x=$(hyprctl activewindow -j | jq -r '.at[0]')
 fi
+hl_eval 'clamp_view()'
+new_x=$(hyprctl activewindow -j | jq -r '.at[0]')
 
 jq -n --arg a "$addr" --argjson l "$new_x" --argjson n "$anchor" '{addr: $a, last: $l, anchor: $n}' > "$STATE.tmp"
 mv -f "$STATE.tmp" "$STATE"

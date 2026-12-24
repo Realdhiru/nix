@@ -30,12 +30,15 @@ hl.gesture({ fingers = 3, direction = "horizontal", action = "scroll_move" })
 
 -- Special workspaces use dwindle; scrolling layout messages raise an error there.
 -- An open special workspace is detected by visibility, so an empty one counts too.
-local function on_scrolling_workspace()
-    if hl.get_config("general:layout") ~= "scrolling" then return false end
+local function special_open()
     for _, ws in ipairs(hl.get_workspaces()) do
-        if ws.special and ws.visible then return false end
+        if ws.special and ws.visible then return true end
     end
-    return true
+    return false
+end
+
+local function on_scrolling_workspace()
+    return hl.get_config("general:layout") == "scrolling" and not special_open()
 end
 
 -- Every scrolling bind goes through this: silent no-op off scrolling workspaces.
@@ -108,11 +111,17 @@ local function move_view(delta)
     end
 end
 
--- Niri-style view clamp: after a window closes or a column is resized, never leave empty space beside the columns.
+-- Niri-style view clamp: after a window closes, moves, or a column is resized, never leave empty space beside the columns.
 -- Content that fits is left-aligned; wider content is pulled back so the ribbon ends on the screen edge.
--- window.destroy runs after the layout recalculated, so positions are final here.
+-- When a dwindle special workspace is open, defer clamping until it closes instead of sending scrolling messages to it.
+local pending_clamp = false
 function clamp_view()
-    if not on_scrolling_workspace() then return end
+    if hl.get_config("general:layout") ~= "scrolling" then return end
+    if special_open() then
+        pending_clamp = true
+        return
+    end
+    pending_clamp = false
     local g = view_geometry()
     if not g then return end
     local slack = 3
@@ -123,6 +132,11 @@ function clamp_view()
     end
 end
 hl.on("window.destroy", clamp_view)
+hl.on("window.move_to_workspace", clamp_view)
+hl.on("workspace.active", clamp_view)
+hl.on("workspace.special_active", function()
+    if not special_open() and pending_clamp then clamp_view() end
+end)
 
 local function bind_view(key, desc, delta_of)
     hl.bind(mainMod .. " + " .. key, function()
