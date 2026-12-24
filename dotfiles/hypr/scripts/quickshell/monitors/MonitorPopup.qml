@@ -110,18 +110,159 @@ FocusScope {
         return "";
     }
 
+    // Bumped whenever the loaded monitor model or edited monitor properties
+    // change. ListModel.set()/setProperty() do NOT reliably re-trigger QML
+    // bindings that read via monitorsModel.get().
+    // - _modelEpoch: bumped only when displayPoller reloads live monitor data
+    //   (resList depends on this, NOT on pending edits, so clicking a button
+    //   never rebuilds the Repeater or destroys the delegate mid-onClicked).
+    // - _editEpoch: bumped on every draft edit (selection highlights, sliders,
+    //   dial, and preview read this).
+    property int _modelEpoch: 0
+    property int _editEpoch: 0
+    property int _resEpoch: 0
+    property string _preferredMonitorName: ""
+
+    function activeMon() {
+        if (monitorsModel.count === 0) return null;
+        if (window.activeEditIndex < 0 || window.activeEditIndex >= monitorsModel.count) return null;
+        return monitorsModel.get(window.activeEditIndex);
+    }
+
     function _activeAvailableModes() {
-        if (monitorsModel.count === 0) return [];
-        let m = monitorsModel.get(window.activeEditIndex);
+        window._modelEpoch;
+        let m = window.activeMon();
         if (!m || !m.availableModes) return [];
         try { return JSON.parse(m.availableModes) || []; } catch(e) { return []; }
+    }
+
+    function _ratesForResolution(w, h, modes) {
+        let seen = {};
+        let out = [];
+        let push = function(r) {
+            let v = Math.round(parseFloat(r));
+            if (isNaN(v) || v < 20 || v > 1000 || seen[v]) return;
+            seen[v] = true;
+            out.push(v);
+        };
+        for (let i = 0; i < modes.length; i++) {
+            let parts = String(modes[i]).split("@");
+            if (parts.length < 2) continue;
+            let wh = parts[0].trim().split("x");
+            if (parseInt(wh[0]) === w && parseInt(wh[1]) === h) {
+                push(parts[1].replace(/[^0-9.]/g, ""));
+            }
+        }
+        if (out.length === 0) {
+            // Preset resolution not explicitly enumerated in availableModes:
+            // offer the monitor's advertised unique refresh rates so the user
+            // can still pick any panel rate (e.g. 60 or 120 Hz).
+            for (let i = 0; i < modes.length; i++) {
+                let parts = String(modes[i]).split("@");
+                if (parts.length < 2) continue;
+                push(parts[1].replace(/[^0-9.]/g, ""));
+            }
+        }
+        out.sort(function(a, b) { return a - b; });
+        return out;
+    }
+
+    function _closestValue(target, list) {
+        if (!list || list.length === 0) return target;
+        let best = list[0];
+        let minDiff = Math.abs(list[0] - target);
+        for (let i = 1; i < list.length; i++) {
+            let d = Math.abs(list[i] - target);
+            if (d < minDiff) {
+                minDiff = d;
+                best = list[i];
+            }
+        }
+        return best;
+    }
+
+    function _resolveModeString(w, h, rate, availableModesJson) {
+        let modes = [];
+        try { modes = JSON.parse(availableModesJson || "[]") || []; } catch(e) {}
+        let targetRate = parseFloat(rate);
+        let bestExact = "";
+        let bestDiff = 9999;
+        for (let i = 0; i < modes.length; i++) {
+            let parts = String(modes[i]).split("@");
+            if (parts.length < 2) continue;
+            let wh = parts[0].trim().split("x");
+            if (parseInt(wh[0]) !== w || parseInt(wh[1]) !== h) continue;
+            let rawRate = parts[1].replace(/[^0-9.]/g, "");
+            let parsed = parseFloat(rawRate);
+            if (isNaN(parsed)) continue;
+            let diff = Math.abs(parsed - targetRate);
+            if (diff < 0.6 && diff < bestDiff) {
+                bestDiff = diff;
+                bestExact = rawRate;
+            }
+        }
+        return w + "x" + h + "@" + (bestExact.length > 0 ? bestExact : rate);
+    }
+
+    function selectResolution(w, h, accent) {
+        let m = window.activeMon();
+        if (!m) return;
+        let idx = window.activeEditIndex;
+        let modes = window._activeAvailableModes();
+        let nextRates = window._ratesForResolution(w, h, modes);
+        let currentRate = parseInt(m.rate) || 60;
+        let nextRate = currentRate;
+        if (nextRates.length > 0 && nextRates.indexOf(currentRate) === -1) {
+            nextRate = window._closestValue(currentRate, nextRates);
+        }
+        if (accent !== undefined) window.selectedResAccent = accent;
+        monitorsModel.setProperty(idx, "resW", w);
+        monitorsModel.setProperty(idx, "resH", h);
+        if (nextRate !== currentRate) {
+            monitorsModel.setProperty(idx, "rate", nextRate.toString());
+        }
+        window._resEpoch++;
+        window._editEpoch++;
+        delayedLayoutUpdate.restart();
+    }
+
+    function selectRate(rateVal) {
+        let m = window.activeMon();
+        if (!m) return;
+        monitorsModel.setProperty(window.activeEditIndex, "rate", rateVal.toString());
+        window.selectedRateAccent = window.primary;
+        window._editEpoch++;
+    }
+
+    function selectScale(scaleVal) {
+        let m = window.activeMon();
+        if (!m) return;
+        monitorsModel.setProperty(window.activeEditIndex, "sysScale", scaleVal);
+        window.selectedScaleAccent = window.primary;
+        window._editEpoch++;
+        delayedLayoutUpdate.restart();
+    }
+
+    function selectTransform(tf) {
+        let m = window.activeMon();
+        if (!m) return;
+        monitorsModel.setProperty(window.activeEditIndex, "transform", tf);
+        window._editEpoch++;
+        delayedLayoutUpdate.restart();
+    }
+
+    function shQuote(str) {
+        return "'" + String(str).replace(/'/g, "'\\''") + "'";
     }
 
     // Resolution picker: union of curated presets + the monitor's real modes,
     // deduped, sorted by pixel count descending. Padded to an even length so
     // the 2-column GridLayout and the Left/Right/Up/Down keyboard navigation
     // keep their row-pair invariant without a hardcoded entry count.
+    // Depends ONLY on _modelEpoch + activeEditIndex (never pending resW/resH)
+    // so selecting a resolution never rebuilds or destroys delegates.
     property var resList: {
+        window._modelEpoch;
         let seen = {};
         let out = [];
 
@@ -142,10 +283,10 @@ FocusScope {
             if (!isNaN(w) && !isNaN(h)) push(w, h);
         }
 
-        // Current mode always reachable, even if Hyprland didn't enumerate it.
-        if (monitorsModel.count > 0) {
-            let m = monitorsModel.get(window.activeEditIndex);
-            push(m.resW, m.resH);
+        // Applied live mode always reachable, even if Hyprland didn't enumerate it.
+        let m = window.activeMon();
+        if (m) {
+            push(m.appliedResW, m.appliedResH);
         }
 
         for (let i = 0; i < _presetRes.length; i++) push(_presetRes[i].w, _presetRes[i].h);
@@ -165,45 +306,20 @@ FocusScope {
         return out;
     }
 
-    // Bumped every time the selected resolution changes (arrow nav, grid
-    // click). ListModel.setProperty role changes do NOT re-trigger bindings
-    // that read via monitorsModel.get(), so rateList references this epoch
-    // to recompute when resW/resH change. Monitor switches need no epoch —
-    // activeEditIndex is a plain property the binding already tracks.
-    property int _resEpoch: 0
-
-    // Refresh-rate picker: ONLY the rates the active monitor advertises for
-    // the CURRENTLY SELECTED resolution. A panel exposes only a few rates per
-    // mode — that short list is the entire
-    // point. The old 13-entry table (24…360) offered modes no real monitor
-    // has. Falls back to the current rate so the slider is never empty.
+    // Refresh-rate picker: rates advertised for the currently selected
+    // resolution (or the monitor's advertised unique rates for presets).
+    // Falls back to the current rate so the slider is never empty.
     property var rateList: {
-        _resEpoch;
-        let seen = {};
-        let out = [];
-        let push = function(r) {
-            let v = Math.round(parseFloat(r));
-            if (isNaN(v) || v < 20 || v > 1000) return;
-            if (seen[v]) return;
-            seen[v] = true;
-            out.push(v);
-        };
-        if (monitorsModel.count > 0) {
-            let cur = monitorsModel.get(window.activeEditIndex);
-            let modes = _activeAvailableModes();
-            for (let i = 0; i < modes.length; i++) {
-                let parts = String(modes[i]).split("@");
-                if (parts.length < 2) continue;
-                let wh = parts[0].trim().split("x");
-                if (parseInt(wh[0]) === cur.resW && parseInt(wh[1]) === cur.resH) {
-                    push(parts[1].replace(/[^0-9.]/g, ""));
-                }
-            }
-            push(cur.rate);
-        } else {
-            push(60);
+        window._modelEpoch;
+        window._resEpoch;
+        let cur = window.activeMon();
+        if (!cur) return [60];
+        let modes = _activeAvailableModes();
+        let out = _ratesForResolution(cur.resW, cur.resH, modes);
+        if (out.length === 0) {
+            let v = Math.round(parseFloat(cur.rate));
+            out.push((isNaN(v) || v < 20 || v > 1000) ? 60 : v);
         }
-        out.sort(function(a, b) { return a - b; });
         return out;
     }
 
@@ -211,7 +327,12 @@ FocusScope {
     property color selectedRateAccent: window.primary
     property color selectedScaleAccent: window.primary
 
-    property int currentTransform: monitorsModel.count > 0 ? monitorsModel.get(window.activeEditIndex).transform : 0
+    property int currentTransform: {
+        window._modelEpoch;
+        window._editEpoch;
+        let m = window.activeMon();
+        return m ? m.transform : 0;
+    }
     property bool currentIsPortrait: currentTransform === 1 || currentTransform === 3
 
     // Fallbacks below are the model-empty case only (popup opening before its
@@ -224,7 +345,10 @@ FocusScope {
     }
 
     property real currentSimW: {
-        if (monitorsModel.count === 0) {
+        window._modelEpoch;
+        window._editEpoch;
+        let mon = window.activeMon();
+        if (!mon) {
             // Physical pixels, same units as the model — logical screen size
             // times scale, not logical px.
             let s = _fallbackScreen;
@@ -232,17 +356,18 @@ FocusScope {
             let sc = (s.scale && s.scale > 0) ? s.scale : 1.0;
             return Math.round(s.width * sc);
         }
-        let mon = monitorsModel.get(window.activeEditIndex);
         return currentIsPortrait ? mon.resH : mon.resW;
     }
     property real currentSimH: {
-        if (monitorsModel.count === 0) {
+        window._modelEpoch;
+        window._editEpoch;
+        let mon = window.activeMon();
+        if (!mon) {
             let s = _fallbackScreen;
             if (!s || !(s.height > 0)) return 800;
             let sc = (s.scale && s.scale > 0) ? s.scale : 1.0;
             return Math.round(s.height * sc);
         }
-        let mon = monitorsModel.get(window.activeEditIndex);
         return currentIsPortrait ? mon.resW : mon.resH;
     }
 
@@ -313,16 +438,12 @@ FocusScope {
     }
 
     function handleArrowKey(dir) {
-        if (monitorsModel.count === 0) return;
+        let activeMon = window.activeMon();
+        if (!activeMon) return;
 
         if (activeFocusIndex === 0) {
-            let activeMon = monitorsModel.get(window.activeEditIndex);
             let list = window.resList;
-            // Bounds derived from the actual list length: the grid is 2 columns,
-            // so rows are index pairs (even, odd). These used to be hardcoded to
-            // an 8-entry table and silently clamped any real monitor mode.
-            let lastRow = list.length - 2;
-            if (lastRow < 0) lastRow = 0;
+            if (list.length === 0) return;
             let idx = 0;
             for (let i = 0; i < list.length; i++) {
                 if (list[i].w === activeMon.resW && list[i].h === activeMon.resH) {
@@ -331,25 +452,20 @@ FocusScope {
             }
 
             if (dir === "Left" && idx % 2 !== 0) idx--;
-            else if (dir === "Right" && idx % 2 === 0 && idx < lastRow) idx++;
+            else if (dir === "Right" && idx % 2 === 0 && idx + 1 < list.length) idx++;
             else if (dir === "Up" && idx >= 2) idx -= 2;
-            else if (dir === "Down" && idx <= lastRow - 1) idx += 2;
+            else if (dir === "Down" && idx + 2 < list.length) idx += 2;
 
             idx = Math.max(0, Math.min(list.length - 1, idx));
-            window.selectedResAccent = window.resList[idx].accent;
-            monitorsModel.setProperty(window.activeEditIndex, "resW", window.resList[idx].w);
-            monitorsModel.setProperty(window.activeEditIndex, "resH", window.resList[idx].h);
-            window._resEpoch++;
-            delayedLayoutUpdate.restart();
+            window.selectResolution(list[idx].w, list[idx].h, list[idx].accent);
             scrollResIntoView(idx);
         } else if (activeFocusIndex === 1) {
-            let t = monitorsModel.get(window.activeEditIndex).transform;
+            let t = activeMon.transform;
             if (dir === "Up") t = 0;
             else if (dir === "Right") t = 1;
             else if (dir === "Down") t = 2;
             else if (dir === "Left") t = 3;
-            monitorsModel.setProperty(window.activeEditIndex, "transform", t);
-            delayedLayoutUpdate.restart();
+            window.selectTransform(t);
 
         } else if (activeFocusIndex === 2) {
             let cIdx = sliderContainer.currentIndex;
@@ -373,6 +489,10 @@ FocusScope {
     property real screenLight: 0.0
 
     Component.onCompleted: startupAnim.start()
+    Component.onDestruction: {
+        displayPoller.running = false;
+        applyProcess.running = false;
+    }
 
     ParallelAnimation {
         id: startupAnim
@@ -386,7 +506,9 @@ FocusScope {
     property bool applyInFlight: false
 
     onActiveEditIndexChanged: {
-        menuTransitionAnim.restart();
+        let m = window.activeMon();
+        if (m && m.name) window._preferredMonitorName = m.name;
+        window._editEpoch++;
     }
 
     // -------------------------------------------------------------------------
@@ -448,7 +570,8 @@ FocusScope {
         if (monitorsModel.count < 2) return;
 
         let mIdx = window.activeEditIndex;
-        let mModel = monitorsModel.get(mIdx);
+        let mModel = window.activeMon();
+        if (!mModel) return;
         let isP = mModel.transform === 1 || mModel.transform === 3;
         let mW = ((isP ? mModel.resH : mModel.resW) / mModel.sysScale) * window.uiScale;
         let mH = ((isP ? mModel.resW : mModel.resH) / mModel.sysScale) * window.uiScale;
@@ -494,15 +617,18 @@ FocusScope {
     // NATIVE SYSTEM PROCESSES
     // -------------------------------------------------------------------------
     StackView.onActivated: {
-        if (monitorsModel.count === 0) {
-            displayPoller.running = false;
+        if (monitorsModel.count === 0 && !displayPoller.running) {
             displayPoller.running = true;
         }
     }
 
     function showWidget() {
-        window.applyInFlight = false;
-        displayPoller.running = true;
+        if (!applyProcess.running) {
+            window.applyInFlight = false;
+            if (!displayPoller.running) {
+                displayPoller.running = true;
+            }
+        }
     }
 
     onVisibleChanged: {
@@ -517,42 +643,66 @@ FocusScope {
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
+                let raw = this.text.trim();
+                if (raw.length === 0) return;
                 try {
-                    let data = JSON.parse(this.text.trim());
+                    let data = JSON.parse(raw);
+                    let prevName = window._preferredMonitorName;
                     monitorsModel.clear();
 
-                    let minX = 999999, minY = 999999;
+                    if (data.length > 0) {
+                        let minX = 999999, minY = 999999;
 
-                    for (let i = 0; i < data.length; i++) {
-                        if (data[i].x < minX) minX = data[i].x;
-                        if (data[i].y < minY) minY = data[i].y;
-                    }
+                        for (let i = 0; i < data.length; i++) {
+                            if (data[i].x < minX) minX = data[i].x;
+                            if (data[i].y < minY) minY = data[i].y;
+                        }
+                        if (minX === 999999) minX = 0;
+                        if (minY === 999999) minY = 0;
 
-                    window.originalLayoutOriginX = minX !== 999999 ? minX : 0;
-                    window.originalLayoutOriginY = minY !== 999999 ? minY : 0;
+                        window.originalLayoutOriginX = minX;
+                        window.originalLayoutOriginY = minY;
 
-                    let batch = [];
-                    for (let i = 0; i < data.length; i++) {
-                        let scl = data[i].scale !== undefined ? data[i].scale : 1.0;
-                        let tf = data[i].transform !== undefined ? data[i].transform : 0;
-                        let normalizedX = (data[i].x - minX) * window.uiScale;
-                        let normalizedY = (data[i].y - minY) * window.uiScale;
+                        let batch = [];
+                        let matchedIdx = -1;
+                        let focusedIdx = -1;
+                        for (let i = 0; i < data.length; i++) {
+                            let scl = data[i].scale !== undefined ? data[i].scale : 1.0;
+                            let tf = data[i].transform !== undefined ? data[i].transform : 0;
+                            let roundedRate = Math.round(data[i].refreshRate).toString();
+                            let normalizedX = (data[i].x - minX) * window.uiScale;
+                            let normalizedY = (data[i].y - minY) * window.uiScale;
 
-                        batch.push({
-                            name: data[i].name,
-                            description: data[i].description || "",
-                            resW: data[i].width,
-                            resH: data[i].height,
-                            sysScale: scl,
-                            rate: Math.round(data[i].refreshRate).toString(),
-                            bitDepth: 10,
-                            uiX: normalizedX,
-                            uiY: normalizedY,
-                            transform: tf,
-                            availableModes: JSON.stringify(data[i].availableModes || [])
-                        });
+                            batch.push({
+                                name: data[i].name,
+                                description: data[i].description || "",
+                                resW: data[i].width,
+                                resH: data[i].height,
+                                appliedResW: data[i].width,
+                                appliedResH: data[i].height,
+                                sysScale: scl,
+                                appliedScale: scl,
+                                rate: roundedRate,
+                                appliedRate: roundedRate,
+                                bitDepth: 10,
+                                uiX: normalizedX,
+                                uiY: normalizedY,
+                                transform: tf,
+                                appliedTransform: tf,
+                                disabled: !!data[i].disabled,
+                                availableModes: JSON.stringify(data[i].availableModes || [])
+                            });
 
-                        if (data[i].focused) window.activeEditIndex = i;
+                            if (prevName && data[i].name === prevName) matchedIdx = i;
+                            if (data[i].focused) focusedIdx = i;
+                        }
+
+                        monitorsModel.append(batch);
+                        let nextIdx = matchedIdx >= 0 ? matchedIdx : (focusedIdx >= 0 ? focusedIdx : 0);
+                        window.activeEditIndex = Math.max(0, Math.min(batch.length - 1, nextIdx));
+                        window._preferredMonitorName = batch[window.activeEditIndex].name;
+                    } else {
+                        window.activeEditIndex = 0;
                     }
 
                     let hasMirror = false;
@@ -582,12 +732,32 @@ FocusScope {
                         window.displayMode = "extend";
                     }
 
-                    if (batch.length > 0) monitorsModel.append(batch);
-
-                    window.forceLayoutUpdate();
-                } catch(e) {}
-                window.applyInFlight = false;
+                    window._modelEpoch++;
+                    window._resEpoch++;
+                    window._editEpoch++;
+                } catch(e) {
+                    window.debugLog("displayPoller parse error: " + e);
+                }
+                if (!applyProcess.running) window.applyInFlight = false;
             }
+        }
+    }
+
+    Process {
+        id: applyProcess
+        stderr: StdioCollector {
+            id: applyStderr
+        }
+        onExited: (exitCode) => {
+            if (exitCode === 0) {
+                Quickshell.execDetached(["notify-send", "-a", "Display", "-u", "low", "Display Applied"]);
+            } else {
+                window.debugLog("apply failed (" + exitCode + "): " + applyStderr.text.trim());
+                Quickshell.execDetached(["notify-send", "-a", "Display", "-u", "normal", "Apply Failed"]);
+            }
+            window.applyInFlight = false;
+            displayPoller.running = false;
+            displayPoller.running = true;
         }
     }
 
@@ -604,7 +774,7 @@ FocusScope {
     }
 
     function triggerApply() {
-        if (applyInFlight || monitorsModel.count === 0) return;
+        if (applyInFlight || applyProcess.running || monitorsModel.count === 0) return;
         applyInFlight = true;
 
         flashRect.opacity = 0.8;
@@ -615,54 +785,46 @@ FocusScope {
         let stateDir = Quickshell.env("DESKTOP_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/desktop");
         let monitorsDir = stateDir + "/monitors";
         let intentFile = monitorsDir + "/intent.json";
-        let tmpFile = intentFile + ".tmp";
-        let intent = (window.displayMode === "mirror" || window.displayMode === "internal" || (window.displayMode === "external" && window.externalMonitorCount > 0)) ? window.displayMode : (window.externalMonitorCount > 0 ? "extend" : "internal");
+        let tmpFile = intentFile + ".tmp.$$";
+        let lockFile = intentFile + ".lock";
+        let intent = (window.externalMonitorCount === 0)
+            ? "internal"
+            : ((window.displayMode === "mirror" || window.displayMode === "internal" || window.displayMode === "external") ? window.displayMode : "extend");
 
         // 1. Build displays dictionary keyed by desc:
         let displays = {};
         for (let i = 0; i < monitorsModel.count; i++) {
             let m = monitorsModel.get(i);
-            if (m) {
-                let key = (m.description && m.description.length > 0) ? ("desc:" + m.description) : m.name;
-                displays[key] = {
-                    name: m.name,
-                    description: m.description || "",
-                    scale: m.sysScale,
-                    transform: m.transform,
-                    mode: m.resW + "x" + m.resH + "@" + m.rate,
-                    placement: Math.round(m.uiX / window.uiScale + window.originalLayoutOriginX) + "x" + Math.round(m.uiY / window.uiScale + window.originalLayoutOriginY)
-                };
-            }
+            if (!m) continue;
+            let key = (m.description && m.description.length > 0) ? ("desc:" + m.description) : m.name;
+            let modeStr = window._resolveModeString(m.resW, m.resH, m.rate, m.availableModes);
+            displays[key] = {
+                name: m.name,
+                description: m.description || "",
+                scale: m.sysScale,
+                transform: m.transform,
+                mode: modeStr,
+                placement: Math.round(m.uiX / window.uiScale + window.originalLayoutOriginX) + "x" + Math.round(m.uiY / window.uiScale + window.originalLayoutOriginY)
+            };
         }
 
-        let safeDisplays = JSON.stringify(displays).replace(/'/g, "'\\''");
-        let lockFile = intentFile + ".lock";
         let mergeIntent = '.layout = $layout | .displays = ((.displays // {}) * $displays)';
-        let stateCmd = "mkdir -p '" + monitorsDir + "' && (flock -w 5 9 || exit 1; " +
-            "if [ -s '" + intentFile + "' ]; then jq --arg layout '" + intent + "' --argjson displays '" + safeDisplays + "' '" + mergeIntent + "' '" + intentFile + "' > '" + tmpFile + "'; " +
-            "else jq -n --arg layout '" + intent + "' --argjson displays '" + safeDisplays + "' '{layout: $layout, displays: $displays}' > '" + tmpFile + "'; fi && " +
-            "mv -f '" + tmpFile + "' '" + intentFile + "') 9>'" + lockFile + "'";
+        let stateCmd = "set -euo pipefail; mkdir -p " + window.shQuote(monitorsDir) +
+            " && (flock -w 5 9 || exit 1; " +
+            "if [ -s " + window.shQuote(intentFile) + " ]; then " +
+            "jq --arg layout " + window.shQuote(intent) + " --argjson displays " + window.shQuote(JSON.stringify(displays)) + " " + window.shQuote(mergeIntent) + " " + window.shQuote(intentFile) + " > " + window.shQuote(tmpFile) + "; " +
+            "else " +
+            "jq -n --arg layout " + window.shQuote(intent) + " --argjson displays " + window.shQuote(JSON.stringify(displays)) + " '{layout: $layout, displays: $displays}' > " + window.shQuote(tmpFile) + "; fi && " +
+            "mv -f " + window.shQuote(tmpFile) + " " + window.shQuote(intentFile) + ") 9>" + window.shQuote(lockFile);
 
-        // 2. Compositor calls: first apply individual monitor mode/scale/transform via native Lua eval, then apply_layout()
-        let evalCmds = [];
-        for (let i = 0; i < monitorsModel.count; i++) {
-            let m = monitorsModel.get(i);
-            if (m) {
-                let monOpts = "output='" + m.name + "',mode='" + m.resW + "x" + m.resH + "@" + m.rate + "',scale=" + m.sysScale + ",bitdepth=10,cm='srgb'";
-                if (m.transform !== 0) monOpts += ",transform=" + m.transform;
-                evalCmds.push("hl.monitor({" + monOpts + "})");
-            }
-        }
-        evalCmds.push("apply_layout('" + intent + "')");
+        // 2. Apply via the single compositor layout manager so intent.json and live
+        // output state stay in sync with startup/hotplug and avoid double modesets.
+        let luaCmd = "apply_layout('" + intent + "')";
+        let fullCmd = stateCmd + " && timeout 5 hyprctl eval " + window.shQuote(luaCmd);
 
-        let fullEval = evalCmds.map(lua => "timeout 3 hyprctl eval '" + lua.replace(/'/g, "'\\''") + "'").join(" ; ");
-
-        Quickshell.execDetached(["bash", "-c", stateCmd + " && " + fullEval]);
-        Quickshell.execDetached(["notify-send", "-a", "Display", "-u", "low", "Display Applied"]);
-
-        window.debugLog("Executed display apply: intent=" + intent);
-        displayPoller.running = false;
-        displayPoller.running = true;
+        window.debugLog("Executing display apply: intent=" + intent);
+        applyProcess.command = ["bash", "-c", fullCmd];
+        applyProcess.running = true;
     }
 
 
@@ -881,7 +1043,11 @@ FocusScope {
                                             font.weight: Font.Bold
                                             font.pixelSize: window.s(Typography.title)
                                             color: window.text
-                                            text: (window.activeEditIndex >= 0 && window.activeEditIndex < monitorsModel.count) ? monitorsModel.get(window.activeEditIndex).name : (monitorsModel.count > 0 ? monitorsModel.get(0).name : "Unknown")
+                                            text: {
+                                                window._modelEpoch;
+                                                let m = window.activeMon();
+                                                return m ? m.name : (monitorsModel.count > 0 ? monitorsModel.get(0).name : "Unknown");
+                                            }
                                         }
 
                                     }
@@ -917,6 +1083,8 @@ FocusScope {
                         }
 
                         property real targetScale: {
+                            window._modelEpoch;
+                            window._editEpoch;
                             if (monitorsModel.count < 2) return 1.0;
                             let minX = 999999, minY = 999999, maxX = -999999, maxY = -999999;
 
@@ -939,6 +1107,8 @@ FocusScope {
                         }
 
                         property real offsetX: {
+                            window._modelEpoch;
+                            window._editEpoch;
                             if (monitorsModel.count < 2) return 0;
                             let minX = 999999, maxX = -999999;
 
@@ -956,6 +1126,8 @@ FocusScope {
                         }
 
                         property real offsetY: {
+                            window._modelEpoch;
+                            window._editEpoch;
                             if (monitorsModel.count < 2) return 0;
                             let minY = 999999, maxY = -999999;
 
@@ -1139,8 +1311,8 @@ FocusScope {
                                             }
 
                                             onReleased: {
-                                                ghostDrag.x = model.uiX;
-                                                ghostDrag.y = model.uiY;
+                                                ghostDrag.x = Qt.binding(function() { return model.uiX; });
+                                                ghostDrag.y = Qt.binding(function() { return model.uiY; });
                                             }
                                         }
                                     }
@@ -1195,9 +1367,10 @@ Item {
                                     radius: window.s(10)
 
                                     property bool isSel: {
-                                        if (monitorsModel.count === 0) return false;
-                                        let activeMon = monitorsModel.get(window.activeEditIndex);
-                                        return activeMon.resW === modelData.w && activeMon.resH === modelData.h;
+                                        window._modelEpoch;
+                                        window._editEpoch;
+                                        let activeMon = window.activeMon();
+                                        return !!activeMon && activeMon.resW === modelData.w && activeMon.resH === modelData.h;
                                     }
                                     property color accentColor: modelData.accent
 
@@ -1243,13 +1416,10 @@ Item {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             window.activeFocusIndex = 0;
-                                            if (monitorsModel.count > 0) {
-                                                window.selectedResAccent = accentColor;
-                                                monitorsModel.setProperty(window.activeEditIndex, "resW", modelData.w);
-                                                monitorsModel.setProperty(window.activeEditIndex, "resH", modelData.h);
-                                                window._resEpoch++;
-                                                delayedLayoutUpdate.restart();
-                                            }
+                                            let w = modelData.w;
+                                            let h = modelData.h;
+                                            let acc = accentColor;
+                                            window.selectResolution(w, h, acc);
                                         }
                                     }
                                 }
@@ -1328,10 +1498,13 @@ Item {
                             Layout.fillWidth: true
                             Layout.preferredHeight: window.s(38)
 
-                            property var rates: window.rateList.length > 0 ? window.rateList : [60, 120]
+                            property var rates: window.rateList.length > 0 ? window.rateList : [60]
                             property int currentIndex: {
-                                if (monitorsModel.count === 0) return 0;
-                                let currentVal = parseInt(monitorsModel.get(window.activeEditIndex).rate) || 60;
+                                window._modelEpoch;
+                                window._editEpoch;
+                                let m = window.activeMon();
+                                if (!m) return 0;
+                                let currentVal = parseInt(m.rate) || 60;
                                 let closestIdx = 0;
                                 let minDiff = 9999;
                                 for (let i = 0; i < rates.length; i++) {
@@ -1343,17 +1516,13 @@ Item {
                                 }
                                 return closestIdx;
                             }
-                            property real visualPct: currentIndex / Math.max(1, rates.length - 1)
-
-                            onCurrentIndexChanged: {
-                                if (!sliderMa.pressed) visualPct = currentIndex / Math.max(1, rates.length - 1);
-                            }
+                            property real _dragPct: 0.0
+                            property real visualPct: sliderMa.pressed ? _dragPct : (rates.length > 1 ? (currentIndex / (rates.length - 1)) : 0)
 
                             function updateSelectionVisual(idx) {
-                                if (monitorsModel.count === 0) return;
-                                visualPct = idx / Math.max(1, rates.length - 1);
-                                monitorsModel.setProperty(window.activeEditIndex, "rate", rates[idx].toString());
-                                window.selectedRateAccent = window.primary;
+                                if (!window.activeMon() || rates.length === 0) return;
+                                let clamped = Math.max(0, Math.min(rates.length - 1, idx));
+                                window.selectRate(rates[clamped]);
                             }
 
                             Rectangle {
@@ -1423,27 +1592,29 @@ Item {
                                 cursorShape: Qt.PointingHandCursor
 
                                 function updateSelection(mouseX, snapToGrid) {
-                                    if (monitorsModel.count === 0) return;
+                                    if (!window.activeMon() || sliderContainer.rates.length === 0) return;
                                     window.activeFocusIndex = 2;
 
                                     let pct = (mouseX - track.x) / track.width;
                                     pct = Math.max(0, Math.min(1, pct));
-                                    let idx = Math.round(pct * (sliderContainer.rates.length - 1));
+                                    let idx = sliderContainer.rates.length > 1
+                                        ? Math.round(pct * (sliderContainer.rates.length - 1))
+                                        : 0;
 
-                                    if (snapToGrid) {
-                                        sliderContainer.visualPct = idx / Math.max(1, sliderContainer.rates.length - 1);
+                                    if (snapToGrid || sliderContainer.rates.length <= 1) {
+                                        sliderContainer._dragPct = sliderContainer.rates.length > 1
+                                            ? (idx / (sliderContainer.rates.length - 1))
+                                            : 0;
                                     } else {
-                                        sliderContainer.visualPct = pct;
+                                        sliderContainer._dragPct = pct;
                                     }
 
-                                    monitorsModel.setProperty(window.activeEditIndex, "rate", sliderContainer.rates[idx].toString());
-                                    window.selectedRateAccent = window.primary;
+                                    window.selectRate(sliderContainer.rates[idx]);
                                 }
 
                                 onPressed: (mouse) => updateSelection(mouse.x, false)
                                 onPositionChanged: (mouse) => { if (pressed) updateSelection(mouse.x, false) }
                                 onReleased: (mouse) => updateSelection(mouse.x, true)
-                                onCanceled: () => sliderContainer.visualPct = sliderContainer.currentIndex / Math.max(1, sliderContainer.rates.length - 1)
                             }
                         }
 
@@ -1457,8 +1628,11 @@ Item {
                             property var scaleLabels: ["1x", "1.25", "1.33", "1.5", "1.8", "2x", "2.5x"]
 
                             property int currentIndex: {
-                                if (monitorsModel.count === 0) return 0;
-                                let currentVal = parseFloat(monitorsModel.get(window.activeEditIndex).sysScale) || 1.0;
+                                window._modelEpoch;
+                                window._editEpoch;
+                                let m = window.activeMon();
+                                if (!m) return 0;
+                                let currentVal = parseFloat(m.sysScale) || 1.0;
                                 let closestIdx = 0;
                                 let minDiff = 9999;
                                 for (let i = 0; i < scales.length; i++) {
@@ -1471,18 +1645,13 @@ Item {
                                 return closestIdx;
                             }
 
-                            property real visualPct: currentIndex / (scales.length - 1)
-
-                            onCurrentIndexChanged: {
-                                if (!scaleSliderMa.pressed) visualPct = currentIndex / (scales.length - 1);
-                            }
+                            property real _dragPct: 0.0
+                            property real visualPct: scaleSliderMa.pressed ? _dragPct : (currentIndex / (scales.length - 1))
 
                             function updateSelectionVisual(idx) {
-                                if (monitorsModel.count === 0) return;
-                                visualPct = idx / (scales.length - 1);
-                                monitorsModel.setProperty(window.activeEditIndex, "sysScale", scales[idx]);
-                                window.selectedScaleAccent = window.primary;
-                                delayedLayoutUpdate.restart();
+                                if (!window.activeMon()) return;
+                                let clamped = Math.max(0, Math.min(scales.length - 1, idx));
+                                window.selectScale(scales[clamped]);
                             }
 
                             Rectangle {
@@ -1552,7 +1721,7 @@ Item {
                                 cursorShape: Qt.PointingHandCursor
 
                                 function updateSelection(mouseX, snapToGrid) {
-                                    if (monitorsModel.count === 0) return;
+                                    if (!window.activeMon()) return;
                                     window.activeFocusIndex = 3;
 
                                     let pct = (mouseX - scaleTrack.x) / scaleTrack.width;
@@ -1560,20 +1729,17 @@ Item {
                                     let idx = Math.round(pct * (scaleSliderContainer.scales.length - 1));
 
                                     if (snapToGrid) {
-                                        scaleSliderContainer.visualPct = idx / (scaleSliderContainer.scales.length - 1);
+                                        scaleSliderContainer._dragPct = idx / (scaleSliderContainer.scales.length - 1);
                                     } else {
-                                        scaleSliderContainer.visualPct = pct;
+                                        scaleSliderContainer._dragPct = pct;
                                     }
 
-                                    monitorsModel.setProperty(window.activeEditIndex, "sysScale", scaleSliderContainer.scales[idx]);
-                                    window.selectedScaleAccent = window.primary;
-                                    delayedLayoutUpdate.restart();
+                                    window.selectScale(scaleSliderContainer.scales[idx]);
                                 }
 
                                 onPressed: (mouse) => updateSelection(mouse.x, false)
                                 onPositionChanged: (mouse) => { if (pressed) updateSelection(mouse.x, false) }
                                 onReleased: (mouse) => updateSelection(mouse.x, true)
-                                onCanceled: () => scaleSliderContainer.visualPct = scaleSliderContainer.currentIndex / (scaleSliderContainer.scales.length - 1)
                             }
                         }
                     }
@@ -1614,9 +1780,11 @@ Item {
                                 radius: window.s(8)
 
                                 property bool isSelected: window.displayMode === modelData.mode
+                                property bool modeAvailable: modelData.mode === "internal" || window.externalMonitorCount > 0
+                                opacity: modeAvailable ? 1.0 : 0.4
 
-                                color: isSelected ? Qt.alpha(window.primary, 0.22) : (modeItemMa.containsMouse ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.12) : (Config.effectiveCardOpacity > 0 ? Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, Config.effectiveCardOpacity) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)))
-                                border.color: isSelected ? window.primary : (modeItemMa.containsMouse ? Qt.alpha(window.text, 0.2) : Qt.alpha(window.surface1, 0.3))
+                                color: isSelected ? Qt.alpha(window.primary, 0.22) : (modeAvailable && modeItemMa.containsMouse ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.12) : (Config.effectiveCardOpacity > 0 ? Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, Config.effectiveCardOpacity) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)))
+                                border.color: isSelected ? window.primary : (modeAvailable && modeItemMa.containsMouse ? Qt.alpha(window.text, 0.2) : Qt.alpha(window.surface1, 0.3))
                                 border.width: isSelected ? window.s(1.5) : window.s(1)
 
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
@@ -1635,11 +1803,11 @@ Item {
                                 MouseArea {
                                     id: modeItemMa
                                     anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
+                                    enabled: parent.modeAvailable
+                                    hoverEnabled: parent.modeAvailable
+                                    cursorShape: parent.modeAvailable ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     onClicked: {
-                                        if (modelData.mode === "external" && window.externalMonitorCount <= 0) return;
-                                        window.activeFocusIndex = 4;
+                                        if (!parent.modeAvailable) return;
                                         window.displayMode = modelData.mode;
                                         window.triggerApply();
                                     }
@@ -1696,7 +1864,7 @@ Item {
                             Item {
                                 id: dialPointer
                                 anchors.fill: parent
-                                property int activeTransform: monitorsModel.count > 0 ? monitorsModel.get(window.activeEditIndex).transform : 0
+                                property int activeTransform: window.currentTransform
                                 rotation: activeTransform * 90
                                 Behavior on rotation { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
 
@@ -1744,8 +1912,7 @@ Item {
                                         snap = dy > 0 ? 2 : 0;
                                     }
 
-                                    monitorsModel.setProperty(window.activeEditIndex, "transform", snap);
-                                    delayedLayoutUpdate.restart();
+                                    window.selectTransform(snap);
                                 }
 
                                 onPressed: (mouse) => updateAngle(mouse)
@@ -1768,8 +1935,8 @@ Item {
                                 anchors.fill: applyBtn
                                 shadowEnabled: true
                                 shadowColor: window.primary
-                                shadowBlur: window.applyHovered || window.activeFocusIndex === 5 ? 1.0 : 0.4
-                                shadowOpacity: window.applyHovered || window.activeFocusIndex === 5 ? 0.5 : 0.15
+                                shadowBlur: window.applyHovered || window.activeFocusIndex === 4 ? 1.0 : 0.4
+                                shadowOpacity: window.applyHovered || window.activeFocusIndex === 4 ? 0.5 : 0.15
                                 shadowVerticalOffset: window.s(2)
                                 z: -1
                                 Behavior on shadowBlur { NumberAnimation { duration: Motion.moveMs } }
@@ -1783,11 +1950,11 @@ Item {
                                 color: window.primary
                                 Behavior on color { ColorAnimation { duration: Motion.moveMs } }
 
-                                border.color: window.activeFocusIndex === 5 ? window.crust : "transparent"
+                                border.color: window.activeFocusIndex === 4 ? window.crust : "transparent"
                                 Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                                border.width: window.activeFocusIndex === 5 ? window.s(2) : 0
+                                border.width: window.activeFocusIndex === 4 ? window.s(2) : 0
 
-                                scale: window.applyPressed ? 0.94 : (window.applyHovered || window.activeFocusIndex === 5 ? 1.04 : 1.0)
+                                scale: window.applyPressed ? 0.94 : (window.applyHovered || window.activeFocusIndex === 4 ? 1.04 : 1.0)
                                 Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
 
                                 Rectangle {
@@ -1832,7 +1999,7 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
 
-                                onEntered: { window.applyHovered = true; window.activeFocusIndex = 5; }
+                                onEntered: { window.applyHovered = true; window.activeFocusIndex = 4; }
                                 onExited: window.applyHovered = false
                                 onPressed: window.applyPressed = true
                                 onReleased: window.applyPressed = false

@@ -119,6 +119,14 @@
   # Screen recording.
   programs.gpu-screen-recorder.enable = true;
 
+  # Wireless display / high-bitrate streaming for Moonlight clients (e.g. projector).
+  services.sunshine = {
+    enable = true;
+    autoStart = true;
+    capSysAdmin = true;
+    openFirewall = true;
+  };
+
   # KDE Connect enabled (firewall/ports & packages available, manual launch only, zero autostart)
   programs.kdeconnect.enable = true;
   services.udev.packages = [ pkgs.kdePackages.kdeconnect-kde ];

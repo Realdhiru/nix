@@ -76,12 +76,15 @@ fi
 
 target_mode="$(
     "$jq_bin" -r --argjson width "$width" --argjson height "$height" --argjson max_rate "$target_rate" '
-        [.availableModes[]? | capture("^(?<w>[0-9]+)x(?<h>[0-9]+)@(?<rate>[0-9.]+)Hz$")
-         | . + {w:(.w|tonumber), h:(.h|tonumber), rate:(.rate|tonumber)}
-         | select(.w == $width and .h == $height)] as $modes
-        | (([$modes[] | select(.rate <= $max_rate)] | if length == 0 then null else max_by(.rate) end)
-           // (if ($modes | length) == 0 then null else ($modes | min_by(.rate)) end))
-        | if . == null then empty else "\(.w)x\(.h)@\(.rate)" end
+        def pick_rate($modes):
+            ([$modes[] | select(.rate <= ($max_rate + 0.5))]
+             | if length == 0 then null else max_by(.rate) end)
+            // (if ($modes | length) == 0 then null else ($modes | min_by(.rate)) end);
+        [.availableModes[]? | capture("^(?<w>[0-9]+)x(?<h>[0-9]+)@(?<raw_rate>[0-9.]+)Hz$")
+         | {w:(.w|tonumber), h:(.h|tonumber), rate:(.raw_rate|tonumber), raw_rate}] as $all
+        | ([$all[] | select(.w == $width and .h == $height)]) as $exact
+        | (if ($exact | length) > 0 then pick_rate($exact) else pick_rate($all) end)
+        | if . == null then empty else "\($width)x\($height)@\(.raw_rate)" end
     ' <<< "$monitor_json"
 )"
 [ -n "$target_mode" ] || exit 0

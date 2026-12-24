@@ -1,10 +1,12 @@
 # CHANGELOG
 
 ## Unreleased
+- Wireless display: enable `services.sunshine` (`autoStart`, `capSysAdmin`, `openFirewall`) in `modules/system/services.nix` for Moonlight streaming to projectors/external devices
+- Audio delay: add `route_output.sh delay {get|set <0-2000>}` (transient `pw-cast-delay` `pw-loopback` spliced inline after `effect_output.eq10` with event-driven `pw-mon` wait, zero overhead at `0 ms`) and an **Audio delay** slider in `AudioPopup.qml`
+- Monitor widget & refresh policy: keep `resList` bound to loaded live modes (not draft edits) so clicks never destroy delegates mid-handler, add `_modelEpoch`/`_editEpoch` reactivity, serialize apply via `applyProcess` calling `apply_layout()` before re-polling, snap rates/match exact mode strings, disable multi-monitor modes without externals, fix focus index `4`/arrow bounds/dead `menuTransitionAnim`/empty-stdout guard, make slider `visualPct` declarative, and fall back to advertised panel rates (with `+0.5 Hz` tolerance) in `refresh_monitor.sh` so AC/battery refresh switching works on non-enumerated resolutions too
 - Firewall: allow UDP `32768–60999` in `modules/system/services.nix` for Chromecast/DIAL discovery replies and Cast mirroring streams
 - Networking: enable `services.avahi` (`nssmdns4`, `openFirewall`) in `modules/system/services.nix` for mDNS/`.local` discovery (screencast receivers, printers)
 - Browser safety: add `kdePackages.kdialog` (so Chromium/Electron profile-lock errors show an unlock dialog instead of failing silently) and `browser-stale-locks` login oneshot service to clean dead-PID `SingletonLock` files
-- Packages: add `eshare` (`pkgs/eshare.nix`, v7.7.0721) packaged from the official `.deb` with `autoPatchelfHook` and `pactl`/GStreamer wrappers
 - Fuzzel: bind `Up`/`Down`/`Ctrl+{p,n,k,j}` to `prev-with-wrap`/`next-with-wrap` in `fuzzel.ini`
 - Scrolling layout: keep `special:*` on `dwindle` while deferring `clamp_view()` until special workspaces close, hook `window.move_to_workspace`/`workspace.active`/`workspace.special_active` in `scrolling.lua`, and call `clamp_view()` after `cycle_column_width.sh`
 - MPRIS & local playback: enable `services.playerctld`, remove duplicate `mpv/scripts/mpris.so` in `desktop.nix`, route `MusicPopup.qml`/`player_control.sh` to the active `Playing` player, and prioritize running PipeWire streams over `Paused` MPRIS in `music_info.sh`

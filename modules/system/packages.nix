@@ -124,7 +124,6 @@ in
     ffmpeg
     imagemagick
     kdePackages.kimageformats
-    eshare
 
     # Documents & Creative
     kdePackages.okular

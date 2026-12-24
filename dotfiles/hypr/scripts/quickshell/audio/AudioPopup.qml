@@ -160,6 +160,50 @@ FocusScope {
         root.layoutHeight > 0 ? root.layoutHeight : 640,
         root.contentH + root.s(40))
 
+    // ── Cast audio delay (inline pw-loopback via route_output.sh) ──
+    readonly property int maxDelayMs: 2000
+    property int delayMs: 0
+    property int _pendingDelayMs: -1
+
+    Process {
+        id: delayGetProc
+        command: ["bash", root.routeScript, "delay", "get"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let n = parseInt((this.text || "").trim(), 10);
+                root.delayMs = isNaN(n) ? 0 : Math.max(0, Math.min(root.maxDelayMs, n));
+            }
+        }
+    }
+
+    Process {
+        id: delaySetProc
+        onExited: {
+            if (root._pendingDelayMs >= 0) {
+                let next = root._pendingDelayMs;
+                root._pendingDelayMs = -1;
+                root.applyDelayMs(next);
+            } else {
+                root.refreshDelay();
+            }
+        }
+    }
+
+    function refreshDelay() {
+        if (!delayGetProc.running) delayGetProc.running = true;
+    }
+
+    function applyDelayMs(ms) {
+        let clamped = Math.max(0, Math.min(root.maxDelayMs, Math.round(ms / 10) * 10));
+        root.delayMs = clamped;
+        if (delaySetProc.running) {
+            root._pendingDelayMs = clamped;
+            return;
+        }
+        delaySetProc.command = ["bash", root.routeScript, "delay", "set", clamped.toString()];
+        delaySetProc.running = true;
+    }
+
     // Multi-output broadcast (pw-broadcast, Super+F6) as a toggle here too.
     property bool broadcastOn: false
     readonly property string broadcastScript: Config.scriptsDir + "/pw-broadcast"
@@ -195,7 +239,13 @@ FocusScope {
             root.refreshUsable();
             root.refreshPlayers();
             root.refreshBroadcast();
+            root.refreshDelay();
         }
+    }
+
+    Component.onDestruction: {
+        delayGetProc.running = false;
+        delaySetProc.running = false;
     }
 
     // Escape closes the widget. Arrow keys deliberately do nothing here.
@@ -424,6 +474,44 @@ FocusScope {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.topMargin: root.s(18)
+                    spacing: root.s(10)
+
+                    Text {
+                        text: "Audio delay"
+                        color: root.delayMs > 0 ? Theme.text : Theme.subtext0
+                        font.family: Theme.fontMono
+                        font.pixelSize: root.s(Typography.body)
+                    }
+
+                    VolSlider {
+                        id: delaySlider
+                        Layout.fillWidth: true
+                        px: scaler.baseScale
+                        value: root.delayMs / root.maxDelayMs
+                        onMoved: (v) => root.delayMs = Math.round((v * root.maxDelayMs) / 10) * 10
+                        onReleased: (v) => root.applyDelayMs(v * root.maxDelayMs)
+                    }
+
+                    Text {
+                        Layout.preferredWidth: root.s(64)
+                        horizontalAlignment: Text.AlignRight
+                        text: root.delayMs + " ms"
+                        color: root.delayMs > 0 ? Theme.blue : Theme.subtext0
+                        font.family: Theme.fontMono
+                        font.pixelSize: root.s(Typography.body)
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: root.delayMs > 0
+                            cursorShape: root.delayMs > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: root.applyDelayMs(0)
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: root.s(6)
                     spacing: root.s(12)
 
                     Text {
