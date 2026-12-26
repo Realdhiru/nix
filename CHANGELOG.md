@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unreleased
+- Docs: remove remaining pre-split references (`hosts/<host>`, `gameclean`, `budslink`, `fray`, `pulse`, `gwenview`, `onlyoffice`, `lutris`, `modprobe` allowlist, `2880x1620`, `file:///home/...` link, `Foot`, old `rebuild -c` text) from `README.md` and `docs/`
 - Distro & multi-user architecture: isolate all personal apps/hardware/Hyprland overrides into portable `~/user.realdhiru` (`user.nix`, `hardware.nix`, `hypr.lua`, gaming/OpenSnitch, Spicetify, Epson, extra browsers/AI/dev tools), add real multi-user `desktop.users` + `tuigreet --user-menu` + `accountsservice` + store-backed per-user dotfiles + per-user `~/.cache/lock_snap.jpg`, move mutable `settings.json` to `$DESKTOP_STATE_DIR`, drop `~/nix/docs/.obsidian` coupling, and update `scripts/install.sh` (`--from` restore)
 - Input: lower `input.scroll_factor` from `1.5` to `1.0` in `dotfiles/hypr/input.lua` to stop single mouse-wheel notches from overscrolling
 - Power & Lid: simplify `power.sh lid` (drop duplicate `saved_kbd_backlight`, `rfkill` BT hack, `cava` SIGSTOP/SIGCONT, and direct `tlp power-saver`/`start`); target only the internal panel for lid DPMS, unmirror/disable only the internal panel whenever an enabled external monitor is present (restored via `apply_layout()` on open), and check the active internal/enabled monitor in `cmd_profile`/`cmd_display`

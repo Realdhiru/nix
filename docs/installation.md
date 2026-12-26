@@ -90,7 +90,7 @@ fuzzel_menu.sh file          # Fast visual file and document finder
 
 ## 3. UI & Appearance Customization
 
-You can customize the desktop shell without modifying `~/nix` via QuickShell or `~/.local/state/desktop/settings.json` (seeded from [`dotfiles/hypr/settings.json`](file:///home/realdhiru/nix/dotfiles/hypr/settings.json)):
+You can customize the desktop shell without modifying `~/nix` via QuickShell or `~/.local/state/desktop/settings.json` (seeded from [`dotfiles/hypr/settings.json`](../dotfiles/hypr/settings.json)):
 ```json
 {
   "uiScale": 1.0,
@@ -104,4 +104,4 @@ You can customize the desktop shell without modifying `~/nix` via QuickShell or 
 
 Monitor modes and layout are discovered from the live outputs and stored in `${XDG_STATE_HOME:-$HOME/.local/state}/desktop/monitors/intent.json`; do not add a connector or resolution list to `settings.json`.
 
-- **Wallust**: Colors automatically derive from the active wallpaper and propagate to QuickShell, Foot, Alacritty, GTK 3/4, and Qt apps in real time.
+- **Wallust**: Colors automatically derive from the active wallpaper and propagate to QuickShell, Alacritty, GTK 3/4, and Qt apps in real time.

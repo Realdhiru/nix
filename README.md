@@ -114,7 +114,7 @@ Put your wallpapers in `~/Pictures/Wallpapers/`. Images, GIFs and videos work. A
 
 ### Hardware support
 
-Nothing in `modules/` or `dotfiles/` names a device. The internal panel, battery, keyboard backlight and sound card are found at run time. Machine facts (refresh rates, platform profiles, audio buffer sizes, vendor daemons) live in `hosts/<host>/system.nix`.
+Nothing in `modules/` or `dotfiles/` names a device. The internal panel, battery, keyboard backlight and sound card are found at run time. Machine facts (refresh rates, platform profiles, audio buffer sizes, vendor daemons) live in `~/user.<username>/hardware.nix`.
 
 | Hardware | Status |
 | :--- | :--- |
@@ -184,7 +184,7 @@ Nothing in `modules/` or `dotfiles/` names a device. The internal panel, battery
 | Command | Description |
 | :--- | :--- |
 | `rebuild "msg"` | Builds, switches, health-checks (auto-rollback on failure), then commits with your message |
-| `update` | Updates flake inputs (`nixos-unstable`) and rebuilds |
+| `update` | Pulls `~/nix`, updates flake inputs in your personal flake (inheriting `distro/nixpkgs`), and rebuilds |
 | `clean` | Safely removes unpinned system store paths older than 14 days |
 | `gens` | Lists system boot generations with active markers |
 | `pin-stable` | Pins the current generation so garbage collection never deletes it |

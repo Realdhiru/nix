@@ -63,15 +63,14 @@ Shell.qml (loader)
 ## 5. Safe NixOS Rebuild
 
 Use the `rebuild` shell function from `modules/home/shell.nix` for system
-changes. It builds the current tree through a `git+file` flake reference,
-records the current generation, switches, then runs `scripts/health-check.sh`.
-It runs `nix flake check` before building. By default it never stages or commits.
-`rebuild -c [message]` commits only changes already staged by the user, and only
-after the switch passes health checks; it never runs `git add`, ignores
-unrelated unstaged work, and stops if a staged path also has unstaged edits. A build failure leaves
-the active generation unchanged. The previous generation remains available
-for rollback and from the boot menu; garbage collection retains generations
-for 14 days.
+changes. It targets `${NIX_PERSONAL_DIR:-$NIX_CONFIG_DIR}` via a `git+file`
+flake reference, syncs the `distro` input when running from a personal flake,
+stages all files (`git add -A`), records the current generation, builds,
+switches, then runs `$NIX_CONFIG_DIR/scripts/health-check.sh`. It commits with
+your message only after the switch passes health checks; a build failure or
+rolled-back switch leaves changes staged and uncommitted. The previous
+generation remains available for rollback and from the boot menu; garbage
+collection retains generations for 14 days.
 
 ## 6. Post-Switch Health Gate
 
