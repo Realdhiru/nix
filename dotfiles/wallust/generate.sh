@@ -41,7 +41,7 @@ emit_kdeglobals() {
         scheme_id="WallustLight"
     fi
 
-    cat <<EOF > "$target"
+    cat <<EOF > "$target.tmp.$$"
 [General]
 ColorScheme=$scheme_id
 Name=$scheme_name
@@ -147,6 +147,7 @@ ForegroundPositive=39,174,96
 DecorationFocus=$rgb_accent
 DecorationHover=$rgb_accent
 EOF
+    mv -f "$target.tmp.$$" "$target"
 }
 
 # Terminal ANSI = wallpaper palette lifted to 4.5:1 (roles.awk term0..15); neutral text, magenta = accent.
@@ -168,15 +169,15 @@ render_ui_templates() {
             -e "s/{{foreground}}/${fg}/g" \
             -e "s/{{color0}}/${c0}/g" \
             -e "s/{{color8}}/${c8}/g" \
-            "$SCRIPT_DIR/templates/$tpl" > "$TARGET_CACHE/$tpl"
+            "$SCRIPT_DIR/templates/$tpl" > "$TARGET_CACHE/$tpl.tmp.$$" && mv -f "$TARGET_CACHE/$tpl.tmp.$$" "$TARGET_CACHE/$tpl"
     done
 }
 
 sync_obsidian_snippet() {
+    local out="$TARGET_CACHE/obsidian.css"
     local obsidian_dir="${NIX_CONFIG_DIR:-$HOME/nix}/docs/.obsidian"
     local obsidian_snippet="$obsidian_dir/snippets/theme.css"
-    if [ -f "$SCRIPT_DIR/templates/obsidian.css" ] && [ -d "$obsidian_dir" ]; then
-        mkdir -p "$obsidian_dir/snippets"
+    if [ -f "$SCRIPT_DIR/templates/obsidian.css" ]; then
         awk -v cjson="$TARGET_CACHE/colors.json" '
             BEGIN {
                 while ((getline line < cjson) > 0) {
@@ -193,7 +194,11 @@ sync_obsidian_snippet() {
                 }
                 print line
             }
-        ' "$SCRIPT_DIR/templates/obsidian.css" > "$obsidian_snippet" 2>/dev/null || true
+        ' "$SCRIPT_DIR/templates/obsidian.css" > "$out.tmp.$$" 2>/dev/null && mv -f "$out.tmp.$$" "$out" || rm -f "$out.tmp.$$"
+        if [ -s "$out" ] && [ -d "$obsidian_dir" ]; then
+            mkdir -p "$obsidian_dir/snippets"
+            cp -f "$out" "$obsidian_snippet.tmp.$$" && mv -f "$obsidian_snippet.tmp.$$" "$obsidian_snippet"
+        fi
     fi
 }
 
@@ -206,7 +211,7 @@ WALLPAPER="$1"
 MODE="${2:-}"
 
 emit_neutral_theme() {
-    cat <<'EOF' > "$TARGET_CACHE/colors.json"
+    cat <<'EOF' > "$TARGET_CACHE/colors.json.tmp.$$"
 {
   "base": "#000000",
   "mantle": "#000000",
@@ -285,10 +290,9 @@ emit_neutral_theme() {
   ]
 }
 EOF
+    mv -f "$TARGET_CACHE/colors.json.tmp.$$" "$TARGET_CACHE/colors.json"
 
-
-    mkdir -p "$HOME/.config/cava/themes"
-    cat <<'EOF' > "$HOME/.config/cava/themes/wallust"
+    cat <<'EOF' > "$TARGET_CACHE/cava.tmp.$$"
 [color]
 gradient = 1
 gradient_count = 8
@@ -301,11 +305,12 @@ gradient_color_6 = '#bcbcbc'
 gradient_color_7 = '#d4d4d4'
 gradient_color_8 = '#f5f5f5'
 EOF
+    mv -f "$TARGET_CACHE/cava.tmp.$$" "$TARGET_CACHE/cava"
 
     # Substitute EVERY placeholder the templates declare cleanly.
     render_ui_templates "#F5F5F5" "#9E9E9E" "#A8A8A8" "#000000" "#F5F5F5" "#1C1C1C" "#333333"
     emit_kdeglobals "#000000" "#F5F5F5" "#1C1C1C" "#333333" "#F5F5F5" "#9E9E9E" "$TARGET_CACHE/kdeglobals"
-    cat <<'EOF' > "$TARGET_CACHE/hyprland-colors.conf"
+    cat <<'EOF' > "$TARGET_CACHE/hyprland-colors.conf.tmp.$$"
 $active_border_col_1 = rgb(F5F5F5)
 $active_border_col_2 = rgb(D4D4D4)
 $inactive_border_col = rgb(262626)
@@ -317,45 +322,17 @@ $accent = rgb(F5F5F5)
 $fail = rgb(CC2222)
 $check = rgb(9E9E9E)
 EOF
+    mv -f "$TARGET_CACHE/hyprland-colors.conf.tmp.$$" "$TARGET_CACHE/hyprland-colors.conf"
 
+    # Emit terminal palette directly from colors.json so ANSI slots and selection stay consistent.
+    emit_terminal_palette
 
-    cat <<'EOF' > "$TARGET_CACHE/alacritty-colors.toml"
-[colors.primary]
-background = "#000000"
-foreground = "#F5F5F5"
-
-[colors.cursor]
-text = "#000000"
-cursor = "#FFFFFF"
-
-[colors.normal]
-black = "#1C1C1C"
-red = "#8A8A8A"
-green = "#9E9E9E"
-yellow = "#A8A8A8"
-blue = "#F5F5F5"
-magenta = "#BDBDBD"
-cyan = "#B8B8B8"
-white = "#F5F5F5"
-
-[colors.bright]
-black = "#333333"
-red = "#949494"
-green = "#A8A8A8"
-yellow = "#B0B0B0"
-blue = "#F5F5F5"
-magenta = "#BDBDBD"
-cyan = "#E6E6E6"
-white = "#FFFFFF"
-
-[window]
-opacity = 0.30
-EOF
-
-    # Generate Obsidian theme snippet if vault exists
+    # Generate Obsidian theme snippet in cache (and live vault if present).
     sync_obsidian_snippet
 
-    apply_terminal_opacity
+    if [ -z "${THEME_FROM_RESOLVER:-}" ]; then
+        apply_terminal_opacity
+    fi
 }
 # Without an explicit mode the resolver picks it (auto follows wallpaper lightness).
 if [ "$WALLPAPER" != "--neutral" ] && { [ -z "$MODE" ] || [ "$MODE" = auto ]; } && [ -z "${THEME_FROM_RESOLVER:-}" ]; then
@@ -366,7 +343,8 @@ fi
 # 1. Handle Neutral Theme Mode (pure pitch-black OLED desktop state)
 if [ "$WALLPAPER" = "--neutral" ]; then
     emit_neutral_theme
-    printf "[/]\ncolor-scheme='prefer-dark'\ngtk-theme='Adwaita:dark'\naccent-color='slate'\n" > "$TARGET_CACHE/gsettings.ini"
+    printf "[/]\ncolor-scheme='prefer-dark'\ngtk-theme='Adwaita:dark'\naccent-color='slate'\n" > "$TARGET_CACHE/gsettings.ini.tmp.$$"
+    mv -f "$TARGET_CACHE/gsettings.ini.tmp.$$" "$TARGET_CACHE/gsettings.ini"
     [ -n "${THEME_FROM_RESOLVER:-}" ] || "$SCRIPT_DIR/theme.sh" publish
     exit 0
 fi
@@ -567,7 +545,7 @@ function rgb2hsl(r, g, b,   max, min, d, h, s, l) {
         h = 0; s = 0;
     } else {
         d = max - min;
-        sat = l > 0.5 ? d / (2.0 - max - min) : d / (max + min);
+        s = l > 0.5 ? d / (2.0 - max - min) : d / (max + min);
         if (max == r) h = (g - b) / d + (g < b ? 6 : 0);
         else if (max == g) h = (b - r) / d + 2;
         else h = (r - g) / d + 4;
@@ -659,11 +637,12 @@ if [ -n "$ACCENT" ]; then
 
     RED=$(jq -r '.red // "#CC2222"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#CC2222")
     GREEN=$(jq -r '.green // "#595F60"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#595F60")
+    INACTIVE_BORDER=$(jq -r '.inactive_border // "#282828"' "$TARGET_CACHE/colors.json" 2>/dev/null || echo "#282828")
 
-    cat <<EOF > "$TARGET_CACHE/hyprland-colors.conf"
+    cat <<EOF > "$TARGET_CACHE/hyprland-colors.conf.tmp.$$"
 \$active_border_col_1 = rgb(${ACCENT#'#'})
 \$active_border_col_2 = rgb(${SUBTEXT0#'#'})
-\$inactive_border_col = rgb(282828)
+\$inactive_border_col = rgb(${INACTIVE_BORDER#'#'})
 \$text = rgb(${FG#'#'})
 \$subtext = rgb(${SUBTEXT0#'#'})
 \$surface = rgba(${SURF0#'#'}cc)
@@ -672,20 +651,22 @@ if [ -n "$ACCENT" ]; then
 \$fail = rgb(${RED#'#'})
 \$check = rgb(${GREEN#'#'})
 EOF
+    mv -f "$TARGET_CACHE/hyprland-colors.conf.tmp.$$" "$TARGET_CACHE/hyprland-colors.conf"
 
-
-    if [ -d "$HOME/.config/cava/themes" ]; then
-        r=$((16#${ACCENT:1:2}))
-        g=$((16#${ACCENT:3:2}))
-        b=$((16#${ACCENT:5:2}))
-        awk -v r="$r" -v g="$g" -v b="$b" '
+    r=$((16#${ACCENT:1:2}))
+    g=$((16#${ACCENT:3:2}))
+    b=$((16#${ACCENT:5:2}))
+    awk -v r="$r" -v g="$g" -v b="$b" '
 BEGIN {
     print "[color]\ngradient = 1\ngradient_count = 8"
     for (i = 0; i < 8; i++) {
         t = 0.28 + (0.72 * (i / 7.0))
         printf "gradient_color_%d = \"#%02x%02x%02x\"\n", i+1, int(r * t), int(g * t), int(b * t)
     }
-}' > "$HOME/.config/cava/themes/wallust" 2>/dev/null || true
+}' > "$TARGET_CACHE/cava.tmp.$$" 2>/dev/null && mv -f "$TARGET_CACHE/cava.tmp.$$" "$TARGET_CACHE/cava" || rm -f "$TARGET_CACHE/cava.tmp.$$"
+    if [ -s "$TARGET_CACHE/cava" ]; then
+        mkdir -p "$HOME/.config/cava/themes"
+        cp -f "$TARGET_CACHE/cava" "$HOME/.config/cava/themes/wallust.tmp.$$" && mv -f "$HOME/.config/cava/themes/wallust.tmp.$$" "$HOME/.config/cava/themes/wallust"
     fi
 
     # Generate Obsidian theme snippet if vault exists
@@ -726,6 +707,7 @@ BEGIN {
         :
     fi
 fi
-printf "[/]\ncolor-scheme='%s'\ngtk-theme='%s'\naccent-color='%s'\n" "$GS_SCHEME" "$GS_THEME" "${GNOME_ACCENT:-slate}" > "$TARGET_CACHE/gsettings.ini"
+printf "[/]\ncolor-scheme='%s'\ngtk-theme='%s'\naccent-color='%s'\n" "$GS_SCHEME" "$GS_THEME" "${GNOME_ACCENT:-slate}" > "$TARGET_CACHE/gsettings.ini.tmp.$$"
+mv -f "$TARGET_CACHE/gsettings.ini.tmp.$$" "$TARGET_CACHE/gsettings.ini"
 
 [ -n "${THEME_FROM_RESOLVER:-}" ] || "$SCRIPT_DIR/theme.sh" publish

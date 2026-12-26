@@ -26,7 +26,7 @@ if [ -r "$THEME_JSON" ]; then
         panel_a=ff
         sel_a=ff
         sel_col=$(tok surface2)
-        border_col="$(tok surface2)c0"
+        border_col="$(tok surface1)66"
     else
         sel_col=$(tok surface1)
         border_col="$(tok surface2)00"

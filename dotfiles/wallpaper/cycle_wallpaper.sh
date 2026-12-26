@@ -102,7 +102,7 @@ if [ -n "$CANDIDATES" ]; then
     TARGET_PATH=$(echo "$CANDIDATES" | awk -v cur="$CUR_PATH" -v cur_name="$CUR_NAME" -v dir="$DIR" '
         {
             paths[NR] = $0
-            if ($0 == cur || (cur_name != "" && $0 ~ ("/" cur_name "$"))) {
+            if ($0 == cur || (cur_name != "" && length($0) > length(cur_name) && substr($0, length($0) - length(cur_name)) == "/" cur_name)) {
                 if (!cur_idx) cur_idx = NR
             }
         }

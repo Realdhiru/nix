@@ -32,7 +32,7 @@ LIGHT_BIAS=0.05      # light must need this much less opacity than glass to win 
 # Representative glass and light base/ink, used only to compare modes in auto.
 GLASS_BASE="#141210"; GLASS_INK="#E6E7E4"; LIGHT_BASE="#F8F7F7"; LIGHT_INK="#544B45"
 # Files generate.sh writes that clients read; cached together so a mode switch restores all of them.
-CLIENT_FILES=(colors.json alacritty-colors.toml gtk.css hyprland-colors.conf kdeglobals qtct.conf qt-style.qss gsettings.ini)
+CLIENT_FILES=(colors.json alacritty-colors.toml gtk.css hyprland-colors.conf kdeglobals qtct.conf qt-style.qss gsettings.ini cava obsidian.css)
 
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 SELF_DIR="$(dirname "$SELF")"
@@ -143,8 +143,22 @@ write_theme() {
        "$CACHE/colors.json" > "$tmp" && mv -f "$tmp" "$CACHE/theme.json"
 }
 
+# Install client files that live outside ~/.cache/theme atomically.
+install_external_clients() {
+    if [ -s "$CACHE/cava" ]; then
+        mkdir -p "$HOME/.config/cava/themes"
+        cp -f "$CACHE/cava" "$HOME/.config/cava/themes/wallust.tmp.$$" && mv -f "$HOME/.config/cava/themes/wallust.tmp.$$" "$HOME/.config/cava/themes/wallust"
+    fi
+    local obsidian_dir="${NIX_CONFIG_DIR:-$HOME/nix}/docs/.obsidian"
+    if [ -s "$CACHE/obsidian.css" ] && [ -d "$obsidian_dir" ]; then
+        mkdir -p "$obsidian_dir/snippets"
+        cp -f "$CACHE/obsidian.css" "$obsidian_dir/snippets/theme.css.tmp.$$" && mv -f "$obsidian_dir/snippets/theme.css.tmp.$$" "$obsidian_dir/snippets/theme.css"
+    fi
+}
+
 # One burst, after every file is in place: shell first, then terminals, then GTK.
 notify_clients() {
+    install_external_clients
     timeout 3 quickshell ipc -p "$SHELL_QML" call main reloadTheme >/dev/null 2>&1 || true
     pkill -USR2 cava 2>/dev/null || true
     alacritty msg config -r >/dev/null 2>&1 || true
@@ -172,25 +186,34 @@ apply() {
     resolve
     local palette key dir gen_rev
     palette=$([ "$RESOLVED_MODE" = light ] && echo light || echo dark)
-    # The generator hash is in the key, so changing generate.sh or roles.awk rebuilds cached palettes.
-    gen_rev=$(cat "$GEN" "$SELF_DIR/roles.awk" | cksum | cut -d" " -f1)
+    # Include generator, roles, and templates so any palette/template edit rebuilds cached palettes.
+    gen_rev=$(cat "$GEN" "$SELF_DIR/roles.awk" "$SELF_DIR"/templates/* 2>/dev/null | cksum | cut -d" " -f1)
     if [ "$RESOLVED_SOLID" = true ]; then key="neutral-$gen_rev"; else key="$WALL_KEY-$palette-$gen_rev"; fi
     dir="$MODES_CACHE/$key"
     mkdir -p "$dir" "$CACHE"
 
-    if [ ! -f "$dir/colors.json" ]; then
+    local f cache_ok=1
+    for f in "${CLIENT_FILES[@]}"; do
+        if [ ! -s "$dir/$f" ]; then cache_ok=0; break; fi
+    done
+
+    if [ "$cache_ok" -eq 0 ]; then
         if [ "$RESOLVED_SOLID" = true ]; then
             THEME_FROM_RESOLVER=1 "$GEN" --neutral >/dev/null 2>&1 || exit 1
         elif [ -n "$WALL" ] && [ -f "$WALL" ]; then
             THEME_FROM_RESOLVER=1 THEME_UI_MODE="$RESOLVED_MODE" "$GEN" "$WALL" "$palette" >/dev/null 2>&1 || exit 1
         fi
-        local f
-        for f in "${CLIENT_FILES[@]}"; do cp -f "$CACHE/$f" "$dir/$f" 2>/dev/null || true; done
+        for f in "${CLIENT_FILES[@]}"; do
+            if [ -s "$CACHE/$f" ]; then
+                cp -f "$CACHE/$f" "$dir/$f.tmp.$$" && mv -f "$dir/$f.tmp.$$" "$dir/$f"
+            fi
+        done
     else
-        local f
-        for f in "${CLIENT_FILES[@]}"; do [ -f "$dir/$f" ] && cp -f "$dir/$f" "$CACHE/$f"; done
+        for f in "${CLIENT_FILES[@]}"; do
+            cp -f "$dir/$f" "$CACHE/$f.tmp.$$" && mv -f "$CACHE/$f.tmp.$$" "$CACHE/$f"
+        done
     fi
-    [ -f "$CACHE/colors.json" ] || exit 1
+    [ -s "$CACHE/colors.json" ] || exit 1
     publish
 }
 

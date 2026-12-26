@@ -44,8 +44,8 @@
   ];
 
   # Charge ceiling: asusd (below) owns the 80% end threshold on this ASUS host and
-  # re-applies it after hibernate/resume. TLP writes the same 80% value
-  # (modules/system/power.nix); ASUS firmware has no start threshold.
+  # re-applies it after hibernate/resume. TLP leaves thresholds untouched
+  # (power.chargeThresholdsByTlp = false above); ASUS firmware has no start threshold.
 
 
 

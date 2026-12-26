@@ -76,7 +76,6 @@ hl.bind(mainMod .. " + X", hl.dsp.window.resize(), { mouse = true, description =
 -- Ribbon navigation and fitting
 hl.bind(mainMod .. " + ALT + mouse_down", layout("move +col"), { description = "scroll ribbon right" })
 hl.bind(mainMod .. " + ALT + mouse_up", layout("move -col"), { description = "scroll ribbon left" })
-hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "resize window with mouse" })
 
 -- Niri-style view clamp: after a window closes, never leave empty space beside the columns.
 -- Content that fits is left-aligned; wider content is pulled back so the ribbon ends on the screen edge.

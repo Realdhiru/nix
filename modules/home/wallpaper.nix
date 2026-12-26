@@ -20,6 +20,7 @@
       Description = "awww wallpaper daemon";
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
+      ConditionPathExists = "!${config.desktop.stateDir}/modes/wallpaper_killed";
     };
     Service = {
       ExecStart = "${pkgs.awww}/bin/awww-daemon --no-cache --format argb";

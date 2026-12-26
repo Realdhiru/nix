@@ -26,7 +26,7 @@ apply() {
     size=$(( 2 + (l * 18 + 50) / 100 ))
     passes=$(( 1 + l / 50 ))
     [ "$l" -eq 0 ] && on=false
-    [ "$(jq -r '.computed.blur // true' "$MODES_JSON" 2>/dev/null || echo true)" = false ] && on=false
+    [ "$(jq -r 'if .computed.blur == false then "false" else "true" end' "$MODES_JSON" 2>/dev/null || echo true)" = false ] && on=false
 
     mkdir -p "$(dirname "$LOCK_CONF")"
     printf '$lock_blur_size = %s\n$lock_blur_passes = %s\n' "$size" "$([ "$l" -eq 0 ] && echo 0 || echo "$passes")" > "$LOCK_CONF.tmp"

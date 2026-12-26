@@ -94,7 +94,7 @@ Variants {
                 radius: toastWindow.s(14)
                 color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.toastOpacity)
                 border.width: Config.effectiveBorderWidth
-                border.color: Config.isSolidMode ? (cardMa.containsMouse ? toastWindow.pillBorderHover : toastWindow.pillBorder) : (Config.borderWidth > 0 ? (cardMa.containsMouse ? toastWindow.pillBorderHover : toastWindow.pillBorder) : Qt.rgba(1, 1, 1, Config.glassSpecular))
+                border.color: Config.isSolidMode ? Config.effectiveBorderColor : (Config.borderWidth > 0 ? (cardMa.containsMouse ? toastWindow.pillBorderHover : toastWindow.pillBorder) : Qt.rgba(1, 1, 1, Config.glassSpecular))
                 clip: true
 
                 Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }

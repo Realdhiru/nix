@@ -133,7 +133,7 @@ Variants {
                 ? Config.effectiveBorderColor
                 : ((Config.borderWidth > 0 && Config.borderOpacity > 0)
                     ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, Config.borderOpacity)
-                    : Qt.rgba(255, 255, 255, Config.glassSpecular))
+                    : Qt.rgba(1, 1, 1, Config.glassSpecular))
 
             // ── Dynamic JSON Modules ──
             property var activeModules: ({

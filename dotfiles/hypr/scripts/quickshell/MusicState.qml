@@ -39,10 +39,10 @@ Item {
     // --- State (live-aliased by both bars) ---
     property var musicData: { "status": "Stopped", "title": "", "timeStr": "" }
     readonly property bool isMediaActive: musicData.status !== "Stopped" && musicData.title !== ""
-    readonly property bool isSpotify: isMediaActive && (
+    readonly property bool isSpotify: Boolean(isMediaActive && (
         (musicData.playerName && musicData.playerName.toLowerCase().indexOf("spotify") !== -1) ||
         (musicData.source && musicData.source.toLowerCase().indexOf("spotify") !== -1)
-    )
+    ))
     readonly property string displayTitle: isMediaActive ? musicData.title : ""
     readonly property string displayTime: isMediaActive ? musicData.timeStr : ""
     readonly property bool hasVisibleMedia: displayTitle !== ""
@@ -110,6 +110,7 @@ Item {
         id: musicFileView
         path: Caching.getRunDir('music') + "/music_info.json"
         watchChanges: true
+        printErrors: false
         onLoadedChanged: root.parseMusicFile()
         onTextChanged: root.parseMusicFile()
         onFileChanged: {

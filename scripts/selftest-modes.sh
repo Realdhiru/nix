@@ -32,9 +32,9 @@ sleep 1.0
 
 # 1. Snapshot baseline
 echo "[1] Snapshotting baseline compositor and mode state..."
-SNAPSHOT_BLUR=$(hyprctl getoption decoration:blur:enabled -j 2>/dev/null | jq -r '.bool // true')
-SNAPSHOT_SHADOW=$(hyprctl getoption decoration:shadow:enabled -j 2>/dev/null | jq -r '.bool // true')
-SNAPSHOT_ANIM=$(hyprctl getoption animations:enabled -j 2>/dev/null | jq -r '.bool // true')
+SNAPSHOT_BLUR=$(hyprctl getoption decoration:blur:enabled -j 2>/dev/null | jq -r 'if .bool == null then true else .bool end')
+SNAPSHOT_SHADOW=$(hyprctl getoption decoration:shadow:enabled -j 2>/dev/null | jq -r 'if .bool == null then true else .bool end')
+SNAPSHOT_ANIM=$(hyprctl getoption animations:enabled -j 2>/dev/null | jq -r 'if .bool == null then true else .bool end')
 SNAPSHOT_DIRECT=$(hyprctl getoption render:direct_scanout -j 2>/dev/null | jq -r '.int // 0')
 SNAPSHOT_TEAR=$(hyprctl getoption general:allow_tearing -j 2>/dev/null | jq -r '.bool // false')
 SNAPSHOT_OPACITY=$(grep -E '^opacity =' "$ALACRITTY_CONF" 2>/dev/null | tr -d ' ' || echo "opacity=0.30")
@@ -44,9 +44,9 @@ echo "  Baseline: blur=$SNAPSHOT_BLUR, shadow=$SNAPSHOT_SHADOW, anim=$SNAPSHOT_A
 assert_baseline() {
     local context="$1"
     local cur_blur cur_shadow cur_anim cur_direct cur_tear cur_opacity
-    cur_blur=$(hyprctl getoption decoration:blur:enabled -j 2>/dev/null | jq -r '.bool // true')
-    cur_shadow=$(hyprctl getoption decoration:shadow:enabled -j 2>/dev/null | jq -r '.bool // true')
-    cur_anim=$(hyprctl getoption animations:enabled -j 2>/dev/null | jq -r '.bool // true')
+    cur_blur=$(hyprctl getoption decoration:blur:enabled -j 2>/dev/null | jq -r 'if .bool == null then true else .bool end')
+    cur_shadow=$(hyprctl getoption decoration:shadow:enabled -j 2>/dev/null | jq -r 'if .bool == null then true else .bool end')
+    cur_anim=$(hyprctl getoption animations:enabled -j 2>/dev/null | jq -r 'if .bool == null then true else .bool end')
     cur_direct=$(hyprctl getoption render:direct_scanout -j 2>/dev/null | jq -r '.int // 0')
     cur_tear=$(hyprctl getoption general:allow_tearing -j 2>/dev/null | jq -r '.bool // false')
     cur_opacity=$(grep -E '^opacity =' "$ALACRITTY_CONF" 2>/dev/null | tr -d ' ' || echo "opacity=0.30")

@@ -632,6 +632,8 @@ FocusScope {
         id: searchControlView
         path: Caching.getRunDir("wallpaper_picker") + "/ddg_search_control"
         watchChanges: true
+        printErrors: false
+        onFileChanged: searchControlView.reload()
     }
     readonly property bool isSearchDone: {
         let raw = (typeof searchControlView.text === "function" ? searchControlView.text() : searchControlView.text) || "";
@@ -2043,7 +2045,7 @@ FocusScope {
         radius: window.s(14)
         clip: true
         color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
-        border.color: Config.isSolidMode ? Config.effectiveBorderColor : (Config.borderWidth > 0 ? Qt.rgba(255, 255, 255, Config.borderOpacity) : Qt.rgba(255, 255, 255, Config.glassSpecular))
+        border.color: Config.isSolidMode ? Config.effectiveBorderColor : (Config.borderWidth > 0 ? Qt.rgba(1, 1, 1, Config.borderOpacity) : Qt.rgba(1, 1, 1, Config.glassSpecular))
         border.width: Config.effectiveBorderWidth
 
         // Anti-bleed base layer

@@ -285,6 +285,12 @@ FocusScope {
         id: liveStateFileView
         path: window.stateFilePath
         watchChanges: true
+        onFileChanged: {
+            liveStateFileView.reload();
+            if (window.visible) {
+                window.parseLiveState();
+            }
+        }
         onTextChanged: {
             if (window.visible) {
                 window.parseLiveState();

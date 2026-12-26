@@ -97,6 +97,7 @@
           if ! git diff --cached --quiet; then
             git commit -q -m "$msg" && echo "Committed: $msg"
           fi
+          check-updates
         else
           echo "=== CRITICAL health-check failure — auto-rollback ==="
           if sudo nixos-rebuild switch --rollback --flake "$flake_ref"; then
@@ -118,6 +119,62 @@
           echo "Docs: ~/nix/docs/flow.md §5–7"
           return 1
         fi
+      }
+
+      check-updates() {
+        local lock="''${NIX_CONFIG_DIR:-$HOME/nix}/flake.lock"
+        [ -f "$lock" ] || return 0
+        local tmpdir
+        tmpdir=$(mktemp -d) || return 0
+        local now name owner repo ref rev lastmod age_note=""
+        now=$(date +%s)
+        local -a pids=()
+        local checked=0
+
+        while IFS=$'\t' read -r name owner repo ref rev lastmod; do
+          [ -n "$name" ] && [ -n "$rev" ] || continue
+          checked=$((checked + 1))
+          (
+            local remote
+            remote=$(curl -fsSL --max-time 4 -H "Accept: application/vnd.github.sha" "https://api.github.com/repos/$owner/$repo/commits/$ref" 2>/dev/null)
+            [ -n "$remote" ] || remote=$(timeout 10 git ls-remote "https://github.com/$owner/$repo.git" "$ref" 2>/dev/null | awk 'NR==1{print $1}')
+            [ -n "$remote" ] || exit 0
+            echo "ok" > "$tmpdir/$name.ok"
+            if [ "$remote" != "$rev" ]; then
+              printf '%s\t%s\n' "$name" "$lastmod" > "$tmpdir/$name.outdated"
+            fi
+          ) &
+          pids+=($!)
+        done < <(jq -r '
+          .nodes.root.inputs as $r |
+          .nodes as $n |
+          $r | to_entries[] |
+          ($n[.value]) as $node |
+          select($node.locked.type == "github" and ($node.original.rev == null)) |
+          "\(.key)\t\($node.locked.owner)\t\($node.locked.repo)\t\($node.original.ref // "HEAD")\t\($node.locked.rev)\t\($node.locked.lastModified // 0)"
+        ' "$lock")
+
+        (( ''${#pids[@]} > 0 )) && wait "''${pids[@]}" 2>/dev/null
+        local ok_count outdated_count=0 names=""
+        ok_count=$(find "$tmpdir" -name '*.ok' | wc -l)
+        if [ "$ok_count" -gt 0 ]; then
+          local f mod
+          for f in "$tmpdir"/*.outdated; do
+            [ -e "$f" ] || continue
+            IFS=$'\t' read -r name mod < "$f"
+            outdated_count=$((outdated_count + 1))
+            names="''${names:+$names, }$name"
+            if [ "$name" = "nixpkgs" ] && [ "$mod" -gt 0 ] 2>/dev/null; then
+              age_note=" (nixpkgs $(( (now - mod) / 86400 ))d old)"
+            fi
+          done
+          if [ "$outdated_count" -gt 0 ]; then
+            echo "Updates available: $outdated_count/$ok_count flake inputs ($names)$age_note — run 'update'"
+          else
+            echo "Flake inputs up to date ($ok_count/$checked checked)."
+          fi
+        fi
+        rm -rf "$tmpdir"
       }
 
       update() {

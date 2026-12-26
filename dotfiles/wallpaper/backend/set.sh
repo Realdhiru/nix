@@ -286,7 +286,7 @@ exec 8>&- 2>/dev/null || true
 
 # Restore compositor visual transparency after wallpaper is active
 if [ "$WAS_KILLED" -eq 1 ]; then
-    [ -x "$MODE_CTL" ] && bash "$MODE_CTL" set wallpaper-kill false 2>/dev/null || true
+    [ -x "$MODE_CTL" ] && MODE_CTL_NO_WALLPAPER=1 bash "$MODE_CTL" set wallpaper-kill false 2>/dev/null || true
 fi
 
 # 3. Clean Decoupled Theme Handoff (wallust)

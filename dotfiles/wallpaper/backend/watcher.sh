@@ -114,7 +114,7 @@ cleanup_residue() {
     is_wallpaper_killed() {
         local modes_json="$STATE_MODES_DIR/modes.json"
         if [ -f "$modes_json" ]; then
-            [ "$(jq -r '.computed.wallpaper_active // true' "$modes_json" 2>/dev/null || true)" = "false" ]
+            [ "$(jq -r 'if .computed.wallpaper == false then "false" else "true" end' "$modes_json" 2>/dev/null || true)" = "false" ]
             return $?
         fi
         [ -f "$STATE_MODES_DIR/wallpaper_killed" ]

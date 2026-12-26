@@ -462,7 +462,7 @@ cmd_display() {
             ;;
         toggle)
             local status
-            status=$(hyprctl monitors -j 2>/dev/null | jq -r '.[0].dpmsStatus // true')
+            status=$(hyprctl monitors -j 2>/dev/null | jq -r 'if .[0].dpmsStatus == false then "false" else "true" end')
             if [ "$status" = "false" ] || [ -f "$marker" ]; then
                 cmd_display on
             else
@@ -470,7 +470,7 @@ cmd_display() {
             fi
             ;;
         status)
-            hyprctl monitors -j 2>/dev/null | jq -r '.[0].dpmsStatus // true'
+            hyprctl monitors -j 2>/dev/null | jq -r 'if .[0].dpmsStatus == false then "false" else "true" end'
             ;;
         *)
             echo "Usage: power.sh display {toggle|off|on|status}" >&2

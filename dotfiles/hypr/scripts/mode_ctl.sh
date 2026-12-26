@@ -148,10 +148,10 @@ recompute_and_apply() {
       (.baseline // {}) as $b |
       
       .computed = {
-        "wallpaper": (if ($wp_kill or $saver) then false else ($b.wallpaper // true) end),
-        "blur": (if ($wp_kill or $gaming or $saver) then false else ($b.blur // true) end),
-        "shadow": (if ($wp_kill or $gaming or $saver) then false else ($b.shadow // true) end),
-        "animations": (if ($gaming or $saver) then false else ($b.animations // true) end),
+        "wallpaper": (if ($wp_kill or $saver) then false else (if $b.wallpaper == null then true else $b.wallpaper end) end),
+        "blur": (if ($wp_kill or $gaming or $saver) then false else (if $b.blur == null then true else $b.blur end) end),
+        "shadow": (if ($wp_kill or $gaming or $saver) then false else (if $b.shadow == null then true else $b.shadow end) end),
+        "animations": (if ($gaming or $saver) then false else (if $b.animations == null then true else $b.animations end) end),
         "opacity_solid": (if ($wp_kill or $gaming or $saver) then true else ($b.opacity_solid // false) end),
         "direct_scanout": (if ($gaming or $saver) then 2 else ($b.direct_scanout // 0) end),
         "tearing": (if $gaming then 1 else ($b.tearing // 0) end),
@@ -228,7 +228,7 @@ recompute_and_apply() {
     fi
 
     # 2. Wallpaper surface management only if wallpaper state changed
-    if [ "$wp_val" != "$old_wp" ]; then
+    if [ "${MODE_CTL_NO_WALLPAPER:-}" != "1" ] && [ "$wp_val" != "$old_wp" ]; then
         if [ "$wp_val" = "false" ]; then
             # Preserve current wallpaper path in LAST_TXT before tearing down
             local cur_wp="$DESKTOP_STATE_DIR/wallpaper/current_wallpaper.txt"
@@ -270,11 +270,13 @@ recompute_and_apply() {
     fi
 
     # 2b. Theme: wallust/theme.sh owns every theme decision; it follows the solid flag (kill, gaming, power-saver).
+    local theme_dispatched=0
     if [ "$wp_val" != "$old_wp" ] || [ "$saver_val" != "$old_saver" ] || [ "$solid_val" != "$old_solid" ] || [ "${FORCE_APPLY:-0}" = "1" ]; then
         local theme_sh="$HOME/.config/wallust/theme.sh"
         [ -x "$theme_sh" ] || theme_sh="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/wallust/theme.sh"
         if [ -x "$theme_sh" ]; then
-            nohup "$theme_sh" apply >/dev/null 2>&1 &
+            nohup "$theme_sh" apply 200>&- >/dev/null 2>&1 &
+            theme_dispatched=1
         fi
     fi
 
@@ -294,10 +296,13 @@ recompute_and_apply() {
                 end
             " >/dev/null 2>&1 || true
         fi
-        local term_op="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/wallust/terminal-opacity.sh"
-        [ ! -f "$term_op" ] && term_op="$HOME/.config/wallust/terminal-opacity.sh"
-        if [ -f "$term_op" ]; then
-            bash "$term_op" --reload >/dev/null 2>&1 || true
+        # theme.sh already updates alacritty-colors.toml and reloads Alacritty under its flock.
+        if [ "$theme_dispatched" -eq 0 ]; then
+            local term_op="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/wallust/terminal-opacity.sh"
+            [ ! -f "$term_op" ] && term_op="$HOME/.config/wallust/terminal-opacity.sh"
+            if [ -f "$term_op" ]; then
+                bash "$term_op" --reload >/dev/null 2>&1 || true
+            fi
         fi
     fi
 
@@ -352,8 +357,8 @@ recompute_and_apply() {
     fi
 
     # 6. Backwards compatibility with state marker files & state.json
-    local is_game_active="false"
-    [ "$solid_val" = "true" ] && [ "$anim_val" = "false" ] && is_game_active="true"
+    local is_game_active
+    is_game_active=$(jq -r 'if .active.gaming == true then "true" else "false" end' "$MODES_JSON" 2>/dev/null || echo "false")
     local is_wp_killed="false"
     [ "$wp_val" = "false" ] && is_wp_killed="true"
 

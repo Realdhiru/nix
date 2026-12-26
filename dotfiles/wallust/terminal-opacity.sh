@@ -14,7 +14,7 @@ apply_terminal_opacity() {
     mode="${THEME_UI_MODE:-$(jq -r ".mode // \"glass\"" "$HOME/.cache/theme/theme.json" 2>/dev/null || echo glass)}"
     popup="$(jq -r '.popupOpacity // 0.14' "$settings_file" 2>/dev/null || echo "0.14")"
 
-    if [ "$(jq -r '.computed.opacity_solid // false' "$modes_json" 2>/dev/null || echo false)" = "true" ]; then
+    if [ "$(jq -r 'if .computed.opacity_solid == true then "true" else "false" end' "$modes_json" 2>/dev/null || echo false)" = "true" ]; then
         opacity="1.0"
     elif [ -f "$desktop_state/modes/wallpaper_killed" ] || [ -f "$desktop_state/modes/gaming_mode" ] || [ "$power_profile" = "power-saver" ] \
         || [ "$(jq -r '.modes.wallpaperKilled // false' "$state_file" 2>/dev/null || echo false)" = "true" ] \
@@ -28,8 +28,13 @@ apply_terminal_opacity() {
         opacity="$popup"
     fi
 
-    if [ -f "$alacritty_colors" ]; then
-        sed -i -E "s/^opacity = [0-9.]+$/opacity = ${opacity}/" "$alacritty_colors"
+    if [ -s "$alacritty_colors" ]; then
+        local tmp="$alacritty_colors.tmp.$$"
+        if sed -E "s/^opacity = [0-9.]+$/opacity = ${opacity}/" "$alacritty_colors" > "$tmp" && [ -s "$tmp" ]; then
+            mv -f "$tmp" "$alacritty_colors"
+        else
+            rm -f "$tmp"
+        fi
     fi
 
     if [ "${1:-}" = "--reload" ]; then

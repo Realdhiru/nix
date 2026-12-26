@@ -134,7 +134,7 @@ Variants {
 
             readonly property color pillBorder: Config.isSolidMode ? Config.effectiveBorderColor : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, Config.borderOpacity) : "transparent")
 
-            readonly property color pillBorderHover: Config.isSolidMode ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.30) : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, Config.borderOpacity * 2) : "transparent")
+            readonly property color pillBorderHover: Config.isSolidMode ? Qt.rgba(Theme.surface2.r, Theme.surface2.g, Theme.surface2.b, 0.60) : ((Config.borderWidth > 0 && Config.borderOpacity > 0) ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, Config.borderOpacity * 2) : "transparent")
 
             property bool isRecording: false
 
@@ -147,6 +147,10 @@ Variants {
                 watchChanges: true
                 onLoadedChanged: barWindow.checkRecording()
                 onTextChanged: barWindow.checkRecording()
+                onFileChanged: {
+                    recFileView.reload();
+                    barWindow.checkRecording();
+                }
             }
 
             function checkRecording() {
@@ -160,6 +164,10 @@ Variants {
                 watchChanges: true
                 onLoadedChanged: barWindow.updateAvailable = updateFileView.loaded
                 onTextChanged: barWindow.updateAvailable = updateFileView.loaded
+                onFileChanged: {
+                    updateFileView.reload();
+                    barWindow.updateAvailable = updateFileView.loaded;
+                }
             }
 
             readonly property bool isDesktop: !SysData.hasBattery
@@ -427,7 +435,7 @@ Variants {
                         color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
                         radius: barWindow.s(14)
                         border.width: Config.effectiveBorderWidth
-                        border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
+                        border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(1, 1, 1, Config.glassSpecular))
                         Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         Behavior on border.color { ColorAnimation { duration: Motion.moveMs } }
                         height: barWindow.barHeight
@@ -571,7 +579,7 @@ Variants {
                         color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
                         radius: barWindow.s(14)
                         border.width: Config.effectiveBorderWidth
-                        border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
+                        border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(1, 1, 1, Config.glassSpecular))
                         Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                         Behavior on border.color { ColorAnimation { duration: Motion.moveMs } }
                         height: barWindow.barHeight
@@ -799,7 +807,7 @@ Variants {
                             color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
                             radius: barWindow.s(14)
                             border.width: Config.effectiveBorderWidth
-                            border.color: Config.isSolidMode ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : (Config.borderWidth > 0 ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : Qt.rgba(255, 255, 255, Config.glassSpecular))
+                            border.color: Config.isSolidMode ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : (Config.borderWidth > 0 ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : Qt.rgba(1, 1, 1, Config.glassSpecular))
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                             Behavior on border.color { ColorAnimation { duration: Motion.fadeMs } }
 
@@ -1167,7 +1175,7 @@ Variants {
                             height: barWindow.barHeight
                             radius: barWindow.s(14)
                             border.width: Config.effectiveBorderWidth
-                            border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(255, 255, 255, Config.glassSpecular))
+                            border.color: Config.isSolidMode ? barWindow.pillBorder : (Config.borderWidth > 0 ? barWindow.pillBorder : Qt.rgba(1, 1, 1, Config.glassSpecular))
                             color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
                             clip: true
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
@@ -1246,7 +1254,7 @@ Variants {
                             color: isHovered ? barWindow.pillBgHover : barWindow.pillBg
                             radius: barWindow.s(14)
                             border.width: Config.effectiveBorderWidth
-                            border.color: Config.isSolidMode ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : (Config.borderWidth > 0 ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : Qt.rgba(255, 255, 255, Config.glassSpecular))
+                            border.color: Config.isSolidMode ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : (Config.borderWidth > 0 ? (isHovered ? barWindow.pillBorderHover : barWindow.pillBorder) : Qt.rgba(1, 1, 1, Config.glassSpecular))
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
                             Behavior on border.color { ColorAnimation { duration: Motion.fadeMs } }
 

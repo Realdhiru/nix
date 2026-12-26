@@ -33,7 +33,7 @@ esac
 DESKTOP_STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
 if [ "$STOP" -eq 0 ]; then
   if [ -f "$DESKTOP_STATE_DIR/modes/modes.json" ]; then
-    if [ "$(jq -r '.computed.wallpaper_active // true' "$DESKTOP_STATE_DIR/modes/modes.json" 2>/dev/null || true)" = "false" ]; then
+    if [ "$(jq -r 'if .computed.wallpaper == false then "false" else "true" end' "$DESKTOP_STATE_DIR/modes/modes.json" 2>/dev/null || true)" = "false" ]; then
       exit 0
     fi
   elif [ -f "$DESKTOP_STATE_DIR/modes/wallpaper_killed" ]; then
