@@ -21,13 +21,13 @@ Install stock NixOS first (graphical installer, no desktop, UEFI). Then run the 
 ./scripts/install.sh
 ```
 It asks for host name, login name, time zone, locale and keyboard layout (defaults are detected). It detects Windows and ASUS hardware without asking. Then it:
-- copies `hosts/default` to `hosts/<host>/`, writes `hardware-configuration.nix` with `nixos-generate-config`, stages the files;
-- checks that the host evaluates;
-- offers to run `sudo nixos-rebuild switch --flake git+file://$HOME/nix#<host>`. The first build is slow.
+- creates `~/user.<username>/` (`flake.nix`, `hardware-configuration.nix`, `hardware.nix`, `user.nix`, `hypr.lua`) without modifying `~/nix` (or restores an existing one via `--from ~/user.<username>`);
+- checks that the flake evaluates;
+- offers to run `sudo nixos-rebuild switch --flake git+file://$HOME/user.<username>#<host>`. The first build is slow.
 
-Options: `--host --user --name --gpu --timezone --locale --layout --refresh-ac --refresh-battery --windows --asus --yes --no-switch`.
+Options: `--from DIR --dir DIR --host --user --name --gpu --timezone --locale --layout --refresh-ac --refresh-battery --windows --asus --yes --no-switch`.
 
-Per-machine facts (`desktop.refreshRate`, `power.platformProfiles`, `audio.*` buffer sizes) go in `hosts/<host>/system.nix`; defaults are in `lib/defaults.nix`.
+Per-machine facts (`desktop.refreshRate`, `power.platformProfiles`, `audio.*` buffer sizes) go in `~/user.<username>/hardware.nix` (and personal apps/users in `user.nix`); defaults are in `lib/defaults.nix`.
 
 ### Step 3: Later Changes
 Use the `rebuild "message"` shell function. It stages everything, builds, switches, runs the health check, rolls back on a critical failure, and commits only after the check passes.
@@ -90,7 +90,7 @@ fuzzel_menu.sh file          # Fast visual file and document finder
 
 ## 3. UI & Appearance Customization
 
-You can customize the desktop shell without modifying QML code by editing [`dotfiles/hypr/settings.json`](file:///home/realdhiru/nix/dotfiles/hypr/settings.json):
+You can customize the desktop shell without modifying `~/nix` via QuickShell or `~/.local/state/desktop/settings.json` (seeded from [`dotfiles/hypr/settings.json`](file:///home/realdhiru/nix/dotfiles/hypr/settings.json)):
 ```json
 {
   "uiScale": 1.0,

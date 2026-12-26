@@ -44,9 +44,6 @@ repomix.json
 *~
 *.swp
 *.swo
-docs/.obsidian/workspace*
-docs/.obsidian/cache*
-docs/.obsidian/snippets/theme.css
 
 
 # Recordings and encoder leftovers stay out of the repo; upload demos as release assets.

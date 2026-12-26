@@ -1,23 +1,22 @@
-{ pkgs, user, ... }:
+{ config, lib, pkgs, ... }:
 
 {
-  users.users.${user.username} = {
+  # Standard account metadata service so display managers and lockscreens can enumerate users.
+  services.accounts-daemon.enable = true;
+
+  users.users = builtins.mapAttrs (_uname: u: {
     isNormalUser = true;
-    description = user.name;
-    home = user.homeDirectory;
+    description = u.name;
+    home = u.homeDirectory;
 
     extraGroups = [
-      "wheel"
-      "networkmanager"
       "video"
       "uinput"
       "ydotool"
-    ];
-    shell = pkgs.zsh;
-  };
+    ]
+    ++ lib.optionals u.admin [ "wheel" "networkmanager" "wifi-hotspot" ]
+    ++ u.extraGroups;
 
-  # nixos-rebuild deliberately requires a password: a passwordless rebuild of a
-  # user-writable flake is passwordless root for every process running as you.
-  # TLP profile privileges live beside the battery-aware TLP service in
-  # modules/system/power.nix.
+    shell = pkgs.zsh;
+  }) config.desktop.resolvedUsers;
 }

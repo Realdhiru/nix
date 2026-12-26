@@ -1,4 +1,5 @@
-# Generic host. scripts/install.sh copies this directory to hosts/<name>/ and fills in the values.
+# Generic template host (used by `nixosConfigurations.default` flake check).
+# Real installations create ~/user.<username>/ via scripts/install.sh so ~/nix stays clean.
 { ... }:
 {
   imports = [ ./hardware-configuration.nix ];
@@ -8,12 +9,6 @@
 
   desktop = {
     gpu = "none";
-    # Windows programs have no network by default. Allow one by name:
-    # networkSandbox.allowedWindowsPrograms = [ "game.exe" ];
-    settings = {
-      # Per-machine facts, for example:
-      # desktop.refreshRate = { ac = 120; battery = 60; };
-      # power.platformProfiles = { ac = "performance"; battery = "balanced"; saver = "low-power"; };
-    };
+    settings = { };
   };
 }

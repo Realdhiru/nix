@@ -55,7 +55,7 @@ Shell.qml (loader)
 
 | Condition | Recovery Path |
 | :--- | :--- |
-| Bad system generation | Run `sudo nixos-rebuild switch --rollback --flake ~/nix#nixos` or select previous generation at bootloader. |
+| Bad system generation | Run `sudo nixos-rebuild switch --rollback --flake ~/user.<username>#<host>` or select previous generation at bootloader. |
 | Terminal unavailable | Switch TTY (`Ctrl + Alt + F2..F6`), login as user. |
 | QuickShell crashed | Press `SUPER + ALT + R_ALT` to respawn, or run `~/.config/hypr/scripts/reload.sh --quickshell`. |
 | Audio hung | Press `SUPER + CTRL + SHIFT + V` to run `fix_audio.sh` (reloads ALSA/HDA kernel modules). |
@@ -86,7 +86,7 @@ If an activated generation is unusable, select the previous generation from
 the boot menu or run:
 
 ```bash
-sudo nixos-rebuild switch --rollback --flake ~/nix#nixos
+sudo nixos-rebuild switch --rollback --flake ~/user.<username>#<host>
 ```
 
 The failed generation remains available for diagnosis and boot during the

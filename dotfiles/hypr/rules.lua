@@ -24,29 +24,15 @@ end
 
 -- Opacity options: "0.0" (transparent) to "1.0" (opaque). Glass range: "0.50" to "0.70"
 hl.window_rule({ match = { class = "^app.liten.Gram$" }, opacity = "0.76" })
-hl.window_rule({ match = { class = "^antigravity$" }, opacity = "0.47" })
-hl.window_rule({ match = { class = "^chatgpt$" }, opacity = "0.47" })
-hl.window_rule({ match = { class = "^Chatgpt$" }, opacity = "0.5" })
 hl.window_rule({ match = { class = "^(health-check-probe)$" }, workspace = "special:silent silent", opacity = "0.0 override 0.0 override" })
 hl.window_rule({ match = { class = "^(Alacritty)$", title = "^(health-check-probe)$" }, workspace = "special:silent silent", opacity = "0.0 override 0.0 override" })
 hl.window_rule({ match = { class = "^(Alacritty)$" }, opacity = "0.70" })
-hl.window_rule({ match = { class = "^(obsidian|md.obsidian.Obsidian)$" }, opacity = "0.65" })
 hl.window_rule({ match = { class = "^(pcmanfm-qt)$" }, opacity = "0.6" })
 
 -- Special workspaces use Dwindle layout instead of Scrolling
 hl.workspace_rule({ workspace = "special:magic", layout = "dwindle" })
 hl.workspace_rule({ workspace = "special:music", layout = "dwindle" })
 hl.workspace_rule({ workspace = "special:silent", layout = "dwindle" })
-
--- Brave Apps
-hl.window_rule({ match = { class = "^brave-chat\\.openai\\.com__-Default$" }, opacity = "0.57" })                               -- ChatGPT
-hl.window_rule({ match = { class = "^brave-gemini\\.google\\.com__app-Default$" }, opacity = "0.57" })                          -- Gemini
-hl.window_rule({ match = { class = "^brave-claude\\.ai__new-Default$" }, opacity = "0.57" })                                    -- Claude
-hl.window_rule({ match = { class = "^brave-www\\.notion\\.so__02917993852a4825ab25a38c938de4f8-Default$" }, opacity = "0.57" }) -- Notion
-hl.window_rule({ match = { class = "^(brave-to-do\\.live\\.com__tasks-Default|todo)$" }, opacity = "0.57" })                     -- To-Do
-
--- Spotify Lyrics (Chromium)
-hl.window_rule({ match = { class = "^(chromium-browser)$" }, opacity = "0.85" })
 
 -- Dynamic solid mode enforcement: apply opaque window property directly without polluting rules
 if is_solid_mode() then
@@ -80,8 +66,8 @@ hl.window_rule({
 -- Global Rules
 -- ======================================================
 
--- Apps (incl. games) cannot maximize or fullscreen themselves; SHIFT+F1 toggles fullscreen manually.
-hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize fullscreen fullscreenoutput" })
+-- Ignore app maximize requests so tiling layout stays intact; allow normal fullscreen.
+hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
 
 -- Automatically center all modal dialogs ("Are you sure?", file prompts, confirmation boxes)
 hl.window_rule({ match = { modal = true }, float = true, center = true })
@@ -157,16 +143,9 @@ hl.window_rule({ match = { class = "^(org\\.gnome\\.Loupe)$" }, float = true, ce
 -- ======================================================
 
 hl.window_rule({ match = { class = "^(mpv)$" }, idle_inhibit = "focus" })
-hl.window_rule({ match = { class = "^(brave-youtube\\.com__-youtube|youtube)$" }, idle_inhibit = "focus", opacity = "1.0 override 1.0 override" })
 
 -- ======================================================
--- Office Suites (Solid Opacity to prevent XWayland/CEF buffer drops)
--- ======================================================
-
-hl.window_rule({ match = { class = "^(ONLYOFFICE)$" }, opacity = "1.0 override 1.0 override" })
-
--- ======================================================
--- Neo Browser (Xephyr :7 — dedicated nested X server)
+-- Nested X server
 -- Opens fullscreen using the active output's current mode and scale.
 -- ======================================================
 

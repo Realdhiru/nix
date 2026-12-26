@@ -10,30 +10,6 @@ local default_editor = os.getenv("EDITOR") or "gram"
 local default_filemanager = os.getenv("FILEMANAGER") or "pcmanfm-qt"
 
 -- ======================================================
--- Helpers
--- ======================================================
-
-local function launch_brave_app(opts)
-    local cmd = "brave"
-    if opts.incognito then
-        cmd = cmd .. " --incognito"
-    end
-    local profile = opts.profile or "Default"
-    cmd = cmd .. ' --profile-directory="' .. profile .. '"'
-    if opts.class then
-        cmd = cmd .. " --class=" .. opts.class
-    end
-    if opts.name then
-        cmd = cmd .. " --name=" .. opts.name
-    end
-    cmd = cmd .. " --app=" .. opts.url
-    if opts.extra_flags then
-        cmd = cmd .. " " .. opts.extra_flags
-    end
-    return hl.dsp.exec_cmd(cmd)
-end
-
--- ======================================================
 -- 1. Daily Core (Close, Launchers, Terminal, Browser, Utilities)
 -- ======================================================
 
@@ -214,8 +190,8 @@ hl.bind("SHIFT + F2", hl.dsp.exec_cmd(scripts .. "power.sh lock"), { description
 
 -- Fault-isolated Lid Switch Events
 pcall(function()
-    hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "power.sh lid close"), { locked = true, description = "lid closed: lock and power off display" })
-    hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd(scripts .. "power.sh lid open"), { locked = true, description = "lid opened: restore display" })
+    hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "power.sh lid close"), { locked = true, description = "lid closed: hand off to external or lock and turn off internal panel" })
+    hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd(scripts .. "power.sh lid open"), { locked = true, description = "lid opened: restore internal panel" })
 end)
 
 -- Reload Compositor, Quickshell, and System
@@ -271,44 +247,7 @@ hl.bind(mainMod .. " + ALT + Down", hl.dsp.exec_cmd(scripts .. "qs_manager.sh po
     { description = "position topbar left" })
 
 -- ======================================================
--- 8. Applications & Web Apps (SUPER + ALT + Letter)
--- ======================================================
-
-hl.bind(mainMod .. " + ALT + W",
-    launch_brave_app({ class = "whatsapp", url = "https://web.whatsapp.com" }),
-    { description = "launch WhatsApp web app" })
-
-hl.bind(mainMod .. " + ALT + Y",
-    launch_brave_app({
-        profile = "youtube",
-        class = "youtube",
-        url = "https://youtube.com",
-        extra_flags = "--use-gl=angle --use-angle=gl --enable-features=VaapiVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder --enable-zero-copy",
-    }),
-    { description = "launch YouTube web app" })
-
-hl.bind(mainMod .. " + ALT + C",
-    launch_brave_app({ class = "chatgpt", name = "chatgpt", url = "https://chat.openai.com" }),
-    { description = "launch ChatGPT web app" })
-
-hl.bind(mainMod .. " + ALT + A",
-    launch_brave_app({ class = "claude", url = "https://claude.ai/new" }),
-    { description = "launch Claude web app" })
-
-hl.bind(mainMod .. " + CTRL + ALT + A",
-    launch_brave_app({ incognito = true, class = "claude", url = "https://claude.ai/new" }),
-    { description = "launch Claude (incognito) web app" })
-
-hl.bind(mainMod .. " + ALT + N",
-    launch_brave_app({ class = "notion", url = "https://www.notion.so/02917993852a4825ab25a38c938de4f8" }),
-    { description = "launch Notion web app" })
-
-hl.bind(mainMod .. " + ALT + D",
-    launch_brave_app({ class = "todo", name = "todo", url = "https://to-do.live.com/tasks/inbox" }),
-    { description = "launch Microsoft To-Do web app" })
-
--- ======================================================
--- 9. Window Management & Geometry
+-- 8. Window Management & Geometry
 -- ======================================================
 
 hl.bind(mainMod .. " + G", hl.dsp.window.pin(), { description = "pin active window" })
@@ -320,7 +259,7 @@ hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true, descrip
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "resize window with mouse" })
 
 -- ======================================================
--- 10. Rarely Used: Special Workspaces
+-- 9. Rarely Used: Special Workspaces
 -- ======================================================
 
 hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("magic"), { description = "toggle magic special workspace" })
@@ -331,7 +270,7 @@ hl.bind(mainMod .. " + SHIFT + D", hl.dsp.window.move({ workspace = "special:mus
     { description = "move window to music special workspace" })
 
 -- ======================================================
--- 11. Rarely Used: Cursor Zoom & Gestures
+-- 10. Rarely Used: Cursor Zoom & Gestures
 -- ======================================================
 
 local current_zoom = 1.0

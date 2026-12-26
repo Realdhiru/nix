@@ -26,7 +26,6 @@
   ++ lib.optional user.workarounds.disableUsbAutosuspend "usbcore.autosuspend=-1";
 
 
-  boot.kernelPackages = pkgs.linuxPackages_latest;
   boot.kernel.sysctl = {
     "kernel.kptr_restrict" = 2;
     "kernel.dmesg_restrict" = 1;

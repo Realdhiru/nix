@@ -1,4 +1,4 @@
-{ lib, user, ... }:
+{ config, lib, user, ... }:
 
 let
   profileSettings = lib.filterAttrs (_: value: value != null) {
@@ -42,7 +42,7 @@ in
   # The desktop profile UI can call TLP without password prompts
   security.sudo.extraRules = [
     {
-      users = [ user.username ];
+      users = builtins.attrNames config.desktop.resolvedUsers;
       commands = map (profile: {
         command = "/run/current-system/sw/bin/tlp ${profile}";
         options = [ "NOPASSWD" ];

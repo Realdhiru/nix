@@ -1,4 +1,4 @@
-{ pkgs, lib, user, ... }:
+{ pkgs, lib, ... }:
 let
   ap = "ap0";
   subnet = "10.43.9";
@@ -40,7 +40,7 @@ let
     ip addr add ${subnet}.1/24 dev ${ap}
 
     pass=/var/lib/wifi-hotspot/passphrase
-    [ -s $pass ] || { umask 007; echo 11111112 > $pass; }
+    [ -s $pass ] || { umask 007; openssl rand -hex 4 > $pass; }
     if [ "$freq" -ge 5000 ]; then mode=a; else mode=g; fi
     ht=""; vht=""
     if [ "$width" -ge 40 ]; then
@@ -98,13 +98,12 @@ in
     allowedTCPPorts = [ 53 ];
   };
 
-  # Hotspot settings. Members of the wifi-hotspot group can change them from the
+  # Hotspot settings. Members of the wifi-hotspot group (admin users) can change them from the
   # hotspot widget; the file is created once and then kept, so edits survive rebuilds.
   users.groups.wifi-hotspot = { };
-  users.users.${user.username}.extraGroups = [ "wifi-hotspot" ];
   systemd.tmpfiles.rules = [
     "d /var/lib/wifi-hotspot 0770 root wifi-hotspot -"
-    "f /var/lib/wifi-hotspot/passphrase 0660 root wifi-hotspot - 11111112"
+    "f /var/lib/wifi-hotspot/passphrase 0660 root wifi-hotspot -"
     "f /var/lib/wifi-hotspot/ssid 0660 root wifi-hotspot - NixOS"
     "f /var/lib/wifi-hotspot/deny 0660 root wifi-hotspot -"
     # z: apply owner and mode to files that already exist (created before this change).

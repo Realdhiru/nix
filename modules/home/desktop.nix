@@ -1,5 +1,17 @@
 { config, lib, osConfig, pkgs, user, ... }:
 
+let
+  liveDir = user.desktop.liveDotfilesDir;
+  distroRoot = if liveDir != null then liveDir else "${../..}";
+  linkDotfile = rel:
+    if liveDir != null then
+      config.lib.file.mkOutOfStoreSymlink "${liveDir}/dotfiles/${rel}"
+    else
+      ../../dotfiles + "/${rel}";
+  animSrc =
+    if user.desktop.animationsSource != null then user.desktop.animationsSource
+    else linkDotfile "animations";
+in
 {
   imports = [
     ./audio.nix
@@ -8,12 +20,12 @@
     ./quickshell.nix
     ./security.nix
     ./shell.nix
-    ./spicetify.nix
     ./theme.nix
     ./wallpaper.nix
   ];
 
-  home.sessionVariables.NIX_CONFIG_DIR = "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}";
+  home.sessionVariables.NIX_CONFIG_DIR = distroRoot;
+  home.sessionVariables.NIX_PERSONAL_DIR = lib.mkIf (osConfig.desktop.personalDir != null) osConfig.desktop.personalDir;
   home.sessionVariables.NIX_CONFIG_HOST = lib.mkIf (osConfig.desktop.flakeHost != null) osConfig.desktop.flakeHost;
   home.sessionVariables.TERMINAL = user.desktop.terminal;
   home.sessionVariables.BROWSER = user.desktop.browser;
@@ -106,71 +118,32 @@
     MimeType=image/x-adobe-dng;image/x-canon-cr2;image/x-canon-cr3;image/x-canon-crw;image/x-nikon-nef;image/x-sony-arw;image/x-panasonic-rw2;image/x-olympus-orf;image/x-fuji-raf;image/x-raw;image/dng;image/x-sigma-x3f;image/x-sony-sr2;image/x-sony-srf;image/x-pentax-pef;image/x-olympus-raw;
   '';
 
-  # Lutris defaults: no container locale generation or runtime update checks, no
-  # winemenubuilder desktop entries, large-address-aware 32-bit titles.
-  xdg.dataFile."lutris/system.yml" = {
-    text = ''
-      system:
-        gamemode: false
-        gamescope: false
-        gamescope_game_res: ""
-        gamescope_output_res: ""
-        gamescope_window_mode: ""
-        env:
-          LANG: C.UTF-8
-          UMU_RUNTIME_UPDATE: "0"
-          WINEDLLOVERRIDES: winemenubuilder.exe=d
-          WINEDEBUG: -all
-          DXVK_LOG_LEVEL: error
-          WINE_LARGE_ADDRESS_AWARE: "1"
-          # Sandbox: games see a private fake home plus ~/Games only (verified with Z:\ listings).
-          # Per game, add a folder with PRESSURE_VESSEL_FILESYSTEMS_RW or opt out with PRESSURE_VESSEL_SHARE_HOME: "1".
-          PRESSURE_VESSEL_SHARE_HOME: "0"
-          PRESSURE_VESSEL_FILESYSTEMS_RW: ${config.home.homeDirectory}/Games
-          PRESSURE_VESSEL_FILESYSTEMS_RO: ${config.home.homeDirectory}/.local/share/umu:${config.home.homeDirectory}/.local/share/Steam/compatibilitytools.d
-    '';
-  };
-
-  xdg.dataFile."lutris/runners/wine.yml" = {
-    text = ''
-      wine:
-        version: GE-Proton11-12-x86_64
-    '';
-    force = true;
-  };
-
-  # Clips for the music widget record and `af` (fastfetch logos). The folder is the repo's dotfiles/animations, so it is
-  # cloned with the config and anything added to it lands in the repo.
+  # Clips for the music widget record and `af` (fastfetch logos).
   home.file."${user.desktop.animationsDirectory}" = {
-    source = config.lib.file.mkOutOfStoreSymlink
-      "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}/dotfiles/animations";
+    source = animSrc;
     force = true;
   };
   home.sessionVariables.ANIMATIONS_DIR = "${config.home.homeDirectory}/${user.desktop.animationsDirectory}";
   xdg.configFile."environment.d/animations.conf".text = "ANIMATIONS_DIR=${config.home.homeDirectory}/${user.desktop.animationsDirectory}\n";
 
   xdg.configFile."hypr" = {
-    source = config.lib.file.mkOutOfStoreSymlink
-      "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}/dotfiles/hypr";
+    source = linkDotfile "hypr";
     force = true;
   };
 
   xdg.configFile."fuzzel" = {
-    source = config.lib.file.mkOutOfStoreSymlink
-      "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}/dotfiles/fuzzel";
+    source = linkDotfile "fuzzel";
     force = true;
   };
 
 
   xdg.configFile."fastfetch/config.jsonc" = {
-    source = config.lib.file.mkOutOfStoreSymlink
-      "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}/dotfiles/fastfetch.jsonc";
+    source = linkDotfile "fastfetch.jsonc";
     force = true;
   };
 
   xdg.configFile."wallust" = {
-    source = config.lib.file.mkOutOfStoreSymlink
-      "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}/dotfiles/wallust";
+    source = linkDotfile "wallust";
     force = true;
   };
 
@@ -180,11 +153,6 @@
   # Hide misleading / unused entries from application launcher (Fuzzel)
   xdg.desktopEntries."pcmanfm-qt-desktop-pref" = {
     name = "Desktop";
-    noDisplay = true;
-  };
-
-  xdg.desktopEntries."org.opengamingcollective.rog-control-center" = {
-    name = "ROG Control Center";
     noDisplay = true;
   };
 
@@ -293,8 +261,7 @@
   programs.alacritty.enable = true;
 
   xdg.configFile."alacritty/alacritty.toml" = {
-    source = config.lib.file.mkOutOfStoreSymlink
-      "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}/dotfiles/alacritty/alacritty.toml";
+    source = linkDotfile "alacritty/alacritty.toml";
     force = true;
   };
 

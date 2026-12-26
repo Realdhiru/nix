@@ -14,42 +14,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    zen-browser = {
-      url = "github:Realdhiru/zen-browser-flake";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    helium = {
-      url = "github:oxcl/nix-flake-helium-browser";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     anifetch = {
       url = "github:Notenlish/anifetch";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # Gamescope pinned to nixpkgs 47472570 (2026-02-03, gamescope 3.16.19).
-    # Only gamescope comes from this snapshot; everything else follows
-    # nixos-unstable. Retest unpinned when convenient (unstable ships 3.17.0 as
-    # of 2026-12): `nix run nixpkgs#gamescope -- -- vkcube` under Hyprland.
-    # Reason: gamescope 3.16.30/3.16.31 + Hyprland never map the gamescope
-    # output window after gamescope's own initial unmap (it waits for an
-    # xdg-shell configure Hyprland never sends) — game launches hang for
-    # ~1 minute with audio-only, no video (ValveSoftware/gamescope#2439,
-    # Hyprland #16411; upstream PR #2440 does not fix Hyprland; gamescope
-    # 3.16.29 and earlier are unaffected and were working here for months).
-    gamescope-pkgs.url = "github:NixOS/nixpkgs/47472570b1e607482890801aeaf29bfb749884f6";
-
-    # Standalone repo: ~/Projects/flakes/codex-flake.
-    chatgpt = {
-      url = "github:Realdhiru/codex-flake";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # Standalone repo: ~/Projects/fray (AI stem separation CLI/TUI).
-    fray = {
-      url = "github:Realdhiru/fray";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -58,13 +24,6 @@
       url = "github:Realdhiru/acapellaminus";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # Standalone repo: https://github.com/Realdhiru/budslink-flake.
-    budslink = {
-      url = "github:Realdhiru/budslink-flake";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
   };
 
   outputs = inputs@{ nixpkgs, ... }:
@@ -96,6 +55,7 @@
       motion-gen = import ./lib/motion-gen.nix { inherit (pkgs) lib; };
     in {
     nixosModules.default = desktopModule;
+    nixosModules.desktop = desktopModule;
 
     nixosConfigurations = builtins.listToAttrs (map (hostName: {
       name = hostName;

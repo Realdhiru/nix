@@ -1,5 +1,13 @@
 { config, lib, pkgs, user, ... }:
 
+let
+  liveDir = user.desktop.liveDotfilesDir;
+  wallpaperSrc =
+    if liveDir != null then
+      config.lib.file.mkOutOfStoreSymlink "${liveDir}/dotfiles/wallpaper"
+    else
+      ../../dotfiles/wallpaper;
+in
 {
   home.sessionVariables = {
     DEFAULT_WALLPAPER = "${../../dotfiles/wallpaper/default.jpg}";
@@ -10,8 +18,7 @@
     "DEFAULT_WALLPAPER=${../../dotfiles/wallpaper/default.jpg}\nWALLPAPER_DIR=${config.home.homeDirectory}/${user.desktop.wallpaperDirectory}\n";
 
   xdg.configFile."wallpaper" = {
-    source = config.lib.file.mkOutOfStoreSymlink
-      "${config.home.homeDirectory}/${user.desktop.repositoryDirectory}/dotfiles/wallpaper";
+    source = wallpaperSrc;
     force = true;
   };
 

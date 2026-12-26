@@ -5,7 +5,8 @@
 apply_terminal_opacity() {
     local desktop_state="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
     local state_file="$desktop_state/quickshell/state.json"
-    local settings_file="$HOME/.config/hypr/settings.json"
+    local settings_file="$desktop_state/settings.json"
+    [ -s "$settings_file" ] || settings_file="$HOME/.config/hypr/settings.json"
     local alacritty_colors="$HOME/.cache/theme/alacritty-colors.toml"
     local modes_json="$desktop_state/modes/modes.json"
     local power_profile opacity mode popup

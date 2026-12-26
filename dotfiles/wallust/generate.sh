@@ -175,8 +175,6 @@ render_ui_templates() {
 
 sync_obsidian_snippet() {
     local out="$TARGET_CACHE/obsidian.css"
-    local obsidian_dir="${NIX_CONFIG_DIR:-$HOME/nix}/docs/.obsidian"
-    local obsidian_snippet="$obsidian_dir/snippets/theme.css"
     if [ -f "$SCRIPT_DIR/templates/obsidian.css" ]; then
         awk -v cjson="$TARGET_CACHE/colors.json" '
             BEGIN {
@@ -195,9 +193,9 @@ sync_obsidian_snippet() {
                 print line
             }
         ' "$SCRIPT_DIR/templates/obsidian.css" > "$out.tmp.$$" 2>/dev/null && mv -f "$out.tmp.$$" "$out" || rm -f "$out.tmp.$$"
-        if [ -s "$out" ] && [ -d "$obsidian_dir" ]; then
-            mkdir -p "$obsidian_dir/snippets"
-            cp -f "$out" "$obsidian_snippet.tmp.$$" && mv -f "$obsidian_snippet.tmp.$$" "$obsidian_snippet"
+        if [ -s "$out" ] && [ -n "${OBSIDIAN_VAULT_DIR:-}" ] && [ -d "$OBSIDIAN_VAULT_DIR/.obsidian" ]; then
+            mkdir -p "$OBSIDIAN_VAULT_DIR/.obsidian/snippets"
+            cp -f "$out" "$OBSIDIAN_VAULT_DIR/.obsidian/snippets/theme.css.tmp.$$" && mv -f "$OBSIDIAN_VAULT_DIR/.obsidian/snippets/theme.css.tmp.$$" "$OBSIDIAN_VAULT_DIR/.obsidian/snippets/theme.css"
         fi
     fi
 }

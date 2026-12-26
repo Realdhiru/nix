@@ -2,7 +2,11 @@
 
 {
   # anifetch backs the af() zsh function below.
-  home.packages = [ inputs.anifetch.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+  home.packages = [
+    (inputs.anifetch.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (_: {
+      dontCheckPythonMetadata = true;
+    }))
+  ];
 
   programs.zsh = {
     enable = true;
@@ -58,10 +62,15 @@
       # runs the health gate, and commits ONLY after the gate passes. A failed
       # build or a rolled-back switch leaves the changes staged, uncommitted.
       rebuild() {
-        cd "''${NIX_CONFIG_DIR:-$HOME/nix}" || return
-        git add -A || return
+        local flake_dir distro_dir
+        distro_dir="''${NIX_CONFIG_DIR:-$HOME/nix}"
+        flake_dir="''${NIX_PERSONAL_DIR:-$distro_dir}"
+        cd "$flake_dir" || return
+        if [ -d "$flake_dir/.git" ]; then
+          git add -A || return
+        fi
         local msg="$*"
-        if [ -z "$msg" ] && ! git diff --cached --quiet; then
+        if [ -z "$msg" ] && [ -d "$flake_dir/.git" ] && ! git diff --cached --quiet; then
           msg="Update $(git diff --cached --name-only | sed 's#.*/##' | sort -u | head -6 | paste -sd ',' - | sed 's/,/, /g')"
         fi
 
@@ -69,6 +78,11 @@
         start=$(date -Is)
         gen=$(readlink /nix/var/nix/profiles/system)
         flake_ref="git+file://$PWD''${NIX_CONFIG_HOST:+#$NIX_CONFIG_HOST}"
+
+        if [ "$flake_dir" != "$distro_dir" ] && [ -f "$flake_dir/flake.lock" ]; then
+          nix flake update distro --allow-dirty-locks >/dev/null 2>&1 || true
+          [ -d "$flake_dir/.git" ] && git add -A || return
+        fi
 
         mkdir -p "$HOME/.cache"
         printf '%s %s\n' "$start" "$gen" >> "$HOME/.cache/nix_rebuild_log"
@@ -80,13 +94,13 @@
 
         sudo nixos-rebuild switch --flake "$flake_ref" || {
           echo "SWITCH FAILED — still on generation $gen (build itself was fine)."
-          echo "Manual recovery: ~/nix/docs/flow.md §7"
+          echo "Manual recovery: $distro_dir/docs/flow.md §7"
           return 1
         }
         local new_gen
         new_gen=$(readlink /nix/var/nix/profiles/system)
 
-        ./scripts/health-check.sh "$start"
+        "$distro_dir/scripts/health-check.sh" "$start"
         local hc=$?
         if [ $hc -eq 0 ] || [ $hc -eq 2 ]; then
           if [ $hc -eq 0 ]; then
@@ -94,7 +108,7 @@
           else
             echo "Rebuild: generation $new_gen active WITH WARNINGS (see log above)."
           fi
-          if ! git diff --cached --quiet; then
+          if [ -d "$flake_dir/.git" ] && ! git diff --cached --quiet; then
             git commit -q -m "$msg" && echo "Committed: $msg"
           fi
           check-updates
@@ -116,71 +130,60 @@
           echo "Restored generation: $(readlink /nix/var/nix/profiles/system)"
           echo "Health report: $(ls -t "$HOME"/.cache/nix_health_*.log 2>/dev/null | head -1)"
           echo "Investigate: journalctl -k --since '$start' | grep -iE 'GPU HANG|call trace'"
-          echo "Docs: ~/nix/docs/flow.md §5–7"
+          echo "Docs: $distro_dir/docs/flow.md §5–7"
           return 1
         fi
       }
 
       check-updates() {
-        local lock="''${NIX_CONFIG_DIR:-$HOME/nix}/flake.lock"
+        local lock="''${NIX_PERSONAL_DIR:-''${NIX_CONFIG_DIR:-$HOME/nix}}/flake.lock"
         [ -f "$lock" ] || return 0
-        local tmpdir
-        tmpdir=$(mktemp -d) || return 0
-        local now name owner repo ref rev lastmod age_note=""
-        now=$(date +%s)
-        local -a pids=()
-        local checked=0
-
-        while IFS=$'\t' read -r name owner repo ref rev lastmod; do
-          [ -n "$name" ] && [ -n "$rev" ] || continue
-          checked=$((checked + 1))
-          (
-            local remote
-            remote=$(curl -fsSL --max-time 4 -H "Accept: application/vnd.github.sha" "https://api.github.com/repos/$owner/$repo/commits/$ref" 2>/dev/null)
-            [ -n "$remote" ] || remote=$(timeout 10 git ls-remote "https://github.com/$owner/$repo.git" "$ref" 2>/dev/null | awk 'NR==1{print $1}')
-            [ -n "$remote" ] || exit 0
-            echo "ok" > "$tmpdir/$name.ok"
-            if [ "$remote" != "$rev" ]; then
-              printf '%s\t%s\n' "$name" "$lastmod" > "$tmpdir/$name.outdated"
-            fi
-          ) &
-          pids+=($!)
-        done < <(jq -r '
-          .nodes.root.inputs as $r |
-          .nodes as $n |
-          $r | to_entries[] |
-          ($n[.value]) as $node |
-          select($node.locked.type == "github" and ($node.original.rev == null)) |
-          "\(.key)\t\($node.locked.owner)\t\($node.locked.repo)\t\($node.original.ref // "HEAD")\t\($node.locked.rev)\t\($node.locked.lastModified // 0)"
-        ' "$lock")
-
-        (( ''${#pids[@]} > 0 )) && wait "''${pids[@]}" 2>/dev/null
-        local ok_count outdated_count=0 names=""
-        ok_count=$(find "$tmpdir" -name '*.ok' | wc -l)
-        if [ "$ok_count" -gt 0 ]; then
-          local f mod
-          for f in "$tmpdir"/*.outdated; do
-            [ -e "$f" ] || continue
-            IFS=$'\t' read -r name mod < "$f"
-            outdated_count=$((outdated_count + 1))
-            names="''${names:+$names, }$name"
-            if [ "$name" = "nixpkgs" ] && [ "$mod" -gt 0 ] 2>/dev/null; then
-              age_note=" (nixpkgs $(( (now - mod) / 86400 ))d old)"
-            fi
-          done
-          if [ "$outdated_count" -gt 0 ]; then
-            echo "Updates available: $outdated_count/$ok_count flake inputs ($names)$age_note — run 'update'"
+        bash -s -- "$lock" <<'EOF'
+          tmp=$(mktemp -d) || exit 0
+          trap 'rm -rf "$tmp"' EXIT
+          while IFS=$'\t' read -r name owner repo ref rev; do
+            (
+              sha=$(curl -fsSL --max-time 3 -H "Accept: application/vnd.github.sha" \
+                "https://api.github.com/repos/$owner/$repo/commits/$ref" 2>/dev/null) || exit 0
+              [ -n "$sha" ] || exit 0
+              : > "$tmp/$name.ok"
+              [ "$sha" != "$rev" ] && echo "$name" > "$tmp/$name.out"
+            ) &
+          done < <(jq -r '
+            .nodes.root.inputs as $r | .nodes as $n |
+            $r | to_entries[] | ($n[.value]) as $node |
+            select($node.locked.type == "github" and ($node.original.rev == null)) |
+            "\(.key)\t\($node.locked.owner)\t\($node.locked.repo)\t\($node.original.ref // "HEAD")\t\($node.locked.rev)"
+          ' "$1")
+          wait
+          ok=$(find "$tmp" -name '*.ok' | wc -l)
+          (( ok > 0 )) || exit 0
+          names=$(cat "$tmp"/*.out 2>/dev/null | sort | paste -sd, - | sed 's/,/, /g')
+          out=$(find "$tmp" -name '*.out' | wc -l)
+          if (( out > 0 )); then
+            echo "Updates available: $out/$ok ($names) — run 'update'"
           else
-            echo "Flake inputs up to date ($ok_count/$checked checked)."
+            echo "Up to date ($ok/$ok flake inputs)."
           fi
-        fi
-        rm -rf "$tmpdir"
+      EOF
       }
 
       update() {
-        cd "''${NIX_CONFIG_DIR:-$HOME/nix}" || return
+        local distro_dir="''${NIX_CONFIG_DIR:-$HOME/nix}"
+        local flake_dir="''${NIX_PERSONAL_DIR:-$distro_dir}"
 
-        git pull --ff-only || return
+        if [ -d "$distro_dir/.git" ]; then
+          if git -C "$distro_dir" diff --quiet && git -C "$distro_dir" diff --cached --quiet; then
+            git -C "$distro_dir" pull --ff-only || return
+          else
+            echo "update: $distro_dir has local changes; skipping upstream pull."
+          fi
+        fi
+
+        cd "$flake_dir" || return
+        if [ "$flake_dir" != "$distro_dir" ] && [ -d "$flake_dir/.git" ] && git -C "$flake_dir" remote get-url origin >/dev/null 2>&1; then
+          git pull --ff-only || return
+        fi
         nix flake update || return
 
         rebuild "Update flake inputs"
@@ -303,9 +306,6 @@
       }
     '';
 
-    shellAliases = {
-      cam = "mpv av://v4l2:/dev/video0 --demuxer-lavf-o=video_size=640x480,input_format=yuyv422,framerate=30 --profile=low-latency --untimed";
-    };
   };
 
 

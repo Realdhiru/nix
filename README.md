@@ -48,7 +48,6 @@ Demo recordings are being re-made and will be added here.
 | **Audio Engine** | [PipeWire](https://pipewire.org) (`filter-chain`) | Low-latency audio routing with 10-band C DSP equalizer, spectral vocal subtraction LADSPA plugin, & smart volume ceilings |
 | **Power Engine** | [TLP 1.10.2](https://linrunner.de/tlp/) | Firmware battery threshold (80%), TLP-owned profiles, deep C-states, & 802.11 Wi-Fi power-save |
 | **Launchers** | [Fuzzel](https://codeberg.org/dnkl/fuzzel) | Frosted glass app launcher, instant file search & emoji/glyph picker |
-| **Knowledge Base** | [Obsidian](https://obsidian.md) | Native Wayland markdown second-brain vault with interactive graph view |
 
 ---
 
@@ -67,7 +66,6 @@ Standardized keybind conventions organized into distinct functional tiers:
 | **Secondary Widgets** | `SUPER + SHIFT + W` / `SUPER + SHIFT + N` / `SUPER + SHIFT + M` / `SUPER + SHIFT + A` | Toggle Wallpaper Picker / Calendar / Display Manager / Sunset Tint |
 | | `SUPER + SHIFT + X` | Fast offline OCR region capture to clipboard |
 | | `\` (in Wallpaper Picker) | Toggle favorite wallpaper |
-| **Web Applications** | `SUPER + ALT + W` / `Y` / `C` / `A` / `N` / `D` | Launch WhatsApp / YouTube / ChatGPT / Claude / Notion / To-Do |
 | **Hardware & System** | `SUPER + F6` | Toggle Multi-Sink Audio Broadcast |
 | | `SUPER + F7` | Recover PipeWire Audio Subsystem |
 | | `SUPER + F8` | Toggle QuickShell Desktop Shell |
@@ -94,18 +92,18 @@ Standardized keybind conventions organized into distinct functional tiers:
 nix-shell -p git
 git clone https://github.com/Realdhiru/nix.git ~/nix
 cd ~/nix
-./scripts/install.sh
+~/nix/scripts/install.sh
 ```
-The clone must be in `~/nix` (the dotfiles are linked from there).
+The distro stays untouched in `~/nix`; `install.sh` creates your personal folder at `~/user.<username>/` (or restores an existing one with `./scripts/install.sh --from ~/user.<username>`).
 
 The script:
 - detects your GPU, time zone and keyboard layout (you never type a GPU name);
 - asks for a host name, login name, full name, time zone, locale and keyboard layout, showing a detected default for each (press Enter to accept);
 - detects Windows (keeps the hardware clock in local time) and ASUS hardware (enables `asusd`) without asking;
-- writes `hosts/<host>/` with your hardware configuration and settings, and stages it in git;
+- writes `~/user.<username>/` (`flake.nix`, `hardware-configuration.nix`, `hardware.nix`, `user.nix`, `hypr.lua`) without modifying `~/nix`;
 - checks that it evaluates, then offers to build and switch.
 
-Options: `--host --user --name --gpu --timezone --locale --layout --refresh-ac --refresh-battery --windows --asus --yes --no-switch`. `--yes` accepts every default. Refresh rates are not asked (default 60 Hz); pass `--refresh-ac` and `--refresh-battery` to change them.
+Options: `--from DIR --dir DIR --host --user --name --gpu --timezone --locale --layout --refresh-ac --refresh-battery --windows --asus --yes --no-switch`. `--yes` accepts every default. Refresh rates are not asked (default 60 Hz); pass `--refresh-ac` and `--refresh-battery` to change them.
 
 ### Step 3: First login
 1. Reboot. A text login (tuigreet) appears; log in and the Hyprland session starts.
@@ -137,17 +135,6 @@ Nothing in `modules/` or `dotfiles/` names a device. The internal panel, battery
 - `SUPER + R` reloads the compositor, the shell and the theme after you edit a dotfile.
 - The full key list is the table above.
 
-### Games
-- Lutris, Bottles, Proton and Wine tools are installed. No games are included. Install games from Lutris and keep them under `~/Games`.
-- Windows games run in a sandbox: they see a private fake home and `~/Games` only.
-- Windows programs (`.exe`) have **no network access**. This blocks miners and trackers in cracked games. To allow one, add its name to your host file:
-  ```nix
-  desktop.networkSandbox.allowedWindowsPrograms = [ "osu!.exe" ];
-  ```
-  then run `rebuild "allow osu"`.
-- Scan a download before running it: `virus-scan <file-or-folder>`.
-- `gameclean` finds leftover Wine, Proton and Lutris files.
-
 ### Hotspot
 - Open the network panel (`SUPER + N`), choose the hotspot, set the name and password, and start it.
 - It shares your current Wi-Fi connection. It needs a Wi-Fi card that supports access-point mode.
@@ -164,30 +151,31 @@ Nothing in `modules/` or `dotfiles/` names a device. The internal panel, battery
 - `gens` lists generations, `clean` removes old ones, `pin-stable` keeps the current one from garbage collection.
 
 ### Changing settings
-- Nix settings: edit `hosts/<host>/system.nix`, then `rebuild "message"`.
+- Personal & system Nix settings: edit `~/user.<username>/user.nix` (and `hardware.nix` for machine quirks), then `rebuild "message"`.
+- Multiple user accounts: add entries under `desktop.users.<name>` (each account can have its own `admin`, `settings`, and `homeModules`); `tuigreet` shows a user menu at login.
 - Per-machine values go under `desktop.settings` (defaults in [`lib/defaults.nix`](lib/defaults.nix)): `username`, `timeZone`, `keyboard`, `desktop.terminal`, `desktop.browser`, `desktop.editor`, `desktop.refreshRate`, `power.platformProfiles`.
 - GPU: `desktop.gpu` (`none`, `intel`, `amd`, `nvidia`). The script detects and sets it; `none` uses plain Mesa.
 - Audio buffers: `audio.quantum`, `audio.minQuantum`, `audio.maxQuantum`, `audio.headroom`. `null` keeps stock PipeWire values. Set them only after measuring crackle with `pw-top` (ERR column).
 - Files in `~/.config/pipewire` and `~/.config/wireplumber` must come from nix. The health check warns about any other file.
-- Dotfiles (`dotfiles/`) are linked live. Edit, then `SUPER + R`. No rebuild is needed.
+- Personal Hyprland binds/rules go in `~/user.<username>/hypr.lua` (`~/.config/hypr-personal/init.lua`); distro dotfiles remain untouched for clean `update`.
 
 ### If something breaks
 - A bad build never activates. A bad switch is rolled back by the health check.
-- Pick an older generation in the boot menu, or run `sudo nixos-rebuild switch --rollback --flake ~/nix#<host>`.
+- Pick an older generation in the boot menu, or run `sudo nixos-rebuild switch --rollback --flake ~/user.<username>#<host>`.
 - Recovery steps: [`docs/flow.md`](docs/flow.md).
 
 ### Using it as a module
-`nixosModules.default` installs the desktop in another flake. Set `desktop.settings`, `desktop.gpu` and the feature options. Clone this repository to `~/nix`; the dotfiles are linked from there.
+`nixosModules.default` installs the desktop in any flake. Set `desktop.users` / `desktop.settings`, `desktop.gpu`, and `desktop.personalDir`.
 
 ---
 
 ### 📁 Where Data & Customizations Live
 
-- **Settings**: `hosts/<host>/system.nix` over [`lib/defaults.nix`](lib/defaults.nix).
-- **Hardware Profile**: `hosts/<host>/` holds the generated `hardware-configuration.nix` and machine facts. [`hosts/nixos`](hosts/nixos/system.nix) is the author's ASUS laptop; [`hosts/default`](hosts/default/system.nix) is the template.
+- **Personal Space**: `~/user.<username>/` (`flake.nix`, `user.nix`, `hardware.nix`, `hardware-configuration.nix`, `hypr.lua`) over [`lib/defaults.nix`](lib/defaults.nix).
+- **Template Host**: [`hosts/default`](hosts/default/system.nix) is the distro evaluation template; real installs live in `~/user.<username>/` outside `~/nix`.
 - **System Fonts**: Governed strictly by [`modules/system/fonts.nix`](modules/system/fonts.nix). Fontconfig provides OS-level aliases and fallbacks for monospace, sans-serif, and symbols; QuickShell components inherit fonts via [`Theme.qml`](dotfiles/hypr/scripts/quickshell/Theme.qml) tokens (`Theme.fontMono`, `Theme.fontUi`, `Theme.fontIcon`).
 - **Wallpapers**: Stored in `~/Pictures/Wallpapers/` (default fallback in `dotfiles/wallpaper/default.jpg`).
-- **Runtime State**: Desktop state (wallpapers, modes, screen time) lives in `~/.local/state/desktop/` and persists across rebuilds.
+- **Runtime State**: Desktop state (wallpapers, modes, UI `settings.json`, screen time) lives in `~/.local/state/desktop/` and persists across rebuilds.
 
 ---
 

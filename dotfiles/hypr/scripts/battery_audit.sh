@@ -163,10 +163,9 @@ EOF
                 # Map to canonical category
                 comm = $1
                 cname = comm
-                if (comm ~ /^(brave|chrome|chromium)/) cname = "Brave Browser"
-                else if (comm ~ /^(zen|firefox)/) cname = "Zen Browser"
-                else if (comm ~ /^antigravity/) cname = "Antigravity IDE"
-                else if (comm ~ /^(language_server|rust-analyzer|gopls|pyright)/) cname = "IDE Language Servers"
+                if (comm ~ /^(brave|chrome|chromium)/) cname = "Web Browser"
+                else if (comm ~ /^(zen|firefox)/) cname = "Firefox / Zen"
+                else if (comm ~ /^(language_server|rust-analyzer|gopls|pyright)/) cname = "Language Servers"
                 else if (comm ~ /^(pipewire|wireplumber)/) cname = "PipeWire Audio System"
                 else if (comm ~ /^cava$/) cname = "Cava Visualizer"
                 else if (comm ~ /Hyprland/) cname = "Hyprland Compositor"

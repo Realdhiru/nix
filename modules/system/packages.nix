@@ -1,7 +1,6 @@
 {
   lib,
   pkgs,
-  inputs,
   ...
 }:
 
@@ -19,21 +18,6 @@ let
       "--enable-features=VaapiVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,WaylandWindowDecorations"
       "--enable-zero-copy"
     ];
-  };
-
-  # OnlyOffice CEF draws its own titlebar, which blanks under XWayland; force the
-  # system one. The .desktop file is rewritten so launcher starts use the wrapper.
-  onlyofficeSystemTitlebar = pkgs.symlinkJoin {
-    name = "onlyoffice-desktopeditors-system-titlebar";
-    paths = [ pkgs.onlyoffice-desktopeditors ];
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      wrapProgram $out/bin/onlyoffice-desktopeditors --add-flags --system-title-bar
-      for f in $out/share/applications/*.desktop; do
-        src=$(readlink -f "$f"); rm "$f"
-        sed "s|${pkgs.onlyoffice-desktopeditors}/bin/|$out/bin/|g" "$src" > "$f"
-      done
-    '';
   };
 
   quickshellWrapped = pkgs.symlinkJoin {
@@ -56,37 +40,26 @@ in
     wget
     tree
     jq
-    yq-go
     bc
     socat
     libinput
-    python3
-    weathr
     util-linux
-    v4l-utils
 
-    # Development & Terminal
+    # Terminal & Shell
     tmux
     alacritty
     fzf
     zoxide
     fastfetch
     htop
-    claude-code
 
-    # Browsers
-    inputs.zen-browser.packages.${pkgs.stdenv.hostPlatform.system}.default
-    inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.default
+    # Browser & Editor
     braveAccelerated
-    chromium
+    gram
 
-    # Communication
-    thunderbird
-
-    # File Management
+    # File Management & Archives
     ntfs3g
     pcmanfm-qt
-    kdePackages.filelight
     lxqt.lxqt-archiver
     unrar
     (p7zip.override { enableUnfree = true; })
@@ -97,7 +70,6 @@ in
     webp-pixbuf-loader
     libheif
     libjxl
-    android-tools
 
     # Launchers & Clipboard
     fuzzel
@@ -113,7 +85,7 @@ in
     gpu-screen-recorder-gtk
     tesseract-fast
 
-    # Media & Display
+    # Media, Viewers & Display
     (mpv.override { scripts = [ mpvScripts.mpris ]; })
     mpvpaper
     awww
@@ -121,19 +93,11 @@ in
     brightnessctl
     cava
     loupe
+    kdePackages.okular
+    kdePackages.breeze
     ffmpeg
     imagemagick
     kdePackages.kimageformats
-
-    # Documents & Creative
-    kdePackages.okular
-    kdePackages.gwenview
-    kdePackages.breeze
-    onlyofficeSystemTitlebar
-    obsidian
-    blender
-    kdePackages.kdenlive
-    parabolic
 
     # Audio & Networking
     pwvucontrol
@@ -154,28 +118,14 @@ in
     qt6Packages.qtmultimedia
     wallust
 
-    powertop
     psmisc
     hyprsunset
     usbutils
-    repomix
     xorg-server
 
     # System / Desktop Integration
     file
     gsettings-desktop-schemas
-
-    antigravity-hub
-    chatgpt
-    opencode
-    gram
-    nil
-    vscode-langservers-extracted
-    lua-language-server
-    rustc
-    cargo
-    budslink
-    inputs.fray.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
   programs.appimage = {

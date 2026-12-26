@@ -14,8 +14,10 @@ Item {
     readonly property string scriptsDir: hyprDir + "/scripts"
     readonly property string qsScriptsDir: scriptsDir + "/quickshell"
     readonly property string cacheDir: Caching.cacheDir
+    readonly property string stateRootDir: Quickshell.env("DESKTOP_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || (homeDir + "/.local/state")) + "/desktop")
 
-    readonly property string settingsJsonPath: hyprDir + "/settings.json"
+    readonly property string defaultSettingsPath: hyprDir + "/settings.json"
+    readonly property string settingsJsonPath: stateRootDir + "/settings.json"
 
     // Dynamic Hardware Sysfs Discovery (Multi-Hardware / Multi-Vendor Portability)
     property string backlightDevice: ""
@@ -100,7 +102,7 @@ Item {
         // of racing it. `util-linux` (flock) is explicit in packages.nix.
         let cmd = `mkdir -p "$(dirname '${settingsJsonPath}')" '${cacheDir}' && ` +
                   `( flock -w 5 200 || exit 1; ` +
-                  `[ ! -f '${settingsJsonPath}' ] && echo '{}' > '${settingsJsonPath}'; ` +
+                  `if [ ! -f '${settingsJsonPath}' ]; then cp -f '${defaultSettingsPath}' '${settingsJsonPath}' 2>/dev/null || echo '{}' > '${settingsJsonPath}'; fi; ` +
                   `echo '${safeJson}' | jq -s '.[0] * .[1]' '${settingsJsonPath}' - > '${settingsJsonPath}.tmp' && ` +
                   `mv '${settingsJsonPath}.tmp' '${settingsJsonPath}' ) 200>'${cacheDir}/settings.json.lock'`;
         sh(cmd);
@@ -114,7 +116,7 @@ Item {
         // other too (not just with themselves).
         let cmd = `mkdir -p "$(dirname '${settingsJsonPath}')" '${cacheDir}' && ` +
                   `( flock -w 5 200 || exit 1; ` +
-                  `[ ! -f '${settingsJsonPath}' ] && echo '{}' > '${settingsJsonPath}'; ` +
+                  `if [ ! -f '${settingsJsonPath}' ]; then cp -f '${defaultSettingsPath}' '${settingsJsonPath}' 2>/dev/null || echo '{}' > '${settingsJsonPath}'; fi; ` +
                   `echo '${safeJson}' | jq -s '.[0] * .[1]' '${settingsJsonPath}' - > '${settingsJsonPath}.tmp' && ` +
                   `mv '${settingsJsonPath}.tmp' '${settingsJsonPath}' ) 200>'${cacheDir}/settings.json.lock'`;
         sh(cmd);

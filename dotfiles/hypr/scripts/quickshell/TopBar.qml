@@ -1106,6 +1106,8 @@ Variants {
                                         Layout.alignment: Qt.AlignVCenter
                                         Layout.preferredWidth: barWindow.s(200)
                                         Layout.preferredHeight: barWindow.s(8)
+                                        readonly property bool hasPct: notifLayout.n && !isNaN(parseInt(notifLayout.n.body))
+                                        visible: hasPct
                                         
                                         property bool isMuted: notifLayout.n && (notifLayout.n.body.indexOf("Muted") !== -1 || notifLayout.n.body === "Muted")
 

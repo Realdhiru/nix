@@ -20,8 +20,10 @@
     editor = "gram";
     fileManager = "pcmanfm-qt";
     repositoryDirectory = "nix";
+    liveDotfilesDir = null;
     wallpaperDirectory = "Pictures/Wallpapers";
     animationsDirectory = "Pictures/animations";
+    animationsSource = null;
     themeMode = "dark";
     refreshRate = { ac = 60; battery = 60; };
   };

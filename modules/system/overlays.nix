@@ -5,7 +5,6 @@
     (_final: prev: {
       buuf-nestort-icon-theme = prev.callPackage ../../pkgs/buuf-nestort.nix { };
       hypr-kdeconnect-portal = prev.callPackage ../../pkgs/hypr-kdeconnect-portal.nix { };
-      gameclean = prev.callPackage ../../pkgs/gameclean.nix { };
       tesseract-fast = prev.callPackage ../../pkgs/tesseract-fast.nix { };
       ladspa-spectral-karaoke = inputs.acapellaminus.packages.${prev.stdenv.hostPlatform.system}.default;
       focustime = prev.callPackage ../../pkgs/focustime.nix { };
@@ -29,10 +28,5 @@
         buildFHSEnvChroot = patchFHS prev.buildFHSEnvChroot;
       }
     ))
-    (final: _prev: {
-      gamescope = inputs.gamescope-pkgs.legacyPackages.${final.stdenv.hostPlatform.system}.gamescope;
-    })
-    inputs.chatgpt.overlays.default
-    inputs.budslink.overlays.default
   ];
 }

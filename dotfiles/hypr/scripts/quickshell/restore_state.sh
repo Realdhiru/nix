@@ -16,6 +16,11 @@ SHADER_FILE="$HOME/.cache/screen_shader.frag"
 
 mkdir -p "$STATE_DIR" "$MODES_DIR" "$POWER_DIR" "$REC_DIR"
 
+# Seed mutable per-user UI settings from the read-only distro template once.
+if [ ! -s "$DESKTOP_STATE_DIR/settings.json" ] && [ -s "$HOME/.config/hypr/settings.json" ]; then
+    cp -f "$HOME/.config/hypr/settings.json" "$DESKTOP_STATE_DIR/settings.json"
+fi
+
 # NOTE: the old `hyprctl monitors -j > monitors.json` snapshot write was retired —
 # its only consumer (Main.qml monitorPhys* via FileView) now reads live per-screen
 # geometry (masterWindow.screen → Quickshell.screens), and the monitor popup polls

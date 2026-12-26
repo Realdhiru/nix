@@ -1,4 +1,14 @@
-{ pkgs, lib, user, ... }:
+{ config, pkgs, lib, ... }:
+let
+  notifyPowerRefresh = pkgs.writeShellScript "notify-power-refresh" ''
+    for d in /run/user/[0-9]*; do
+      [ -d "$d" ] || continue
+      uid=''${d##*/}
+      [ "$uid" -ge 1000 ] 2>/dev/null || continue
+      ${pkgs.systemd}/bin/systemctl --no-block --user -M "$uid@" restart hypr-refresh-rate.timer 2>/dev/null || true
+    done
+  '';
+in
 {
   networking.firewall = {
     enable = true;
@@ -96,18 +106,8 @@
   # File manager integration.
   services.gvfs.enable = true;
 
-
-  # Decouple local user sessions & display manager from network initialization
-  systemd.services.systemd-user-sessions.after =
-    lib.mkForce [ "remote-fs.target" "nss-user-lookup.target" ];
-
   # Printing.
-  services.printing = {
-    enable = true;
-    drivers = with pkgs; [
-      epson-escpr
-    ];
-  };
+  services.printing.enable = true;
 
   # mDNS discovery (.local hostnames, printers, screencast receivers).
   services.avahi = {
@@ -119,14 +119,6 @@
   # Screen recording.
   programs.gpu-screen-recorder.enable = true;
 
-  # Wireless display / high-bitrate streaming for Moonlight clients (e.g. projector).
-  services.sunshine = {
-    enable = true;
-    autoStart = true;
-    capSysAdmin = true;
-    openFirewall = true;
-  };
-
   # KDE Connect enabled (firewall/ports & packages available, manual launch only, zero autostart)
   programs.kdeconnect.enable = true;
   services.udev.packages = [ pkgs.kdePackages.kdeconnect-kde ];
@@ -137,7 +129,7 @@
   programs.ydotool.enable = true;
   services.udev.extraRules = ''
     KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", TAG+="uaccess", OPTIONS+="static_node=uinput"
-    ACTION=="change", SUBSYSTEM=="power_supply", ATTR{online}=="*", RUN+="${pkgs.systemd}/bin/systemctl --no-block --user -M ${user.username}@ restart hypr-refresh-rate.timer"
+    ACTION=="change", SUBSYSTEM=="power_supply", ATTR{online}=="*", RUN+="${notifyPowerRefresh}"
   '';
 
   # Power management.
@@ -208,20 +200,6 @@
     };
   };
 
-  # Wi-Fi discovery burst after boot: rescan every 5 s until 70 s of uptime, then the timer stops itself.
-  # The check lives in the service because a rebuild restarts the timer long after boot.
-  systemd.services.wifi-boot-scan = {
-    description = "Wi-Fi rescan during the boot discovery window";
-    path = [ pkgs.networkmanager pkgs.systemd pkgs.coreutils ];
-    serviceConfig.Type = "oneshot";
-    script = ''
-      if [ "$(cut -d. -f1 /proc/uptime)" -ge 70 ]; then
-        systemctl stop --no-block wifi-boot-scan.timer
-        exit 0
-      fi
-      nmcli device wifi rescan
-    '';
-  };
   systemd.timers.wifi-boot-scan = {
     wantedBy = [ "timers.target" ];
     timerConfig = {
@@ -266,12 +244,12 @@
     before = [ "graphical-session.target" ];
   };
 
-  # greetd console display manager with default tuigreet
+  # greetd console display manager with default tuigreet (multi-user menu enabled)
   services.greetd = {
     enable = true;
     settings = {
       default_session = {
-        command = "${pkgs.tuigreet}/bin/tuigreet --time --time-format '%a %b %d  %I:%M %p' --battery --remember --remember-session --cmd start-hyprland";
+        command = "${pkgs.tuigreet}/bin/tuigreet --time --time-format '%a %b %d  %I:%M %p' --battery --user-menu --remember --remember-user-session --cmd start-hyprland";
         user = "greeter";
       };
     };
@@ -279,5 +257,23 @@
   services.displayManager.defaultSession = "hyprland";
   # Home Manager activation gates systemd-user-sessions (login) by ~1 s; the
   # password prompt takes longer than that, so let login proceed without waiting.
-  systemd.services."home-manager-${user.username}".before = lib.mkForce [ ];
+  systemd.services = {
+    systemd-user-sessions.after =
+      lib.mkForce [ "remote-fs.target" "nss-user-lookup.target" ];
+    wifi-boot-scan = {
+      description = "Wi-Fi rescan during the boot discovery window";
+      path = [ pkgs.networkmanager pkgs.systemd pkgs.coreutils ];
+      serviceConfig.Type = "oneshot";
+      script = ''
+        if [ "$(cut -d. -f1 /proc/uptime)" -ge 70 ]; then
+          systemctl stop --no-block wifi-boot-scan.timer
+          exit 0
+        fi
+        nmcli device wifi rescan
+      '';
+    };
+  } // builtins.listToAttrs (map (uname: {
+    name = "home-manager-${uname}";
+    value.before = lib.mkForce [ ];
+  }) (builtins.attrNames config.desktop.resolvedUsers));
 }

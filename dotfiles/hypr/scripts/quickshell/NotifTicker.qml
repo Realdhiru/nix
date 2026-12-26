@@ -168,8 +168,7 @@ Item {
                 (notifAppName === "Wi-Fi") ||
                 (notifAppName === "Bluetooth") ||
                 (notifAppName === "Webcam") ||
-                (notifAppName === "Game Mode") ||
-                (notifAppName.toLowerCase().indexOf("antigravity") !== -1);
+                (notifAppName === "Game Mode");
 
             if (!isTransientSignal) {
                 let existingHistIdx = -1;

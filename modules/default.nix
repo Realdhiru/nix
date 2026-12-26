@@ -18,8 +18,6 @@ inputs:
     ./system/fonts.nix
     ./system/gpu.nix
     ./system/power.nix
-    ./system/gaming.nix
-    ./system/security.nix
   ];
 
   config = {
@@ -29,8 +27,11 @@ inputs:
       useGlobalPkgs = true;
       useUserPackages = true;
       backupFileExtension = "hm-backup";
-      extraSpecialArgs = { inherit inputs; inherit (config.desktop) user; };
-      users.${config.desktop.user.username} = import ../home.nix;
+      extraSpecialArgs = { inherit inputs; };
+      users = builtins.mapAttrs (_uname: u: {
+        imports = [ ../home.nix ] ++ u.homeModules;
+        _module.args.user = u.userConfig;
+      }) config.desktop.resolvedUsers;
     };
   };
 }

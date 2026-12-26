@@ -198,6 +198,8 @@ Variants {
                         Layout.alignment: Qt.AlignVCenter
                         Layout.preferredWidth: toastWindow.s(180)
                         Layout.preferredHeight: toastWindow.s(8)
+                        readonly property bool hasPct: toastWindow.n && !isNaN(parseInt(toastWindow.n.body))
+                        visible: hasPct
 
                         property bool isMuted: toastWindow.n && (toastWindow.n.body.indexOf("Muted") !== -1 || toastWindow.n.body === "Muted")
                         property real pct: {

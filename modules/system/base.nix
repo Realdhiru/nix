@@ -27,4 +27,8 @@
   ];
 
   nixpkgs.config.allowUnfree = true;
+
+  # Offline HTML manuals (like python3-doc) are unused and occasionally break
+  # nixos-unstable updates; keep `man` pages enabled.
+  documentation.doc.enable = false;
 }

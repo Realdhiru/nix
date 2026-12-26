@@ -22,7 +22,8 @@ STATE_DIR="${DESKTOP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop}"
 STATE_JSON="$STATE_DIR/quickshell/state.json"
 MODES_JSON="$STATE_DIR/modes/modes.json"
 WALL_FILE="$STATE_DIR/wallpaper/current_wallpaper.txt"
-SETTINGS_JSON="$HOME/.config/hypr/settings.json"
+SETTINGS_JSON="$STATE_DIR/settings.json"
+[ -s "$SETTINGS_JSON" ] || SETTINGS_JSON="$HOME/.config/hypr/settings.json"
 CACHE="$HOME/.cache/theme"
 MODES_CACHE="$CACHE/modes"
 SHELL_QML="$HOME/.config/hypr/scripts/quickshell/Shell.qml"
@@ -149,10 +150,9 @@ install_external_clients() {
         mkdir -p "$HOME/.config/cava/themes"
         cp -f "$CACHE/cava" "$HOME/.config/cava/themes/wallust.tmp.$$" && mv -f "$HOME/.config/cava/themes/wallust.tmp.$$" "$HOME/.config/cava/themes/wallust"
     fi
-    local obsidian_dir="${NIX_CONFIG_DIR:-$HOME/nix}/docs/.obsidian"
-    if [ -s "$CACHE/obsidian.css" ] && [ -d "$obsidian_dir" ]; then
-        mkdir -p "$obsidian_dir/snippets"
-        cp -f "$CACHE/obsidian.css" "$obsidian_dir/snippets/theme.css.tmp.$$" && mv -f "$obsidian_dir/snippets/theme.css.tmp.$$" "$obsidian_dir/snippets/theme.css"
+    if [ -n "${OBSIDIAN_VAULT_DIR:-}" ] && [ -d "$OBSIDIAN_VAULT_DIR/.obsidian" ] && [ -s "$CACHE/obsidian.css" ]; then
+        mkdir -p "$OBSIDIAN_VAULT_DIR/.obsidian/snippets"
+        cp -f "$CACHE/obsidian.css" "$OBSIDIAN_VAULT_DIR/.obsidian/snippets/theme.css.tmp.$$" && mv -f "$OBSIDIAN_VAULT_DIR/.obsidian/snippets/theme.css.tmp.$$" "$OBSIDIAN_VAULT_DIR/.obsidian/snippets/theme.css"
     fi
 }
 

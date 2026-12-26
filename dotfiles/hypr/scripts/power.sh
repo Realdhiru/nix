@@ -31,9 +31,10 @@ refresh_script_path() {
 # Lock background. Must run while the panel is on; a DPMS-off panel captures black.
 take_lock_snapshot() {
     command -v grim >/dev/null 2>&1 || return 0
-    local tmp="/dev/shm/lock_snap.$$.tmp.jpg"
+    mkdir -p "$HOME/.cache"
+    local tmp="$HOME/.cache/lock_snap.$$.tmp.jpg"
     if ( umask 077 && timeout 3 grim -t jpeg -q 65 "$tmp" ) 2>/dev/null; then
-        mv -f "$tmp" /dev/shm/lock_snap.jpg
+        mv -f "$tmp" "$HOME/.cache/lock_snap.jpg"
     else
         rm -f "$tmp"
     fi
@@ -125,7 +126,7 @@ cmd_lock() {
     fi
 
     command -v hyprlock >/dev/null 2>&1 || { echo "power.sh: hyprlock not installed" >&2; exit 1; }
-    local lock_snap="/dev/shm/lock_snap.jpg"
+    local lock_snap="$HOME/.cache/lock_snap.jpg"
     if [ "${LOCK_SNAP_READY:-0}" != 1 ]; then
         take_lock_snapshot
     fi
@@ -166,78 +167,76 @@ cmd_resume() {
 # -----------------------------------------------------------------------------
 cmd_lid() {
     local action="${1:-close}"
+    local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/${UID:-1000}}"
+    local lid_marker="$runtime_dir/lid_internal_disabled"
+    local mons_json="" internal_name="" internal_disabled="false" ext_count=0
+
+    mons_json=$(hyprctl monitors all -j 2>/dev/null || true)
+    if [ -n "$mons_json" ]; then
+        IFS=$'\t' read -r internal_name internal_disabled ext_count < <(
+            jq -r '
+                ([.[] | select(.name | test("^(eDP|LVDS|DSI|MIPI)"))][0]) as $int
+                | ([.[] | select((.disabled // false) != true and (.name | test("^(eDP|LVDS|DSI|MIPI|FALLBACK|NOOP|HEADLESS-|WAYLAND-)") | not))]) as $ext
+                | [($int.name // "-"), (if ($int.disabled // false) then "true" else "false" end), ($ext | length)] | @tsv
+            ' <<< "$mons_json" 2>/dev/null || true
+        )
+        [ "$internal_name" = "-" ] && internal_name=""
+    fi
+
     case "$action" in
         close)
-            # Order matters: the lock background is captured while the panel is
-            # still lit. After DPMS off, grim returns black and the lock shows blank.
+            if [ "${ext_count:-0}" -gt 0 ]; then
+                # Docked with an enabled external monitor/projector: keep working and unlocked.
+                # Unmirror any external output mirroring the internal panel before disabling it.
+                if [ -n "$internal_name" ] && [ "$internal_disabled" != "true" ]; then
+                    local lua_cmds=""
+                    lua_cmds=$(
+                        jq -r --arg int "$internal_name" '
+                            [.[] | select((.disabled // false) != true
+                                and (.name | test("^(eDP|LVDS|DSI|MIPI|FALLBACK|NOOP|HEADLESS-|WAYLAND-)") | not)
+                                and (.mirrorOf == $int))]
+                            | to_entries
+                            | map("hl.monitor({ output = \(.value.name | tojson), mode = \"preferred\", position = \"\(if .key == 0 then "0x0" else "auto" end)\", scale = \(.value.scale // "auto" | if type == "number" then tostring else tojson end), transform = \(.value.transform // 0), mirror = \"\", disabled = false, bitdepth = 10, cm = \"srgb\" })")
+                            | join("; ")
+                        ' <<< "$mons_json" 2>/dev/null || true
+                    )
+                    [ -n "$lua_cmds" ] && lua_cmds="${lua_cmds}; "
+                    lua_cmds="${lua_cmds}hl.monitor({ output = $(jq -Rnr --arg s "$internal_name" '$s | tojson'), disabled = true })"
+                    hyprctl eval "$lua_cmds" >/dev/null 2>&1 || true
+                fi
+                touch "$lid_marker" 2>/dev/null || true
+                cmd_keyboard_backlight off
+                return 0
+            fi
+
+            rm -f "$lid_marker" 2>/dev/null || true
+            # Capture the lock background while the panel is still lit; after DPMS off grim captures black.
             if ! is_locked; then
                 take_lock_snapshot
                 LOCK_SNAP_READY=1 cmd_lock >/dev/null 2>&1 &
             fi
-            # 1. Turn off the OLED display
-            hyprctl eval "hl.dispatch(hl.dsp.dpms({action='off'}))" >/dev/null 2>&1 || true
-
-            # 2. Save and turn off any detected keyboard backlight.
-            local kbd_device kbd_val
-            kbd_device=$(keyboard_backlight_device 2>/dev/null || true)
-            if [ -n "$kbd_device" ]; then
-                kbd_val=$(brightnessctl --device="$kbd_device" get 2>/dev/null || echo "0")
-                printf '%s\n%s\n' "$kbd_device" "$kbd_val" > "/run/user/${UID:-1000}/saved_kbd_backlight" 2>/dev/null || true
-                brightnessctl --device="$kbd_device" set 0 >/dev/null 2>&1 || true
+            cmd_keyboard_backlight off
+            if [ -n "$internal_name" ]; then
+                hyprctl eval "hl.dispatch(hl.dsp.dpms({action='off', monitor=$(jq -Rnr --arg s "$internal_name" '$s | tojson')}))" >/dev/null 2>&1 || true
+            else
+                hyprctl eval "hl.dispatch(hl.dsp.dpms({action='off'}))" >/dev/null 2>&1 || true
             fi
-
-            # 3. Pause CAVA audio FFT processing to eliminate wasted audio analysis cycles
-            pkill -STOP -f "cava.*cava_topbar.conf" 2>/dev/null || true
-
-            # 4. Turn off Bluetooth radio IF no device is actively connected AND it was powered on
-            if ! bluetoothctl devices Connected 2>/dev/null | grep -q "Device"; then
-                if timeout 0.5 bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
-                    touch /run/user/${UID:-1000}/lid_bt_turned_off 2>/dev/null || true
-                    rfkill block bluetooth 2>/dev/null || true
-                fi
-            fi
-
-            # 5. Apply TLP power-saver (caps package power <10W while keeping balanced fan profile)
-            sudo tlp power-saver >/dev/null 2>&1 &
             ;;
         open)
-            # 1. Refresh rate first (panel is still off), then DPMS on
-            apply_refresh
-            # DPMS wake
-            hyprctl eval "hl.dispatch(hl.dsp.dpms({action='on'}))" >/dev/null 2>&1 || true
-
-            # 2. Restore peripherals and profiles asynchronously in background (zero display delay)
-            (
-                # Resume CAVA audio visualizer
-                pkill -CONT -f "cava.*cava_topbar.conf" 2>/dev/null || true
-
-                # Restore keyboard backlight if previously active
-                if [ -f "/run/user/${UID:-1000}/saved_kbd_backlight" ]; then
-                    local -a saved_kbd=()
-                    mapfile -t saved_kbd < "/run/user/${UID:-1000}/saved_kbd_backlight" 2>/dev/null || true
-                    local prev_kbd_device prev_kbd
-                    if [ "${#saved_kbd[@]}" -gt 1 ]; then
-                        prev_kbd_device="${saved_kbd[0]}"
-                        prev_kbd="${saved_kbd[1]}"
-                    else
-                        prev_kbd_device=$(keyboard_backlight_device 2>/dev/null || true)
-                        prev_kbd="${saved_kbd[0]:-0}"
-                    fi
-                    if [ -n "$prev_kbd_device" ] && [ -n "$prev_kbd" ] && [ "$prev_kbd" -gt 0 ] 2>/dev/null; then
-                        brightnessctl --device="$prev_kbd_device" set "$prev_kbd" >/dev/null 2>&1 || true
-                    fi
-                    rm -f "/run/user/${UID:-1000}/saved_kbd_backlight" 2>/dev/null || true
+            if [ -f "$lid_marker" ]; then
+                rm -f "$lid_marker" 2>/dev/null || true
+                hyprctl eval "apply_layout()" >/dev/null 2>&1 || true
+                apply_refresh
+            else
+                # Apply refresh rate before waking so the modeset happens while the panel is still off.
+                apply_refresh
+                if [ -n "$internal_name" ]; then
+                    hyprctl eval "hl.dispatch(hl.dsp.dpms({action='on', monitor=$(jq -Rnr --arg s "$internal_name" '$s | tojson')}))" >/dev/null 2>&1 || true
+                else
+                    hyprctl eval "hl.dispatch(hl.dsp.dpms({action='on'}))" >/dev/null 2>&1 || true
                 fi
-
-                # Restore Bluetooth if it was turned off by lid close
-                if [ -f "/run/user/${UID:-1000}/lid_bt_turned_off" ]; then
-                    rfkill unblock bluetooth 2>/dev/null || true
-                    rm -f "/run/user/${UID:-1000}/lid_bt_turned_off" 2>/dev/null || true
-                fi
-
-                # Restore TLP profile
-                sudo tlp start >/dev/null 2>&1 || true
-            ) >/dev/null 2>&1 &
+            fi
+            cmd_keyboard_backlight restore >/dev/null 2>&1 &
             ;;
         *)
             echo "Usage: power.sh lid {close|open}" >&2
@@ -346,7 +345,7 @@ cmd_profile() {
     refresh_script="$(refresh_script_path)"
     # A modeset lights a sleeping panel. When the display is off the resume hook applies the rate before it turns on.
     local panel_on
-    panel_on=$(timeout 2 hyprctl monitors -j 2>/dev/null | jq -r 'if .[0].dpmsStatus == false then "false" else "true" end' 2>/dev/null || echo true)
+    panel_on=$(timeout 2 hyprctl monitors all -j 2>/dev/null | jq -r '([.[] | select((.disabled // false) != true and (.name | test("^(eDP|LVDS|DSI|MIPI)")))][0] // [.[] | select((.disabled // false) != true)][0]) | if .dpmsStatus == false then "false" else "true" end' 2>/dev/null || echo true)
     if [ -x "$refresh_script" ] && [ "$panel_on" != "false" ]; then
         "$refresh_script" &
         refresh_pid=$!
@@ -462,7 +461,7 @@ cmd_display() {
             ;;
         toggle)
             local status
-            status=$(hyprctl monitors -j 2>/dev/null | jq -r 'if .[0].dpmsStatus == false then "false" else "true" end')
+            status=$(hyprctl monitors -j 2>/dev/null | jq -r 'if any(.[]; (.disabled // false) != true and .dpmsStatus != false) then "true" else "false" end')
             if [ "$status" = "false" ] || [ -f "$marker" ]; then
                 cmd_display on
             else
@@ -470,7 +469,7 @@ cmd_display() {
             fi
             ;;
         status)
-            hyprctl monitors -j 2>/dev/null | jq -r 'if .[0].dpmsStatus == false then "false" else "true" end'
+            hyprctl monitors -j 2>/dev/null | jq -r 'if any(.[]; (.disabled // false) != true and .dpmsStatus != false) then "true" else "false" end'
             ;;
         *)
             echo "Usage: power.sh display {toggle|off|on|status}" >&2

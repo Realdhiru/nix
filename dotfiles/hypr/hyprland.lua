@@ -293,3 +293,14 @@ hl.config({
         force_zero_scaling = true
     }
 })
+
+-- Optional per-user Hyprland overrides outside the read-only distro dotfiles.
+do
+    local cfg_home = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")
+    local personal = cfg_home .. "/hypr-personal/init.lua"
+    local f = io.open(personal, "r")
+    if f then
+        f:close()
+        dofile(personal)
+    end
+end
