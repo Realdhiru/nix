@@ -171,8 +171,6 @@ hl.bind(mainMod .. " + F1", hl.dsp.exec_cmd(home .. "/.config/wallpaper/wallpape
     { description = "toggle solid mode (kill wallpaper)" })
 hl.bind(mainMod .. " + F2", hl.dsp.exec_cmd(scripts .. "power.sh inhibit"),
     { description = "toggle coffee mode idle inhibit" })
-hl.bind(mainMod .. " + F4", hl.dsp.exec_cmd(scripts .. "kdeconnect_toggle.sh"),
-    { description = "toggle kde connect daemon & tray" })
 hl.bind(mainMod .. " + F5", hl.dsp.exec_cmd(scripts .. "mode_ctl.sh toggle power-saver"),
     { description = "toggle power-saver mode" })
 hl.bind(mainMod .. " + F8", hl.dsp.exec_cmd(scripts .. "qs_manager.sh toggle quickshell"),

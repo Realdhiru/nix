@@ -22,6 +22,16 @@ in
     force = true;
   };
 
+  # Seed starter wallpapers once for new users whose wallpaper DB is still empty.
+  home.activation.seedStarterWallpapers = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    db="${config.home.homeDirectory}/${user.desktop.wallpaperDirectory}/db"
+    if [ ! -d "$db" ] || [ -z "$(ls -A "$db" 2>/dev/null)" ]; then
+      mkdir -p "$db"
+      cp -n ${../../dotfiles/wallpaper/starter}/* "$db/" 2>/dev/null || true
+      chmod u+w "$db"/* 2>/dev/null || true
+    fi
+  '';
+
   systemd.user.services.awww-daemon = {
     Unit = {
       Description = "awww wallpaper daemon";

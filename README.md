@@ -67,7 +67,6 @@ Standardized keybind conventions organized into distinct functional tiers:
 | | `SUPER + SHIFT + X` | Fast offline OCR region capture to clipboard |
 | | `\` (in Wallpaper Picker) | Toggle favorite wallpaper |
 | **Hardware & System** | `SUPER + F1` / `F2` / `F5` | Toggle Solid / Coffee / Power-Saver Mode |
-| | `SUPER + F4` | Toggle KDE Connect Daemon & Tray |
 | | `SUPER + F8` | Toggle QuickShell Desktop Shell |
 | | `SUPER + R` | Reload Compositor, QuickShell, and Theme |
 

@@ -120,11 +120,7 @@ in
   # Screen recording.
   programs.gpu-screen-recorder.enable = true;
 
-  # KDE Connect enabled (firewall/ports & packages available, manual launch only, zero autostart)
-  programs.kdeconnect.enable = true;
-  services.udev.packages = [ pkgs.kdePackages.kdeconnect-kde ];
-
-  # Virtual input device support for KDE Connect digitizer / drawing tablet
+  # Virtual input device support (ydotool / virtual pointers)
   hardware.uinput.enable = true;
   # ydotool supplies a native uinput-backed pointer device for Hyprland binds.
   programs.ydotool.enable = true;
@@ -223,7 +219,6 @@ in
     enable = true;
     extraPortals = with pkgs; [
       xdg-desktop-portal-gtk
-      hypr-kdeconnect-portal
     ];
     config = {
       common = {
@@ -231,7 +226,6 @@ in
       };
       hyprland = {
         default = [ "hyprland" "gtk" ];
-        "org.freedesktop.impl.portal.RemoteDesktop" = [ "hypr-kdeconnect" ];
       };
     };
   };

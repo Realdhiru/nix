@@ -93,12 +93,6 @@ hl.window_rule({ match = { class = "^$", title = "^$", xwayland = true, float = 
 hl.window_rule({ match = { class = "^(blueman-manager)$" }, float = true, center = true, size = { 700, 500 } })
 
 -- ======================================================
--- KDE Connect
--- ======================================================
-
-hl.window_rule({ match = { class = "^(org\\.kde\\.kdeconnect\\.app|kdeconnect-app)$" }, float = true, center = true, size = { 750, 550 } })
-
--- ======================================================
 -- PipeWire Volume Control
 -- ======================================================
 

@@ -19,17 +19,6 @@ hl.config({
     },
 })
 hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
--- Dedicated configuration for KDE Connect virtual pointer:
--- Disables non-linear adaptive acceleration curve to prevent erratic flinging/jitter over Wi-Fi
-hl.config({
-    device = {
-        {
-            name = "unknown-device",
-            sensitivity = 0.0,
-            accel_profile = "flat",
-        },
-    },
-})
 
 -- Keyboard workspace switches leave focus on the workspace's last window even when the
 -- cursor rests on another one (no_warps keeps the cursor still), so a close keybind hit the

@@ -104,3 +104,20 @@ You can customize the desktop shell without modifying `~/nix` via QuickShell or 
 Monitor modes and layout are discovered from the live outputs and stored in `${XDG_STATE_HOME:-$HOME/.local/state}/desktop/monitors/intent.json`; do not add a connector or resolution list to `settings.json`.
 
 - **Wallust**: Colors automatically derive from the active wallpaper and propagate to QuickShell, Alacritty, GTK 3/4, and Qt apps in real time.
+
+---
+
+## 4. Customizing & Backing Up Your Personal Config (`~/user.<username>`)
+
+Everything personal lives outside `~/nix` in `~/user.<username>/`, so pulling distro updates never overwrites your apps, hardware tweaks, or keybinds:
+- `user.nix` — personal packages, overlays, accounts (`desktop.users.<name>`), and Home Manager modules.
+- `hardware.nix` — hostname, GPU, refresh rates, power profile overrides, and device udev rules.
+- `hypr.lua` — loaded last from `~/.config/hypr-personal/init.lua`; add or override binds/rules here.
+
+Back it up to a **private** GitHub repo so you can recover on a fresh machine (do not make it public if `hardware.nix` or `hypr.lua` hold UUIDs or private URLs):
+```bash
+cd ~/user.<username>
+gh auth login && gh auth setup-git
+gh repo create user.<username> --private --source=. --push
+```
+On a new machine, clone `~/nix` and `~/user.<username>`, then run `./scripts/install.sh --from ~/user.<username>`. After edits, commit and run `git push` inside `~/user.<username>`.
