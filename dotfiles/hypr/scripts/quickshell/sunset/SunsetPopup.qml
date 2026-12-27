@@ -733,7 +733,7 @@ FocusScope {
             id: bgCard
             anchors.fill: parent
             radius: root.s(20)
-            color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.isSolidMode ? Config.effectivePopupOpacity : Math.max(Config.effectivePopupOpacity, 0.58))
+            color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.effectivePopupOpacity)
             border.width: Config.effectiveBorderWidth
             border.color: Config.effectiveBorderColor
             clip: true
