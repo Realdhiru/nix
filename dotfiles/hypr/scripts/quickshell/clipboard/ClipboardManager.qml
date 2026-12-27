@@ -10,6 +10,7 @@ import "../"
 FocusScope {
     id: window
     focus: true
+    readonly property bool isPopupActive: Config.isPopupOpen && Config.activeWidget === "clipboard"
 
 
     Scaler {
@@ -383,7 +384,7 @@ FocusScope {
 
     property real globalOrbitAngle: 0
     NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2; duration: 90000; loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
+        from: 0; to: Math.PI * 2; duration: 90000; loops: Animation.Infinite; running: window.isPopupActive && Config.animationsEnabled
     }
 
     property real introPhase: 0

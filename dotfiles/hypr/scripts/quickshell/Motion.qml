@@ -2,10 +2,11 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    readonly property int enterMs: 240
-    readonly property int exitMs: 160
+    readonly property int enterMs: 200
+    readonly property int exitMs: 140
     readonly property int moveMs: 220
     readonly property int fadeMs: 140
+    readonly property int swapOutMs: 90
 
     readonly property int enterEasing: Easing.OutQuart
     readonly property int exitEasing: Easing.InQuad

@@ -187,16 +187,6 @@ FocusScope {
 
     property real introMain: 1.0
 
-    NumberAnimation {
-        id: openAnim
-        target: root
-        property: "introMain"
-        from: 0
-        to: 1.0
-        duration: Motion.introMs
-        easing.type: Motion.introEasing
-    }
-
     function showWidget() {
         root.forceActiveFocus();
         root.refreshRouted();
@@ -204,8 +194,6 @@ FocusScope {
         root.refreshPlayers();
         root.refreshBroadcast();
         root.refreshDelay();
-        root.introMain = 0;
-        openAnim.restart();
     }
 
     readonly property real contentH: Math.max(column.implicitHeight, column.childrenRect.height)

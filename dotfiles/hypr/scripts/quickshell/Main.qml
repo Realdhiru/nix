@@ -67,7 +67,7 @@ PanelWindow {
             arg = arg || "";
 
             let isClosing = (masterWindow.currentActive !== "hidden" && !masterWindow.isWindowActive);
-            let effectivelyActive = isClosing ? "hidden" : masterWindow.currentActive;
+            let effectivelyActive = isClosing ? "hidden" : (swapAnim.running ? masterWindow._pendingWidget : masterWindow.currentActive);
 
 
             if (targetWidget === "topbar" || targetWidget === "bar") {
@@ -81,8 +81,6 @@ PanelWindow {
             if (cmd === "close") {
                 switchWidget("hidden", "");
             } else if (cmd === "toggle" || cmd === "open") {
-                delayedClear.stop();
-
                 if (targetWidget === effectivelyActive) {
                     let currentItem = widgetStack.currentItem;
 
@@ -96,7 +94,6 @@ PanelWindow {
                 }
             } else if (getLayout(cmd)) {
                 let legacyArg = targetWidget;
-                delayedClear.stop();
 
                 if (cmd === effectivelyActive) {
                     let currentItem = widgetStack.currentItem;
@@ -154,15 +151,6 @@ PanelWindow {
             return Math.max(0, w);
         }
         height: !Config.topBarVisible ? 0 : (isVertical ? masterWindow.height : masterWindow.barThicknessPx)
-
-        Behavior on x {
-            enabled: !topBarHole.isVertical && masterWindow.currentActive !== "hidden"
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Motion.moveEasing }
-        }
-        Behavior on width {
-            enabled: !topBarHole.isVertical && masterWindow.currentActive !== "hidden"
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Motion.moveEasing }
-        }
     }
 
     MouseArea {
@@ -254,12 +242,10 @@ PanelWindow {
         }
     }
     property string activeArg: ""
-    property bool disableMorph: false
+    property real panelProgress: 0.0
     property int switchGeneration: 0
     property int _pendingGen: 0
-
-    property int morphDuration: 110
-    property int morphDurationShift: 110
+    property int _swapGen: 0
     property real animW: 1
     property real animH: 1
     property real animX: 0
@@ -380,7 +366,7 @@ PanelWindow {
         let mw = masterWindow.width > 0 ? masterWindow.width : logicalW;
         let mh = masterWindow.height > 0 ? masterWindow.height : logicalH;
 
-        let key = name + "|" + mw + "|" + mh + "|" + masterWindow.globalUiScale + "|" + Config.topBarPosition + "|" + Config.gapsOut;
+        let key = name + "|" + mw + "|" + mh + "|" + masterWindow.globalUiScale + "|" + Config.topBarPosition + "|" + Config.gapsOut + "|" + Config.topBarVisible;
         if (_layoutCacheKey === key) return _layoutCache[key];
         let result = Registry.getLayout(name, 0, 0, mw, mh, masterWindow.globalUiScale, Config.topBarPosition, Config.gapsOut, Config.topBarVisible);
 
@@ -425,14 +411,12 @@ PanelWindow {
         let t = getLayout(masterWindow.currentActive);
         if (!t) return;
 
-        masterWindow.disableMorph = true;
         let currentItem = widgetStack.currentItem;
         if (currentItem) {
             if (currentItem.layoutWidth !== undefined) currentItem.layoutWidth = t.w;
             if (currentItem.layoutHeight !== undefined) currentItem.layoutHeight = t.h;
         }
         applyPlacement(masterWindow.currentActive, t, currentItem);
-        morphReenableTimer.restart();
     }
 
     onGlobalUiScaleChanged: { handleNativeScreenChange(); }
@@ -443,42 +427,9 @@ PanelWindow {
         width:  masterWindow.animW
         height: masterWindow.animH
         clip: true
-
-        Behavior on x {
-            enabled: !masterWindow.disableMorph
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Motion.moveEasing }
-        }
-        Behavior on y {
-            enabled: !masterWindow.disableMorph
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Motion.moveEasing }
-        }
-        Behavior on width {
-            enabled: !masterWindow.disableMorph
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: Motion.moveEasing }
-        }
-        Behavior on height {
-            enabled: !masterWindow.disableMorph
-            NumberAnimation { duration: masterWindow.morphDuration; easing.type: masterWindow.isWindowActive ? Motion.moveEasing : Motion.exitEasing }
-        }
-
-        scale: masterWindow.isWindowActive ? 1.0 : 0.96
+        opacity: masterWindow.panelProgress
+        scale: (masterWindow.currentActive === "wallpaper" ? 0.985 : 0.96) + (masterWindow.currentActive === "wallpaper" ? 0.015 : 0.04) * masterWindow.panelProgress
         transformOrigin: Item.Center
-
-        Behavior on scale {
-            enabled: !masterWindow.disableMorph
-            NumberAnimation {
-                duration: Motion.fadeMs
-                easing.type: masterWindow.isWindowActive ? Motion.fadeEasing : Motion.exitEasing
-            }
-        }
-
-        opacity: masterWindow.isWindowActive ? 1.0 : 0.0
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Motion.fadeMs
-                easing.type: masterWindow.isWindowActive ? Motion.fadeEasing : Motion.exitEasing
-            }
-        }
 
         MouseArea {
             anchors.fill: parent
@@ -504,40 +455,6 @@ PanelWindow {
 
                 onCurrentItemChanged: {
                     if (currentItem) currentItem.forceActiveFocus();
-                }
-
-                replaceEnter: Transition {
-                    ParallelAnimation {
-                        NumberAnimation {
-                            property: "opacity"
-                            from: 0.0; to: 1.0
-                            duration: masterWindow.morphDurationShift
-                            easing.type: Motion.moveEasing
-                        }
-                        NumberAnimation {
-                            property: "scale"
-                            from: 0.98; to: 1.0
-                            duration: masterWindow.morphDurationShift
-                            easing.type: Motion.moveEasing
-                        }
-                    }
-                }
-
-                replaceExit: Transition {
-                    ParallelAnimation {
-                        NumberAnimation {
-                            property: "opacity"
-                            from: 1.0; to: 0.0
-                            duration: masterWindow.morphDurationShift
-                            easing.type: Motion.exitEasing
-                        }
-                        NumberAnimation {
-                            property: "scale"
-                            from: 1.0; to: 0.98
-                            duration: masterWindow.morphDurationShift
-                            easing.type: Motion.moveEasing
-                        }
-                    }
                 }
             }
         }
@@ -567,82 +484,45 @@ PanelWindow {
         }
     }
 
-    function switchWidget(newWidget, arg) {
-        masterWindow.switchGeneration++;
-        let gen = masterWindow.switchGeneration;
-        masterWindow._pendingGen = gen;
-
-        delayedClear.stop();
-
-        if (newWidget === "hidden") {
-            if (currentActive !== "hidden") {
-                masterWindow.morphDuration = 130;
-                masterWindow.disableMorph = false;
-                masterWindow.isWindowActive = false;
-
-                delayedClear.restart();
-            }
-        } else {
-            syncActiveScreen();
-            delayedClear.stop();
-            if (currentActive === "hidden" || !masterWindow.isWindowActive) {
-                morphReenableTimer.stop();
-                masterWindow.morphDuration = 140;
-                masterWindow.disableMorph = true;
-
-                let t = getLayout(newWidget);
-                applyPlacement(newWidget, t, widgetCache[newWidget]);
-
-                masterWindow._pendingWidget = newWidget;
-                masterWindow._pendingArg = arg;
-
-                if (!widgetCache[newWidget] && t && t.comp) {
-                    let initProps = {
-                        "visible": false,
-                        "layoutWidth": t.w,
-                        "layoutHeight": t.h
-                    };
-                    if (newWidget === "network") {
-                        initProps["activeMode"] = (arg === "wifi" || arg === "eth" || arg === "bt") ? arg : "wifi";
-                    }
-                    let obj = t.comp.createObject(widgetStack, initProps);
-                    if (obj) {
-                        if (obj.notifModel !== undefined) obj.notifModel = masterWindow.notifModel;
-                        if (obj.liveNotifs !== undefined) obj.liveNotifs = masterWindow.liveNotifs;
-                        widgetCache[newWidget] = obj;
-                    }
-                }
-
-                teleportTimer.restart();
-            } else {
-                morphReenableTimer.stop();
-                let isFull = (newWidget === "wallpaper");
-                masterWindow.morphDuration = masterWindow.morphDurationShift;
-                masterWindow.disableMorph = isFull;
-                executeSwitch(newWidget, arg, isFull, gen);
-            }
-        }
+    function stopTransitions() {
+        openAnim.stop();
+        closeAnim.stop();
+        swapAnim.stop();
     }
 
-    function executeSwitch(newWidget, arg, immediate, gen) {
-        if (gen !== undefined && gen !== masterWindow.switchGeneration) return;
-        let t = getLayout(newWidget);
-        masterWindow.currentActive = newWidget;
+    function finishClose() {
+        masterWindow.isVisible = false;
+        masterWindow.currentActive = "hidden";
+        masterWindow.activeArg = "";
+        try {
+            widgetStack.replace(blankContainer, {}, StackView.Immediate);
+        } catch(e) {}
+    }
 
-        masterWindow.activeArg = arg;
+    function commitWidget(newWidget, arg) {
+        let t = getLayout(newWidget);
         if (!t || !t.comp) return;
+
+        masterWindow.currentActive = newWidget;
+        masterWindow.activeArg = arg;
 
         let props = {};
         if (newWidget === "wallpaper") props["widgetArg"] = arg;
 
         let targetObj = widgetCache[newWidget];
         if (!targetObj) {
-            let obj = t.comp.createObject(widgetStack, props);
+            let initProps = Object.assign({}, props, {
+                "visible": false,
+                "layoutWidth": t.w,
+                "layoutHeight": t.h
+            });
+            if (newWidget === "network") {
+                initProps["activeMode"] = (arg === "wifi" || arg === "eth" || arg === "bt") ? arg : "wifi";
+            }
+            let obj = t.comp.createObject(widgetStack, initProps);
             if (obj) {
-                if (obj.notifModel   !== undefined) obj.notifModel   = masterWindow.notifModel;
-                if (obj.liveNotifs   !== undefined) obj.liveNotifs   = masterWindow.liveNotifs;
-                if (obj.layoutWidth  !== undefined) obj.layoutWidth  = t.w;
-                if (obj.layoutHeight !== undefined) obj.layoutHeight = t.h;
+                if (obj.notifModel !== undefined) obj.notifModel = masterWindow.notifModel;
+                if (obj.liveNotifs !== undefined) obj.liveNotifs = masterWindow.liveNotifs;
                 widgetCache[newWidget] = obj;
                 targetObj = obj;
             } else {
@@ -651,9 +531,6 @@ PanelWindow {
         }
 
         applyPlacement(newWidget, t, targetObj);
-
-        masterWindow.isVisible = true;
-        masterWindow.isWindowActive = true;
 
         if (targetObj) {
             if (targetObj.notifModel   !== undefined) targetObj.notifModel   = masterWindow.notifModel;
@@ -665,19 +542,51 @@ PanelWindow {
             else if (newWidget === "network" && targetObj.activeMode !== undefined) targetObj.activeMode = "wifi";
 
             targetObj.visible = true;
-            if (immediate) {
-                widgetStack.replace(targetObj, {}, StackView.Immediate);
-            } else {
-                widgetStack.replace(targetObj, {});
-            }
+            widgetStack.replace(targetObj, {}, StackView.Immediate);
             if (targetObj.showWidget) targetObj.showWidget(arg);
             targetObj.forceActiveFocus();
         } else {
-            if (immediate) {
-                widgetStack.replace(t.comp, props, StackView.Immediate);
+            widgetStack.replace(t.comp, props, StackView.Immediate);
+        }
+    }
+
+    function switchWidget(newWidget, arg) {
+        masterWindow.switchGeneration++;
+        let gen = masterWindow.switchGeneration;
+        masterWindow._pendingGen = gen;
+        stopTransitions();
+
+        if (newWidget === "hidden") {
+            if (currentActive === "hidden" && !masterWindow.isVisible) return;
+            masterWindow.isWindowActive = false;
+            if (Config.animationsEnabled && masterWindow.panelProgress > 0.001) {
+                closeAnim.start();
             } else {
-                widgetStack.replace(t.comp, props);
+                masterWindow.panelProgress = 0.0;
+                finishClose();
             }
+            return;
+        }
+
+        syncActiveScreen();
+        masterWindow._pendingWidget = newWidget;
+        masterWindow._pendingArg = arg;
+        masterWindow._swapGen = gen;
+
+        let openingFresh = (currentActive === "hidden" || !masterWindow.isVisible || (!masterWindow.isWindowActive && masterWindow.panelProgress < 0.05));
+        masterWindow.isVisible = true;
+        masterWindow.isWindowActive = true;
+
+        if (openingFresh) {
+            if (masterWindow.panelProgress < 0.001) masterWindow.panelProgress = 0.0;
+            commitWidget(newWidget, arg);
+            if (Config.animationsEnabled) openAnim.start();
+            else masterWindow.panelProgress = 1.0;
+        } else if (Config.animationsEnabled) {
+            swapAnim.start();
+        } else {
+            commitWidget(newWidget, arg);
+            masterWindow.panelProgress = 1.0;
         }
     }
 
@@ -686,47 +595,54 @@ PanelWindow {
         visible: false
     }
 
-    // One check 100 ms after a close starts. It hides the window only if no newer switch started
-    // meanwhile. Animation-based, so it needs no timer.
-    SequentialAnimation {
-        id: delayedClear
-        PauseAnimation { duration: 100 }
-        ScriptAction {
-            script: {
-                if (masterWindow._pendingGen !== masterWindow.switchGeneration) return;
-                if (!masterWindow.isWindowActive) {
-                    masterWindow.isVisible = false;
-                    masterWindow.currentActive = "hidden";
-                    try {
-                        widgetStack.replace(blankContainer, {}, StackView.Immediate);
-                    } catch(e) {}
-                    masterWindow.disableMorph = false;
-                }
+    NumberAnimation {
+        id: openAnim
+        target: masterWindow
+        property: "panelProgress"
+        to: 1.0
+        duration: Motion.enterMs
+        easing.type: Motion.enterEasing
+    }
+
+    NumberAnimation {
+        id: closeAnim
+        target: masterWindow
+        property: "panelProgress"
+        to: 0.0
+        duration: Motion.exitMs
+        easing.type: Motion.exitEasing
+        onFinished: {
+            if (masterWindow._pendingGen === masterWindow.switchGeneration && !masterWindow.isWindowActive) {
+                masterWindow.finishClose();
             }
         }
     }
 
-    Timer {
-        id: morphReenableTimer
-        interval: 120
-        repeat: false
-        onTriggered: {
-            if (masterWindow._pendingGen !== masterWindow.switchGeneration) return;
-            if (masterWindow.currentActive !== "wallpaper") {
-                masterWindow.disableMorph = false;
+    // Unified widget-to-widget transition: brief exit, instant reposition while hidden, crisp enter.
+    SequentialAnimation {
+        id: swapAnim
+        NumberAnimation {
+            target: masterWindow
+            property: "panelProgress"
+            to: 0.0
+            duration: Motion.swapOutMs
+            easing.type: Motion.exitEasing
+        }
+        ScriptAction {
+            script: {
+                if (masterWindow._swapGen !== masterWindow.switchGeneration) return;
+                masterWindow.commitWidget(masterWindow._pendingWidget, masterWindow._pendingArg);
             }
+        }
+        NumberAnimation {
+            target: masterWindow
+            property: "panelProgress"
+            to: 1.0
+            duration: Motion.enterMs
+            easing.type: Motion.enterEasing
         }
     }
 
     property string _pendingWidget: ""
     property string _pendingArg: ""
-    Timer {
-        id: teleportTimer
-        interval: 0
-        onTriggered: {
-            if (masterWindow._pendingGen !== masterWindow.switchGeneration) return;
-            executeSwitch(masterWindow._pendingWidget, masterWindow._pendingArg, true, masterWindow._pendingGen);
-            morphReenableTimer.restart();
-        }
-    }
 }

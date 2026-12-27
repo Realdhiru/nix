@@ -32,5 +32,6 @@ nix eval --raw --impure --expr '
 
 mv -f "$TMP_LUA" "$LUA_TARGET"
 mv -f "$TMP_QML" "$QML_TARGET"
+chmod 644 "$LUA_TARGET" "$QML_TARGET"
 
 echo "Successfully generated $LUA_TARGET and $QML_TARGET from motion-tokens.nix"

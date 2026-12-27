@@ -16,6 +16,7 @@ FocusScope {
     property real layoutHeight
     width: layoutWidth
     height: layoutHeight
+    readonly property bool isPopupActive: Config.isPopupOpen && Config.activeWidget === "focustime"
 
     // --- Responsive Scaling Logic ---
     Scaler {
@@ -124,49 +125,6 @@ FocusScope {
     property real introBottom: 1.0
     property real introAppBars: 1.0
 
-    // Staggered intro animation disabled to eliminate opening jitter and pop-in lag.
-    ParallelAnimation {
-        running: false
-
-        // Base window fades, scales slightly
-        NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-
-        // Header drops down
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 1 }
-            NumberAnimation { target: window; property: "introHeader"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
-        }
-
-        // Stats Row scales and springs up
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 3 }
-            NumberAnimation { target: window; property: "introStats"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
-        }
-
-        // Mid Charts slide in from opposite sides
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 4 }
-            NumberAnimation { target: window; property: "introMidLeft"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-        }
-        
-        // Universal Bar Fill starts early, runs slow and smooth
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 3 } // Starts slightly before the charts finish entering
-            NumberAnimation { target: window; property: "introAppBars"; from: 0; to: 1.0; duration: 1300; easing.type: Motion.moveEasing }
-        }
-        
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 5 }
-            NumberAnimation { target: window; property: "introMidRight"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-        }
-
-        // Bottom List / Chart sweeps up with internal cascading
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 6 }
-            NumberAnimation { target: window; property: "introBottom"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-        }
-    }
-
     Component.onCompleted: {
         requestDataUpdate();
     }
@@ -190,7 +148,7 @@ FocusScope {
 
     property real globalOrbitAngle: 0
     NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2; duration: 120000; loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
+        from: 0; to: Math.PI * 2; duration: 120000; loops: Animation.Infinite; running: window.isPopupActive && Config.animationsEnabled
     }
 
     // --- SHARED DATA INGESTION ---

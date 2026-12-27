@@ -132,8 +132,8 @@ process_wallpaper() {
     if [[ "$ext" =~ ^(mp4|mkv|mov|webm)$ ]]; then
         target="$THUMB/$name.jpg"
         if [ ! -f "$target" ]; then
-            # Safe ffmpeg extraction: 1 frame at 1s mark, scaling width to 400, auto-height
-            ffmpeg -hide_banner -loglevel error -y -ss 00:00:01 -i "$file" -frames:v 1 -vf "scale=400:-1" "$target"
+            # Safe ffmpeg extraction: 1 frame at 1s mark, cropped 400x400 to match image/GIF thumbnails
+            ffmpeg -hide_banner -loglevel error -y -ss 00:00:01 -i "$file" -frames:v 1 -vf "scale=400:400:force_original_aspect_ratio=increase,crop=400:400" "$target"
         fi
     elif [[ "$ext" == "gif" ]]; then
         target="$THUMB/$name.jpg"
@@ -164,8 +164,9 @@ process_wallpaper() {
     if [ -z "$marker" ] && [ -f "$target" ]; then
         rm -f "$COLOR_DIR/${name}_"* 2>/dev/null || true
 
-        local hex
-        hex=$("$HEX_SCRIPT" "$target" || true)
+        local hex src_for_hex="$file"
+        [[ "$ext" =~ ^(mp4|mkv|mov|webm|gif)$ ]] && src_for_hex="$target"
+        hex=$("$HEX_SCRIPT" "$src_for_hex" || true)
         if [ -z "$hex" ] || [ "${#hex}" -ne 6 ]; then
             hex=$(magick "$target" -resize 1x1\! -format "%[hex:p{0,0}]" info: 2>/dev/null | cut -c 1-6 | tr '[:upper:]' '[:lower:]' || true)
         fi

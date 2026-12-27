@@ -14,6 +14,7 @@ FocusScope {
     property real layoutHeight
     width: layoutWidth
     height: layoutHeight
+    readonly property bool isPopupActive: Config.isPopupOpen && Config.activeWidget === "monitors"
 
     // --- Responsive Scaling Logic ---
     Scaler {
@@ -377,7 +378,7 @@ FocusScope {
         to: Math.PI * 2
         duration: 90000
         loops: Animation.Infinite
-        running: window.visible && Config.animationsEnabled
+        running: window.isPopupActive && Config.animationsEnabled
     }
 
     // -------------------------------------------------------------------------

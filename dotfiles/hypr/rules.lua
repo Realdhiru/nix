@@ -166,10 +166,9 @@ hl.window_rule({ match = { title = "^app-launcher$" }, float = true, center = tr
 -- Layer Rules
 -- ======================================================
 
--- Fuzzel (Native Wayland launcher) - matched to Quickshell liquid glass
+-- Fuzzel (Native Wayland launcher) - matched to Quickshell liquid glass; inherits layersIn/layersOut
 hl.layer_rule({ match = { namespace = "^(fuzzel|launcher)$" }, blur = true })
 hl.layer_rule({ match = { namespace = "^(fuzzel|launcher)$" }, ignore_alpha = 0.05 })
-hl.layer_rule({ match = { namespace = "^(fuzzel|launcher)$" }, animation = "fade" })
 
 -- Quickshell (Liquid Glassmorphism on bar, sidebar, popups, drawer, and toast)
 hl.layer_rule({ match = { namespace = "^(quickshell|qs-.*)$" }, blur = true })

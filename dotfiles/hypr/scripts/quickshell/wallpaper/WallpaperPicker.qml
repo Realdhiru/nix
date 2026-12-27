@@ -49,6 +49,7 @@ FocusScope {
     property double lastWheelMs: 0
 
     property string currentFilter: "All"
+    readonly property bool isPopupActive: Config.isPopupOpen && Config.activeWidget === "wallpaper"
     readonly property bool escapeHandled: currentFilter === "Search"
     property string _lastFilter: "All"
 
@@ -89,7 +90,7 @@ FocusScope {
     
     property bool jumpToLastOnFilterChange: false
 
-    property var discoveredCategories: ["dark", "emerald", "gruvbox", "light", "nord", "ocean", "sakura", "sunset", "synthwave"]
+    property var discoveredCategories: ["red", "amber", "green", "teal", "blue", "purple", "white", "black"]
 
     FolderListModel {
         id: categoryFolderModel
@@ -119,18 +120,14 @@ FocusScope {
     readonly property var filterData: [
         { name: "All", label: "All" },
         { name: "Favorites", label: "Fav" },
-        { name: "Gruvbox", label: "Gruvbox" },
-        { name: "Sakura", label: "Sakura" },
-        { name: "Nord", label: "Nord" },
-        { name: "Ocean", label: "Ocean" },
-        { name: "Emerald", label: "Emerald" },
-        { name: "Sunset", label: "Sunset" },
-        { name: "Synthwave", label: "Synthwave" },
-        { name: "Crimson", label: "Crimson" },
-        { name: "Violet", label: "Violet" },
-        { name: "Monochrome", label: "Mono" },
-        { name: "Dark", label: "Dark" },
-        { name: "Light", label: "Light" },
+        { name: "Red", label: "Red" },
+        { name: "Amber", label: "Amber" },
+        { name: "Green", label: "Green" },
+        { name: "Teal", label: "Teal" },
+        { name: "Blue", label: "Blue" },
+        { name: "Purple", label: "Purple" },
+        { name: "White", label: "White" },
+        { name: "Black", label: "Black" },
         { name: "GIFs", label: "GIF" },
         { name: "Videos", label: "Vid" },
         { name: "Search", label: "Search" }
@@ -185,6 +182,7 @@ FocusScope {
     FileView {
         id: indexFileView
         path: Quickshell.env("HOME") + "/.cache/quickshell/wallpaper_index.json"
+        blockLoading: true
         watchChanges: true
         onLoadedChanged: {
             let txt = (typeof indexFileView.text === "function" ? indexFileView.text() : indexFileView.text) || "";
@@ -255,12 +253,16 @@ FocusScope {
                 }
             }
 
-            if (isDifferent && window.visible && localProxyModel.count > 0) {
+            if (isDifferent && window.isPopupActive && localProxyModel.count > 0) {
                 if (localProxyModel.count === batchAll.length) {
                     window.sortListModel(localProxyModel);
                     window.sortListModel(favoritesProxyModel);
                     window.sortListModel(gifsProxyModel);
                     window.sortListModel(videosProxyModel);
+                    window.updateCategoryCounts();
+                    if (window.currentFilter !== "All" && window.currentFilter !== "Favorites" && window.currentFilter !== "GIFs" && window.currentFilter !== "Videos" && window.currentFilter !== "Search") {
+                        window.updateCategoryProxyModel();
+                    }
                 } else {
                     window._pendingIndexData = output;
                 }
@@ -645,8 +647,10 @@ FocusScope {
         Quickshell.execDetached(["bash", "-c", "echo '" + (isSearchPaused ? "pause" : "run") + "' > " + Caching.getRunDir("wallpaper_picker") + "/ddg_search_control"]);
     }
 
-    onVisibleChanged: {
-        if (!visible) {
+    // Main.qml keeps cached popups visible=true after first open, so open/close lifecycle
+    // runs on isPopupActive rather than onVisibleChanged.
+    onIsPopupActiveChanged: {
+        if (!window.isPopupActive) {
             window.initialFocusSet = false;
             let curModel = window.getModelForFilter(window.currentFilter);
             if (curModel && view.currentIndex >= 0 && view.currentIndex < curModel.count) {
@@ -1235,18 +1239,14 @@ FocusScope {
     function getCategoryColor(catName) {
         let name = String(catName).toLowerCase();
         switch (name) {
-            case "gruvbox": return "#d79921";
-            case "sakura": return "#f38ba8";
-            case "nord": return "#88c0d0";
-            case "ocean": return "#1e66f5";
-            case "emerald": return "#50fa7b";
-            case "sunset": return "#ffb86c";
-            case "synthwave": return "#bd93f9";
-            case "crimson": case "red": return "#e63946";
-            case "violet": case "purple": return "#9d4edd";
-            case "monochrome": case "slate": case "gray": return "#778899";
-            case "dark": return "#1e1e2e";
-            case "light": case "white": return "#f5f5f5";
+            case "red": return "#dc2626";
+            case "amber": return "#f59e0b";
+            case "green": return "#22c55e";
+            case "teal": return "#06b6d4";
+            case "blue": return "#2563eb";
+            case "purple": return "#a855f7";
+            case "white": return "#f4f4f5";
+            case "black": return "#09090b";
             default: return Theme.primary;
         }
     }
@@ -2004,8 +2004,9 @@ FocusScope {
                     Image {
                         id: mainThumbImage
                         anchors.centerIn: parent
-                        anchors.horizontalCenterOffset: window.s(-50)
-                        width: (window.itemWidth * 1.5) + ((window.itemHeight + window.s(30)) * Math.abs(window.skewFactor)) + window.s(50)
+                        // Exact local-space offset for counter-skew [1, -skewFactor; 0, 1] pivoting at (0, 0).
+                        anchors.horizontalCenterOffset: (window.skewFactor * height) / 2
+                        width: (window.itemWidth * 1.5) + ((window.itemHeight + window.s(30)) * Math.abs(window.skewFactor))
                         height: window.itemHeight + window.s(30)
                         fillMode: Image.PreserveAspectCrop
                         // Fallback keyed to thumbPath so a recycled delegate never keeps the previous card's image
@@ -2015,7 +2016,7 @@ FocusScope {
                         asynchronous: true
                         cache: true
                         onStatusChanged: {
-                            if (status === Image.Error && thumbPath !== "" && !delegateRoot.isVideo && window.currentFilter !== "Search") {
+                            if (status === Image.Error && thumbPath !== "" && !delegateRoot.isVideo && !/\.gif$/i.test(delegateRoot.safeFileName) && window.currentFilter !== "Search") {
                                 failedPath = thumbPath;
                             }
                         }
@@ -2287,7 +2288,7 @@ FocusScope {
                             radius: window.s(8)
                             anchors.centerIn: parent
                             color: window.getCategoryColor(modelData.name)
-                            border.color: window.currentFilter === modelData.name ? Theme.text : Qt.rgba(1, 1, 1, 0.20)
+                            border.color: window.currentFilter === modelData.name ? Theme.text : (modelData.name === "Black" ? Qt.rgba(1, 1, 1, 0.35) : Qt.rgba(1, 1, 1, 0.20))
                             Behavior on border.color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             border.width: 1
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }

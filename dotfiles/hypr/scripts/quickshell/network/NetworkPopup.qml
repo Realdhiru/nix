@@ -1394,7 +1394,7 @@ FocusScope {
                 width: window.s(6); height: window.s(6); radius: window.s(4); color: dotCol
                 SequentialAnimation on y {
                     loops: Animation.Infinite
-                    running: window.visible && Config.animationsEnabled
+                    running: window.isPopupActive && Config.animationsEnabled
                     PauseAnimation { duration: index * 100 }
                     NumberAnimation { from: 0; to: window.s(-6); duration: Motion.moveMs; easing.type: Motion.moveEasing }
                     NumberAnimation { from: window.s(-6); to: 0; duration: Motion.moveMs; easing.type: Motion.exitEasing }
@@ -1740,7 +1740,7 @@ FocusScope {
 
                                 property real wavePhase: 0.0
                                 NumberAnimation on wavePhase {
-                                    running: window.visible && Config.animationsEnabled && centralCore.disconnectFill > 0.0 && centralCore.disconnectFill < 1.0
+                                    running: window.isPopupActive && Config.animationsEnabled && centralCore.disconnectFill > 0.0 && centralCore.disconnectFill < 1.0
                                     loops: Animation.Infinite
                                     from: 0; to: Math.PI * 2; duration: Motion.flowMs; easing.type: Motion.flowEasing
                                 }
@@ -1798,7 +1798,7 @@ FocusScope {
                                 Behavior on opacity { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                                 SequentialAnimation on scale {
-                                    loops: Animation.Infinite; running: window.visible && Config.animationsEnabled && (window.currentConn || showPassword)
+                                    loops: Animation.Infinite; running: window.isPopupActive && Config.animationsEnabled && (window.currentConn || showPassword)
                                     NumberAnimation { to: 1.1; duration: Motion.ambientMs / 2; easing.type: Motion.ambientEasing }
                                     NumberAnimation { to: 1.0; duration: Motion.ambientMs / 2; easing.type: Motion.ambientEasing }
                                 }
@@ -1846,12 +1846,12 @@ FocusScope {
                                         color: "transparent"
                                         border.color: window.activeColor; border.width: window.s(2)
                                         SequentialAnimation on scale {
-                                            running: window.visible && Config.animationsEnabled && showScanning; loops: Animation.Infinite
+                                            running: window.isPopupActive && Config.animationsEnabled && showScanning; loops: Animation.Infinite
                                             PauseAnimation { duration: index * 400 }
                                             NumberAnimation { from: 1.0; to: 2.5; duration: Motion.ambientMs / 2; easing.type: Motion.settleEasing }
                                         }
                                         SequentialAnimation on opacity {
-                                            running: window.visible && Config.animationsEnabled && showScanning; loops: Animation.Infinite
+                                            running: window.isPopupActive && Config.animationsEnabled && showScanning; loops: Animation.Infinite
                                             PauseAnimation { duration: index * 400 }
                                             NumberAnimation { from: 0.8; to: 0.0; duration: Motion.ambientMs / 2; easing.type: Motion.settleEasing }
                                         }
@@ -1864,7 +1864,7 @@ FocusScope {
                                     color: window.activeColor
                                     text: window.activeMode === "wifi" ? "󰤨" : (window.activeMode === "eth" ? "󰈀" : (window.activeMode === "hotspot" ? "󰀃" : "󰂯"))
                                     SequentialAnimation on opacity {
-                                        running: window.visible && Config.animationsEnabled && showScanning; loops: Animation.Infinite
+                                        running: window.isPopupActive && Config.animationsEnabled && showScanning; loops: Animation.Infinite
                                         NumberAnimation { to: 0.5; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
                                         NumberAnimation { to: 1.0; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
                                     }
@@ -2439,13 +2439,13 @@ FocusScope {
                                 property real textOffset: 0
 
                                 SequentialAnimation on textOffset {
-                                    running: window.visible && Config.animationsEnabled && floatCard.doMarquee
+                                    running: window.isPopupActive && Config.animationsEnabled && floatCard.doMarquee
                                     loops: Animation.Infinite
-                                    PauseAnimation { duration: Motion.heroMs }
+                                    PauseAnimation { duration: Motion.marqueePauseMs }
                                     NumberAnimation {
                                         from: 0
                                         to: -(floatCard.nameImplicitWidth + window.s(30))
-                                        duration: (floatCard.nameImplicitWidth + window.s(30)) * 35
+                                        duration: (floatCard.nameImplicitWidth + window.s(30)) * Motion.marqueeMsPerPx
                                     }
                                 }
                                 onDoMarqueeChanged: if (!doMarquee) textOffset = 0;
@@ -2609,12 +2609,12 @@ FocusScope {
                                     visible: parent.isHighlighted && !parent.isMyBusy && !parent.isCurrentlyConnected && !parent.isFailed
 
                                     SequentialAnimation on scale {
-                                        loops: Animation.Infinite; running: parent.visible && Config.animationsEnabled
+                                        loops: Animation.Infinite; running: window.isPopupActive && parent.visible && Config.animationsEnabled
                                         NumberAnimation { to: 1.15; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
                                         NumberAnimation { to: 1.0; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
                                     }
                                     SequentialAnimation on opacity {
-                                        loops: Animation.Infinite; running: parent.visible && Config.animationsEnabled
+                                        loops: Animation.Infinite; running: window.isPopupActive && parent.visible && Config.animationsEnabled
                                         NumberAnimation { to: 0.0; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
                                         NumberAnimation { to: 0.8; duration: Motion.ambientMs / 3; easing.type: Motion.ambientEasing }
                                     }
@@ -2889,8 +2889,8 @@ FocusScope {
 
                     onCurIdxChanged: {
                         allowTabAnim = true;
-                        if (curIdx > prevIdx) { rightAnim.duration = 200; leftAnim.duration = 350; }
-                        else if (curIdx < prevIdx) { leftAnim.duration = 200; rightAnim.duration = 350; }
+                        if (curIdx > prevIdx) { rightAnim.duration = Motion.enterMs; leftAnim.duration = Motion.heroMs; }
+                        else if (curIdx < prevIdx) { leftAnim.duration = Motion.enterMs; rightAnim.duration = Motion.heroMs; }
                         prevIdx = curIdx;
                     }
 

@@ -219,6 +219,11 @@ recompute_and_apply() {
         fi
     fi
 
+    # Sync GTK/libadwaita animation preference with compositor animation mode
+    if { [ "$anim_val" != "$old_anim" ] || [ "${FORCE_APPLY:-0}" = "1" ]; } && command -v gsettings >/dev/null 2>&1; then
+        gsettings set org.gnome.desktop.interface enable-animations "$anim_val" >/dev/null 2>&1 || true
+    fi
+
     # 2. Wallpaper surface management only if wallpaper state changed
     if [ "${MODE_CTL_NO_WALLPAPER:-}" != "1" ] && [ "$wp_val" != "$old_wp" ]; then
         if [ "$wp_val" = "false" ]; then

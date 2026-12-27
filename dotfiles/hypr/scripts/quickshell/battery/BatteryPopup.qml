@@ -15,6 +15,7 @@ FocusScope {
     property real layoutHeight
     width: layoutWidth
     height: layoutHeight
+    readonly property bool isPopupActive: Config.isPopupOpen && Config.activeWidget === "battery"
 
     property var notifModel: NotifTicker.notifModel
     property var liveNotifs: NotifTicker.liveNotifs
@@ -354,7 +355,7 @@ FocusScope {
 
     property real globalOrbitAngle: 0
     NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2; duration: 90000; loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
+        from: 0; to: Math.PI * 2; duration: 90000; loops: Animation.Infinite; running: window.isPopupActive && Config.animationsEnabled
     }
 
     property real introMain: 1.0
@@ -364,38 +365,6 @@ FocusScope {
     property real introSliders: 1.0
     property real introActions: 1.0
     property real introProfiles: 1.0
-
-    // Staggered intro animation disabled to prevent double-refresh and frame hitching on open.
-    // Master container in Main.qml provides single-pass hardware-accelerated 100ms fade/scale.
-    ParallelAnimation {
-        id: introAnim
-        running: false
-        NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 1 }
-            NumberAnimation { target: window; property: "introTop"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 2 }
-            NumberAnimation { target: window; property: "introNotifs"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 3 }
-            NumberAnimation { target: window; property: "introCore"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 4 }
-            NumberAnimation { target: window; property: "introSliders"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 5 }
-            NumberAnimation { target: window; property: "introActions"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: Motion.staggerMs * 6 }
-            NumberAnimation { target: window; property: "introProfiles"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
-        }
-    }
 
     ParallelAnimation {
         id: exitAnim
@@ -492,9 +461,9 @@ FocusScope {
                         z: 0 
                         Behavior on color { ColorAnimation { duration: Motion.settleMs } }
                         SequentialAnimation on scale {
-                            loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                            NumberAnimation { to: heroMa.containsMouse ? 1.15 : 1.08; duration: heroMa.containsMouse ? 800 : 2000; easing.type: Motion.settleEasing }
-                            NumberAnimation { to: 1.0; duration: heroMa.containsMouse ? 800 : 2000; easing.type: Motion.ambientEasing }
+                            loops: Animation.Infinite; running: window.isPopupActive && Config.animationsEnabled
+                            NumberAnimation { to: heroMa.containsMouse ? 1.15 : 1.08; duration: heroMa.containsMouse ? Motion.flowMs : Motion.ambientMs; easing.type: Motion.settleEasing }
+                            NumberAnimation { to: 1.0; duration: heroMa.containsMouse ? Motion.flowMs : Motion.ambientMs; easing.type: Motion.ambientEasing }
                         }
                     }
 
@@ -511,15 +480,15 @@ FocusScope {
                         
                         SequentialAnimation on scale {
                             loops: Animation.Infinite
-                            running: window.visible && Config.animationsEnabled
+                            running: window.isPopupActive && Config.animationsEnabled
                             NumberAnimation {
                                 to: heroMa.containsMouse ? 1.05 : (centralCore.isDangerState ? 1.04 : 1.01)
-                                duration: heroMa.containsMouse ? 1200 : (centralCore.isDangerState ? 600 : 2500)
+                                duration: heroMa.containsMouse ? Motion.flowMs : (centralCore.isDangerState ? Motion.heroMs : Motion.ambientMs)
                                 easing.type: Motion.ambientEasing 
                             }
                             NumberAnimation { 
                                 to: 1.0
-                                duration: heroMa.containsMouse ? 1200 : (centralCore.isDangerState ? 600 : 2500)
+                                duration: heroMa.containsMouse ? Motion.flowMs : (centralCore.isDangerState ? Motion.heroMs : Motion.ambientMs)
                                 easing.type: Motion.ambientEasing 
                             }
                         }
@@ -536,7 +505,7 @@ FocusScope {
                             opacity: centralCore.isDangerState ? 0.15 : 0.0
                             Behavior on opacity { NumberAnimation { duration: Motion.introMs } }
                             SequentialAnimation on opacity {
-                                loops: Animation.Infinite; running: window.visible && centralCore.isDangerState && Config.animationsEnabled
+                                loops: Animation.Infinite; running: window.isPopupActive && centralCore.isDangerState && Config.animationsEnabled
                                 NumberAnimation { to: 0.25; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                                 NumberAnimation { to: 0.15; duration: Motion.heroMs; easing.type: Motion.heroEasing }
                             }
@@ -548,7 +517,7 @@ FocusScope {
 
                             property real textPulse: 0.0
                             SequentialAnimation on textPulse {
-                                loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
+                                loops: Animation.Infinite; running: window.isPopupActive && Config.animationsEnabled
                                 NumberAnimation { from: 0.0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
                                 NumberAnimation { from: 1.0; to: 0.0; duration: Motion.introMs; easing.type: Motion.introEasing }
                             }

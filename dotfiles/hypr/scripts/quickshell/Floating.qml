@@ -296,18 +296,18 @@ Variants {
             property real expandedWidth: baseExpandedWidth
             property real expandedExtraLength: baseExpandedExtraLength
 
-            Behavior on expandedWidth { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: Motion.settleMs; easing.type: floatingWidget.isExpanded ? Motion.settleEasing : Motion.exitEasing } }
-            Behavior on expandedExtraLength { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: Motion.settleMs; easing.type: floatingWidget.isExpanded ? Motion.settleEasing : Motion.exitEasing } }
+            Behavior on expandedWidth { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.settleMs; easing.type: floatingWidget.isExpanded ? Motion.settleEasing : Motion.exitEasing } }
+            Behavior on expandedExtraLength { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.settleMs; easing.type: floatingWidget.isExpanded ? Motion.settleEasing : Motion.exitEasing } }
 
             property real expandProgress: isExpanded ? 1.0 : 0.0
             Behavior on expandProgress {
-                enabled: !floatingWidget.disableAnim
+                enabled: floatingWidget.animOn
                 NumberAnimation { duration: Motion.settleMs; easing.type: floatingWidget.isExpanded ? Motion.settleEasing : Motion.exitEasing }
             }
 
             property real visibleProgress: isSidebarVisible ? 1.0 : 0.0
             Behavior on visibleProgress {
-                enabled: !floatingWidget.disableAnim
+                enabled: floatingWidget.animOn
                 NumberAnimation { duration: Motion.settleMs; easing.type: floatingWidget.isSidebarVisible ? Motion.settleEasing : Motion.exitEasing }
             }
 
@@ -457,6 +457,7 @@ Variants {
                 else peekAutoDismissTimer.stop();
             }
             property bool disableAnim: false
+            readonly property bool animOn: !floatingWidget.disableAnim && Config.animationsEnabled
 
             property string activeEdge: "left"
             property real currentPos: 0
@@ -755,8 +756,8 @@ Variants {
                 opacity: (floatingWidget.isPeekVisible && !floatingWidget.isSidebarVisible) ? (peekMouse.containsMouse || peekMouse.pressed ? 1.0 : 0.6) : 0.0
                 scale: floatingWidget.isPeekVisible ? 1.0 : 0.6
 
-                Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
-                Behavior on scale { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
+                Behavior on opacity { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.moveMs } }
+                Behavior on scale { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
 
                 property real visualDragOffset: {
                     if (!peekMouse.pressed) return 0;
@@ -790,8 +791,8 @@ Variants {
                     return 0;
                 }
 
-                Behavior on x { enabled: !floatingWidget.disableAnim && !peekMouse.pressed; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
-                Behavior on y { enabled: !floatingWidget.disableAnim && !peekMouse.pressed; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                Behavior on x { enabled: floatingWidget.animOn && !peekMouse.pressed; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                Behavior on y { enabled: floatingWidget.animOn && !peekMouse.pressed; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                 Rectangle {
                     anchors.centerIn: parent
@@ -865,7 +866,7 @@ Variants {
 
                 transformOrigin: Item.Center
                 rotation: floatingWidget.targetRotation
-                Behavior on rotation { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                Behavior on rotation { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                 x: {
                     if (floatingWidget.isSidebarVisible) return floatingWidget.sidebarTargetX;
@@ -880,8 +881,8 @@ Variants {
                     return floatingWidget.sidebarTargetY;
                 }
 
-                Behavior on x { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: Motion.settleMs; easing.type: floatingWidget.isSidebarVisible ? Motion.settleEasing : Motion.exitEasing } }
-                Behavior on y { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: Motion.settleMs; easing.type: floatingWidget.isSidebarVisible ? Motion.settleEasing : Motion.exitEasing } }
+                Behavior on x { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.settleMs; easing.type: floatingWidget.isSidebarVisible ? Motion.settleEasing : Motion.exitEasing } }
+                Behavior on y { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.settleMs; easing.type: floatingWidget.isSidebarVisible ? Motion.settleEasing : Motion.exitEasing } }
 
                 Item {
                     id: morphOrigin
@@ -984,7 +985,7 @@ Variants {
                                 width: floatingWidget.activeEdge === "bottom" ? parent.height : parent.width
                                 height: floatingWidget.activeEdge === "bottom" ? parent.width : parent.height
                                 rotation: floatingWidget.activeEdge === "right" ? 180 : (floatingWidget.activeEdge === "bottom" ? 90 : 0)
-                                Behavior on rotation { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                                Behavior on rotation { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                 property real sp: floatingWidget.s(10)
                                 property real cw: Math.max(0, width)
@@ -1113,7 +1114,7 @@ Variants {
                                     : floatingWidget.getTargetY(floatingWidget.tabCount, floatingWidget.activeIndex)
 
                                 Behavior on y {
-                                    enabled: !floatingWidget.disableAnim
+                                    enabled: floatingWidget.animOn
                                     NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing }
                                 }
 
@@ -1128,7 +1129,7 @@ Variants {
                                         : parent.height - height - floatingWidget.s(6)
 
                                     rotation: floatingWidget.isExpanded ? 180 : 0
-                                    Behavior on rotation { NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
+                                    Behavior on rotation { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.heroEasing } }
 
                                     Item {
                                         anchors.fill: parent
@@ -1147,7 +1148,7 @@ Variants {
                                             color: parent.iconColor
                                             anchors.verticalCenter: parent.verticalCenter
                                             x: parent.pivotX - (width / 2)
-                                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
+                                            Behavior on color { enabled: floatingWidget.animOn; ColorAnimation { duration: Motion.moveMs } }
                                         }
 
                                         Rectangle {
@@ -1159,7 +1160,7 @@ Variants {
                                             transformOrigin: Item.Left
                                             rotation: 42
                                             color: parent.iconColor
-                                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
+                                            Behavior on color { enabled: floatingWidget.animOn; ColorAnimation { duration: Motion.moveMs } }
                                         }
 
                                         Rectangle {
@@ -1171,7 +1172,7 @@ Variants {
                                             transformOrigin: Item.Left
                                             rotation: -42
                                             color: parent.iconColor
-                                            Behavior on color { ColorAnimation { duration: Motion.moveMs } }
+                                            Behavior on color { enabled: floatingWidget.animOn; ColorAnimation { duration: Motion.moveMs } }
                                         }
                                     }
 
@@ -1235,8 +1236,8 @@ Variants {
                                         ? Theme.mauve
                                         : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.2)
 
-                                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
-                                    Behavior on border.color { ColorAnimation { duration: Motion.moveMs } }
+                                    Behavior on color { enabled: floatingWidget.animOn; ColorAnimation { duration: Motion.moveMs } }
+                                    Behavior on border.color { enabled: floatingWidget.animOn; ColorAnimation { duration: Motion.moveMs } }
 
                                     MouseArea {
                                         id: pinMouse
@@ -1287,8 +1288,8 @@ Variants {
                                 property int curIdx: floatingWidget.activeIndex
 
                                 onCurIdxChanged: {
-                                    if (curIdx > prevIdx) { bottomAnim.duration = 200; topAnim.duration = 350; }
-                                    else if (curIdx < prevIdx) { topAnim.duration = 200; bottomAnim.duration = 350; }
+                                    if (curIdx > prevIdx) { bottomAnim.duration = Motion.enterMs; topAnim.duration = Motion.heroMs; }
+                                    else if (curIdx < prevIdx) { topAnim.duration = Motion.enterMs; bottomAnim.duration = Motion.heroMs; }
                                     prevIdx = curIdx;
                                 }
 
@@ -1298,8 +1299,8 @@ Variants {
                                 property real actualTop: targetTop
                                 property real actualBottom: targetBottom
 
-                                Behavior on actualTop { NumberAnimation { id: topAnim; duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                                Behavior on actualBottom { NumberAnimation { id: bottomAnim; duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                                Behavior on actualTop { enabled: floatingWidget.animOn; NumberAnimation { id: topAnim; duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                                Behavior on actualBottom { enabled: floatingWidget.animOn; NumberAnimation { id: bottomAnim; duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                                 y: actualTop
                                 height: actualBottom - actualTop
@@ -1319,16 +1320,16 @@ Variants {
                                     z: 1
 
                                     y: floatingWidget.barOffsetY + floatingWidget.getTargetY(index, floatingWidget.activeIndex)
-                                    Behavior on y { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                                    Behavior on y { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                                     height: isActive ? floatingWidget.h_ac : floatingWidget.h_in
-                                    Behavior on height { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
+                                    Behavior on height { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.settleMs; easing.type: Motion.settleEasing } }
 
                                     color: isActive ? "transparent" : (isPressed ? Qt.rgba(Theme.mauve.r, Theme.mauve.g, Theme.mauve.b, 0.4) : (isHovered ? Qt.rgba(Theme.mauve.r, Theme.mauve.g, Theme.mauve.b, 0.25) : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.15)))
-                                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
+                                    Behavior on color { enabled: floatingWidget.animOn; ColorAnimation { duration: Motion.moveMs } }
 
                                     scale: isActive ? 1.0 : (isPressed ? 0.95 : (isHovered ? 1.05 : 1.0))
-                                    Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
+                                    Behavior on scale { enabled: floatingWidget.animOn; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
 
                                     MouseArea {
                                         id: barMouse

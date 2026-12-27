@@ -21,13 +21,16 @@ in
     iconTheme = { name = "buuf-nestort"; package = pkgs.buuf-nestort-icon-theme; };
     gtk3.extraConfig.gtk-application-prefer-dark-theme = user.desktop.themeMode == "dark";
     gtk3.extraConfig.gtk-decoration-layout = ":";
+    gtk3.extraConfig.gtk-enable-animations = true;
     gtk4.extraConfig.gtk-application-prefer-dark-theme = user.desktop.themeMode == "dark";
     gtk4.extraConfig.gtk-decoration-layout = ":";
+    gtk4.extraConfig.gtk-enable-animations = true;
   };
 
   dconf.settings."org/gnome/desktop/interface" = {
     color-scheme = colorScheme;
     gtk-theme = gtkTheme;
+    enable-animations = true;
   };
 
   dconf.settings."org/gnome/desktop/wm/preferences" = {

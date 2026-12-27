@@ -106,6 +106,16 @@
               echo "FAIL: literal animation duration in ''${f#src/} (use Motion.*Ms)"
               fail=1
             fi
+            if grep -nE '\.duration[[:space:]]*=[[:space:]]*[0-9]+' "''${f}" \
+                | awk '{ if (match($0, /\.duration[[:space:]]*=[[:space:]]*[0-9]+/)) { v = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", v); if (v + 0 > 0 && v + 0 < 1250) { print; bad = 1 } } } END { exit !bad }'; then
+              echo "FAIL: JS-assigned literal animation duration in ''${f#src/} (use Motion.*Ms)"
+              fail=1
+            fi
+            if grep -nE 'duration[[:space:]]*:[^/]*\?[[:space:]]*[0-9]+' "''${f}" | grep -v PauseAnimation \
+                | awk '{ line = $0; sub(/\/\/.*/, "", line); if (match(line, /\?[[:space:]]*[0-9]+/)) { v = substr(line, RSTART, RLENGTH); gsub(/[^0-9]/, "", v); if (v + 0 > 0 && v + 0 < 1250) { print; bad = 1 } } } END { exit !bad }'; then
+              echo "FAIL: ternary literal animation duration in ''${f#src/} (use Motion.*Ms)"
+              fail=1
+            fi
             if grep -nE 'Easing\.[A-Za-z]+' "''${f}" | grep -v 'Easing\.Bezier'; then
               echo "FAIL: raw easing in ''${f#src/} (use Motion.*Easing)"
               fail=1

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Moves every wallpaper found outside $WALLPAPER_DIR/db into db/ as <theme>-<name>.<ext>.
-# theme = color theme (dark, light, sakura, sunset, gruvbox, emerald, nord, ocean, synthwave), gif or video.
+# theme = Oklab tag (red, amber, green, teal, blue, purple, white, black), gif or video.
 set -uo pipefail
 
 SRC="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
@@ -17,7 +17,7 @@ mkdir -p "$DB" "$(dirname "$LOCK")"
 exec 9>"$LOCK"
 flock -w 30 9 || exit 0
 
-THEMES="dark light sakura sunset gruvbox emerald nord ocean synthwave gif video"
+THEMES="red amber green teal blue purple white black dark light sakura sunset gruvbox emerald nord ocean synthwave gif video"
 NOISE=" wallpaper wallpapers wallhaven img image dsc download photo unsplash pexels pixabay copy "
 
 theme_of() {

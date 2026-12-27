@@ -63,15 +63,6 @@ FocusScope {
     readonly property string blurCtl: Config.qsScriptsDir + "/../blur_ctl.sh"
 
     property real introMain: 1.0
-    NumberAnimation {
-        id: openAnim
-        target: root
-        property: "introMain"
-        from: 0.0
-        to: 1.0
-        duration: Motion.introMs
-        easing.type: Motion.introEasing
-    }
 
     function setBlur(v) {
         root.currentBlur = Math.max(0, Math.min(100, Math.round(v)));
@@ -96,12 +87,6 @@ FocusScope {
         root.reloadState();
         root.reloadModes();
         blurReader.running = true;
-        if (Config.animationsEnabled) {
-            root.introMain = 0.0;
-            openAnim.restart();
-        } else {
-            root.introMain = 1.0;
-        }
     }
 
     Component.onCompleted: root.showWidget()

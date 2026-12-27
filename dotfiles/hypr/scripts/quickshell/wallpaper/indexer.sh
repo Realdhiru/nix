@@ -6,7 +6,9 @@ CACHE_DIR="${QS_CACHE_WALLPAPER_PICKER:-$HOME/.cache/quickshell/wallpaper_picker
 COLOR_DIR="$CACHE_DIR/colors_markers"
 FLAT_DIR="$CACHE_DIR/flat"
 
-mkdir -p "$(dirname "$OUTPUT_FILE")"
+mkdir -p "$CACHE_DIR" "$(dirname "$OUTPUT_FILE")"
+exec 8>"${CACHE_DIR}/indexer.lock"
+flock -w 30 8 || exit 0
 
 # Shared hex -> band/key/theme scorer (same file ingest.sh uses)
 THEME_AWK="${WALLPAPER_BACKEND_DIR:-$HOME/.config/wallpaper/backend}/colortheme.awk"

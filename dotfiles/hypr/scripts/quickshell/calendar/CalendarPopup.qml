@@ -15,6 +15,7 @@ FocusScope {
     property real layoutHeight
     width: layoutWidth
     height: layoutHeight
+    readonly property bool isPopupActive: Config.isPopupOpen && Config.activeWidget === "calendar"
 
     // --- Responsive Scaling Logic ---
     Scaler {
@@ -123,38 +124,6 @@ FocusScope {
     property real introCalendar: 1.0
     property real introWeather: 1.0
 
-    // Staggered intro animation disabled to prevent double-refresh and opening jitter.
-    SequentialAnimation {
-        running: false
-        
-        PauseAnimation { duration: 20 }
-
-        ParallelAnimation {
-            NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-
-            SequentialAnimation {
-                PauseAnimation { duration: Motion.staggerMs * 2 }
-                NumberAnimation { target: window; property: "introAmbient"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-            }
-
-            SequentialAnimation {
-                PauseAnimation { duration: Motion.staggerMs * 3 }
-                NumberAnimation { target: window; property: "introClock"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.heroEasing }
-            }
-
-            SequentialAnimation {
-                PauseAnimation { duration: Motion.staggerMs * 4 }
-                NumberAnimation { target: window; property: "introCalendar"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-            }
-
-            SequentialAnimation {
-                PauseAnimation { duration: Motion.staggerMs * 4 }
-                NumberAnimation { target: window; property: "introWeather"; from: 0; to: 1.0; duration: Motion.introMs; easing.type: Motion.introEasing }
-            }
-        }
-        ScriptAction { script: window.startupComplete = true }
-    }
-
     ParallelAnimation {
         id: exitAnim
         NumberAnimation { target: window; property: "introMain"; to: 0; duration: Motion.settleMs; easing.type: Motion.exitEasing }
@@ -166,7 +135,7 @@ FocusScope {
 
     property real globalOrbitAngle: 0
     NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2; duration: 90000; loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
+        from: 0; to: Math.PI * 2; duration: 90000; loops: Animation.Infinite; running: window.isPopupActive && Config.animationsEnabled
     }
 
     // -------------------------------------------------------------------------
@@ -629,7 +598,7 @@ FocusScope {
                 property real drift: 0
                 SequentialAnimation on drift {
                     loops: Animation.Infinite
-                    running: window.visible && Config.animationsEnabled
+                    running: window.isPopupActive && Config.animationsEnabled
                     NumberAnimation { to: Math.round(-12 * window.sf); duration: Motion.ambientMs * 2; easing.type: Motion.ambientEasing }
                     NumberAnimation { to: 0; duration: Motion.ambientMs * 2; easing.type: Motion.ambientEasing }
                 }
@@ -655,7 +624,7 @@ FocusScope {
                 property real orbitBreath: 1.0
                 SequentialAnimation on orbitBreath {
                     loops: Animation.Infinite
-                    running: window.visible && Config.animationsEnabled
+                    running: window.isPopupActive && Config.animationsEnabled
                     NumberAnimation { to: 1.01; duration: Motion.ambientMs * 1.2; easing.type: Motion.ambientEasing }
                     NumberAnimation { to: 1.0; duration: Motion.ambientMs * 1.2; easing.type: Motion.ambientEasing }
                 }

@@ -97,18 +97,12 @@ Variants {
                 border.color: Config.isSolidMode ? Config.effectiveBorderColor : (Config.borderWidth > 0 ? (cardMa.containsMouse ? toastWindow.pillBorderHover : toastWindow.pillBorder) : Qt.rgba(1, 1, 1, Config.glassSpecular))
                 clip: true
 
-                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-
-                Behavior on width {
-                    NumberAnimation {
-                        duration: toastWindow.isIslandActive ? Motion.enterMs : Motion.exitMs
-                        easing.type: toastWindow.isIslandActive ? Motion.enterEasing : Motion.exitEasing
-                    }
-                }
+                Behavior on color { enabled: Config.animationsEnabled; ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                Behavior on border.color { enabled: Config.animationsEnabled; ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
                 opacity: toastWindow.isIslandActive ? 1.0 : 0.0
                 Behavior on opacity {
+                    enabled: Config.animationsEnabled
                     NumberAnimation {
                         duration: toastWindow.isIslandActive ? Motion.enterMs : Motion.exitMs
                         easing.type: toastWindow.isIslandActive ? Motion.enterEasing : Motion.exitEasing
@@ -122,12 +116,14 @@ Variants {
                         xScale: toastWindow.isIslandActive ? 1.0 : 0.94
                         yScale: toastWindow.isIslandActive ? 1.0 : 0.94
                         Behavior on xScale {
+                            enabled: Config.animationsEnabled
                             NumberAnimation {
                                 duration: toastWindow.isIslandActive ? Motion.enterMs : Motion.exitMs
                                 easing.type: toastWindow.isIslandActive ? Motion.enterEasing : Motion.exitEasing
                             }
                         }
                         Behavior on yScale {
+                            enabled: Config.animationsEnabled
                             NumberAnimation {
                                 duration: toastWindow.isIslandActive ? Motion.enterMs : Motion.exitMs
                                 easing.type: toastWindow.isIslandActive ? Motion.enterEasing : Motion.exitEasing
@@ -137,6 +133,7 @@ Variants {
                     Translate {
                         y: toastWindow.isIslandActive ? 0 : toastWindow.s(-6)
                         Behavior on y {
+                            enabled: Config.animationsEnabled
                             NumberAnimation {
                                 duration: toastWindow.isIslandActive ? Motion.enterMs : Motion.exitMs
                                 easing.type: toastWindow.isIslandActive ? Motion.enterEasing : Motion.exitEasing
@@ -217,14 +214,14 @@ Variants {
                         Item {
                             anchors.fill: parent
                             property real fillW: osdSliderContainer.pct > 0 ? Math.max(parent.height, osdSliderContainer.pct * parent.width) : 0
-                            Behavior on fillW { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                            Behavior on fillW { enabled: Config.animationsEnabled; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
 
                             Rectangle {
                                 width: parent.fillW
                                 height: parent.height
                                 radius: height / 2
                                 color: osdSliderContainer.isMuted ? Theme.subtext1 : toastWindow.notifAccent
-                                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                                Behavior on color { enabled: Config.animationsEnabled; ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                             }
                         }
                     }
@@ -305,7 +302,7 @@ Variants {
                                 radius: toastWindow.s(8)
                                 property bool isPrimary: index === 0
                                 color: isPrimary ? (actMa.containsMouse ? Qt.lighter(toastWindow.notifAccent, 1.15) : toastWindow.notifAccent) : (actMa.containsMouse ? Qt.rgba(toastWindow.notifAccent.r, toastWindow.notifAccent.g, toastWindow.notifAccent.b, 0.30) : Qt.rgba(toastWindow.notifAccent.r, toastWindow.notifAccent.g, toastWindow.notifAccent.b, 0.15))
-                                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                                Behavior on color { enabled: Config.animationsEnabled; ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
                                 Text {
                                     id: actLabel
@@ -335,7 +332,7 @@ Variants {
                         width: toastWindow.s(22)
                         radius: toastWindow.s(10)
                         color: closeMa.containsMouse ? Qt.rgba(toastWindow.notifAccent.r, toastWindow.notifAccent.g, toastWindow.notifAccent.b, 0.20) : "transparent"
-                        Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                        Behavior on color { enabled: Config.animationsEnabled; ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
                         Text {
                             anchors.centerIn: parent
@@ -343,7 +340,7 @@ Variants {
                             font.family: "Iosevka Nerd Font"
                             font.pixelSize: toastWindow.s(Typography.small)
                             color: closeMa.containsMouse ? Theme.red : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.5)
-                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                            Behavior on color { enabled: Config.animationsEnabled; ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         }
 
                         MouseArea {

@@ -18,6 +18,7 @@ FocusScope {
     property real layoutHeight
     width: layoutWidth
     height: layoutHeight
+    readonly property bool isPopupActive: Config.isPopupOpen && Config.activeWidget === "music"
 
     function showWidget() {
         root.forceActiveFocus();
@@ -275,7 +276,7 @@ FocusScope {
         from: 0; to: 1.0
         duration: 8000 
         loops: Animation.Infinite
-        running: root.visible && Config.animationsEnabled && root.musicData.status === "Playing"
+        running: root.isPopupActive && Config.animationsEnabled && root.musicData.status === "Playing"
     }
 
     property real eqLightningProgress: 0.0
@@ -612,7 +613,7 @@ FocusScope {
                                     property real idleMix: root.musicData.status === "Playing" ? 0 : 1
                                     Behavior on idleMix { NumberAnimation { duration: Motion.heroMs * 1.5; easing.type: Motion.fadeEasing } }
                                     readonly property real shown: Math.max(coverMix, idleMix)
-                                    readonly property bool needClock: root.visible && Config.animationsEnabled && (clips.length === 0 || chanA.kind === "image" || (changing && chanB.kind === "image"))
+                                    readonly property bool needClock: root.isPopupActive && Config.animationsEnabled && (clips.length === 0 || chanA.kind === "image" || (changing && chanB.kind === "image"))
                                     readonly property AnimChannel chanA: flip ? chY : chX
                                     readonly property AnimChannel chanB: flip ? chX : chY
                                     readonly property real dpr: Math.max(1, Screen.devicePixelRatio)
@@ -641,8 +642,8 @@ FocusScope {
                                     }
 
 
-                                    AnimChannel { id: chX; active: root.visible && !(disc.coverOn && disc.coverMix > 0.99 && !disc.leaving) && (disc.chanA === chX || disc.changing); onFailed: disc.dropClip(path) }
-                                    AnimChannel { id: chY; active: root.visible && !(disc.coverOn && disc.coverMix > 0.99 && !disc.leaving) && (disc.chanA === chY || disc.changing); onFailed: disc.dropClip(path) }
+                                    AnimChannel { id: chX; active: root.isPopupActive && !(disc.coverOn && disc.coverMix > 0.99 && !disc.leaving) && (disc.chanA === chX || disc.changing); onFailed: disc.dropClip(path) }
+                                    AnimChannel { id: chY; active: root.isPopupActive && !(disc.coverOn && disc.coverMix > 0.99 && !disc.leaving) && (disc.chanA === chY || disc.changing); onFailed: disc.dropClip(path) }
 
                                     function indexOfPath(p) {
                                         for (var i = 0; i < clips.length; i++) if (clips[i].path === p) return i;
@@ -878,7 +879,7 @@ FocusScope {
                                         fragmentShader: Qt.resolvedUrl("ascii_disc.frag.qsb")
                                         // Each bar's peak marker holds, then falls slowly.
                                         FrameAnimation {
-                                            running: root.visible && Config.animationsEnabled && disc.shown > 0.001 && (root.musicData.status === "Playing" || sceneDisc.alive)
+                                            running: root.isPopupActive && Config.animationsEnabled && disc.shown > 0.001 && (root.musicData.status === "Playing" || sceneDisc.alive)
                                             property real acc: 0
                                             onTriggered: {
                                                 acc += frameTime;
@@ -1007,15 +1008,15 @@ FocusScope {
                                     SequentialAnimation on x {
                                         id: titleAnim
                                         loops: Animation.Infinite
-                                        running: root.visible && titleClipRect.overflows && Config.animationsEnabled
+                                        running: root.isPopupActive && titleClipRect.overflows && Config.animationsEnabled
                                         onStopped: marqueeContainer.x = 0
 
-                                        PauseAnimation { duration: 3000 }
+                                        PauseAnimation { duration: Motion.marqueePauseMs }
 
                                         NumberAnimation {
                                             from: 0
                                             to: -(titleTextMain.implicitWidth + titleClipRect.marqueeSpacing)
-                                            duration: (titleTextMain.implicitWidth + titleClipRect.marqueeSpacing) * 25
+                                            duration: (titleTextMain.implicitWidth + titleClipRect.marqueeSpacing) * Motion.marqueeMsPerPx
                                         }
 
                                         PropertyAction { target: marqueeContainer; property: "x"; value: 0 }

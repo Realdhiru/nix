@@ -44,16 +44,19 @@ Item {
     // tray and the sidebar tray read root.coffeeActive; all writes go
     // through mode_ctl so the two trays can never disagree.
     property bool coffeeActive: false
+    property bool animationsOn: true
 
     function syncCoffeeState() {
         let raw = (typeof coffeeStateView.text === "function") ? coffeeStateView.text() : coffeeStateView.text;
         let t = (raw || "").trim();
-        if (!t) { root.coffeeActive = false; return; }
+        if (!t) { root.coffeeActive = false; root.animationsOn = true; return; }
         try {
             let d = JSON.parse(t);
             root.coffeeActive = !!(d.active && d.active.coffee);
+            root.animationsOn = !(d.computed && d.computed.animations === false);
         } catch(e) {
             root.coffeeActive = false;
+            root.animationsOn = true;
         }
     }
 

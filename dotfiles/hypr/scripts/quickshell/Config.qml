@@ -41,7 +41,7 @@ Item {
     property bool dataReady: false
     property var rawSettings: ({})
     readonly property bool powerSaverActive: SysData.powerProfile === "power-saver"
-    readonly property bool animationsEnabled: !powerSaverActive
+    readonly property bool animationsEnabled: !powerSaverActive && SysData.animationsOn
     property bool topBarVisible: true
     property string topBarPosition: {
         try {

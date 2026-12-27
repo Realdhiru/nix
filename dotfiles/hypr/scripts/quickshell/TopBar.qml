@@ -416,7 +416,7 @@ Variants {
                 target: barWindow
                 property: "typeInIndex"
                 to: barWindow.fullDateStr.length
-                duration: Math.max(1, barWindow.fullDateStr.length - barWindow.typeInIndex) * 40
+                duration: Config.animationsEnabled ? Math.max(1, barWindow.fullDateStr.length - barWindow.typeInIndex) * 40 : 1
                 easing.type: Motion.flowEasing
                 running: barWindow.isStartupReady && barWindow.typeInIndex < barWindow.fullDateStr.length
             }
@@ -769,12 +769,12 @@ Variants {
                                                     loops: 2
                                                     running: titleClipRect.isOver && Config.animationsEnabled
 
-                                                    PauseAnimation { duration: 2500 }
+                                                    PauseAnimation { duration: Motion.marqueePauseMs }
 
                                                     NumberAnimation {
                                                         from: 0
                                                         to: -(titleText.implicitWidth + titleClipRect.marqueeSpacing)
-                                                        duration: (titleText.implicitWidth + titleClipRect.marqueeSpacing) * 30
+                                                        duration: (titleText.implicitWidth + titleClipRect.marqueeSpacing) * Motion.marqueeMsPerPx
                                                     }
 
                                                     PropertyAction { target: marqueeContainer; property: "x"; value: 0 }
@@ -1216,7 +1216,7 @@ Variants {
 
                                     property real targetWidth: barWindow.isDesktop ? barWindow.s(34) : batLayoutRow.implicitWidth + barWindow.s(24)
                                     width: targetWidth
-                                    Behavior on width { NumberAnimation { duration: barWindow.isStartupReady ? 500 : 0; easing.type: Motion.moveEasing } }
+                                    Behavior on width { NumberAnimation { duration: (Config.animationsEnabled && barWindow.isStartupReady) ? Motion.heroMs : 0; easing.type: Motion.moveEasing } }
 
                                     scale: isHovered ? 1.05 : 1.0
                                     Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }

@@ -982,8 +982,8 @@ Item {
                         property int curIdx: root.currentToolIndex
 
                         onCurIdxChanged: {
-                            if (curIdx > prevIdx) { rightAnim.duration = 200; leftAnim.duration = 350; }
-                            else if (curIdx < prevIdx) { leftAnim.duration = 200; rightAnim.duration = 350; }
+                            if (curIdx > prevIdx) { rightAnim.duration = Motion.enterMs; leftAnim.duration = Motion.heroMs; }
+                            else if (curIdx < prevIdx) { leftAnim.duration = Motion.enterMs; rightAnim.duration = Motion.heroMs; }
                             prevIdx = curIdx;
                         }
 
