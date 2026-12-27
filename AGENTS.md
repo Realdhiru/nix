@@ -1,6 +1,7 @@
 # Agent Rules for ~/nix
 
 Behavior rules for this repository; the single always-loaded file. Machine-wide rules: `~/.agent_instructions.md`.
+`~/nix` is a **public, portable multi-user NixOS distro** — never add personal apps, hardware quirks, hostnames, paths, or private notes here (all personal tweaks belong in `~/user.<username>/`).
 Token economy: read narrowly (`grep -n`, line ranges), act without narrating, reply in ≤ 10 lines, and write docs/comments as plain one-fact lines (full rules: `~/.agent_instructions.md` §2).
 Docs can lag the code: when they disagree, trust code + live state and fix the doc.
 

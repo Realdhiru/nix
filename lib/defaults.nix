@@ -16,7 +16,7 @@
 
   desktop = {
     terminal = "alacritty";
-    browser = "brave";
+    browser = "chromium";
     editor = "gram";
     fileManager = "pcmanfm-qt";
     repositoryDirectory = "nix";

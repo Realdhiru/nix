@@ -1,6 +1,9 @@
 # CHANGELOG
 
 ## Unreleased
+
+## v3.0.0 - 2026-12-28
+- Split starter apps (`chromium`, `onlyoffice`, `opencode`, `gram`, `loupe`, `okular`, `mpv`) into `modules/system/apps.nix`, keeping `modules/system/packages.nix` core-only; default browser switched to Chromium (`braveAccelerated` + `brave-prefs` + `tmux` moved to personal config), and personal agent instructions backed up in `~/user.<username>`
 - Distro split & starter wallpapers: move KDE Connect (`pkgs/hypr-kdeconnect-portal.nix`, `kdeconnect_toggle.sh`, `services.nix`, `overlays.nix`, `SUPER+F4`, window rule, `unknown-device` pointer config) into personal config, compress `default.jpg` (`8.1M` -> `932K`), add 18 starter wallpapers/GIFs (`9.2M`) under `dotfiles/wallpaper/starter/` seeded once into empty `$WALLPAPER_DIR/db`, and document `~/user.<username>` editing + private GitHub backup in `docs/installation.md`
 - QuickShell workspace fix: replace `WlrKeyboardFocus.Exclusive` + redundant `HyprlandFocusGrab` in `Main.qml` with `WlrKeyboardFocus.OnDemand` (full-screen `MouseArea` already dismisses on outside clicks), removing all snap-back guard hacks
 - Theme & modes fix: keep `theme.sh` publishing surfaces (`theme.json`, `alacritty-colors.toml`) even when `wallust` cannot extract a palette from monochrome/pure-black wallpapers, publish synchronously in `mode_ctl.sh`, queue `Transparency`/`Animations`/`Gaming` clicks in `SunsetPopup.qml` so rapid toggles never drop, make `Gamma` bipolar (`-50..+50%`, `0%` center) with `hyprsunset --gamma_max 200`, unify row colors in `Effects` (matching sibling `Config.effectivePopupOpacity` glass), and tune `Stage` EQ preset for live concert width, studio bass/vocals, and quiet-detail lift

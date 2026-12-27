@@ -9,17 +9,6 @@ let
   # qtsvg QML modules; the wrapper below adds QtMultimedia and qt6ct paths.
   qtmultimedia = pkgs.qt6Packages.qtmultimedia;
   qt6ct = pkgs.qt6Packages.qt6ct;
-  # Launcher-safe flags: baked into the package so .desktop launches (fuzzel,
-  # xdg-open, file manager) get them too, not only shells that see ~/.local/bin.
-  braveAccelerated = pkgs.brave.override {
-    commandLineArgs = lib.concatStringsSep " " [
-      "--use-gl=angle"
-      "--use-angle=gl"
-      "--enable-features=VaapiVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,WaylandWindowDecorations"
-      "--enable-zero-copy"
-      "--enable-blink-features=MiddleClickAutoscroll"
-    ];
-  };
 
   quickshellWrapped = pkgs.symlinkJoin {
     name = "quickshell-wrapped";
@@ -47,16 +36,11 @@ in
     util-linux
 
     # Terminal & Shell
-    tmux
     alacritty
     fzf
     zoxide
     fastfetch
     htop
-
-    # Browser & Editor
-    braveAccelerated
-    gram
 
     # File Management & Archives
     ntfs3g
@@ -86,15 +70,12 @@ in
     gpu-screen-recorder-gtk
     tesseract-fast
 
-    # Media, Viewers & Display
-    (mpv.override { scripts = [ mpvScripts.mpris ]; })
+    # Media & Display Plumbing
     mpvpaper
     awww
     playerctl
     brightnessctl
     cava
-    loupe
-    kdePackages.okular
     kdePackages.breeze
     ffmpeg
     imagemagick

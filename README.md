@@ -32,6 +32,7 @@ Demo recordings are being re-made and will be added here.
 - **Clipboard Manager**: clipboard history with image previews, text snippets, and search.
 - **App Launcher**: Fuzzel launcher with fuzzy matching and custom icon theme.
 - **Instant File Search**: Fuzzel-powered file search with directory navigation.
+- **Included Starter Apps** (`modules/system/apps.nix`): Chromium, OnlyOffice, OpenCode, Gram, Loupe, Okular, and mpv (core plumbing stays in `modules/system/packages.nix`; personal apps go in `~/user.<username>/user.nix`).
 
 <sub>Wallpapers available in [Realdhiru/wallps](https://github.com/Realdhiru/wallps). Base widgets adapted from [ilyamiro/serpantinum](https://github.com/ilyamiro/serpantinum). System idles at <b>~2 GB RAM</b> with compositor, blur shaders, wallpaper engine, and QuickShell running.</sub>
 

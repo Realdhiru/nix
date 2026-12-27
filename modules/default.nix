@@ -15,6 +15,7 @@ inputs:
     ./system/services.nix
     ./system/hotspot.nix
     ./system/packages.nix
+    ./system/apps.nix
     ./system/fonts.nix
     ./system/gpu.nix
     ./system/power.nix

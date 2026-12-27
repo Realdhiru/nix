@@ -37,37 +37,6 @@ in
   home.sessionVariables.HYPR_KEYBOARD_LAYOUT = user.keyboard.layout;
   home.sessionVariables.HYPR_KEYBOARD_OPTIONS = user.keyboard.options;
 
-  # Brave GPU/VA-API flags and the OnlyOffice system titlebar are baked into the
-  # packages (modules/system/packages.nix) so launcher starts get them too.
-  # Brave's detached download-bubble popup mis-anchors on Wayland; turn its
-  # partial view off once per login, before Brave can have the profile open.
-  # Energy Saver is set to "on when unplugged" (state 2) only while it was never chosen,
-  # so a later choice in Brave's settings is kept.
-  systemd.user.services.brave-prefs = {
-    Unit = {
-      Description = "Set Brave preferences (download bubble, Energy Saver)";
-      ConditionPathIsDirectory = "%h/.config/BraveSoftware/Brave-Browser";
-    };
-    Service = {
-      Type = "oneshot";
-      ExecStart = toString (pkgs.writeShellScript "brave-prefs" ''
-        ${pkgs.procps}/bin/pgrep -x brave >/dev/null && exit 0
-        for pref in "$HOME/.config/BraveSoftware/Brave-Browser/"*/Preferences; do
-          [ -f "$pref" ] || continue
-          ${pkgs.jq}/bin/jq -e '.download_bubble.partial_view_enabled != false' "$pref" >/dev/null 2>&1 || continue
-          tmp="$pref.tmp.$$"
-          ${pkgs.jq}/bin/jq '.download_bubble.partial_view_enabled = false' "$pref" > "$tmp" && mv -f "$tmp" "$pref"
-        done
-        local_state="$HOME/.config/BraveSoftware/Brave-Browser/Local State"
-        if [ -f "$local_state" ] && ${pkgs.jq}/bin/jq -e '.performance_tuning.battery_saver_mode.state == null' "$local_state" >/dev/null 2>&1; then
-          tmp="$local_state.tmp.$$"
-          ${pkgs.jq}/bin/jq '.performance_tuning.battery_saver_mode.state = 2' "$local_state" > "$tmp" && mv -f "$tmp" "$local_state"
-        fi
-      '');
-    };
-    Install.WantedBy = [ "graphical-session.target" ];
-  };
-
   # Clean stale Chromium/Electron SingletonLock files from crashes once per login.
   # Only removes locks belonging to this hostname whose PID is gone (cross-host
   # locks are left to kdialog's interactive unlock prompt to stay NFS-safe).

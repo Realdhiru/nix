@@ -14,7 +14,7 @@ hl.env("QT_STYLE_OVERRIDE", "")
 
 -- Default Applications
 hl.env("TERMINAL", getenv_or("TERMINAL", "alacritty"))
-hl.env("BROWSER", getenv_or("BROWSER", "brave"))
+hl.env("BROWSER", getenv_or("BROWSER", "chromium"))
 hl.env("EDITOR", getenv_or("EDITOR", "gram"))
 hl.env("FILEMANAGER", getenv_or("FILEMANAGER", "pcmanfm-qt"))
 

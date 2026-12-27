@@ -5,7 +5,7 @@ local wallpaper_scripts = home .. "/.config/wallpaper/"
 
 -- Default applications resolved from environment
 local default_terminal = os.getenv("TERMINAL") or "alacritty"
-local default_browser = os.getenv("BROWSER") or "brave"
+local default_browser = os.getenv("BROWSER") or "chromium"
 local default_editor = os.getenv("EDITOR") or "gram"
 local default_filemanager = os.getenv("FILEMANAGER") or "pcmanfm-qt"
 
