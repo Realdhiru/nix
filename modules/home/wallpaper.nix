@@ -10,12 +10,12 @@ let
 in
 {
   home.sessionVariables = {
-    DEFAULT_WALLPAPER = "${../../dotfiles/wallpaper/default.jpg}";
+    DEFAULT_WALLPAPER = "${../../dotfiles/wallpaper/starter/dark-nixos-snowflake-minimal.jpg}";
     WALLPAPER_DIR = "${config.home.homeDirectory}/${user.desktop.wallpaperDirectory}";
   };
 
   xdg.configFile."environment.d/wallpaper.conf".text =
-    "DEFAULT_WALLPAPER=${../../dotfiles/wallpaper/default.jpg}\nWALLPAPER_DIR=${config.home.homeDirectory}/${user.desktop.wallpaperDirectory}\n";
+    "DEFAULT_WALLPAPER=${../../dotfiles/wallpaper/starter/dark-nixos-snowflake-minimal.jpg}\nWALLPAPER_DIR=${config.home.homeDirectory}/${user.desktop.wallpaperDirectory}\n";
 
   xdg.configFile."wallpaper" = {
     source = wallpaperSrc;

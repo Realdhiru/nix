@@ -34,7 +34,7 @@ function hex2score(hex, res,   ok, L, C, h) {
     if (res["band"] == 0) res["cat"] = (L >= 0.42) ? "White" : "Black";
     else if (h >= 280 || h < 18 || (h < 28 && L >= 0.70)) res["cat"] = "Purple";
     else if (h < 34) res["cat"] = "Red";
-    else if (h < 118) res["cat"] = "Amber";
+    else if (h < 100 || (h < 106 && L >= 0.80)) res["cat"] = "Amber";
     else if (h < 178) res["cat"] = "Green";
     else if (h < 232) res["cat"] = "Teal";
     else res["cat"] = "Blue";
