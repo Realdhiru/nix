@@ -2,8 +2,8 @@
 # scripts/selftest-modes.sh
 # Mode Exclusivity and Baseline Restoration Self-Test Suite
 # Strictly tests:
-# 1. Mode conflicts (power-saver <-> gaming <-> wallpaper-kill): atomic preemption both ways.
-# 2. Independent mode concurrency (coffee).
+# 1. Mode conflicts (power-saver <-> wallpaper-kill): atomic preemption both ways.
+# 2. Independent mode concurrency (coffee, gaming latency toggle).
 # 3. Exact return to baseline for every single mode and allowed multi-mode set.
 
 set -euo pipefail
@@ -99,9 +99,7 @@ done
 echo ""
 echo "[3] Testing Mode Exclusivity Conflicts & Atomic Preemption..."
 CONFLICT_PAIRS=(
-    "power-saver:gaming"
     "power-saver:wallpaper-kill"
-    "gaming:wallpaper-kill"
 )
 
 for pair in "${CONFLICT_PAIRS[@]}"; do
@@ -143,24 +141,24 @@ for pair in "${CONFLICT_PAIRS[@]}"; do
     assert_baseline "Deapplied $mode_a (after preempting $mode_b)"
 done
 
-# 4. Test Independent Modes Concurrency (coffee)
+# 4. Test Independent Modes Concurrency (coffee, gaming)
 echo ""
-echo "[4] Testing Independent Modes Concurrency (coffee)..."
+echo "[4] Testing Independent Modes Concurrency (coffee, gaming)..."
 
-# Test exclusive mode + coffee
-for ex in "gaming" "power-saver" "wallpaper-kill"; do
-    echo "Testing $ex + coffee..."
-    bash "$MODE_CTL" set "$ex" true
-    bash "$MODE_CTL" set "coffee" true
-    sleep "$PACE"
-    [ "$(bash "$MODE_CTL" get "$ex")" = "true" ] || { echo "FAIL: $ex should be active"; exit 1; }
-    [ "$(bash "$MODE_CTL" get "coffee")" = "true" ] || { echo "FAIL: coffee should be active"; exit 1; }
+for ex in "power-saver" "wallpaper-kill"; do
+    for ind in "coffee" "gaming"; do
+        echo "Testing $ex + $ind..."
+        bash "$MODE_CTL" set "$ex" true
+        bash "$MODE_CTL" set "$ind" true
+        sleep "$PACE"
+        [ "$(bash "$MODE_CTL" get "$ex")" = "true" ] || { echo "FAIL: $ex should be active"; exit 1; }
+        [ "$(bash "$MODE_CTL" get "$ind")" = "true" ] || { echo "FAIL: $ind should be active"; exit 1; }
 
-    # Disabling all restores baseline
-    bash "$MODE_CTL" set "$ex" false
-    bash "$MODE_CTL" set "coffee" false
-    sleep "$PACE"
-    assert_baseline "$ex + coffee turned off"
+        bash "$MODE_CTL" set "$ex" false
+        bash "$MODE_CTL" set "$ind" false
+        sleep "$PACE"
+        assert_baseline "$ex + $ind turned off"
+    done
 done
 
 echo ""

@@ -20,6 +20,7 @@ in
   };
 
   security.apparmor.enable = true;
+  services.fwupd.enable = true;
 
 
   # D-Bus implementation.

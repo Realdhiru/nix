@@ -18,7 +18,7 @@ Docs can lag the code: when they disagree, trust code + live state and fix the d
 - **Audio**: A2DP stereo only (never HSP/HFP); idle power-gating `suspendTimeout=5`.
 - **Wallpaper**: Picker opens centered on the active wallpaper; favorite toggle is `\`. Never auto-pause video wallpapers. One folder: `~/Pictures/Wallpapers/db`; `backend/ingest.sh` renames and moves new files there as `<theme>-<name>`; theme comes from color (`backend/colortheme.awk`).
 - **Animations**: The music record and `af` show clips from `$ANIMATIONS_DIR` (`~/Pictures/animations`, defaulting to `dotfiles/animations` and overridable per user via `animationsSource`) with no mouse interaction. The last stop of the cycle is a round audio spectrum (`music/ascii_disc.frag`, cava bands, only while it shows); clips change through an ASCII dissolve. Add no other generated art.
-- **Notifications & Keys**: 1–3 words via `notify-send -a "<App>"`. Keybinds: web `SUPER+ALT`, daily `SUPER+<k>`, secondary `SUPER+SHIFT+<k>`, service `SUPER+F<n>`.
+- **Notifications & Keys**: 1–3 words via `notify-send -a "<App>"`. Keybinds: web `SUPER+ALT`, daily `SUPER+<k>`, secondary `SUPER+SHIFT+<k>`, service `SUPER+F<n>`. Check live `hyprctl binds -j` before adding binds (personal binds live in `~/user.<name>/`).
 - **Git**: `rebuild "message"` stages everything, builds, switches, health-checks, and commits only on success. Never push unless asked.
 - **Licensing**: `GPL-3.0-or-later` (desktop/dotfiles), `AGPL-3.0-or-later` (web).
 - **External tools**: Standalone tools live in `~/Projects/<name>` as distro-agnostic repos (Makefile + `flake.nix`) and are imported here only as `github:Realdhiru/<name>` flake inputs, never local paths.

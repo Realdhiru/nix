@@ -24,8 +24,16 @@ if [ ! -s "$STATE_FILE" ] || ! jq empty "$STATE_FILE" 2>/dev/null; then
     "temp": 6500,
     "gamma": 100,
     "sat": 100,
+    "shadows": 0,
+    "midtones": 0,
+    "highlights": 0,
     "grain": 0,
     "crt": 0,
+    "scanlines": 0,
+    "chroma": 0,
+    "grille": 0,
+    "vignette": 0,
+    "stereo3d": 0,
     "active": false
   },
   "modes": {
@@ -86,6 +94,14 @@ case "$ACTION" in
         GRAIN="${5:-0}"
         CRT="${6:-0}"
         ACTIVE="${7:-false}"
+        SHADOWS="${8:-0}"
+        MIDTONES="${9:-0}"
+        HIGHLIGHTS="${10:-0}"
+        SCANLINES="${11:-0}"
+        CHROMA="${12:-0}"
+        GRILLE="${13:-0}"
+        VIGNETTE="${14:-0}"
+        STEREO3D="${15:-0}"
         [ "$ACTIVE" != "true" ] && ACTIVE="false"
 
         TMP="$STATE_FILE.tmp.$$$RANDOM"
@@ -94,8 +110,16 @@ case "$ACTION" in
            --argjson sat "$SAT" \
            --argjson grain "$GRAIN" \
            --argjson crt "$CRT" \
+           --argjson shadows "$SHADOWS" \
+           --argjson midtones "$MIDTONES" \
+           --argjson highlights "$HIGHLIGHTS" \
+           --argjson scanlines "$SCANLINES" \
+           --argjson chroma "$CHROMA" \
+           --argjson grille "$GRILLE" \
+           --argjson vignette "$VIGNETTE" \
+           --argjson stereo3d "$STEREO3D" \
            --argjson active "$ACTIVE" \
-           '.sunset = {temp: $temp, gamma: $gamma, sat: $sat, grain: $grain, crt: $crt, active: $active}' \
+           '.sunset = {temp: $temp, gamma: $gamma, sat: $sat, shadows: $shadows, midtones: $midtones, highlights: $highlights, grain: $grain, crt: $crt, scanlines: $scanlines, chroma: $chroma, grille: $grille, vignette: $vignette, stereo3d: $stereo3d, active: $active}' \
            "$STATE_FILE" > "$TMP" 2>/dev/null && jq empty "$TMP" 2>/dev/null; then
             mv -f "$TMP" "$STATE_FILE"
         else

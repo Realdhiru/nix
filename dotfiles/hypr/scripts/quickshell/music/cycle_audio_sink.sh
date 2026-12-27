@@ -133,18 +133,18 @@ if [ "$num_ext" -gt 0 ]; then
     elif [[ "$cur_target_name" == *"Headphone"* ]]; then
         link_eq_to_sink "$ext_id" "$ext_name" "$ext_desc"
     else
-        switch_to_profile 2 "Speaker" "Laptop Speaker"
+        switch_to_profile 2 "Speaker" "Speaker"
     fi
 else
     # No external Bluetooth/USB: cycle between Speaker and Headphones ONLY if headphones are physically connected
     if [ "$jack_connected" = "true" ]; then
         if [[ "$cur_target_name" == *"Headphone"* ]]; then
-            switch_to_profile 2 "Speaker" "Laptop Speaker"
+            switch_to_profile 2 "Speaker" "Speaker"
         else
             switch_to_profile 1 "Headphones" "Headphones"
         fi
     else
         # Only speaker is physically available; ensure we stay on Speaker
-        switch_to_profile 2 "Speaker" "Laptop Speaker"
+        switch_to_profile 2 "Speaker" "Speaker"
     fi
 fi

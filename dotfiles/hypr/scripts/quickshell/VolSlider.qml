@@ -20,6 +20,13 @@ Item {
     property real dragValue: 0
 
     readonly property real shown: active ? dragValue : Math.max(0, Math.min(1, value))
+    // Animate the normalized value instead of pixel width/x so layout resizing
+    // on popup wake snaps cleanly with zero sliding across the track.
+    property real displayValue: shown
+    Behavior on displayValue {
+        enabled: !root.active && root.visible
+        NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing }
+    }
 
     implicitHeight: root.px * 18
     implicitWidth: root.px * 160
@@ -37,12 +44,10 @@ Item {
     Rectangle {
         id: fill
         anchors.verticalCenter: track.verticalCenter
-        width: track.width * root.shown
+        width: track.width * root.displayValue
         height: track.height
         radius: height / 2
-        color: root.muted ? Theme.overlay1 : Theme.blue
-        // Device-driven changes glide; drag stays 1:1 with the pointer.
-        Behavior on width { enabled: !root.active; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+        color: root.muted ? Theme.overlay1 : Theme.primary
         Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
     }
 
@@ -56,7 +61,6 @@ Item {
         color: root.muted ? Theme.overlay2 : Theme.text
         scale: root.dragging ? 1.25 : 1.0
         Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-        Behavior on x { enabled: !root.active; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
         Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
     }
 

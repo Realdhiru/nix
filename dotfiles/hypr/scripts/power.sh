@@ -225,7 +225,11 @@ cmd_lid() {
         open)
             if [ -f "$lid_marker" ]; then
                 rm -f "$lid_marker" 2>/dev/null || true
-                hyprctl eval "apply_layout()" >/dev/null 2>&1 || true
+                if [ -n "$internal_name" ]; then
+                    hyprctl eval "if type(apply_layout) == 'function' then apply_layout() else hl.monitor({ output = $(jq -Rnr --arg s "$internal_name" '$s | tojson'), disabled = false }) end" >/dev/null 2>&1 || true
+                else
+                    hyprctl eval "if type(apply_layout) == 'function' then apply_layout() end" >/dev/null 2>&1 || true
+                fi
                 apply_refresh
             else
                 # Apply refresh rate before waking so the modeset happens while the panel is still off.

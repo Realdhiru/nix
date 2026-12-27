@@ -11,11 +11,11 @@ BIOS → systemd-boot → NixOS (systemd)
   ├─ services.tlp starts (charger state switches AC/BAT via udev rule)
   └─ getty@tty1 → zsh (shell.nix initContent, XDG_VTNR=1) → exec start-hyprland
       └─ Hyprland reads ~/.config/hypr/hyprland.lua (symlinked: ~/nix/dotfiles/hypr)
-          ├─ require("env", "startup", "keybinds", "rules", "input", "appearance", "misc")
+          ├─ require("env", "startup", "keybinds", "rules", "input", "appearance", "motion", "misc", "scrolling")
           ├─ monitors: `refresh_monitor.sh` reads active outputs and advertised modes; monitor intent lives under `$DESKTOP_STATE_DIR/monitors/intent.json`
-          └─ shaders: persisted screen shader (~/.cache/current_shader.conf)
-  └─ systemd user services start (default.target / hyprland-session.target):
-      focustime-daemon, easyeffects, playerctld
+          └─ shaders: persisted screen shader (`~/.cache/screen_shader.frag`)
+  └─ systemd user services start (`graphical-session.target` / `hyprland-session.target`):
+      focustime-daemon, playerctld, hypridle, battery-audit, weather-refresh, bt-agent, awww-daemon, hyprsunset, cliphist-text-watcher, cliphist-image-watcher
 ```
 
 ## 2. Startup (`dotfiles/hypr/startup.lua`, sequential)
@@ -26,7 +26,8 @@ BIOS → systemd-boot → NixOS (systemd)
 4. `qs_manager.sh start` owns the single `Shell.qml` process, closes lock file descriptor 9 upon spawn, tracks exact binary PID in `quickshell-shell.pid`, and enables in-process D-Bus IPC reload (`quickshell ipc -p Shell.qml call main forceReload`).
 5. `hyprctl setcursor Bibata-Modern-Ice 32`
 6. `wallpaper.sh boot` and `wallpaper.sh watch` start the wallpaper backend and event watcher.
-7. `equalizer.sh --init`
+
+The equalizer config (`99-equalizer-sink.conf`) is rendered on Home Manager activation by `equalizer.sh render` (`modules/home/audio.nix`).
 
 `hypridle` and the battery-audit sampler are Home Manager user services
 (`modules/home/quickshell.nix`) bound to `graphical-session.target`, so systemd
@@ -40,12 +41,13 @@ Clipboard recording is started separately by Home Manager user services
 
 ```text
 Shell.qml (loader)
-  └─ Main.qml (StackView: cache-then-push)
-      ├─ TopBar.qml (bars, native Hyprland workspace IPC, NotifTicker live notifier)
-      ├─ Floating.qml (popup roots: layoutWidth / layoutHeight bound)
-      ├─ SysData.qml (power-profile telemetry & live listener)
-      ├─ Theme.qml (reads ~/.cache/theme/colors.json)
-      └─ Subsystems: battery, volume, music, network, wallpaper, focustime, monitors, calendar, clipboard
+  ├─ Main.qml (StackView: cache-then-push)
+  │   └─ Subsystems: battery, audio, music, network, wallpaper, focustime, monitors, calendar, clipboard, sunset
+  ├─ AudioRouter.qml (sink routing)
+  ├─ TopBar.qml / SideBar.qml (native Hyprland workspace IPC, aliases MusicState)
+  ├─ Floating.qml (popup roots: layoutWidth / layoutHeight bound)
+  ├─ NotifToast.qml (Dynamic Island / toast pill)
+  └─ Singletons: Config.qml, Design.qml, Motion.qml, MusicState.qml, NotifTicker.qml, SysData.qml, Theme.qml (reads ~/.cache/theme/theme.json), Typography.qml
 ```
 
 - **Popup toggle:** `qs_manager.sh toggle <name>` (IPC into Main.qml; respawns shell if dead).
@@ -57,8 +59,8 @@ Shell.qml (loader)
 | :--- | :--- |
 | Bad system generation | Run `sudo nixos-rebuild switch --rollback --flake ~/user.<username>#<host>` or select previous generation at bootloader. |
 | Terminal unavailable | Switch TTY (`Ctrl + Alt + F2..F6`), login as user. |
-| QuickShell crashed | Press `SUPER + ALT + R_ALT` to respawn, or run `~/.config/hypr/scripts/reload.sh --quickshell`. |
-| Audio hung | Press `SUPER + CTRL + SHIFT + V` to run `fix_audio.sh` (reloads ALSA/HDA kernel modules). |
+| QuickShell crashed | Press `SUPER + F8` to toggle/respawn QuickShell, or run `~/.config/hypr/scripts/qs_manager.sh start`. |
+| Audio hung | Run `~/.config/hypr/scripts/fix_audio.sh` (non-destructive routing/unmute repair when PipeWire daemons are healthy). |
 
 ## 5. Safe NixOS Rebuild
 

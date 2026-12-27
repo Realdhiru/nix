@@ -72,7 +72,7 @@ case "$MODE" in
     file|files)
         FUZZEL_ARGS=(
             --dmenu
-            --match-mode=exact
+            --match-mode=fzf
             --hide-before-typing
             --anchor=center
             --width=48
@@ -87,52 +87,76 @@ case "$MODE" in
             --layer=overlay
             --keyboard-focus=exclusive
             --with-nth=1
-            --match-nth=3
+            --match-nth='{3..}'
             --accept-nth=2
             --nth-delimiter=$'\t'
             --prompt="  "
-            --placeholder="Type to search files..."
+            --placeholder="Search files, folders, or /pdf /img /code..."
         )
 
 
         file_list=$(mktemp "${TMPDIR:-/tmp}/fuzzel-files.XXXXXX")
         trap 'rm -f "$file_list" "$file_list.errors"' EXIT
-        if ! fd --max-depth 6 \
-               --exclude .git \
-               --exclude node_modules \
-               --exclude .cache \
-               --exclude .cargo \
-               --exclude .rustup \
-               --exclude .local \
-               --exclude .mozilla \
-               --exclude .direnv \
-               --exclude .gemini \
-               --exclude .var \
-               --exclude .steam \
-               --exclude .wine \
-               --exclude .npm \
-               --exclude .vscode-oss \
-               --exclude .vscode-oss-shared \
-               --exclude .android \
-               --exclude .aws \
-               --exclude .bun \
-               --exclude .terraform.d \
-               --exclude target \
-               --exclude dist \
-               --exclude build \
-               --exclude '*/Session Storage' \
-               --exclude '*/Local Storage' \
-               --exclude '*/IndexedDB' \
-               --exclude '*/Service Worker' \
-               --exclude '*/Partitions' \
-               --exclude '*/Crash Reports' \
-               --exclude '*/Crashpad' \
-               --exclude '*/GPUCache' \
-               --exclude '*/Code Cache' \
-               --exclude '*/blob_storage' \
-               --type f . "$HOME" "$HOME/.config" 2>"$file_list.errors" | \
+        COMMON_EXCLUDES=(
+            --exclude .git
+            --exclude node_modules
+            --exclude .cache
+            --exclude .cargo
+            --exclude .rustup
+            --exclude .local
+            --exclude .mozilla
+            --exclude .direnv
+            --exclude .gemini
+            --exclude .var
+            --exclude .steam
+            --exclude .wine
+            --exclude .npm
+            --exclude .vscode-oss
+            --exclude .vscode-oss-shared
+            --exclude .android
+            --exclude .aws
+            --exclude .bun
+            --exclude .terraform.d
+            --exclude target
+            --exclude dist
+            --exclude build
+            --exclude '*/Session Storage'
+            --exclude '*/Local Storage'
+            --exclude '*/IndexedDB'
+            --exclude '*/Service Worker'
+            --exclude '*/Partitions'
+            --exclude '*/Crash Reports'
+            --exclude '*/Crashpad'
+            --exclude '*/GPUCache'
+            --exclude '*/Code Cache'
+            --exclude '*/blob_storage'
+        )
+        CONFIG_EXCLUDES=(
+            --exclude BraveSoftware
+            --exclude chromium
+            --exclude chromium-headless
+            --exclude google-chrome
+            --exclude zen
+            --exclude neo-browser
+            --exclude net.imput.helium
+            --exclude VSCodium
+            --exclude Code
+            --exclude Antigravity
+            --exclude Codex
+            --exclude CodeTantra-SEA
+            --exclude obsidian
+            --exclude thunderbird
+            --exclude heroic
+        )
+        if ! {
+            fd --max-depth 6 "${COMMON_EXCLUDES[@]}" --exclude Games --type f --type d . "$HOME"
+            fd --max-depth 4 "${COMMON_EXCLUDES[@]}" "${CONFIG_EXCLUDES[@]}" --type f --type d . "$HOME/.config"
+        } 2>"$file_list.errors" | \
             awk -v home="$HOME" '{
-                full = $0;
+                raw = $0;
+                is_dir = (raw ~ /\/$/);
+                sub(/\/$/, "", raw);
+                full = raw;
                 sub(home "/?", "~/", full);
                 n = split(full, parts, "/");
                 fname = parts[n];
@@ -141,12 +165,14 @@ case "$MODE" in
                     dir = (i == 1 ? parts[i] : dir "/" parts[i]);
                 }
                 ext = "";
-                if (match(fname, /\.[a-zA-Z0-9]+$/)) {
+                if (!is_dir && match(fname, /\.[a-zA-Z0-9]+$/)) {
                     ext = tolower(substr(fname, RSTART + 1));
                 }
-                glyph = "󰈔";
-                tags = "/file";
-                if (ext ~ /^(png|jpg|jpeg|webp|gif|svg|bmp|ico|tiff|avif|raw)$/) {
+                glyph = is_dir ? "󰉋" : "󰈔";
+                tags = is_dir ? "/dir /folder" : "/file";
+                if (is_dir) {
+                    # keep folder glyph and tags
+                } else if (ext ~ /^(png|jpg|jpeg|webp|gif|svg|bmp|ico|tiff|avif|raw)$/) {
                     glyph = "󰋩";
                     tags = "/image /images /img /photo /pic";
                 } else if (ext ~ /^(mp4|mkv|avi|mov|webm|flv|wmv|m4v|mpg|mpeg)$/) {
@@ -180,7 +206,7 @@ case "$MODE" in
                 if (ext != "") {
                     tags = tags " /" ext;
                 }
-                printf "%s %-28s  %s\t%s\t%s\t%s\t%s\n", glyph, fname, dir, $0, fname, dir, tags;
+                printf "%s %-28s  %s\t%s\t%s\t%s\t%s\n", glyph, fname, dir, raw, fname, dir, tags;
             }' > "$file_list"; then
             cat "$file_list.errors" >&2
             rm -f "$file_list.errors"

@@ -16,14 +16,13 @@ cd ~/nix
 ```
 
 ### Step 2: Install
-Install stock NixOS first (graphical installer, no desktop, UEFI). Then run the script as your normal user:
+Run as your normal user (on a fresh NixOS install or alongside an existing desktop like KDE/GNOME via `tuigreet`):
 ```bash
 ./scripts/install.sh
 ```
-It asks for host name, login name, time zone, locale and keyboard layout (defaults are detected). It detects Windows and ASUS hardware without asking. Then it:
+Detected defaults are pre-filled (host, login, timezone, locale, keyboard, GPU, Windows dual boot, ASUS). `install.sh`:
 - creates `~/user.<username>/` (`flake.nix`, `hardware-configuration.nix`, `hardware.nix`, `user.nix`, `hypr.lua`) without modifying `~/nix` (or restores an existing one via `--from ~/user.<username>`);
-- checks that the flake evaluates;
-- offers to run `sudo nixos-rebuild switch --flake git+file://$HOME/user.<username>#<host>`. The first build is slow.
+- evaluates the flake and offers to run `sudo nixos-rebuild switch --flake git+file://$HOME/user.<username>#<host>`.
 
 Options: `--from DIR --dir DIR --host --user --name --gpu --timezone --locale --layout --refresh-ac --refresh-battery --windows --asus --yes --no-switch`.
 

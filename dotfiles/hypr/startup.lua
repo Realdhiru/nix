@@ -19,5 +19,5 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(home .. "/.config/wallpaper/wallpaper.sh watch")
 
     -- 5. Utilities (hypridle and battery-audit are systemd user services bound
-    --    to graphical-session.target; KDE Connect is manual, Super+Shift+K)
+    --    to graphical-session.target; KDE Connect is manual, SUPER+F4)
 end)

@@ -59,7 +59,7 @@ get_volume_ceiling() {
     if [ -n "$phys_id" ]; then
         name=$(pw-dump "$phys_id" 2>/dev/null | jq -r '.[].info.props["node.name"] // empty' 2>/dev/null || true)
         if [[ "$name" == *"Speaker"* ]]; then
-            # Safe thermal ceiling for internal laptop speaker: 120% (+1.6 dB)
+            # Safe thermal ceiling for internal speaker: 120% (+1.6 dB)
             echo "1.20"
             return
         fi

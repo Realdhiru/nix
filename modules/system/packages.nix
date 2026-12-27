@@ -17,6 +17,7 @@ let
       "--use-angle=gl"
       "--enable-features=VaapiVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,WaylandWindowDecorations"
       "--enable-zero-copy"
+      "--enable-blink-features=MiddleClickAutoscroll"
     ];
   };
 

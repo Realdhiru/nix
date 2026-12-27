@@ -76,7 +76,7 @@ get_active_playback_device() {
             node_name="$active_target"
             target_desc=$(pw-dump Node 2>/dev/null | jq -r --arg name "$node_name" '.[] | select(.info.props["node.name"] == $name) | (.info.props["node.description"] // .info.props["node.nick"] // empty)' 2>/dev/null | head -n 1 || echo "")
             if [[ "$node_name" == *"Speaker"* ]]; then
-                node_desc="Laptop Speaker"
+                node_desc="Speaker"
             elif [ -n "$target_desc" ]; then
                 node_desc="$target_desc"
             elif [[ "$node_name" == *"Headphone"* || "$node_name" == *"headset"* ]]; then
@@ -88,7 +88,7 @@ get_active_playback_device() {
     fi
 
     local dev_icon="󰓃"
-    local dev_name="${node_desc:-Laptop Speaker}"
+    local dev_name="${node_desc:-Speaker}"
 
     if [[ "$node_name" == *"bluez"* ]]; then
         dev_icon="󰂯"

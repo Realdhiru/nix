@@ -198,16 +198,23 @@ apply() {
     done
 
     if [ "$cache_ok" -eq 0 ]; then
+        local gen_ok=0
         if [ "$RESOLVED_SOLID" = true ]; then
-            THEME_FROM_RESOLVER=1 "$GEN" --neutral >/dev/null 2>&1 || exit 1
+            THEME_FROM_RESOLVER=1 "$GEN" --neutral >/dev/null 2>&1 && gen_ok=1 || exit 1
         elif [ -n "$WALL" ] && [ -f "$WALL" ]; then
-            THEME_FROM_RESOLVER=1 THEME_UI_MODE="$RESOLVED_MODE" "$GEN" "$WALL" "$palette" >/dev/null 2>&1 || exit 1
-        fi
-        for f in "${CLIENT_FILES[@]}"; do
-            if [ -s "$CACHE/$f" ]; then
-                cp -f "$CACHE/$f" "$dir/$f.tmp.$$" && mv -f "$dir/$f.tmp.$$" "$dir/$f"
+            if THEME_FROM_RESOLVER=1 THEME_UI_MODE="$RESOLVED_MODE" "$GEN" "$WALL" "$palette" >/dev/null 2>&1; then
+                gen_ok=1
+            elif [ ! -s "$CACHE/colors.json" ]; then
+                THEME_FROM_RESOLVER=1 "$GEN" --neutral >/dev/null 2>&1 || exit 1
             fi
-        done
+        fi
+        if [ "$gen_ok" -eq 1 ]; then
+            for f in "${CLIENT_FILES[@]}"; do
+                if [ -s "$CACHE/$f" ]; then
+                    cp -f "$CACHE/$f" "$dir/$f.tmp.$$" && mv -f "$dir/$f.tmp.$$" "$dir/$f"
+                fi
+            done
+        fi
     else
         for f in "${CLIENT_FILES[@]}"; do
             cp -f "$dir/$f" "$CACHE/$f.tmp.$$" && mv -f "$CACHE/$f.tmp.$$" "$CACHE/$f"

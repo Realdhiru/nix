@@ -226,7 +226,7 @@ in
       After = [ "graphical-session.target" ];
     };
     Service = {
-      ExecStart = "${pkgs.hyprsunset}/bin/hyprsunset -i";
+      ExecStart = "${pkgs.hyprsunset}/bin/hyprsunset -i --gamma_max 200";
       Restart = "on-failure";
       RestartSec = "3s";
     };

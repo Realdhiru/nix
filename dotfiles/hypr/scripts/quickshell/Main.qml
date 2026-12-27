@@ -121,18 +121,7 @@ PanelWindow {
 
     WlrLayershell.namespace: "qs-master"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: masterWindow.isWindowActive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-
-    HyprlandFocusGrab {
-        id: focusGrab
-        active: masterWindow.isWindowActive
-        windows: [ masterWindow ]
-        onCleared: {
-            if (masterWindow.isWindowActive) {
-                switchWidget("hidden", "");
-            }
-        }
-    }
+    WlrLayershell.keyboardFocus: masterWindow.isWindowActive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     anchors {
         top: true

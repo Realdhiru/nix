@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -9,8 +8,8 @@ FocusScope {
     id: root
     focus: true
 
-    property real layoutWidth: 320
-    property real layoutHeight: 462
+    property real layoutWidth: 540
+    property real layoutHeight: 400
     width: layoutWidth
     height: layoutHeight
 
@@ -20,139 +19,213 @@ FocusScope {
     }
     function s(val) { return scaler.s(val); }
 
-    readonly property color base: Theme.base
-    readonly property color mantle: Theme.mantle
-    readonly property color crust: Theme.crust
-    readonly property color surface0: Theme.surface0
-    readonly property color surface1: Theme.surface1
-    readonly property color surface2: Theme.surface2
-    readonly property color text: Theme.text
-    readonly property color subtext0: Theme.subtext0
-    readonly property color overlay0: Theme.overlay0
-    readonly property color primary: Theme.primary
-    readonly property color yellow: Theme.yellow
-
-    // State properties
+    // Persistent state (backed by state.json)
     property int currentTemp: 6500
     property int currentGamma: 100
+    property int currentShadows: 0
+    property int currentMidtones: 0
+    property int currentHighlights: 0
     property int currentSat: 100
-    property int currentGrain: 0
-    property int currentCrt: 0
-    property bool isActive: false
     property int currentBlur: 33
-    property int selectedControl: 0 // 0 = Temp, 1 = Gamma, 2 = Saturation, 3 = Grain, 4 = CRT, 5 = Blur
+    property int currentCrt: 0
+    property int currentScanlines: 0
+    property int currentChroma: 0
+    property int currentGrille: 0
+    property int currentGrain: 0
+    property int currentVignette: 0
+    property int currentStereo3d: 0
+    property bool isActive: false
+
+    // Independent compositor toggles backed by modes.json (outside Reset and On/Off shader bypass)
+    property bool transparencyOn: true
+    property bool transparencyLocked: false
+    property bool animationsOn: true
+    property bool animationsLocked: false
+    property bool gamingOn: false
+    readonly property string modeCtl: Config.qsScriptsDir + "/../mode_ctl.sh"
+
+    // Remembers last active value when a label toggles a slider off, and last full snapshot on Reset
+    property var savedRowValues: ({})
+    property var savedResetState: null
+
+    // 0..6 COLOR (+ Blur), 7..13 EFFECTS (+ Vignette, 3D)
+    property int selectedControl: 0
+    property int activeDragIdx: -1
+    readonly property bool isUserInteracting: root.activeDragIdx >= 0 && root.activeDragIdx !== 6
+    readonly property bool anySunsetModified: (
+        root.currentTemp !== 6500 || root.currentGamma !== 100 ||
+        root.currentShadows !== 0 || root.currentMidtones !== 0 || root.currentHighlights !== 0 ||
+        root.currentSat !== 100 || root.currentCrt !== 0 || root.currentScanlines !== 0 ||
+        root.currentChroma !== 0 || root.currentGrille !== 0 || root.currentGrain !== 0 ||
+        root.currentVignette !== 0 || root.currentStereo3d !== 0
+    )
+    readonly property var defaultValues: [6500, 100, 0, 0, 0, 100, 33, 0, 0, 0, 0, 0, 0, 0]
     readonly property string blurCtl: Config.qsScriptsDir + "/../blur_ctl.sh"
 
+    property real introMain: 1.0
+    NumberAnimation {
+        id: openAnim
+        target: root
+        property: "introMain"
+        from: 0.0
+        to: 1.0
+        duration: Motion.introMs
+        easing.type: Motion.introEasing
+    }
+
     function setBlur(v) {
-        root.currentBlur = Math.max(0, Math.min(100, v));
+        root.currentBlur = Math.max(0, Math.min(100, Math.round(v)));
         blurSetter.command = ["bash", root.blurCtl, "set", String(root.currentBlur)];
         blurSetter.running = true;
     }
+
     Process { id: blurSetter }
     Process {
         id: blurReader
         command: ["bash", root.blurCtl, "get"]
-        stdout: StdioCollector { onStreamFinished: { let v = parseInt(text); if (!isNaN(v)) root.currentBlur = v; } }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let v = parseInt(text);
+                if (!isNaN(v)) root.currentBlur = v;
+            }
+        }
     }
 
     function showWidget() {
         root.forceActiveFocus();
         root.reloadState();
+        root.reloadModes();
         blurReader.running = true;
+        if (Config.animationsEnabled) {
+            root.introMain = 0.0;
+            openAnim.restart();
+        } else {
+            root.introMain = 1.0;
+        }
     }
 
     Component.onCompleted: root.showWidget()
 
+    function valueForRow(idx) {
+        const vals = [
+            root.currentTemp, root.currentGamma, root.currentShadows, root.currentMidtones,
+            root.currentHighlights, root.currentSat, root.currentBlur, root.currentCrt,
+            root.currentScanlines, root.currentChroma, root.currentGrille, root.currentGrain,
+            root.currentVignette, root.currentStereo3d
+        ];
+        return vals[idx];
+    }
+
+    function clearSavedRow(idx) {
+        if (root.savedRowValues[idx] !== undefined) {
+            let next = Object.assign({}, root.savedRowValues);
+            delete next[idx];
+            root.savedRowValues = next;
+        }
+    }
+
+    function applyRowValue(idx, val, keepSaved) {
+        if (!keepSaved) {
+            root.clearSavedRow(idx);
+            if (idx !== 6) root.savedResetState = null;
+        }
+        if (idx === 6) { root.setBlur(val); return; }
+        let p = {
+            temp: root.currentTemp,
+            gamma: root.currentGamma,
+            shadows: root.currentShadows,
+            midtones: root.currentMidtones,
+            highlights: root.currentHighlights,
+            sat: root.currentSat,
+            crt: root.currentCrt,
+            scanlines: root.currentScanlines,
+            chroma: root.currentChroma,
+            grille: root.currentGrille,
+            grain: root.currentGrain,
+            vignette: root.currentVignette,
+            stereo3d: root.currentStereo3d
+        };
+        if (idx === 0) p.temp = val;
+        else if (idx === 1) p.gamma = val;
+        else if (idx === 2) p.shadows = val;
+        else if (idx === 3) p.midtones = val;
+        else if (idx === 4) p.highlights = val;
+        else if (idx === 5) p.sat = val;
+        else if (idx === 7) p.crt = val;
+        else if (idx === 8) p.scanlines = val;
+        else if (idx === 9) p.chroma = val;
+        else if (idx === 10) p.grille = val;
+        else if (idx === 11) p.grain = val;
+        else if (idx === 12) p.vignette = val;
+        else if (idx === 13) p.stereo3d = val;
+        root.applyPayload(p);
+    }
+
+    function toggleRow(idx) {
+        let cur = Math.round(root.valueForRow(idx));
+        let def = Math.round(root.defaultValues[idx]);
+        if (cur !== def) {
+            let next = Object.assign({}, root.savedRowValues);
+            next[idx] = cur;
+            root.savedRowValues = next;
+            root.applyRowValue(idx, def, true);
+        } else if (root.savedRowValues[idx] !== undefined && Math.round(root.savedRowValues[idx]) !== def) {
+            let restore = root.savedRowValues[idx];
+            root.clearSavedRow(idx);
+            root.applyRowValue(idx, restore, true);
+        }
+    }
+
     Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
-            root.selectedControl = (root.selectedControl + 1) % 6;
+            root.selectedControl = (root.selectedControl + 1) % 14;
             event.accepted = true;
         } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
-            root.selectedControl = (root.selectedControl + 5) % 6;
+            root.selectedControl = (root.selectedControl + 13) % 14;
             event.accepted = true;
-        } else if (event.key === Qt.Key_Left) {
-            if (root.selectedControl === 0) {
-                let nextTemp = Math.min(6500, root.currentTemp + 50);
-                root.applyBackend(nextTemp, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt);
-            } else if (root.selectedControl === 1) {
-                let nextGamma = Math.max(50, root.currentGamma - 2);
-                root.applyBackend(root.currentTemp, nextGamma, root.currentSat, root.currentGrain, root.currentCrt);
-            } else if (root.selectedControl === 2) {
-                let nextSat = Math.max(0, root.currentSat - 2);
-                root.applyBackend(root.currentTemp, root.currentGamma, nextSat, root.currentGrain, root.currentCrt);
-            } else if (root.selectedControl === 3) {
-                let nextGrain = Math.max(0, root.currentGrain - 2);
-                root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, nextGrain, root.currentCrt);
-            } else if (root.selectedControl === 4) {
-                let nextCrt = Math.max(0, root.currentCrt - 2);
-                root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, nextCrt);
-            } else if (root.selectedControl === 5) {
-                root.setBlur(root.currentBlur - 2);
-            }
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Right) {
-            if (root.selectedControl === 0) {
-                let nextTemp = Math.max(1000, root.currentTemp - 50);
-                root.applyBackend(nextTemp, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt);
-            } else if (root.selectedControl === 1) {
-                let nextGamma = Math.min(100, root.currentGamma + 2);
-                root.applyBackend(root.currentTemp, nextGamma, root.currentSat, root.currentGrain, root.currentCrt);
-            } else if (root.selectedControl === 2) {
-                let nextSat = Math.min(100, root.currentSat + 2);
-                root.applyBackend(root.currentTemp, root.currentGamma, nextSat, root.currentGrain, root.currentCrt);
-            } else if (root.selectedControl === 3) {
-                let nextGrain = Math.min(100, root.currentGrain + 2);
-                root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, nextGrain, root.currentCrt);
-            } else if (root.selectedControl === 4) {
-                let nextCrt = Math.min(100, root.currentCrt + 2);
-                root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, nextCrt);
-            } else if (root.selectedControl === 5) {
-                root.setBlur(root.currentBlur + 2);
-            }
+        } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+            let dir = event.key === Qt.Key_Right ? 1 : -1;
+            let idx = root.selectedControl;
+            if (idx === 0) root.applyRowValue(0, Math.max(1000, Math.min(6500, root.currentTemp - dir * 50)));
+            else if (idx === 1) root.applyRowValue(1, Math.max(50, Math.min(150, root.currentGamma + dir * 2)));
+            else if (idx === 2) root.applyRowValue(2, Math.max(-100, Math.min(100, root.currentShadows + dir * 2)));
+            else if (idx === 3) root.applyRowValue(3, Math.max(-100, Math.min(100, root.currentMidtones + dir * 2)));
+            else if (idx === 4) root.applyRowValue(4, Math.max(-100, Math.min(100, root.currentHighlights + dir * 2)));
+            else if (idx === 5) root.applyRowValue(5, Math.max(0, Math.min(150, root.currentSat + dir * 2)));
+            else if (idx === 6) root.applyRowValue(6, Math.max(0, Math.min(100, root.currentBlur + dir * 2)));
+            else if (idx === 7) root.applyRowValue(7, Math.max(0, Math.min(100, root.currentCrt + dir * 2)));
+            else if (idx === 8) root.applyRowValue(8, Math.max(0, Math.min(100, root.currentScanlines + dir * 2)));
+            else if (idx === 9) root.applyRowValue(9, Math.max(0, Math.min(100, root.currentChroma + dir * 2)));
+            else if (idx === 10) root.applyRowValue(10, Math.max(0, Math.min(100, root.currentGrille + dir * 2)));
+            else if (idx === 11) root.applyRowValue(11, Math.max(0, Math.min(100, root.currentGrain + dir * 2)));
+            else if (idx === 12) root.applyRowValue(12, Math.max(0, Math.min(100, root.currentVignette + dir * 2)));
+            else if (idx === 13) root.applyRowValue(13, Math.max(0, Math.min(100, root.currentStereo3d + dir * 2)));
             event.accepted = true;
         } else if (event.key === Qt.Key_1) {
-            if (root.selectedControl === 0) root.applyBackend(6500, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 1) root.applyBackend(root.currentTemp, 50, root.currentSat, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 2) root.applyBackend(root.currentTemp, root.currentGamma, 0, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 3) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, 0, root.currentCrt);
-            else if (root.selectedControl === 4) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, 0);
-            else if (root.selectedControl === 5) root.setBlur(0);
+            const p1 = [6500, 50, -100, -100, -100, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            root.applyRowValue(root.selectedControl, p1[root.selectedControl]);
             event.accepted = true;
         } else if (event.key === Qt.Key_2) {
-            if (root.selectedControl === 0) root.applyBackend(4500, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 1) root.applyBackend(root.currentTemp, 70, root.currentSat, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 2) root.applyBackend(root.currentTemp, root.currentGamma, 33, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 3) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, 25, root.currentCrt);
-            else if (root.selectedControl === 4) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, 25);
-            else if (root.selectedControl === 5) root.setBlur(33);
+            const p2 = [4500, 75, -50, -50, -50, 50, 33, 25, 25, 25, 25, 25, 25, 25];
+            root.applyRowValue(root.selectedControl, p2[root.selectedControl]);
             event.accepted = true;
         } else if (event.key === Qt.Key_3) {
-            if (root.selectedControl === 0) root.applyBackend(3000, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 1) root.applyBackend(root.currentTemp, 85, root.currentSat, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 2) root.applyBackend(root.currentTemp, root.currentGamma, 66, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 3) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, 50, root.currentCrt);
-            else if (root.selectedControl === 4) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, 50);
-            else if (root.selectedControl === 5) root.setBlur(66);
+            const p3 = [3000, 125, 50, 50, 50, 100, 66, 50, 50, 50, 50, 50, 50, 50];
+            root.applyRowValue(root.selectedControl, p3[root.selectedControl]);
             event.accepted = true;
         } else if (event.key === Qt.Key_4) {
-            if (root.selectedControl === 0) root.applyBackend(1500, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 1) root.applyBackend(root.currentTemp, 100, root.currentSat, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 2) root.applyBackend(root.currentTemp, root.currentGamma, 100, root.currentGrain, root.currentCrt);
-            else if (root.selectedControl === 3) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, 100, root.currentCrt);
-            else if (root.selectedControl === 4) root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, 100);
-            else if (root.selectedControl === 5) root.setBlur(100);
+            const p4 = [1500, 150, 100, 100, 100, 150, 100, 100, 100, 100, 100, 100, 100, 100];
+            root.applyRowValue(root.selectedControl, p4[root.selectedControl]);
             event.accepted = true;
         } else if (event.key === Qt.Key_R || event.key === Qt.Key_0) {
-            root.resetAll();
+            root.toggleReset();
             event.accepted = true;
         }
     }
 
     property string stateFile: Caching.stateJsonFile
-
     property bool applyInFlight: false
     property var pendingSunset: null
-    readonly property bool isUserInteracting: (tempSlider && tempSlider.pressed) || (gammaSlider && gammaSlider.pressed) || (satSlider && satSlider.pressed) || (grainSlider && grainSlider.pressed) || (crtSlider && crtSlider.pressed)
 
     Timer {
         id: applyDebounceTimer
@@ -191,6 +264,86 @@ FocusScope {
         }
     }
 
+    FileView {
+        id: modesFileView
+        path: Caching.modesJsonFile
+        watchChanges: true
+        onLoadedChanged: root.parseModesJson(modesFileView.text())
+        onTextChanged: root.parseModesJson(modesFileView.text())
+        onFileChanged: {
+            modesFileView.reload();
+            root.parseModesJson(modesFileView.text());
+        }
+    }
+
+    property var pendingModeCmds: []
+    Process {
+        id: modeSetter
+        onExited: {
+            if (root.pendingModeCmds.length > 0) {
+                let next = root.pendingModeCmds.slice();
+                let cmd = next.shift();
+                root.pendingModeCmds = next;
+                modeSetter.command = cmd;
+                modeSetter.running = true;
+            } else {
+                root.reloadModes();
+            }
+        }
+    }
+
+    function enqueueModeCmd(cmd) {
+        if (modeSetter.running) {
+            let next = root.pendingModeCmds.slice();
+            next.push(cmd);
+            root.pendingModeCmds = next;
+        } else {
+            modeSetter.command = cmd;
+            modeSetter.running = true;
+        }
+    }
+
+    function reloadModes() {
+        modesFileView.reload();
+        root.parseModesJson(modesFileView.text());
+    }
+
+    function parseModesJson(txt) {
+        if (!txt || txt.trim() === "") return;
+        try {
+            let m = JSON.parse(txt.trim());
+            let act = m.active || {};
+            let comp = m.computed || {};
+            let wpKill = act["wallpaper-kill"] === true;
+            let saver = act["power-saver"] === true;
+            root.transparencyLocked = wpKill || saver;
+            root.animationsLocked = saver;
+            root.transparencyOn = comp.opacity_solid !== true;
+            root.animationsOn = comp.animations !== false;
+            root.gamingOn = act.gaming === true;
+        } catch(e) {}
+    }
+
+    function toggleTransparency() {
+        if (root.transparencyLocked) return;
+        let nextSolid = root.transparencyOn;
+        root.transparencyOn = !nextSolid;
+        root.enqueueModeCmd(["bash", root.modeCtl, "opt", "opacity_solid", nextSolid ? "true" : "false"]);
+    }
+
+    function toggleAnimations() {
+        if (root.animationsLocked) return;
+        let nextAnim = !root.animationsOn;
+        root.animationsOn = nextAnim;
+        root.enqueueModeCmd(["bash", root.modeCtl, "opt", "animations", nextAnim ? "true" : "false"]);
+    }
+
+    function toggleGaming() {
+        let nextGame = !root.gamingOn;
+        root.gamingOn = nextGame;
+        root.enqueueModeCmd(["bash", root.modeCtl, "set", "gaming", nextGame ? "true" : "false"]);
+    }
+
     function reloadState() {
         stateFileView.reload();
         parseStateJson(stateFileView.text());
@@ -203,39 +356,85 @@ FocusScope {
             let d = full.sunset || full;
             if (d.temp !== undefined) root.currentTemp = d.temp;
             if (d.gamma !== undefined) root.currentGamma = d.gamma;
+            if (d.shadows !== undefined) root.currentShadows = d.shadows;
+            if (d.midtones !== undefined) root.currentMidtones = d.midtones;
+            if (d.highlights !== undefined) root.currentHighlights = d.highlights;
             if (d.sat !== undefined) root.currentSat = d.sat;
-            if (d.grain !== undefined) root.currentGrain = d.grain;
             if (d.crt !== undefined) root.currentCrt = d.crt;
+            if (d.scanlines !== undefined) root.currentScanlines = d.scanlines;
+            if (d.chroma !== undefined) root.currentChroma = d.chroma;
+            if (d.grille !== undefined) root.currentGrille = d.grille;
+            if (d.grain !== undefined) root.currentGrain = d.grain;
+            if (d.vignette !== undefined) root.currentVignette = d.vignette;
+            if (d.stereo3d !== undefined) root.currentStereo3d = d.stereo3d;
             if (d.active !== undefined) root.isActive = d.active;
         } catch(e) {}
     }
 
-    // Backend Synchronizer with single-flight pending pattern & zero-animation held updates
-    function applyBackend(t, g, s, gr, crt) {
-        if (t !== undefined) root.currentTemp = Math.round(t);
-        if (g !== undefined) root.currentGamma = Math.round(g);
-        if (s !== undefined) root.currentSat = Math.round(s);
-        if (gr !== undefined) root.currentGrain = Math.round(gr);
-        if (crt !== undefined) root.currentCrt = Math.round(crt);
+    function currentSnapshot() {
+        return {
+            temp: root.currentTemp,
+            gamma: root.currentGamma,
+            shadows: root.currentShadows,
+            midtones: root.currentMidtones,
+            highlights: root.currentHighlights,
+            sat: root.currentSat,
+            crt: root.currentCrt,
+            scanlines: root.currentScanlines,
+            chroma: root.currentChroma,
+            grille: root.currentGrille,
+            grain: root.currentGrain,
+            vignette: root.currentVignette,
+            stereo3d: root.currentStereo3d,
+            active: root.isActive
+        };
+    }
 
-        let isDefault = (root.currentTemp === 6500 && root.currentGamma === 100 && root.currentSat === 100 && root.currentGrain === 0 && root.currentCrt === 0);
-        root.isActive = !isDefault;
+    function toggleAllEffects() {
+        if (!root.isActive && !root.anySunsetModified) return;
+        applyDebounceTimer.stop();
+        root.pendingSunset = null;
+        root.isActive = !root.isActive;
+        let p = root.currentSnapshot();
+        root.doApplyBackend(p);
+    }
 
+    function toggleReset() {
+        if (root.anySunsetModified) {
+            root.savedResetState = root.currentSnapshot();
+            root.resetAll(true, true);
+        } else if (root.savedResetState !== null) {
+            let restore = root.savedResetState;
+            root.savedResetState = null;
+            root.applyPayload(restore, restore.active);
+            root.flushPendingBackend();
+        }
+    }
+
+    function applyPayload(p, forceActive) {
+        root.currentTemp = Math.round(p.temp);
+        root.currentGamma = Math.round(p.gamma);
+        root.currentShadows = Math.round(p.shadows);
+        root.currentMidtones = Math.round(p.midtones);
+        root.currentHighlights = Math.round(p.highlights);
+        root.currentSat = Math.round(p.sat);
+        root.currentCrt = Math.round(p.crt);
+        root.currentScanlines = Math.round(p.scanlines);
+        root.currentChroma = Math.round(p.chroma);
+        root.currentGrille = Math.round(p.grille);
+        root.currentGrain = Math.round(p.grain);
+        root.currentVignette = Math.round(p.vignette);
+        root.currentStereo3d = Math.round(p.stereo3d);
+
+        let isDefault = !root.anySunsetModified;
+        root.isActive = (forceActive !== undefined) ? (!!forceActive && !isDefault) : !isDefault;
         if (isDefault) {
             applyDebounceTimer.stop();
-            root.resetAll();
+            root.resetAll(true, true);
             return;
         }
 
-        let payload = {
-            temp: root.currentTemp,
-            gamma: root.currentGamma,
-            sat: root.currentSat,
-            grain: root.currentGrain,
-            crt: root.currentCrt
-        };
-
-        root.pendingSunset = payload;
+        root.pendingSunset = root.currentSnapshot();
         if (!root.applyInFlight && !applyDebounceTimer.running) {
             applyDebounceTimer.start();
         }
@@ -251,772 +450,507 @@ FocusScope {
     }
 
     function doApplyBackend(data) {
-        let p = data || {
-            temp: root.currentTemp,
-            gamma: root.currentGamma,
-            sat: root.currentSat,
-            grain: root.currentGrain,
-            crt: root.currentCrt
-        };
+        let p = data || root.currentSnapshot();
+        let act = p.active ? "true" : "false";
 
         root.applyInFlight = true;
-
         let script = `
-            bash "${Config.qsScriptsDir}/state_ctl.sh" sunset ${p.temp} ${p.gamma} ${p.sat} ${p.grain} ${p.crt} true
+            bash "${Config.qsScriptsDir}/state_ctl.sh" sunset ${p.temp} ${p.gamma} ${p.sat} ${p.grain} ${p.crt} ${act} ${p.shadows} ${p.midtones} ${p.highlights} ${p.scanlines} ${p.chroma} ${p.grille} ${p.vignette} ${p.stereo3d}
             bash "${Config.qsScriptsDir}/restore_state.sh" --sunset-only
         `;
-
         sunsetProcess.command = ["bash", "-c", script];
         sunsetProcess.running = true;
     }
 
-    function resetAll() {
+    function resetAll(keepSaved, keepReset) {
         applyDebounceTimer.stop();
         root.pendingSunset = null;
         root.applyInFlight = false;
+        if (!keepSaved) root.savedRowValues = ({});
+        if (!keepReset) root.savedResetState = null;
         root.currentTemp = 6500;
         root.currentGamma = 100;
+        root.currentShadows = 0;
+        root.currentMidtones = 0;
+        root.currentHighlights = 0;
         root.currentSat = 100;
-        root.currentGrain = 0;
         root.currentCrt = 0;
+        root.currentScanlines = 0;
+        root.currentChroma = 0;
+        root.currentGrille = 0;
+        root.currentGrain = 0;
+        root.currentVignette = 0;
+        root.currentStereo3d = 0;
         root.isActive = false;
 
         let script = `
-            bash "${Config.qsScriptsDir}/state_ctl.sh" sunset 6500 100 100 0 0 false
+            bash "${Config.qsScriptsDir}/state_ctl.sh" sunset 6500 100 100 0 0 false 0 0 0 0 0 0 0 0
             bash "${Config.qsScriptsDir}/restore_state.sh" --sunset-only
         `;
-
         Quickshell.execDetached(["bash", "-c", script]);
     }
 
-    // Outer Glass Container with Anti-Bleed Frost Layering
-    Rectangle {
-        id: bgCard
-        anchors.fill: parent
-        radius: root.s(20)
-        color: Qt.rgba(root.base.r, root.base.g, root.base.b, Config.effectivePopupOpacity)
-        border.width: Config.effectiveBorderWidth
-        border.color: Config.effectiveBorderColor
-        clip: true
+    component ModeToggle: Item {
+        id: mt
+        property string label: ""
+        property bool active: false
+        property bool locked: false
+        signal toggled()
 
-        // Subtle anti-bleed base layer
-        Rectangle {
-            anchors.fill: parent
-            radius: parent.radius
-            color: Qt.rgba(root.crust.r, root.crust.g, root.crust.b, Config.antiBleedOpacity)
-            z: -1
+        Layout.preferredWidth: mtRow.implicitWidth
+        Layout.preferredHeight: mtRow.implicitHeight
+        opacity: mt.locked ? 0.45 : 1.0
+        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+
+        RowLayout {
+            id: mtRow
+            spacing: root.s(6)
+
+            Rectangle {
+                width: root.s(7)
+                height: root.s(7)
+                radius: width / 2
+                color: mt.active ? Theme.primary : "transparent"
+                border.width: root.s(1.3)
+                border.color: mt.active ? Theme.primary : Theme.overlay1
+                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+            }
+
+            Text {
+                text: mt.label
+                font.family: Theme.fontMono
+                font.pixelSize: root.s(Typography.caption)
+                font.weight: Font.Medium
+                color: mt.locked
+                    ? Theme.overlay1
+                    : (mtMa.containsMouse || mt.active ? Theme.text : Theme.subtext0)
+                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+            }
         }
 
+        MouseArea {
+            id: mtMa
+            anchors.fill: parent
+            anchors.margins: root.s(-5)
+            hoverEnabled: !mt.locked
+            cursorShape: mt.locked ? Qt.ArrowCursor : Qt.PointingHandCursor
+            onClicked: if (!mt.locked) mt.toggled()
+        }
+    }
+
+    component EffectRow: Item {
+        id: row
+        property int controlIndex: 0
+        property string label: ""
+        property real value: 0
+        property real fromVal: 0
+        property real toVal: 100
+        property real stepSize: 1
+        property real defaultVal: 0
+        property real displayOffset: 0
+        property string unitSuffix: "%"
+        property bool bipolar: false
+
+        readonly property bool isSelected: root.selectedControl === row.controlIndex
+        readonly property bool isModified: Math.round(row.value) !== Math.round(row.defaultVal)
+        readonly property bool isBypassed: !root.isActive && row.controlIndex !== 6
+        readonly property bool hasSaved: root.savedRowValues[row.controlIndex] !== undefined && Math.round(root.savedRowValues[row.controlIndex]) !== Math.round(row.defaultVal)
+        opacity: row.isBypassed ? 0.45 : 1.0
+        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+        readonly property real norm: {
+            let span = row.toVal - row.fromVal;
+            if (span === 0) return 0;
+            return Math.max(0, Math.min(1, (row.value - row.fromVal) / span));
+        }
+
+        property real displayNorm: norm
+        Behavior on displayNorm {
+            enabled: root.activeDragIdx !== row.controlIndex && root.visible
+            NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing }
+        }
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: root.s(36)
+
+        function valFromPos(p) {
+            let clamped = Math.max(0, Math.min(1, p));
+            let raw = row.fromVal + clamped * (row.toVal - row.fromVal);
+            let stepped = Math.round(raw / row.stepSize) * row.stepSize;
+            let lo = Math.min(row.fromVal, row.toVal);
+            let hi = Math.max(row.fromVal, row.toVal);
+            return Math.max(lo, Math.min(hi, stepped));
+        }
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.leftMargin: root.s(-7)
+            anchors.verticalCenter: parent.verticalCenter
+            width: root.s(2)
+            height: root.s(20)
+            radius: width / 2
+            color: Theme.primary
+            opacity: row.isSelected ? 1.0 : 0.0
+            Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+        }
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: root.s(12)
-            spacing: root.s(8)
+            spacing: root.s(3)
 
-            // 1. TEMPERATURE CARD
-            Rectangle {
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: root.s(64)
-                radius: root.s(14)
-                color: root.selectedControl === 0 ? Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.75) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.60)
-                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                border.width: 0
-                border.color: "transparent"
+                spacing: root.s(6)
 
-                MouseArea {
-                    anchors.fill: parent
-                    z: -1
-                    onClicked: {
-                        root.selectedControl = 0;
-                        root.forceActiveFocus();
+                Text {
+                    text: row.label
+                    font.family: Theme.fontMono
+                    font.pixelSize: root.s(Typography.small)
+                    font.weight: Font.Medium
+                    color: row.isSelected || row.isModified || labelMa.containsMouse
+                        ? Theme.text
+                        : (!row.isModified && row.hasSaved ? Qt.alpha(Theme.primary, 0.85) : Theme.subtext0)
+                    Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+
+                    MouseArea {
+                        id: labelMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: row.isModified || row.hasSaved ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: {
+                            root.selectedControl = row.controlIndex;
+                            root.forceActiveFocus();
+                            if (row.isModified || row.hasSaved) root.toggleRow(row.controlIndex);
+                        }
                     }
                 }
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: root.s(10)
-                    spacing: root.s(6)
+                Item { Layout.fillWidth: true }
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: root.s(8)
-
-                        Rectangle {
-                            width: root.s(6)
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: root.selectedControl === 0 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
-                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                            border.width: 0
-                        }
-
-                        Text {
-                            text: "Color Temperature (Warmth)"
-                            font.family: "JetBrains Mono"
-                            font.pixelSize: root.s(Typography.small)
-                            font.weight: Font.DemiBold
-                            color: root.text
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Rectangle {
-                            width: tempValText.implicitWidth + root.s(12)
-                            height: root.s(18)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
-                            border.width: 0
-
-                            Text {
-                                id: tempValText
-                                anchors.centerIn: parent
-                                text: `${root.currentTemp}K`
-                                font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(Typography.small)
-                                font.weight: Font.Bold
-                                color: root.text
-                            }
-                        }
+                Text {
+                    text: {
+                        let v = Math.round(row.value + row.displayOffset);
+                        return (row.bipolar && v > 0 ? "+" : "") + v + row.unitSuffix;
                     }
-
-                    Slider {
-                        id: tempSlider
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: root.s(20)
-                        focusPolicy: Qt.NoFocus
-                        from: 6500
-                        to: 1000
-                        stepSize: 50
-                        value: root.currentTemp
-
-                        onPressedChanged: {
-                            if (pressed) {
-                                root.selectedControl = 0;
-                                root.forceActiveFocus();
-                            } else {
-                                root.flushPendingBackend();
-                            }
-                        }
-                        onMoved: root.applyBackend(value, root.currentGamma, root.currentSat, root.currentGrain, root.currentCrt)
-
-                        background: Rectangle {
-                            x: tempSlider.leftPadding
-                            y: tempSlider.topPadding + (tempSlider.availableHeight - height) / 2
-                            width: tempSlider.availableWidth
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
-                            border.width: 0
-
-                            Rectangle {
-                                width: tempSlider.visualPosition * parent.width
-                                height: parent.height
-                                radius: root.s(4)
-                                color: root.primary
-                                border.width: 0
-                            }
-                        }
-
-                        handle: Rectangle {
-                            x: tempSlider.leftPadding + tempSlider.visualPosition * (tempSlider.availableWidth - width)
-                            y: tempSlider.topPadding + (tempSlider.availableHeight - height) / 2
-                            width: root.s(16)
-                            height: root.s(16)
-                            radius: root.s(8)
-                            color: tempSlider.pressed ? root.primary : root.text
-                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            border.width: 0
-                        }
-                    }
+                    font.family: Theme.fontMono
+                    font.pixelSize: root.s(Typography.small)
+                    font.weight: Font.DemiBold
+                    color: row.isModified ? Theme.primary : Qt.alpha(Theme.subtext0, 0.82)
+                    Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                 }
             }
 
-            // 2. GAMMA CARD
-            Rectangle {
+            Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: root.s(64)
-                radius: root.s(14)
-                color: root.selectedControl === 1 ? Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.75) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.60)
-                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                border.width: 0
-                border.color: "transparent"
+                Layout.preferredHeight: root.s(15)
 
-                MouseArea {
-                    anchors.fill: parent
-                    z: -1
-                    onClicked: {
-                        root.selectedControl = 1;
-                        root.forceActiveFocus();
-                    }
+                Rectangle {
+                    id: track
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: root.s(4)
+                    radius: height / 2
+                    color: Qt.alpha(Theme.surface2, 0.85)
                 }
 
-                ColumnLayout {
+                Rectangle {
+                    anchors.verticalCenter: track.verticalCenter
+                    x: row.bipolar ? Math.min(0.5, row.displayNorm) * track.width : 0
+                    width: row.bipolar ? Math.abs(row.displayNorm - 0.5) * track.width : track.width * row.displayNorm
+                    height: track.height
+                    radius: height / 2
+                    color: row.isModified ? Theme.primary : Qt.alpha(Theme.subtext0, 0.55)
+                    Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                }
+
+                Rectangle {
+                    visible: row.bipolar
+                    anchors.verticalCenter: track.verticalCenter
+                    x: track.width * 0.5 - 0.5
+                    width: 1
+                    height: root.s(8)
+                    color: Qt.alpha(Theme.subtext0, 0.65)
+                }
+
+                Rectangle {
+                    width: root.s(10)
+                    height: width
+                    radius: width / 2
+                    anchors.verticalCenter: track.verticalCenter
+                    x: Math.max(0, Math.min(track.width - width, track.width * row.displayNorm - width / 2))
+                    color: root.activeDragIdx === row.controlIndex
+                        ? Theme.text
+                        : (row.isModified || row.isSelected ? Theme.primary : Theme.subtext0)
+                    scale: root.activeDragIdx === row.controlIndex ? 1.25 : (trackMa.containsMouse ? 1.12 : 1.0)
+                    Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                    Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                }
+
+                MouseArea {
+                    id: trackMa
                     anchors.fill: parent
-                    anchors.margins: root.s(10)
-                    spacing: root.s(6)
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    preventStealing: true
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: root.s(8)
-
-                        Rectangle {
-                            width: root.s(6)
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: root.selectedControl === 1 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
-                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                            border.width: 0
-                        }
-
-                        Text {
-                            text: "Display Gamma (Brightness)"
-                            font.family: "JetBrains Mono"
-                            font.pixelSize: root.s(Typography.small)
-                            font.weight: Font.DemiBold
-                            color: root.text
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Rectangle {
-                            width: gammaValText.implicitWidth + root.s(12)
-                            height: root.s(18)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
-                            border.width: 0
-
-                            Text {
-                                id: gammaValText
-                                anchors.centerIn: parent
-                                text: `${root.currentGamma}%`
-                                font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(Typography.small)
-                                font.weight: Font.Bold
-                                color: root.text
-                            }
+                    onPressed: (m) => {
+                        root.selectedControl = row.controlIndex;
+                        root.activeDragIdx = row.controlIndex;
+                        root.forceActiveFocus();
+                        root.applyRowValue(row.controlIndex, row.valFromPos(m.x / width));
+                    }
+                    onPositionChanged: (m) => {
+                        if (root.activeDragIdx === row.controlIndex) {
+                            root.applyRowValue(row.controlIndex, row.valFromPos(m.x / width));
                         }
                     }
-
-                    Slider {
-                        id: gammaSlider
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: root.s(20)
-                        focusPolicy: Qt.NoFocus
-                        from: 50
-                        to: 100
-                        stepSize: 1
-                        value: root.currentGamma
-
-                        onPressedChanged: {
-                            if (pressed) {
-                                root.selectedControl = 1;
-                                root.forceActiveFocus();
-                            } else {
-                                root.flushPendingBackend();
-                            }
+                    onReleased: {
+                        if (root.activeDragIdx === row.controlIndex) {
+                            root.activeDragIdx = -1;
+                            if (row.controlIndex !== 6) root.flushPendingBackend();
                         }
-                        onMoved: root.applyBackend(root.currentTemp, value, root.currentSat, root.currentGrain, root.currentCrt)
-
-                        background: Rectangle {
-                            x: gammaSlider.leftPadding
-                            y: gammaSlider.topPadding + (gammaSlider.availableHeight - height) / 2
-                            width: gammaSlider.availableWidth
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
-                            border.width: 0
-
-                            Rectangle {
-                                width: gammaSlider.visualPosition * parent.width
-                                height: parent.height
-                                radius: root.s(4)
-                                color: root.primary
-                                border.width: 0
-                            }
-                        }
-
-                        handle: Rectangle {
-                            x: gammaSlider.leftPadding + gammaSlider.visualPosition * (gammaSlider.availableWidth - width)
-                            y: gammaSlider.topPadding + (gammaSlider.availableHeight - height) / 2
-                            width: root.s(16)
-                            height: root.s(16)
-                            radius: root.s(8)
-                            color: gammaSlider.pressed ? root.primary : root.text
-                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            border.width: 0
-                        }
+                    }
+                    onCanceled: {
+                        if (root.activeDragIdx === row.controlIndex) root.activeDragIdx = -1;
+                    }
+                    onWheel: (w) => {
+                        root.selectedControl = row.controlIndex;
+                        let step = w.angleDelta.y > 0 ? 0.02 : -0.02;
+                        root.applyRowValue(row.controlIndex, row.valFromPos(row.norm + step));
+                        if (row.controlIndex !== 6) root.flushPendingBackend();
                     }
                 }
             }
+        }
+    }
 
-            // 3. SATURATION / GRAYSCALE CARD
+    Item {
+        anchors.fill: parent
+        opacity: root.introMain
+        scale: 0.96 + 0.04 * root.introMain
+
+        Rectangle {
+            id: bgCard
+            anchors.fill: parent
+            radius: root.s(20)
+            color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Config.isSolidMode ? Config.effectivePopupOpacity : Math.max(Config.effectivePopupOpacity, 0.58))
+            border.width: Config.effectiveBorderWidth
+            border.color: Config.effectiveBorderColor
+            clip: true
+
             Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: root.s(64)
-                radius: root.s(14)
-                color: root.selectedControl === 2 ? Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.75) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.60)
-                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                border.width: 0
-                border.color: "transparent"
-
-                MouseArea {
-                    anchors.fill: parent
-                    z: -1
-                    onClicked: {
-                        root.selectedControl = 2;
-                        root.forceActiveFocus();
-                    }
-                }
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: root.s(10)
-                    spacing: root.s(6)
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: root.s(8)
-
-                        Rectangle {
-                            width: root.s(6)
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: root.selectedControl === 2 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
-                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                            border.width: 0
-                        }
-
-                        Text {
-                            text: "Saturation & Grayscale"
-                            font.family: "JetBrains Mono"
-                            font.pixelSize: root.s(Typography.small)
-                            font.weight: Font.DemiBold
-                            color: root.text
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Rectangle {
-                            width: satValText.implicitWidth + root.s(12)
-                            height: root.s(18)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
-                            border.width: 0
-
-                            Text {
-                                id: satValText
-                                anchors.centerIn: parent
-                                text: `${root.currentSat}%`
-                                font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(Typography.small)
-                                font.weight: Font.Bold
-                                color: root.text
-                            }
-                        }
-                    }
-
-                    Slider {
-                        id: satSlider
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: root.s(20)
-                        focusPolicy: Qt.NoFocus
-                        from: 0
-                        to: 100
-                        stepSize: 1
-                        value: root.currentSat
-
-                        onPressedChanged: {
-                            if (pressed) {
-                                root.selectedControl = 2;
-                                root.forceActiveFocus();
-                            } else {
-                                root.flushPendingBackend();
-                            }
-                        }
-                        onMoved: root.applyBackend(root.currentTemp, root.currentGamma, value, root.currentGrain, root.currentCrt)
-
-                        background: Rectangle {
-                            x: satSlider.leftPadding
-                            y: satSlider.topPadding + (satSlider.availableHeight - height) / 2
-                            width: satSlider.availableWidth
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
-                            border.width: 0
-
-                            Rectangle {
-                                width: satSlider.visualPosition * parent.width
-                                height: parent.height
-                                radius: root.s(4)
-                                color: root.primary
-                                border.width: 0
-                            }
-                        }
-
-                        handle: Rectangle {
-                            x: satSlider.leftPadding + satSlider.visualPosition * (satSlider.availableWidth - width)
-                            y: satSlider.topPadding + (satSlider.availableHeight - height) / 2
-                            width: root.s(16)
-                            height: root.s(16)
-                            radius: root.s(8)
-                            color: satSlider.pressed ? root.primary : root.text
-                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            border.width: 0
-                        }
-                    }
-                }
+                anchors.fill: parent
+                radius: parent.radius
+                color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
+                z: -1
             }
 
-            // 4. PAPER GRAIN CARD
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: root.s(64)
-                radius: root.s(14)
-                color: root.selectedControl === 3 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
-                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                border.width: 0
-                border.color: "transparent"
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.leftMargin: root.s(18)
+                anchors.rightMargin: root.s(18)
+                anchors.topMargin: root.s(14)
+                anchors.bottomMargin: root.s(14)
+                spacing: 0
 
-                MouseArea {
-                    anchors.fill: parent
-                    z: -1
-                    onClicked: {
-                        root.selectedControl = 3;
-                        root.forceActiveFocus();
-                    }
-                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: root.s(22)
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: root.s(10)
-                    spacing: root.s(6)
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: root.s(8)
-
-                        Rectangle {
-                            width: root.s(6)
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: root.selectedControl === 3 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
-                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                            border.width: 0
-                        }
-
-                        Text {
-                            text: "Paper Film Grain"
-                            font.family: "JetBrains Mono"
-                            font.pixelSize: root.s(Typography.small)
-                            font.weight: Font.DemiBold
-                            color: root.text
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Rectangle {
-                            width: grainValText.implicitWidth + root.s(12)
-                            height: root.s(18)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
-                            border.width: 0
-
-                            Text {
-                                id: grainValText
-                                anchors.centerIn: parent
-                                text: `${root.currentGrain}%`
-                                font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(Typography.small)
-                                font.weight: Font.Bold
-                                color: root.text
-                            }
-                        }
+                    Text {
+                        text: "Effects"
+                        font.family: Theme.fontMono
+                        font.pixelSize: root.s(Typography.title)
+                        font.weight: Font.DemiBold
+                        color: Theme.text
                     }
 
-                    Slider {
-                        id: grainSlider
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: root.s(20)
-                        focusPolicy: Qt.NoFocus
-                        from: 0
-                        to: 100
-                        stepSize: 1
-                        value: root.currentGrain
+                    Item { Layout.fillWidth: true }
 
-                        onPressedChanged: {
-                            if (pressed) {
-                                root.selectedControl = 3;
-                                root.forceActiveFocus();
-                            } else {
-                                root.flushPendingBackend();
-                            }
-                        }
-                        onMoved: root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, value, root.currentCrt)
+                    Item {
+                        readonly property bool canClick: root.isActive || root.anySunsetModified
+                        Layout.preferredWidth: powerRow.implicitWidth
+                        Layout.preferredHeight: powerRow.implicitHeight
+                        opacity: canClick ? 1.0 : 0.45
+                        Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
-                        background: Rectangle {
-                            x: grainSlider.leftPadding
-                            y: grainSlider.topPadding + (grainSlider.availableHeight - height) / 2
-                            width: grainSlider.availableWidth
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
-                            border.width: 0
+                        RowLayout {
+                            id: powerRow
+                            spacing: root.s(6)
 
                             Rectangle {
-                                width: grainSlider.visualPosition * parent.width
-                                height: parent.height
-                                radius: root.s(4)
-                                color: root.primary
-                                border.width: 0
+                                width: root.s(7)
+                                height: root.s(7)
+                                radius: width / 2
+                                color: root.isActive ? Theme.primary : "transparent"
+                                border.width: root.s(1.3)
+                                border.color: root.isActive ? Theme.primary : Theme.overlay1
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             }
-                        }
-
-                        handle: Rectangle {
-                            x: grainSlider.leftPadding + grainSlider.visualPosition * (grainSlider.availableWidth - width)
-                            y: grainSlider.topPadding + (grainSlider.availableHeight - height) / 2
-                            width: root.s(16)
-                            height: root.s(16)
-                            radius: root.s(8)
-                            color: grainSlider.pressed ? root.primary : root.text
-                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            border.width: 0
-                        }
-                    }
-                }
-            }
-
-            // 5. CRT CURVATURE CARD
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: root.s(64)
-                radius: root.s(14)
-                color: root.selectedControl === 4 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
-                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                border.width: 0
-                border.color: "transparent"
-
-                MouseArea {
-                    anchors.fill: parent
-                    z: -1
-                    onClicked: {
-                        root.selectedControl = 4;
-                        root.forceActiveFocus();
-                    }
-                }
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: root.s(10)
-                    spacing: root.s(6)
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: root.s(8)
-
-                        Rectangle {
-                            width: root.s(6)
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: root.selectedControl === 4 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
-                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                            border.width: 0
-                        }
-
-                        Text {
-                            text: "CRT Window Curvature"
-                            font.family: "JetBrains Mono"
-                            font.pixelSize: root.s(Typography.small)
-                            font.weight: Font.DemiBold
-                            color: root.text
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Rectangle {
-                            width: crtValText.implicitWidth + root.s(12)
-                            height: root.s(18)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
-                            border.width: 0
 
                             Text {
-                                id: crtValText
-                                anchors.centerIn: parent
-                                text: `${root.currentCrt}%`
-                                font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(Typography.small)
-                                font.weight: Font.Bold
-                                color: root.text
+                                text: root.isActive ? "On" : "Off"
+                                font.family: Theme.fontMono
+                                font.pixelSize: root.s(Typography.caption)
+                                font.weight: Font.Medium
+                                color: (powerMa.containsMouse && parent.parent.canClick) || root.isActive
+                                    ? Theme.text
+                                    : Theme.subtext0
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                             }
+                        }
+
+                        MouseArea {
+                            id: powerMa
+                            anchors.fill: parent
+                            anchors.margins: root.s(-6)
+                            hoverEnabled: parent.canClick
+                            cursorShape: parent.canClick ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: if (parent.canClick) root.toggleAllEffects()
                         }
                     }
 
-                    Slider {
-                        id: crtSlider
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: root.s(20)
-                        focusPolicy: Qt.NoFocus
-                        from: 0
-                        to: 100
-                        stepSize: 1
-                        value: root.currentCrt
+                    Rectangle {
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: root.s(11)
+                        Layout.leftMargin: root.s(10)
+                        Layout.rightMargin: root.s(10)
+                        color: Qt.alpha(Theme.surface1, 0.35)
+                    }
 
-                        onPressedChanged: {
-                            if (pressed) {
-                                root.selectedControl = 4;
-                                root.forceActiveFocus();
-                            } else {
-                                root.flushPendingBackend();
-                            }
-                        }
-                        onMoved: root.applyBackend(root.currentTemp, root.currentGamma, root.currentSat, root.currentGrain, value)
+                    Text {
+                        readonly property bool canUndoReset: !root.anySunsetModified && root.savedResetState !== null
+                        readonly property bool canClick: root.anySunsetModified || canUndoReset
+                        text: canUndoReset ? "Restore" : "Reset"
+                        font.family: Theme.fontMono
+                        font.pixelSize: root.s(Typography.caption)
+                        font.weight: Font.Medium
+                        color: canUndoReset
+                            ? (resetMa.containsMouse ? Theme.text : Qt.alpha(Theme.primary, 0.85))
+                            : (root.anySunsetModified
+                                ? (resetMa.containsMouse ? Theme.primary : Theme.subtext0)
+                                : Qt.alpha(Theme.overlay1, 0.45))
+                        Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
-                        background: Rectangle {
-                            x: crtSlider.leftPadding
-                            y: crtSlider.topPadding + (crtSlider.availableHeight - height) / 2
-                            width: crtSlider.availableWidth
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
-                            border.width: 0
-
-                            Rectangle {
-                                width: crtSlider.visualPosition * parent.width
-                                height: parent.height
-                                radius: root.s(4)
-                                color: root.primary
-                                border.width: 0
-                            }
-                        }
-
-                        handle: Rectangle {
-                            x: crtSlider.leftPadding + crtSlider.visualPosition * (crtSlider.availableWidth - width)
-                            y: crtSlider.topPadding + (crtSlider.availableHeight - height) / 2
-                            width: root.s(16)
-                            height: root.s(16)
-                            radius: root.s(8)
-                            color: crtSlider.pressed ? root.primary : root.text
-                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            border.width: 0
+                        MouseArea {
+                            id: resetMa
+                            anchors.fill: parent
+                            anchors.margins: root.s(-6)
+                            hoverEnabled: parent.canClick
+                            cursorShape: parent.canClick ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: if (parent.canClick) root.toggleReset()
                         }
                     }
                 }
-            }
 
-            // 6. BLUR CARD (all windows, widgets, terminal, lockscreen)
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: root.s(64)
-                radius: root.s(14)
-                color: root.selectedControl === 5 ? Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.55) : Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.38)
-                Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                border.width: 0
-                border.color: "transparent"
-
-                MouseArea {
-                    anchors.fill: parent
-                    z: -1
-                    onClicked: {
-                        root.selectedControl = 5;
-                        root.forceActiveFocus();
-                    }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    Layout.topMargin: root.s(8)
+                    Layout.bottomMargin: root.s(8)
+                    color: Qt.alpha(Theme.surface1, 0.35)
                 }
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: root.s(10)
-                    spacing: root.s(6)
+                // Independent compositor toggles (never reset by Reset or bypassed by On/Off)
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: root.s(18)
+                    spacing: root.s(18)
 
-                    RowLayout {
+                    ModeToggle {
+                        label: "Transparency"
+                        active: root.transparencyOn
+                        locked: root.transparencyLocked
+                        onToggled: root.toggleTransparency()
+                    }
+                    ModeToggle {
+                        label: "Animations"
+                        active: root.animationsOn
+                        locked: root.animationsLocked
+                        onToggled: root.toggleAnimations()
+                    }
+                    ModeToggle {
+                        label: "Gaming"
+                        active: root.gamingOn
+                        locked: false
+                        onToggled: root.toggleGaming()
+                    }
+
+                    Item { Layout.fillWidth: true }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    Layout.topMargin: root.s(8)
+                    Layout.bottomMargin: root.s(10)
+                    color: Qt.alpha(Theme.surface1, 0.35)
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: root.s(14)
+
+                    // Left: clean tone controls (+ Blur)
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: root.s(8)
-
-                        Rectangle {
-                            width: root.s(6)
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: root.selectedControl === 5 ? root.primary : Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.4)
-                            Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                            border.width: 0
-                        }
+                        Layout.preferredWidth: 1
+                        Layout.alignment: Qt.AlignTop
+                        spacing: root.s(4)
 
                         Text {
-                            text: "Blur"
-                            font.family: "JetBrains Mono"
-                            font.pixelSize: root.s(Typography.small)
-                            font.weight: Font.DemiBold
-                            color: root.text
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: root.s(13)
+                            Layout.bottomMargin: root.s(2)
+                            text: "COLOR"
+                            font.family: Theme.fontMono
+                            font.pixelSize: root.s(Typography.caption)
+                            font.weight: Font.Medium
+                            color: Theme.subtext0
                         }
 
-                        Item { Layout.fillWidth: true }
-
-                        Rectangle {
-                            width: blurValText.implicitWidth + root.s(12)
-                            height: root.s(18)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface2.r, root.surface2.g, root.surface2.b, 0.35)
-                            border.width: 0
-
-                            Text {
-                                id: blurValText
-                                anchors.centerIn: parent
-                                text: `${root.currentBlur}%`
-                                font.family: "JetBrains Mono"
-                                font.pixelSize: root.s(Typography.small)
-                                font.weight: Font.Bold
-                                color: root.text
-                            }
-                        }
+                        EffectRow { controlIndex: 0; label: "Warmth";     value: root.currentTemp;       fromVal: 6500; toVal: 1000; stepSize: 50; defaultVal: 6500; unitSuffix: "K" }
+                        EffectRow { controlIndex: 1; label: "Gamma";      value: root.currentGamma;      fromVal: 50;   toVal: 150;  stepSize: 1;  defaultVal: 100;  displayOffset: -100; unitSuffix: "%"; bipolar: true }
+                        EffectRow { controlIndex: 2; label: "Shadows";    value: root.currentShadows;    fromVal: -100; toVal: 100;  stepSize: 1;  defaultVal: 0;    unitSuffix: "%"; bipolar: true }
+                        EffectRow { controlIndex: 3; label: "Midtones";   value: root.currentMidtones;   fromVal: -100; toVal: 100;  stepSize: 1;  defaultVal: 0;    unitSuffix: "%"; bipolar: true }
+                        EffectRow { controlIndex: 4; label: "Highlights"; value: root.currentHighlights; fromVal: -100; toVal: 100;  stepSize: 1;  defaultVal: 0;    unitSuffix: "%"; bipolar: true }
+                        EffectRow { controlIndex: 5; label: "Saturation"; value: root.currentSat;        fromVal: 0;    toVal: 150;  stepSize: 1;  defaultVal: 100;  unitSuffix: "%" }
+                        EffectRow { controlIndex: 6; label: "Blur";       value: root.currentBlur;       fromVal: 0;    toVal: 100;  stepSize: 1;  defaultVal: 33;   unitSuffix: "%" }
                     }
 
-                    Slider {
-                        id: blurSlider
+                    Rectangle {
+                        Layout.preferredWidth: 1
+                        Layout.fillHeight: true
+                        color: Qt.alpha(Theme.surface1, 0.30)
+                    }
+
+                    // Right: optional stylized / degrading passes, each independent
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: root.s(20)
-                        focusPolicy: Qt.NoFocus
-                        from: 0
-                        to: 100
-                        stepSize: 1
-                        value: root.currentBlur
+                        Layout.preferredWidth: 1
+                        Layout.alignment: Qt.AlignTop
+                        spacing: root.s(4)
 
-                        onPressedChanged: {
-                            if (pressed) {
-                                root.selectedControl = 5;
-                                root.forceActiveFocus();
-                            } else {
-                                root.forceActiveFocus();
-                            }
-                        }
-                        onMoved: root.setBlur(Math.round(value))
-
-                        background: Rectangle {
-                            x: blurSlider.leftPadding
-                            y: blurSlider.topPadding + (blurSlider.availableHeight - height) / 2
-                            width: blurSlider.availableWidth
-                            height: root.s(6)
-                            radius: root.s(4)
-                            color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.6)
-                            border.width: 0
-
-                            Rectangle {
-                                width: blurSlider.visualPosition * parent.width
-                                height: parent.height
-                                radius: root.s(4)
-                                color: root.primary
-                                border.width: 0
-                            }
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: root.s(13)
+                            Layout.bottomMargin: root.s(2)
+                            text: "EFFECTS"
+                            font.family: Theme.fontMono
+                            font.pixelSize: root.s(Typography.caption)
+                            font.weight: Font.Medium
+                            color: Theme.subtext0
                         }
 
-                        handle: Rectangle {
-                            x: blurSlider.leftPadding + blurSlider.visualPosition * (blurSlider.availableWidth - width)
-                            y: blurSlider.topPadding + (blurSlider.availableHeight - height) / 2
-                            width: root.s(16)
-                            height: root.s(16)
-                            radius: root.s(8)
-                            color: blurSlider.pressed ? root.primary : root.text
-                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            border.width: 0
-                        }
+                        EffectRow { controlIndex: 7;  label: "CRT Curve"; value: root.currentCrt;       fromVal: 0; toVal: 100; stepSize: 1; defaultVal: 0; unitSuffix: "%" }
+                        EffectRow { controlIndex: 8;  label: "Scanlines"; value: root.currentScanlines; fromVal: 0; toVal: 100; stepSize: 1; defaultVal: 0; unitSuffix: "%" }
+                        EffectRow { controlIndex: 9;  label: "Chroma";    value: root.currentChroma;    fromVal: 0; toVal: 100; stepSize: 1; defaultVal: 0; unitSuffix: "%" }
+                        EffectRow { controlIndex: 10; label: "Grille";    value: root.currentGrille;    fromVal: 0; toVal: 100; stepSize: 1; defaultVal: 0; unitSuffix: "%" }
+                        EffectRow { controlIndex: 11; label: "Grain";     value: root.currentGrain;     fromVal: 0; toVal: 100; stepSize: 1; defaultVal: 0; unitSuffix: "%" }
+                        EffectRow { controlIndex: 12; label: "Vignette";  value: root.currentVignette;  fromVal: 0; toVal: 100; stepSize: 1; defaultVal: 0; unitSuffix: "%" }
+                        EffectRow { controlIndex: 13; label: "3D";        value: root.currentStereo3d;  fromVal: 0; toVal: 100; stepSize: 1; defaultVal: 0; unitSuffix: "%" }
                     }
                 }
             }

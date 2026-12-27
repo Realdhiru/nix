@@ -94,12 +94,10 @@ Item {
 
         // Two concurrent calls to setSetting()/updateJsonBulk() previously
         // raced: both would `cat` the file before either finished writing,
-        // so whichever `mv` landed last silently discarded the other's
-        // change (e.g. saveAllKeybinds() right after saveAppSettings() on
-        // first boot). flock serializes the whole read-modify-write
-        // section per settings file, so the second call now waits for the
-        // first to fully finish (and therefore sees its result) instead
-        // of racing it. `util-linux` (flock) is explicit in packages.nix.
+        // so whichever `mv` landed last silently discarded the other's change.
+        // flock serializes the whole read-modify-write section per settings
+        // file, so concurrent calls wait and see the prior write. `util-linux`
+        // (flock) is explicit in packages.nix.
         let cmd = `mkdir -p "$(dirname '${settingsJsonPath}')" '${cacheDir}' && ` +
                   `( flock -w 5 200 || exit 1; ` +
                   `if [ ! -f '${settingsJsonPath}' ]; then cp -f '${defaultSettingsPath}' '${settingsJsonPath}' 2>/dev/null || echo '{}' > '${settingsJsonPath}'; fi; ` +
@@ -127,7 +125,7 @@ Item {
     // --- Env Operations ---
 
     // =========================================================================
-    // Legacy Specific Properties (Bound to Settings.qml)
+    // Display Scale
     // =========================================================================
     property real uiScale: 1.0
     // =========================================================================
@@ -227,22 +225,6 @@ Item {
                     if (parsed && parsed.computed && typeof parsed.computed.opacity_solid === "boolean") {
                         config.isSolidMode = parsed.computed.opacity_solid;
                         return;
-                    }
-                } catch (e) {}
-            }
-        }
-        if (stateJsonWatcher.loaded) {
-            let stateText = (stateJsonWatcher.text() || "").trim();
-            if (stateText !== "") {
-                try {
-                    let st = JSON.parse(stateText);
-                    if (st) {
-                        let modes = st.modes || {};
-                        let pwr = st.power || {};
-                        if (modes.wallpaperKilled === true || modes.gaming === true || pwr.profile === "power-saver") {
-                            config.isSolidMode = true;
-                            return;
-                        }
                     }
                 } catch (e) {}
             }

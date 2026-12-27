@@ -62,41 +62,56 @@
       # runs the health gate, and commits ONLY after the gate passes. A failed
       # build or a rolled-back switch leaves the changes staged, uncommitted.
       rebuild() {
-        local flake_dir distro_dir
+        local flake_dir distro_dir has_split=0 distro_dirty=0
         distro_dir="''${NIX_CONFIG_DIR:-$HOME/nix}"
-        flake_dir="''${NIX_PERSONAL_DIR:-$distro_dir}"
-        cd "$flake_dir" || return
-        if [ -d "$flake_dir/.git" ]; then
-          git add -A || return
+        flake_dir="''${NIX_PERSONAL_DIR:-}"
+        if [ -z "$flake_dir" ] && [ -f "$HOME/user.$USER/flake.nix" ]; then
+          flake_dir="$HOME/user.$USER"
         fi
-        local msg="$*"
-        if [ -z "$msg" ] && [ -d "$flake_dir/.git" ] && ! git diff --cached --quiet; then
-          msg="Update $(git diff --cached --name-only | sed 's#.*/##' | sort -u | head -6 | paste -sd ',' - | sed 's/,/, /g')"
+        flake_dir="''${flake_dir:-$distro_dir}"
+        [ "$flake_dir" != "$distro_dir" ] && has_split=1
+        cd "$flake_dir" || return
+
+        # Stage both repos so flakes see new files; never commit until health-check passes.
+        if [ "$has_split" -eq 1 ] && [ -d "$distro_dir/.git" ]; then
+          git -C "$distro_dir" add -A || return
+          git -C "$distro_dir" diff --cached --quiet || distro_dirty=1
+        fi
+        if [ -d "$flake_dir/.git" ]; then
+          git -C "$flake_dir" add -A || return
+        fi
+
+        # If distro is clean but flake.lock lags HEAD (or holds a dirtyRev), lock cleanly now.
+        if [ "$has_split" -eq 1 ] && [ "$distro_dirty" -eq 0 ] && [ -f "$flake_dir/flake.lock" ] && [ -d "$distro_dir/.git" ]; then
+          local lock_rev head_rev
+          lock_rev=$(jq -r '.nodes.distro.locked.rev // ""' "$flake_dir/flake.lock")
+          head_rev=$(git -C "$distro_dir" rev-parse HEAD)
+          if [ "$lock_rev" != "$head_rev" ]; then
+            nix flake update distro || return
+            [ -d "$flake_dir/.git" ] && git -C "$flake_dir" add -A || return
+          fi
         fi
 
         local start gen flake_ref
+        local -a switch_args
         start=$(date -Is)
         gen=$(readlink /nix/var/nix/profiles/system)
         flake_ref="git+file://$PWD''${NIX_CONFIG_HOST:+#$NIX_CONFIG_HOST}"
-
-        if [ "$flake_dir" != "$distro_dir" ] && [ -f "$flake_dir/flake.lock" ]; then
-          nix flake update distro --allow-dirty-locks >/dev/null 2>&1 || true
-          [ -d "$flake_dir/.git" ] && git add -A || return
+        switch_args=(--flake "$flake_ref")
+        # Test uncommitted distro edits via override instead of writing a dirtyRev into flake.lock.
+        if [ "$distro_dirty" -eq 1 ]; then
+          switch_args+=(--no-write-lock-file --override-input distro "git+file://$distro_dir")
         fi
 
         mkdir -p "$HOME/.cache"
         printf '%s %s\n' "$start" "$gen" >> "$HOME/.cache/nix_rebuild_log"
 
-        if ! sudo nixos-rebuild build --no-link --flake "$flake_ref"; then
-          echo "BUILD FAILED — nothing activated; still on generation $gen. Changes left staged, not committed."
-          return 1
-        fi
-
-        sudo nixos-rebuild switch --flake "$flake_ref" || {
-          echo "SWITCH FAILED — still on generation $gen (build itself was fine)."
+        # Single switch call: evaluates once, activates only if the build succeeds.
+        if ! sudo nixos-rebuild switch "''${switch_args[@]}"; then
+          echo "REBUILD FAILED — still on generation $gen. Changes left staged, not committed."
           echo "Manual recovery: $distro_dir/docs/flow.md §7"
           return 1
-        }
+        fi
         local new_gen
         new_gen=$(readlink /nix/var/nix/profiles/system)
 
@@ -108,8 +123,31 @@
           else
             echo "Rebuild: generation $new_gen active WITH WARNINGS (see log above)."
           fi
-          if [ -d "$flake_dir/.git" ] && ! git diff --cached --quiet; then
-            git commit -q -m "$msg" && echo "Committed: $msg"
+
+          local user_msg="$*" distro_msg="" flake_msg=""
+          if [ "$distro_dirty" -eq 1 ]; then
+            distro_msg="$user_msg"
+            if [ -z "$distro_msg" ]; then
+              distro_msg="Update $(git -C "$distro_dir" diff --cached --name-only | sed 's#.*/##' | sort -u | head -6 | paste -sd ',' - | sed 's/,/, /g')"
+            fi
+            git -C "$distro_dir" commit -q -m "$distro_msg" && echo "Committed ($distro_dir): $distro_msg"
+            # Distro now has a real commit SHA; lock flake.lock cleanly (no --allow-dirty-locks).
+            if [ -f "$flake_dir/flake.lock" ]; then
+              nix flake update distro || return
+              [ -d "$flake_dir/.git" ] && git -C "$flake_dir" add -A || return
+            fi
+          fi
+
+          if [ -d "$flake_dir/.git" ] && ! git -C "$flake_dir" diff --cached --quiet; then
+            flake_msg="$user_msg"
+            if [ -z "$flake_msg" ]; then
+              if [ -n "$distro_msg" ] && [ "$(git -C "$flake_dir" diff --cached --name-only)" = "flake.lock" ]; then
+                flake_msg="Sync distro: $distro_msg"
+              else
+                flake_msg="Update $(git -C "$flake_dir" diff --cached --name-only | sed 's#.*/##' | sort -u | head -6 | paste -sd ',' - | sed 's/,/, /g')"
+              fi
+            fi
+            [ -n "$flake_msg" ] && git -C "$flake_dir" commit -q -m "$flake_msg" && echo "Committed ($flake_dir): $flake_msg"
           fi
           check-updates
         else
@@ -136,7 +174,11 @@
       }
 
       check-updates() {
-        local lock="''${NIX_PERSONAL_DIR:-''${NIX_CONFIG_DIR:-$HOME/nix}}/flake.lock"
+        local lock_dir="''${NIX_PERSONAL_DIR:-}"
+        if [ -z "$lock_dir" ] && [ -f "$HOME/user.$USER/flake.nix" ]; then
+          lock_dir="$HOME/user.$USER"
+        fi
+        local lock="''${lock_dir:-''${NIX_CONFIG_DIR:-$HOME/nix}}/flake.lock"
         [ -f "$lock" ] || return 0
         bash -s -- "$lock" <<'EOF'
           tmp=$(mktemp -d) || exit 0
@@ -151,7 +193,8 @@
             ) &
           done < <(jq -r '
             .nodes.root.inputs as $r | .nodes as $n |
-            $r | to_entries[] | ($n[.value]) as $node |
+            $r | to_entries[] | select((.value | type) == "string") |
+            ($n[.value]) as $node |
             select($node.locked.type == "github" and ($node.original.rev == null)) |
             "\(.key)\t\($node.locked.owner)\t\($node.locked.repo)\t\($node.original.ref // "HEAD")\t\($node.locked.rev)"
           ' "$1")
@@ -170,7 +213,11 @@
 
       update() {
         local distro_dir="''${NIX_CONFIG_DIR:-$HOME/nix}"
-        local flake_dir="''${NIX_PERSONAL_DIR:-$distro_dir}"
+        local flake_dir="''${NIX_PERSONAL_DIR:-}"
+        if [ -z "$flake_dir" ] && [ -f "$HOME/user.$USER/flake.nix" ]; then
+          flake_dir="$HOME/user.$USER"
+        fi
+        flake_dir="''${flake_dir:-$distro_dir}"
 
         if [ -d "$distro_dir/.git" ]; then
           if git -C "$distro_dir" diff --quiet && git -C "$distro_dir" diff --cached --quiet; then

@@ -6,10 +6,9 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import "../"
 
-// Audio widget: the output you hear, other real outputs, the microphone,
-// apps that are playing, and media players. Devices come from the PipeWire
-// model; output switching goes through music/route_output.sh so the
-// equalizer stays in the path.
+// Audio Control Center widget: equal action tiles (Multi, Fix audio, Delay),
+// unified full-width output/mic volume bars, active app streams, and compact
+// two-line MPRIS player controls.
 FocusScope {
     id: root
     focus: true
@@ -26,7 +25,6 @@ FocusScope {
 
     function s(val) { return scaler.s(val); }
 
-
     readonly property string routeScript: Config.qsScriptsDir + "/music/route_output.sh"
 
     // ── PipeWire model ──────────────────────────────────────────────
@@ -36,14 +34,18 @@ FocusScope {
         objects: root.allNodes
     }
 
-    // Outputs that can play right now, from route_output.sh list (plugged-in ports, connected Bluetooth).
     property var usable: []
     property bool usableReady: false
     Process {
         id: usableProc
         command: ["bash", root.routeScript, "list"]
         stdout: StdioCollector {
-            onStreamFinished: { root.usable = (this.text || "").split("\n").filter(s => s.length > 0); root.usableReady = true; }
+            onStreamFinished: {
+                let next = (this.text || "").split("\n").filter(s => s.length > 0);
+                if (next.join("\n") !== root.usable.join("\n")) root.usable = next;
+                root.usableReady = true;
+                root.syncNodeLists();
+            }
         }
     }
 
@@ -52,10 +54,37 @@ FocusScope {
         usableProc.running = true;
     }
 
-    onAllNodesChanged: refreshUsable()
+    function sameNodeIds(a, b) {
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) {
+            if (!a[i] || !b[i] || a[i].id !== b[i].id) return false;
+        }
+        return true;
+    }
 
-    readonly property var outputs: allNodes.filter(n => n.isSink && !n.isStream && n.audio && root.usable.indexOf(n.name) !== -1)
-    readonly property var microphones: allNodes.filter(n => !n.isSink && !n.isStream && n.audio && /^(alsa|bluez)_input\./.test(n.name))
+    property var outputs: []
+    property var microphones: []
+    property var apps: []
+
+    // Keep stable array references unless node IDs actually change, so Repeaters
+    // don't tear down/recreate (and jump the popup height) when cast_delay cycles.
+    function syncNodeLists() {
+        let all = root.allNodes || [];
+        let nextOut = all.filter(n => n.isSink && !n.isStream && n.audio && root.usable.indexOf(n.name) !== -1);
+        let nextMic = all.filter(n => !n.isSink && !n.isStream && n.audio && /^(alsa|bluez)_input\./.test(n.name));
+        let nextApps = all.filter(n => n.isStream && !n.isSink && n.audio
+            && !/^(output\.cast_delay|input\.cast_delay|effect_output\.)/.test(n.name || ""));
+        if (!sameNodeIds(root.outputs, nextOut)) root.outputs = nextOut;
+        if (!sameNodeIds(root.microphones, nextMic)) root.microphones = nextMic;
+        if (!sameNodeIds(root.apps, nextApps)) root.apps = nextApps;
+    }
+
+    onAllNodesChanged: {
+        syncNodeLists();
+        // Only re-probe usable sinks if non-cast_delay sink set might have changed.
+        if (!delaySetProc.running) refreshUsable();
+    }
+
     readonly property var activeMicrophone: {
         let def = Pipewire.defaultAudioSource;
         if (def) {
@@ -64,9 +93,7 @@ FocusScope {
         }
         return microphones.length > 0 ? microphones[0] : null;
     }
-    readonly property var apps: allNodes.filter(n => n.isStream && !n.isSink && n.audio)
 
-    // The output the equalizer currently feeds.
     property string routedName: ""
 
     Process {
@@ -112,6 +139,14 @@ FocusScope {
         playersProc.running = true;
     }
 
+    function cleanPlayerName(name) {
+        if (!name) return "";
+        let base = name.replace(/\.instance.*$/, "");
+        if (base === base.toLowerCase() && base.length > 3)
+            return base.charAt(0).toUpperCase() + base.slice(1);
+        return base;
+    }
+
     function playerAction(name, action) {
         Quickshell.execDetached(["playerctl", "-p", name, action]);
         refreshDelay.restart();
@@ -152,13 +187,31 @@ FocusScope {
 
     property real introMain: 1.0
 
-    // Size the window to the content (Main uses this instead of the fixed registry height).
-    // Real content height: implicitHeight can lag behind delegates that are still laying out,
-    // so take the larger of it and the measured children.
+    NumberAnimation {
+        id: openAnim
+        target: root
+        property: "introMain"
+        from: 0
+        to: 1.0
+        duration: Motion.introMs
+        easing.type: Motion.introEasing
+    }
+
+    function showWidget() {
+        root.forceActiveFocus();
+        root.refreshRouted();
+        root.refreshUsable();
+        root.refreshPlayers();
+        root.refreshBroadcast();
+        root.refreshDelay();
+        root.introMain = 0;
+        openAnim.restart();
+    }
+
     readonly property real contentH: Math.max(column.implicitHeight, column.childrenRect.height)
     readonly property real targetMasterHeight: Math.min(
         root.layoutHeight > 0 ? root.layoutHeight : 640,
-        root.contentH + root.s(40))
+        root.contentH + root.s(36))
 
     // ── Cast audio delay (inline pw-loopback via route_output.sh) ──
     readonly property int maxDelayMs: 2000
@@ -190,21 +243,31 @@ FocusScope {
     }
 
     function refreshDelay() {
-        if (!delayGetProc.running) delayGetProc.running = true;
+        if (!delayGetProc.running && !delaySetProc.running && !delayCoalesce.running)
+            delayGetProc.running = true;
+    }
+
+    Timer {
+        id: delayCoalesce
+        interval: 180
+        repeat: false
+        onTriggered: {
+            if (delaySetProc.running) {
+                root._pendingDelayMs = root.delayMs;
+                return;
+            }
+            delaySetProc.command = ["bash", root.routeScript, "delay", "set", root.delayMs.toString()];
+            delaySetProc.running = true;
+        }
     }
 
     function applyDelayMs(ms) {
         let clamped = Math.max(0, Math.min(root.maxDelayMs, Math.round(ms / 10) * 10));
         root.delayMs = clamped;
-        if (delaySetProc.running) {
-            root._pendingDelayMs = clamped;
-            return;
-        }
-        delaySetProc.command = ["bash", root.routeScript, "delay", "set", clamped.toString()];
-        delaySetProc.running = true;
+        delayCoalesce.restart();
     }
 
-    // Multi-output broadcast (pw-broadcast, Super+F6) as a toggle here too.
+    // ── Multi-output broadcast (pw-broadcast) ──
     property bool broadcastOn: false
     readonly property string broadcastScript: Config.scriptsDir + "/pw-broadcast"
 
@@ -248,7 +311,6 @@ FocusScope {
         delaySetProc.running = false;
     }
 
-    // Escape closes the widget. Arrow keys deliberately do nothing here.
     Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Escape) {
             Config.requestWidgetCommand("close", "", "");
@@ -285,43 +347,62 @@ FocusScope {
             ColumnLayout {
                 id: column
                 width: flick.width
-                spacing: root.s(10)
+                spacing: root.s(12)
 
-                // ── Toolbar Header ──
+                // ── Title ──
+                Text {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: root.s(2)
+                    text: "Audio"
+                    color: Theme.text
+                    font.family: Theme.fontMono
+                    font.pixelSize: root.s(Typography.display)
+                    font.weight: Font.DemiBold
+                }
+
+                // ── Controls Row: single-baseline All outputs toggle + Delay segmented stepper ──
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: root.s(6)
+                    spacing: root.s(10)
 
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Audio"
-                        color: Theme.text
-                        font.family: Theme.fontMono
-                        font.pixelSize: root.s(Typography.display)
-                        font.weight: Font.DemiBold
-                    }
-
-                    // Multi-output broadcast toggle
+                    // Compact All outputs toggle (content-sized, clear on/off state)
                     Rectangle {
-                        implicitWidth: multiLbl.implicitWidth + root.s(18)
-                        implicitHeight: root.s(26)
-                        radius: root.s(8)
+                        implicitWidth: multiRow.implicitWidth + root.s(30)
+                        implicitHeight: root.s(50)
+                        radius: root.s(12)
+                        scale: multiMa.pressed ? 0.97 : 1.0
                         color: root.broadcastOn
-                            ? Qt.alpha(Theme.green, 0.22)
-                            : (multiMa.containsMouse ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12) : Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Math.max(0.35, Config.effectiveCardOpacity)))
+                            ? Qt.alpha(Theme.primary, 0.18)
+                            : (multiMa.containsMouse ? Qt.alpha(Theme.surface1, 0.85) : Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Math.max(0.35, Config.effectiveCardOpacity)))
                         border.width: root.s(1)
-                        border.color: root.broadcastOn ? Theme.green : Qt.alpha(Theme.surface2, 0.45)
+                        border.color: root.broadcastOn ? Theme.primary : (multiMa.containsMouse ? Qt.alpha(Theme.surface2, 0.8) : Qt.alpha(Theme.surface1, 0.5))
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                         Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                        Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
-                        Text {
-                            id: multiLbl
+                        RowLayout {
+                            id: multiRow
                             anchors.centerIn: parent
-                            text: "Multi"
-                            color: root.broadcastOn ? Theme.green : Theme.subtext1
-                            font.family: Theme.fontMono
-                            font.pixelSize: root.s(Typography.caption)
-                            font.weight: root.broadcastOn ? Font.Bold : Font.Normal
+                            spacing: root.s(8)
+
+                            Rectangle {
+                                width: root.s(8)
+                                height: root.s(8)
+                                radius: width / 2
+                                color: root.broadcastOn ? Theme.primary : "transparent"
+                                border.width: root.s(1.4)
+                                border.color: root.broadcastOn ? Theme.primary : Theme.overlay1
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                            }
+
+                            Text {
+                                text: "Multi sinks"
+                                color: root.broadcastOn ? Theme.primary : Theme.text
+                                font.family: Theme.fontMono
+                                font.pixelSize: root.s(Typography.body)
+                                font.weight: Font.DemiBold
+                            }
                         }
 
                         MouseArea {
@@ -333,60 +414,145 @@ FocusScope {
                         }
                     }
 
-                    // Audio recovery action
+                    // Delay card: label on left, single unified segmented stepper on right
                     Rectangle {
-                        implicitWidth: recoverLbl.implicitWidth + root.s(18)
-                        implicitHeight: root.s(26)
-                        radius: root.s(8)
-                        color: recoverMouse.containsMouse
-                            ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
+                        Layout.fillWidth: true
+                        implicitHeight: root.s(50)
+                        radius: root.s(12)
+                        color: root.delayMs > 0
+                            ? Qt.alpha(Theme.primary, 0.14)
                             : Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Math.max(0.35, Config.effectiveCardOpacity))
                         border.width: root.s(1)
-                        border.color: Qt.alpha(Theme.surface2, 0.45)
+                        border.color: root.delayMs > 0 ? Qt.alpha(Theme.primary, 0.65) : Qt.alpha(Theme.surface1, 0.5)
                         Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                        Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
-                        Text {
-                            id: recoverLbl
-                            anchors.centerIn: parent
-                            text: "Fix"
-                            color: recoverMouse.containsMouse ? Theme.text : Theme.subtext1
-                            font.family: Theme.fontMono
-                            font.pixelSize: root.s(Typography.caption)
-                        }
-
-                        MouseArea {
-                            id: recoverMouse
+                        RowLayout {
                             anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: Quickshell.execDetached([Config.scriptsDir + "/fix_audio.sh"])
+                            anchors.leftMargin: root.s(14)
+                            anchors.rightMargin: root.s(10)
+                            spacing: root.s(10)
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Output delay"
+                                color: root.delayMs > 0 ? Theme.primary : Theme.text
+                                font.family: Theme.fontMono
+                                font.pixelSize: root.s(Typography.body)
+                                font.weight: Font.DemiBold
+                            }
+
+                            Rectangle {
+                                implicitWidth: stepperRow.implicitWidth
+                                implicitHeight: root.s(32)
+                                radius: height / 2
+                                color: Qt.alpha(Theme.mantle, 0.65)
+                                border.width: root.s(1)
+                                border.color: root.delayMs > 0 ? Qt.alpha(Theme.primary, 0.45) : Qt.alpha(Theme.surface2, 0.55)
+
+                                RowLayout {
+                                    id: stepperRow
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 0
+
+                                    Item {
+                                        implicitWidth: root.s(32)
+                                        implicitHeight: root.s(32)
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "−"
+                                            color: root.delayMs > 0 ? (delayMinusMa.containsMouse ? Theme.text : Theme.subtext1) : Theme.overlay0
+                                            font.family: Theme.fontMono
+                                            font.pixelSize: root.s(Typography.title)
+                                            font.weight: Font.Bold
+                                        }
+
+                                        MouseArea {
+                                            id: delayMinusMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            enabled: root.delayMs > 0
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: (m) => root.applyDelayMs(root.delayMs - ((m.modifiers & Qt.ShiftModifier) ? 200 : 50))
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        implicitWidth: root.s(1)
+                                        implicitHeight: root.s(14)
+                                        color: Qt.alpha(Theme.surface2, 0.55)
+                                    }
+
+                                    Item {
+                                        implicitWidth: root.s(74)
+                                        implicitHeight: root.s(32)
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: root.delayMs + " ms"
+                                            color: root.delayMs > 0 ? Theme.primary : Theme.subtext0
+                                            font.family: Theme.fontMono
+                                            font.pixelSize: root.s(Typography.body)
+                                            font.weight: root.delayMs > 0 ? Font.DemiBold : Font.Normal
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: root.delayMs > 0 ? Qt.PointingHandCursor : Qt.SizeVerCursor
+                                            onClicked: if (root.delayMs > 0) root.applyDelayMs(0)
+                                            onWheel: (w) => root.applyDelayMs(root.delayMs + (w.angleDelta.y > 0 ? 10 : -10))
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        implicitWidth: root.s(1)
+                                        implicitHeight: root.s(14)
+                                        color: Qt.alpha(Theme.surface2, 0.55)
+                                    }
+
+                                    Item {
+                                        implicitWidth: root.s(32)
+                                        implicitHeight: root.s(32)
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "+"
+                                            color: root.delayMs < root.maxDelayMs ? (delayPlusMa.containsMouse ? Theme.text : Theme.subtext1) : Theme.overlay0
+                                            font.family: Theme.fontMono
+                                            font.pixelSize: root.s(Typography.title)
+                                            font.weight: Font.Bold
+                                        }
+
+                                        MouseArea {
+                                            id: delayPlusMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            enabled: root.delayMs < root.maxDelayMs
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: (m) => root.applyDelayMs(root.delayMs + ((m.modifiers & Qt.ShiftModifier) ? 200 : 50))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
-                // ── Output Card ──
+                // ── Unified Devices Card (Output + Mic, full-width bars) ──
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: outputCol.implicitHeight + root.s(20)
+                    implicitHeight: devCol.implicitHeight + root.s(24)
                     radius: root.s(12)
                     color: Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Math.max(0.35, Config.effectiveCardOpacity))
                     border.width: root.s(1)
                     border.color: Qt.alpha(Theme.surface1, 0.5)
 
                     ColumnLayout {
-                        id: outputCol
+                        id: devCol
                         anchors.fill: parent
-                        anchors.margins: root.s(10)
-                        spacing: root.s(4)
-
-                        Text {
-                            text: "OUTPUT"
-                            color: Theme.overlay2
-                            font.family: Theme.fontMono
-                            font.pixelSize: root.s(Typography.caption)
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: root.s(1)
-                        }
+                        anchors.margins: root.s(12)
+                        spacing: root.s(8)
 
                         Repeater {
                             model: root.outputs
@@ -405,34 +571,14 @@ FocusScope {
                             text: "No output device connected"
                             color: Theme.overlay1
                             font.family: Theme.fontMono
-                            font.pixelSize: root.s(Typography.body)
+                            font.pixelSize: root.s(Typography.small)
                         }
-                    }
-                }
 
-                // ── Microphone Card ──
-                Rectangle {
-                    visible: root.activeMicrophone !== null
-                    Layout.fillWidth: true
-                    implicitHeight: micCol.implicitHeight + root.s(20)
-                    radius: root.s(12)
-                    color: Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Math.max(0.35, Config.effectiveCardOpacity))
-                    border.width: root.s(1)
-                    border.color: Qt.alpha(Theme.surface1, 0.5)
-
-                    ColumnLayout {
-                        id: micCol
-                        anchors.fill: parent
-                        anchors.margins: root.s(10)
-                        spacing: root.s(4)
-
-                        Text {
-                            text: "MICROPHONE"
-                            color: Theme.overlay2
-                            font.family: Theme.fontMono
-                            font.pixelSize: root.s(Typography.caption)
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: root.s(1)
+                        Rectangle {
+                            visible: root.activeMicrophone !== null
+                            Layout.fillWidth: true
+                            implicitHeight: root.s(1)
+                            color: Qt.alpha(Theme.surface1, 0.55)
                         }
 
                         Repeater {
@@ -450,99 +596,11 @@ FocusScope {
                     }
                 }
 
-                // ── Sync & Delay Card ──
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: syncCol.implicitHeight + root.s(20)
-                    radius: root.s(12)
-                    color: Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Math.max(0.35, Config.effectiveCardOpacity))
-                    border.width: root.s(1)
-                    border.color: Qt.alpha(Theme.surface1, 0.5)
-
-                    ColumnLayout {
-                        id: syncCol
-                        anchors.fill: parent
-                        anchors.margins: root.s(10)
-                        spacing: root.s(6)
-
-                        RowLayout {
-                            Layout.fillWidth: true
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: "SYNC & DELAY"
-                                color: Theme.overlay2
-                                font.family: Theme.fontMono
-                                font.pixelSize: root.s(Typography.caption)
-                                font.weight: Font.DemiBold
-                                font.letterSpacing: root.s(1)
-                            }
-
-                            Text {
-                                visible: root.delayMs > 0
-                                text: "reset"
-                                color: resetDelayMa.containsMouse ? Theme.text : Theme.blue
-                                font.family: Theme.fontMono
-                                font.pixelSize: root.s(Typography.caption)
-
-                                MouseArea {
-                                    id: resetDelayMa
-                                    anchors.fill: parent
-                                    anchors.margins: -root.s(4)
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.applyDelayMs(0)
-                                }
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: root.s(10)
-
-                            Text {
-                                text: "Delay"
-                                color: root.delayMs > 0 ? Theme.text : Theme.subtext0
-                                font.family: Theme.fontMono
-                                font.pixelSize: root.s(Typography.body)
-                            }
-
-                            VolSlider {
-                                id: delaySlider
-                                Layout.fillWidth: true
-                                px: scaler.baseScale
-                                value: root.delayMs / root.maxDelayMs
-                                onMoved: (v) => root.delayMs = Math.round((v * root.maxDelayMs) / 10) * 10
-                                onReleased: (v) => root.applyDelayMs(v * root.maxDelayMs)
-                            }
-
-                            Text {
-                                Layout.preferredWidth: root.s(62)
-                                horizontalAlignment: Text.AlignRight
-                                text: root.delayMs + " ms"
-                                color: root.delayMs > 0 ? Theme.blue : Theme.subtext0
-                                font.family: Theme.fontMono
-                                font.pixelSize: root.s(Typography.body)
-                                font.weight: root.delayMs > 0 ? Font.DemiBold : Font.Normal
-                            }
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: "Holds audio for late video (0 ms = off). Making live audio earlier isn't possible in PipeWire."
-                            color: Theme.overlay1
-                            font.family: Theme.fontMono
-                            font.pixelSize: root.s(Typography.caption)
-                        }
-                    }
-                }
-
                 // ── Apps Playing Card ──
                 Rectangle {
                     visible: root.apps.length > 0
                     Layout.fillWidth: true
-                    implicitHeight: appsCol.implicitHeight + root.s(20)
+                    implicitHeight: appsCol.implicitHeight + root.s(24)
                     radius: root.s(12)
                     color: Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Math.max(0.35, Config.effectiveCardOpacity))
                     border.width: root.s(1)
@@ -551,8 +609,8 @@ FocusScope {
                     ColumnLayout {
                         id: appsCol
                         anchors.fill: parent
-                        anchors.margins: root.s(10)
-                        spacing: root.s(4)
+                        anchors.margins: root.s(12)
+                        spacing: root.s(8)
 
                         Text {
                             text: "APPS PLAYING"
@@ -576,11 +634,11 @@ FocusScope {
                     }
                 }
 
-                // ── Media Players Card ──
+                // ── Media Players Card (2 compact lines per player) ──
                 Rectangle {
                     visible: root.players.length > 0
                     Layout.fillWidth: true
-                    implicitHeight: mediaCol.implicitHeight + root.s(20)
+                    implicitHeight: mediaCol.implicitHeight + root.s(24)
                     radius: root.s(12)
                     color: Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Math.max(0.35, Config.effectiveCardOpacity))
                     border.width: root.s(1)
@@ -589,81 +647,128 @@ FocusScope {
                     ColumnLayout {
                         id: mediaCol
                         anchors.fill: parent
-                        anchors.margins: root.s(10)
+                        anchors.margins: root.s(12)
                         spacing: root.s(8)
-
-                        Text {
-                            text: "MEDIA"
-                            color: Theme.overlay2
-                            font.family: Theme.fontMono
-                            font.pixelSize: root.s(Typography.caption)
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: root.s(1)
-                        }
 
                         Repeater {
                             model: root.players
                             delegate: ColumnLayout {
                                 id: playerDelegate
                                 required property var modelData
+                                required property int index
                                 Layout.fillWidth: true
-                                spacing: root.s(4)
+                                spacing: root.s(5)
 
+                                Rectangle {
+                                    visible: playerDelegate.index > 0
+                                    Layout.fillWidth: true
+                                    Layout.bottomMargin: root.s(3)
+                                    implicitHeight: root.s(1)
+                                    color: Qt.alpha(Theme.surface1, 0.55)
+                                }
+
+                                // Line 1: App · Status + elided title
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: root.s(10)
+                                    spacing: root.s(6)
 
                                     Text {
-                                        Layout.fillWidth: true
-                                        text: playerDelegate.modelData.name + "  ·  " + playerDelegate.modelData.status
-                                        elide: Text.ElideRight
+                                        text: root.cleanPlayerName(playerDelegate.modelData.name)
                                         color: Theme.text
                                         font.family: Theme.fontMono
-                                        font.pixelSize: root.s(Typography.body)
+                                        font.pixelSize: root.s(Typography.title)
                                         font.weight: Font.DemiBold
                                     }
 
+                                    Text {
+                                        text: "·"
+                                        color: Theme.overlay1
+                                        font.family: Theme.fontMono
+                                        font.pixelSize: root.s(Typography.body)
+                                    }
+
+                                    Text {
+                                        text: playerDelegate.modelData.status
+                                        color: playerDelegate.modelData.status === "Playing" ? Theme.primary : Theme.overlay1
+                                        font.family: Theme.fontMono
+                                        font.pixelSize: root.s(Typography.small)
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        visible: playerDelegate.modelData.title !== ""
+                                        text: playerDelegate.modelData.title + (playerDelegate.modelData.artist ? " — " + playerDelegate.modelData.artist : "")
+                                        elide: Text.ElideRight
+                                        horizontalAlignment: Text.AlignRight
+                                        color: Theme.subtext0
+                                        font.family: Theme.fontMono
+                                        font.pixelSize: root.s(Typography.small)
+                                    }
+                                }
+
+                                // Line 2: Transport controls inline with volume slider
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: root.s(6)
+
                                     Repeater {
                                         model: [
-                                            { label: "⏮", action: "previous" },
-                                            { label: playerDelegate.modelData.status === "Playing" ? "⏸" : "▶", action: "play-pause" },
-                                            { label: "⏭", action: "next" }
+                                            { label: "⏮", action: "previous", primary: false },
+                                            { label: playerDelegate.modelData.status === "Playing" ? "⏸" : "▶", action: "play-pause", primary: true },
+                                            { label: "⏭", action: "next", primary: false }
                                         ]
-                                        delegate: Text {
+                                        delegate: Rectangle {
+                                            id: ctrlBtn
                                             required property var modelData
-                                            text: modelData.label
-                                            color: btnMouse.containsMouse ? Theme.text : Theme.subtext0
-                                            font.family: Theme.fontMono
-                                            font.pixelSize: root.s(Typography.subheading)
+                                            width: modelData.primary ? root.s(32) : root.s(26)
+                                            height: width
+                                            radius: width / 2
+                                            scale: btnMouse.pressed ? 0.92 : 1.0
+                                            color: modelData.primary
+                                                ? (playerDelegate.modelData.status === "Playing"
+                                                    ? Qt.alpha(Theme.primary, btnMouse.containsMouse ? 0.34 : 0.22)
+                                                    : Qt.alpha(Theme.surface1, btnMouse.containsMouse ? 0.95 : 0.72))
+                                                : (btnMouse.containsMouse ? Qt.alpha(Theme.surface1, 0.72) : "transparent")
+                                            border.width: modelData.primary ? root.s(1) : 0
+                                            border.color: playerDelegate.modelData.status === "Playing"
+                                                ? Qt.alpha(Theme.primary, 0.65)
+                                                : Qt.alpha(Theme.surface2, 0.7)
+                                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                                            Behavior on scale { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: ctrlBtn.modelData.label
+                                                color: ctrlBtn.modelData.primary && playerDelegate.modelData.status === "Playing"
+                                                    ? Theme.primary
+                                                    : (btnMouse.containsMouse ? Theme.text : Theme.subtext1)
+                                                font.family: Theme.fontMono
+                                                font.pixelSize: ctrlBtn.modelData.primary ? root.s(Typography.body) : root.s(Typography.small)
+                                            }
 
                                             MouseArea {
                                                 id: btnMouse
                                                 anchors.fill: parent
-                                                anchors.margins: -root.s(4)
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
-                                                onClicked: root.playerAction(playerDelegate.modelData.name, modelData.action)
+                                                onClicked: root.playerAction(playerDelegate.modelData.name, ctrlBtn.modelData.action)
                                             }
                                         }
                                     }
-                                }
 
-                                Text {
-                                    Layout.fillWidth: true
-                                    visible: playerDelegate.modelData.title !== ""
-                                    text: playerDelegate.modelData.title + (playerDelegate.modelData.artist ? "  —  " + playerDelegate.modelData.artist : "")
-                                    elide: Text.ElideRight
-                                    color: Theme.subtext1
-                                    font.family: Theme.fontMono
-                                    font.pixelSize: root.s(Typography.caption)
-                                }
+                                    Item { Layout.preferredWidth: root.s(8) }
 
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: root.s(10)
+                                    Text {
+                                        text: "Vol"
+                                        color: Theme.overlay1
+                                        font.family: Theme.fontMono
+                                        font.pixelSize: root.s(Typography.small)
+                                    }
 
                                     VolSlider {
                                         Layout.fillWidth: true
+                                        Layout.leftMargin: root.s(4)
+                                        Layout.alignment: Qt.AlignVCenter
                                         px: scaler.baseScale
                                         value: playerDelegate.modelData.volume
                                         onMoved: (v) => root.playerVolume(playerDelegate.modelData.name, v)
@@ -671,12 +776,12 @@ FocusScope {
                                     }
 
                                     Text {
-                                        Layout.preferredWidth: root.s(48)
+                                        Layout.preferredWidth: root.s(46)
                                         horizontalAlignment: Text.AlignRight
                                         text: Math.round(playerDelegate.modelData.volume * 100) + "%"
                                         color: Theme.subtext0
                                         font.family: Theme.fontMono
-                                        font.pixelSize: root.s(Typography.caption)
+                                        font.pixelSize: root.s(Typography.body)
                                     }
                                 }
                             }

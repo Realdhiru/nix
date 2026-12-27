@@ -11,12 +11,11 @@ const WIDGETS = {
     "clipboard":     { w: 800,  h: 700, anchor: "center",        path: "clipboard/ClipboardManager.qml" },
     "monitors":      { w: 700,  h: 410, anchor: "center",        path: "monitors/MonitorPopup.qml" },
     "focustime":     { w: 900,  h: 700, anchor: "center",        path: "focustime/FocusTimePopup.qml" },
-    "weather_setup": { w: 500,  h: 350, anchor: "center",        path: "calendar/WeatherSetupPopup.qml" },
     "calendar":      { w: 1450, h: 510, anchor: "top-center",    path: "calendar/CalendarPopup.qml" },
     "wallpaper":     { w: -1,   h: 650, anchor: "center-fill",   path: "wallpaper/WallpaperPicker.qml" },
     "music":         { w: 700,  h: 740, anchor: "top-left",      path: "music/MusicPopup.qml" },
     "audio":         { w: 520,  h: 640, anchor: "bar-audio",     path: "audio/AudioPopup.qml" },
-    "sunset":        { w: 320,  h: 462, anchor: "bottom-left",   path: "sunset/SunsetPopup.qml" }
+    "sunset":        { w: 540,  h: 400, anchor: "bottom-left",   path: "sunset/SunsetPopup.qml" }
 };
 
 function getScale(mw, mh, userScale) {
@@ -26,20 +25,21 @@ function getScale(mw, mh, userScale) {
     }
 
     if (mw <= 0 || mh <= 0) return 1.0;
-    
+
     let rw = mw / REF_W;
     let rh = mh / REF_H;
     let r = Math.min(rw, rh);
-    
+
+    // Gentle logical-resolution curve: prevents 1920x1080-authored popups from
+    // overflowing 1440x810/1600x900 HiDPI screens without crushing text like r^0.85.
     let baseScale = 1.0;
-    
     if (r <= 1.0) {
-        baseScale = Math.max(MIN_SCALE, Math.pow(r, 0.85));
+        baseScale = Math.max(0.85, Math.pow(r, 0.45));
     } else {
         baseScale = Math.pow(r, 0.5);
     }
-    
-    return baseScale * (userScale !== undefined ? userScale : 1.0);
+
+    return baseScale * ((userScale !== undefined && userScale > 0) ? userScale : 1.0);
 }
 
 function s(val, scale) {
@@ -85,9 +85,9 @@ function getLayout(name, mx, my, mw, mh, userScale, barPos, gapsOut, barVisible)
     let finalW = config.w === -1 ? mw : s(config.w, scale);
     let finalH = s(config.h, scale);
 
-    // Responsive ceiling: clamp to screen bounds to prevent off-screen clipping
-    let maxAllowedW = Math.floor(mw * 0.96);
-    let maxAllowedH = Math.floor(mh * 0.94);
+    // Responsive ceiling: clamp to bar-free usable bounds to prevent clipping
+    let maxAllowedW = Math.max(1, usableW);
+    let maxAllowedH = Math.max(1, usableH);
     if (config.w !== -1 && finalW > maxAllowedW) {
         finalW = maxAllowedW;
     }

@@ -62,120 +62,57 @@ Standardized keybind conventions organized into distinct functional tiers:
 | | `SUPER + Q` | Close focused window gracefully (`Actions::closeWindow`) |
 | | `SUPER + F10` | Toggle dual layout (Dwindle $\leftrightarrow$ Continuous Scrolling Ribbon) |
 | **Daily Widgets** | `SUPER + N` / `SUPER + U` / `SUPER + V` / `SUPER + M` / `SUPER + F` | Toggle Network / Battery / Clipboard / Music / Focus Timer |
-| | `SUPER + L` | Toggle Light / Dark quickshell theme mode |
+| | `SUPER + L` | Cycle theme mode (`auto` ↔ `light` / `glass`) |
 | **Secondary Widgets** | `SUPER + SHIFT + W` / `SUPER + SHIFT + N` / `SUPER + SHIFT + M` / `SUPER + SHIFT + A` | Toggle Wallpaper Picker / Calendar / Display Manager / Sunset Tint |
 | | `SUPER + SHIFT + X` | Fast offline OCR region capture to clipboard |
 | | `\` (in Wallpaper Picker) | Toggle favorite wallpaper |
-| **Hardware & System** | `SUPER + F6` | Toggle Multi-Sink Audio Broadcast |
-| | `SUPER + F7` | Recover PipeWire Audio Subsystem |
+| **Hardware & System** | `SUPER + F1` / `F2` / `F5` | Toggle Solid / Coffee / Power-Saver Mode |
+| | `SUPER + F4` | Toggle KDE Connect Daemon & Tray |
 | | `SUPER + F8` | Toggle QuickShell Desktop Shell |
 | | `SUPER + R` | Reload Compositor, QuickShell, and Theme |
 
 ---
 
-## 🚀 Installation & Setup
+## Installation
 
-### What you need
-- A 64-bit Intel or AMD PC (x86_64) that boots with UEFI. Laptops work best; desktops work too.
-- An internet connection. The first build downloads and compiles a lot and takes a long time.
-- A USB stick with the NixOS graphical installer (https://nixos.org/download). Choose the **Graphical ISO**.
+### Requirements
+- NixOS (`nixos-unstable`, flakes enabled). The default flake output targets `x86_64-linux` with UEFI (`systemd-boot` in `modules/system/boot.nix`); other architectures or bootloaders can import `nixosModules.default` and override `boot.loader`.
+- Existing desktops (KDE Plasma, GNOME, etc.) can stay installed alongside this config — `tuigreet` replaces the display manager and lets you choose any installed session at login.
 
-### Step 1: Install stock NixOS
-1. Boot the installer and run the graphical installer.
-2. Create your user. Remember its login name and password.
-3. At the desktop-environment step choose **No desktop**.
-4. Enable "allow unfree software" if asked. Finish the install and reboot into it.
-5. Log in on the text console and connect to the network (`nmtui` for Wi-Fi).
-
-### Step 2: Install this desktop
+### Fresh install or migration
 ```bash
-nix-shell -p git
 git clone https://github.com/Realdhiru/nix.git ~/nix
 cd ~/nix
-~/nix/scripts/install.sh
+./scripts/install.sh
 ```
-The distro stays untouched in `~/nix`; `install.sh` creates your personal folder at `~/user.<username>/` (or restores an existing one with `./scripts/install.sh --from ~/user.<username>`).
+`~/nix` stays untouched. `install.sh` creates `~/user.<username>/` (`flake.nix`, `hardware-configuration.nix`, `hardware.nix`, `user.nix`, `hypr.lua`), or restores an existing one with `./scripts/install.sh --from ~/user.<username>`.
 
-The script:
-- detects your GPU, time zone and keyboard layout (you never type a GPU name);
-- asks for a host name, login name, full name, time zone, locale and keyboard layout, showing a detected default for each (press Enter to accept);
-- detects Windows (keeps the hardware clock in local time) and ASUS hardware (enables `asusd`) without asking;
-- writes `~/user.<username>/` (`flake.nix`, `hardware-configuration.nix`, `hardware.nix`, `user.nix`, `hypr.lua`) without modifying `~/nix`;
-- checks that it evaluates, then offers to build and switch.
+Flags: `--from DIR --dir DIR --host --user --name --gpu --timezone --locale --layout --refresh-ac --refresh-battery --windows --asus --yes --no-switch`. Defaults are auto-detected (GPU, timezone, keyboard layout, Windows dual boot, ASUS hardware); refresh rates default to `60 Hz`.
 
-Options: `--from DIR --dir DIR --host --user --name --gpu --timezone --locale --layout --refresh-ac --refresh-battery --windows --asus --yes --no-switch`. `--yes` accepts every default. Refresh rates are not asked (default 60 Hz); pass `--refresh-ac` and `--refresh-battery` to change them.
-
-### Step 3: First login
-1. Reboot. A text login (tuigreet) appears; log in and the Hyprland session starts.
-2. Press `SUPER + SHIFT + W` to open the wallpaper picker and pick a wallpaper. The colours of the whole desktop follow it.
-3. Press `SUPER + T` for a terminal, `SUPER + A` for the app launcher.
-
-Put your wallpapers in `~/Pictures/Wallpapers/`. Images, GIFs and videos work. A default wallpaper is used until you add some.
+Reboot after switching, pick your session in `tuigreet`, then press `SUPER + SHIFT + W` to select a wallpaper from `~/Pictures/Wallpapers/`.
 
 ### Hardware support
 
-Nothing in `modules/` or `dotfiles/` names a device. The internal panel, battery, keyboard backlight and sound card are found at run time. Machine facts (refresh rates, platform profiles, audio buffer sizes, vendor daemons) live in `~/user.<username>/hardware.nix`.
+`modules/` and `dotfiles/` contain no hardcoded device names. Internal panel, battery, keyboard backlight, and audio devices are discovered at runtime; machine overrides live in `~/user.<username>/hardware.nix`.
 
-| Hardware | Status |
+| Target | Status |
 | :--- | :--- |
-| Intel graphics | Supported (author's machine) |
-| AMD graphics | Supported, untested on real hardware |
-| NVIDIA graphics | Experimental |
-| Hybrid laptops | The integrated GPU is used |
-| BIOS (non-UEFI) boot | Not supported |
-| ARM (aarch64) | Not supported |
+| Intel | Tested daily |
+| AMD | Supported, untested on hardware |
+| NVIDIA | Experimental |
+| Hybrid laptops | Uses integrated GPU |
+| Non-`x86_64` / BIOS | Not configured by default (`boot.nix` uses `systemd-boot`) |
 
 ---
 
-## 📖 Using It
+## Customization & Multi-User
 
-### Everyday
-- `SUPER + N` network (Wi-Fi, Bluetooth, hotspot), `SUPER + U` battery and power profiles, `SUPER + V` clipboard history, `SUPER + M` music, `SUPER + L` light/dark theme.
-- Screenshots: `SUPER + SHIFT + Z` region, `Print` whole screen, `SUPER + SHIFT + X` text from a region (OCR) to the clipboard.
-- `SUPER + R` reloads the compositor, the shell and the theme after you edit a dotfile.
-- The full key list is the table above.
-
-### Hotspot
-- Open the network panel (`SUPER + N`), choose the hotspot, set the name and password, and start it.
-- It shares your current Wi-Fi connection. It needs a Wi-Fi card that supports access-point mode.
-- It only runs when you start it.
-
-### Power and battery
-- Three profiles: Performance (on AC), Balanced (default on battery), Power Saver. Switch them in the battery panel.
-- The battery charge limit is 80% to protect the battery.
-- Unplugging AC always returns to Balanced.
-
-### Updating
-- `update` updates the flake inputs and rebuilds.
-- `rebuild "message"` builds, switches, health-checks and commits your changes after a successful check.
-- `gens` lists generations, `clean` removes old ones, `pin-stable` keeps the current one from garbage collection.
-
-### Changing settings
-- Personal & system Nix settings: edit `~/user.<username>/user.nix` (and `hardware.nix` for machine quirks), then `rebuild "message"`.
-- Multiple user accounts: add entries under `desktop.users.<name>` (each account can have its own `admin`, `settings`, and `homeModules`); `tuigreet` shows a user menu at login.
-- Per-machine values go under `desktop.settings` (defaults in [`lib/defaults.nix`](lib/defaults.nix)): `username`, `timeZone`, `keyboard`, `desktop.terminal`, `desktop.browser`, `desktop.editor`, `desktop.refreshRate`, `power.platformProfiles`.
-- GPU: `desktop.gpu` (`none`, `intel`, `amd`, `nvidia`). The script detects and sets it; `none` uses plain Mesa.
-- Audio buffers: `audio.quantum`, `audio.minQuantum`, `audio.maxQuantum`, `audio.headroom`. `null` keeps stock PipeWire values. Set them only after measuring crackle with `pw-top` (ERR column).
-- Files in `~/.config/pipewire` and `~/.config/wireplumber` must come from nix. The health check warns about any other file.
-- Personal Hyprland binds/rules go in `~/user.<username>/hypr.lua` (`~/.config/hypr-personal/init.lua`); distro dotfiles remain untouched for clean `update`.
-
-### If something breaks
-- A bad build never activates. A bad switch is rolled back by the health check.
-- Pick an older generation in the boot menu, or run `sudo nixos-rebuild switch --rollback --flake ~/user.<username>#<host>`.
-- Recovery steps: [`docs/flow.md`](docs/flow.md).
-
-### Using it as a module
-`nixosModules.default` installs the desktop in any flake. Set `desktop.users` / `desktop.settings`, `desktop.gpu`, and `desktop.personalDir`.
-
----
-
-### 📁 Where Data & Customizations Live
-
-- **Personal Space**: `~/user.<username>/` (`flake.nix`, `user.nix`, `hardware.nix`, `hardware-configuration.nix`, `hypr.lua`) over [`lib/defaults.nix`](lib/defaults.nix).
-- **Template Host**: [`hosts/default`](hosts/default/system.nix) is the distro evaluation template; real installs live in `~/user.<username>/` outside `~/nix`.
-- **System Fonts**: Governed strictly by [`modules/system/fonts.nix`](modules/system/fonts.nix). Fontconfig provides OS-level aliases and fallbacks for monospace, sans-serif, and symbols; QuickShell components inherit fonts via [`Theme.qml`](dotfiles/hypr/scripts/quickshell/Theme.qml) tokens (`Theme.fontMono`, `Theme.fontUi`, `Theme.fontIcon`).
-- **Wallpapers**: Stored in `~/Pictures/Wallpapers/` (default fallback in `dotfiles/wallpaper/default.jpg`).
-- **Runtime State**: Desktop state (wallpapers, modes, UI `settings.json`, screen time) lives in `~/.local/state/desktop/` and persists across rebuilds.
+- **Personal config**: edit `~/user.<username>/user.nix` (apps/accounts), `hardware.nix` (machine quirks), and `hypr.lua` (`~/.config/hypr-personal/init.lua`). Defaults live in [`lib/defaults.nix`](lib/defaults.nix).
+- **Multi-user**: add accounts under `desktop.users.<name>` (per-user `admin`, `settings`, `homeModules`); `tuigreet` presents a user menu at login.
+- **Settings**: `desktop.gpu` (`none`, `intel`, `amd`, `nvidia`), `desktop.refreshRate`, `power.platformProfiles` (AC Performance, battery Balanced, Power Saver; 80% charge threshold), and `audio.{quantum,minQuantum,maxQuantum,headroom}` (`null` keeps stock PipeWire; keep `~/.config/{pipewire,wireplumber}` Nix-managed).
+- **As a NixOS module**: import `nixosModules.default` and set `desktop.users` / `desktop.settings`, `desktop.gpu`, and `desktop.personalDir`.
+- **Fonts, wallpapers & state**: fonts come from [`modules/system/fonts.nix`](modules/system/fonts.nix) (`Theme.fontMono`, `Theme.fontIcon`), wallpapers live in `~/Pictures/Wallpapers/`, and persistent runtime state (`settings.json`, modes, screen time) lives in `~/.local/state/desktop/`.
+- **Recovery**: bad builds do not activate; failed health checks auto-rollback. Manual rollback: `sudo nixos-rebuild switch --rollback --flake ~/user.<username>#<host>` (details: [`docs/flow.md`](docs/flow.md)).
 
 ---
 
@@ -207,5 +144,3 @@ Architecture, hardware notes, and recovery specs documented in [`docs/`](docs/):
 ## 📜 License
 
 Licensed under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`).
-
-> **Note**: Commits and releases prior to November 2026 were licensed under the MIT License.

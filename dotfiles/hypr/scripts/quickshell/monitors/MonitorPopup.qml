@@ -1462,7 +1462,7 @@ Item {
 
             // ==========================================
             // BOTTOM CONTROLS ROW
-            // [ Sliders (Left) | 4-Way Picker | Rotation + Apply (Right) ]
+            // [ Sliders (Left) | Display Mode | Rotation + Apply (Right) ]
             // ==========================================
 Item {
                 id: bottomControlsArea
@@ -1745,8 +1745,8 @@ Item {
                     }
 
                     // ------------------------------------------------------
-                    // 2. 3-WAY DISPLAY MODE SELECTOR (VERTICAL STACK)
-                    // Extend, Mirror, Laptop (External removed for safety)
+                    // 2. DISPLAY MODE SELECTOR (VERTICAL STACK)
+                    // Extend, Mirror, Internal, and External (when connected)
                     // ------------------------------------------------------
                     ColumnLayout {
                         id: modeSelectorContainer
@@ -1763,7 +1763,7 @@ Item {
                             let items = [
                                 { mode: "extend",   label: "Extend" },
                                 { mode: "mirror",   label: "Mirror" },
-                                { mode: "internal", label: "Laptop" }
+                                { mode: "internal", label: "Internal" }
                             ];
                             if (window.externalMonitorCount > 0) {
                                 items.push({ mode: "external", label: "External" });

@@ -139,11 +139,6 @@ Item {
     }
 
     // =========================================================================
-    // ALWAYS-ON BATTERY + AC WATCHER
-    // Event-driven via udevadm monitor and 30s failsafe timer syncing sysfs.
-    // =========================================================================
-
-    // =========================================================================
     // ALWAYS-ON BATTERY + AC WATCHER (Native UPower signals & properties)
     // Zero sysfs reads, zero poll timers, zero subshells. Driven by UPower D-Bus.
     // =========================================================================
@@ -381,8 +376,8 @@ Item {
                 } else if (prof === "quiet" || prof === "low-power") {
                     root.powerProfile = "power-saver";
                 } else if (prof === "balanced") {
-                    // TLP power-saver sets PLATFORM_PROFILE_ON_SAV=balanced in hardware ACPI node.
-                    // Preserve power-saver if user explicitly requested power-saver!
+                    // Hosts without a `quiet` ACPI platform profile fall back to `balanced`.
+                    // Preserve power-saver if the user explicitly requested it.
                     if (root.requestedProfile === "power-saver") {
                         root.powerProfile = "power-saver";
                     } else {

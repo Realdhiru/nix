@@ -33,6 +33,8 @@ FocusScope {
     // -------------------------------------------------------------------------
     property real targetMasterHeight: Math.min(Math.floor(Screen.height * 0.92), Math.round(510 * window.sf))
     property real targetMasterWidth: Math.min(Math.floor(Screen.width * 0.94), Math.round(1450 * window.sf))
+    readonly property real orbitRx: Math.min(window.s(285), Math.max(window.s(180), (window.width - window.s(880)) / 2))
+    readonly property real orbitRy: Math.min(window.s(175), Math.max(window.s(120), (window.height - window.s(160)) / 2))
 
 
     // -------------------------------------------------------------------------
@@ -40,7 +42,7 @@ FocusScope {
     // -------------------------------------------------------------------------
     Shortcut { 
         sequence: "Left"
-        enabled: window.visible
+        enabled: window.visible && !window.locationEditorOpen
         onActivated: {
             if (calHover.hovered) {
                 window.setMonthOffset(window.targetMonthOffset - 1);
@@ -52,7 +54,7 @@ FocusScope {
 
     Shortcut { 
         sequence: "Right"
-        enabled: window.visible
+        enabled: window.visible && !window.locationEditorOpen
         onActivated: {
             if (calHover.hovered) {
                 window.setMonthOffset(window.targetMonthOffset + 1);
@@ -182,6 +184,7 @@ FocusScope {
         window.currentTime = new Date();
         window.monthOffset = 0;
         window.targetMonthOffset = 0;
+        window.closeLocationEditor();
         updateCalendarGrid();
         if (!weatherRefreshProc.running) weatherRefreshProc.running = true;
     }
@@ -210,11 +213,83 @@ FocusScope {
     // -------------------------------------------------------------------------
     property var weatherData: null
     property int weatherView: 0
+    readonly property int maxWeatherView: window.weatherData && window.weatherData.forecast && window.weatherData.forecast.length > 0 ? window.weatherData.forecast.length - 1 : 4
+    readonly property bool weatherAvailable: !!(window.weatherData && window.weatherData.available !== false && window.weatherData.forecast && window.weatherData.forecast.length > 0)
+    readonly property var currentDayData: window.weatherAvailable && window.weatherData.forecast[window.weatherView] ? window.weatherData.forecast[window.weatherView] : null
+    readonly property string tempUnitSymbol: window.weatherData && window.weatherData.temp_unit ? window.weatherData.temp_unit : "°C"
+    readonly property string windUnitSymbol: window.weatherData && window.weatherData.wind_unit ? window.weatherData.wind_unit : "km/h"
+    readonly property string activeUnit: window.weatherData && window.weatherData.unit ? window.weatherData.unit : "metric"
+    readonly property string tempSuffix: window.activeUnit === "standard" ? "K" : "°"
+
+    function parseNum(v) {
+        if (v === undefined || v === null || v === "" || v === "--") return NaN;
+        let n = Number(v);
+        return isNaN(n) ? NaN : n;
+    }
+
     property color activeWeatherHex: {
         if (!window.weatherData) return window.activeAccent;
         if (window.weatherView === 0 && window.weatherData.current_hex) return window.weatherData.current_hex;
-        if (window.weatherData.forecast && window.weatherData.forecast[window.weatherView]) return window.weatherData.forecast[window.weatherView].hex;
+        if (window.currentDayData && window.currentDayData.hex) return window.currentDayData.hex;
         return window.activeAccent;
+    }
+
+    readonly property string activeWeatherIcon: {
+        if (!window.weatherData) return "";
+        if (window.weatherView === 0 && window.weatherData.current_icon) return window.weatherData.current_icon;
+        if (window.currentDayData && window.currentDayData.icon) return window.currentDayData.icon;
+        return "";
+    }
+
+    readonly property string activeWeatherDesc: {
+        if (!window.weatherData) return "";
+        if (!window.weatherAvailable) return window.weatherData.current_desc || "Location unavailable";
+        if (window.weatherView === 0 && window.weatherData.current_desc) return window.weatherData.current_desc;
+        if (window.currentDayData && window.currentDayData.desc) return window.currentDayData.desc;
+        return "";
+    }
+
+    property bool locationEditorOpen: false
+    property bool citySearchDone: false
+    readonly property string locationSource: window.weatherData && window.weatherData.location_source ? window.weatherData.location_source : "none"
+    readonly property string locationMode: window.weatherData && window.weatherData.location_mode ? window.weatherData.location_mode : "auto"
+    readonly property bool isApproxLocation: window.weatherAvailable && window.locationSource === "ip"
+
+    readonly property string locationCity: {
+        if (!window.weatherData) return "Locating...";
+        let city = window.weatherData.location_name || "";
+        return city !== "" ? city : (window.weatherAvailable ? "Unknown" : "Offline");
+    }
+
+    readonly property string locationCountry: window.weatherData && window.weatherData.country ? window.weatherData.country : ""
+
+    readonly property string locationMetaTag: {
+        if (!window.weatherData) return "";
+        if (!window.weatherAvailable) return "Offline · click city to set";
+        if (window.isApproxLocation) return "nearest ISP";
+        return "";
+    }
+
+    function openLocationEditor() {
+        window.locationEditorOpen = true;
+        window.citySearchDone = false;
+        cityResultsModel.clear();
+        cityInput.text = "";
+        cityInput.forceActiveFocus();
+    }
+
+    function closeLocationEditor() {
+        window.locationEditorOpen = false;
+        window.citySearchDone = false;
+        citySearchTimer.stop();
+        cityResultsModel.clear();
+        cityInput.text = "";
+        window.forceActiveFocus();
+    }
+
+    readonly property bool escapeHandled: window.locationEditorOpen
+    function handleEscape() {
+        if (window.locationEditorOpen) window.closeLocationEditor();
     }
 
     property int targetWeatherView: 0
@@ -228,16 +303,18 @@ FocusScope {
     // -------------------------------------------------------------------------
     // TEMPERATURE LOGIC 
     // -------------------------------------------------------------------------
-    property real targetTemp: {
-        if (!window.weatherData) return 0;
+    readonly property string rawTargetTempStr: {
+        if (!window.weatherData || !window.weatherAvailable) return "--";
         if (window.targetWeatherView === 0 && window.weatherData.current_temp !== undefined) {
-            return Number(window.weatherData.current_temp);
+            return String(window.weatherData.current_temp);
         }
         if (window.weatherData.forecast && window.weatherData.forecast[window.targetWeatherView]) {
-            return Number(window.weatherData.forecast[window.targetWeatherView].max);
+            return String(window.weatherData.forecast[window.targetWeatherView].max);
         }
-        return 0;
+        return "--";
     }
+    readonly property bool hasValidTemp: !isNaN(window.parseNum(window.rawTargetTempStr))
+    property real targetTemp: window.hasValidTemp ? window.parseNum(window.rawTargetTempStr) : 0
     
     property real displayedTemp: targetTemp
 
@@ -281,7 +358,7 @@ FocusScope {
     }
 
     function setWeatherView(idx) {
-        if (idx < 0 || idx > 4 || !window.weatherData) return;
+        if (idx < 0 || idx > window.maxWeatherView || !window.weatherAvailable) return;
         if (idx === window.targetWeatherView) return;
 
         if (weatherTransitionAnim.running) {
@@ -295,17 +372,19 @@ FocusScope {
     }
 
     property int activeHourIndex: {
-        if (window.weatherView !== 0 || !window.weatherData || !window.weatherData.forecast || !window.weatherData.forecast[0] || !window.weatherData.forecast[0].hourly) return -1;
-        
-        let ch = window.currentTime.getHours();
+        if (window.weatherView !== 0 || !window.weatherAvailable || !window.weatherData.forecast[0] || !window.weatherData.forecast[0].hourly) return -1;
+
+        let tzSec = parseInt(window.weatherData.timezone || "0");
+        if (isNaN(tzSec)) tzSec = 0;
+        let ch = new Date(window.currentTime.getTime() + tzSec * 1000).getUTCHours();
         let hrArr = window.weatherData.forecast[0].hourly.slice(0, 8);
         let bestIdx = -1;
         let minDiff = 999;
-        
+
         for (let i = 0; i < hrArr.length; i++) {
-            let timeStr = hrArr[i].time || "00:00";
-            let h = parseInt(timeStr.split(":")[0]);
+            let h = hrArr[i].hour !== undefined ? Number(hrArr[i].hour) : parseInt((hrArr[i].time || "00:00").split(":")[0]);
             let diff = Math.abs(h - ch);
+            if (diff > 12) diff = 24 - diff;
             if (diff < minDiff) {
                 minDiff = diff;
                 bestIdx = i;
@@ -329,7 +408,14 @@ FocusScope {
     function parseWeatherFile() {
         let txt = (weatherFileView.text() || "").trim();
         if (txt !== "") {
-            try { window.weatherData = JSON.parse(txt); } catch(e) {}
+            try {
+                let parsed = JSON.parse(txt);
+                window.weatherData = parsed;
+                if (window.weatherView > window.maxWeatherView) {
+                    window.weatherView = 0;
+                    window.targetWeatherView = 0;
+                }
+            } catch(e) {}
         }
     }
 
@@ -337,6 +423,52 @@ FocusScope {
         id: weatherRefreshProc
         command: ["bash", window.scriptsDir + "/weather.sh", "--getdata"]
         running: true
+        onExited: weatherFileView.reload()
+    }
+
+    ListModel { id: cityResultsModel }
+
+    Process {
+        id: citySearchProc
+        property string query: ""
+        command: ["bash", window.scriptsDir + "/weather.sh", "--search", query]
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                cityResultsModel.clear();
+                window.citySearchDone = true;
+                try {
+                    let rows = JSON.parse(this.text || "[]");
+                    for (let i = 0; i < rows.length; i++) {
+                        cityResultsModel.append(rows[i]);
+                    }
+                } catch(e) {}
+            }
+        }
+    }
+
+    Process {
+        id: citySetProc
+        property string lat: ""
+        property string lon: ""
+        property string city: ""
+        property string cc: ""
+        command: ["bash", window.scriptsDir + "/weather.sh", "--set-location", lat, lon, city, cc]
+        running: false
+        onExited: {
+            weatherFileView.reload();
+            window.closeLocationEditor();
+        }
+    }
+
+    Process {
+        id: cityAutoProc
+        command: ["bash", window.scriptsDir + "/weather.sh", "--auto"]
+        running: false
+        onExited: {
+            weatherFileView.reload();
+            window.closeLocationEditor();
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -407,14 +539,14 @@ FocusScope {
         let batch = [];
 
         for (let i = firstDay - 1; i >= 0; i--) {
-            batch.push({ dayNum: (daysInPrevMonth - i).toString(), isCurrentMonth: false, isToday: false });
+            batch.push({ dayNum: (daysInPrevMonth - i).toString(), isCurrentMonth: false, isToday: false, isWeekend: (batch.length % 7) >= 5 });
         }
         for (let i = 1; i <= daysInMonth; i++) {
-            batch.push({ dayNum: i.toString(), isCurrentMonth: true, isToday: (isRealCurrentMonth && i === todayDate) });
+            batch.push({ dayNum: i.toString(), isCurrentMonth: true, isToday: (isRealCurrentMonth && i === todayDate), isWeekend: (batch.length % 7) >= 5 });
         }
-        let remaining = 42 - batch.length;
+        let remaining = (7 - (batch.length % 7)) % 7;
         for (let i = 1; i <= remaining; i++) {
-            batch.push({ dayNum: i.toString(), isCurrentMonth: false, isToday: false });
+            batch.push({ dayNum: i.toString(), isCurrentMonth: false, isToday: false, isWeekend: (batch.length % 7) >= 5 });
         }
 
         calendarModel.append(batch);
@@ -486,16 +618,11 @@ FocusScope {
             Text {
                 id: heroIcon
                 anchors.centerIn: parent
-                text: {
-                    if (!window.weatherData) return "";
-                    if (window.weatherView === 0 && window.weatherData.current_icon) return window.weatherData.current_icon;
-                    if (window.weatherData.forecast && window.weatherData.forecast[window.weatherView]) return window.weatherData.forecast[window.weatherView].icon;
-                    return "";
-                }
-                font.family: "Iosevka Nerd Font"
+                text: window.activeWeatherIcon
+                font.family: Theme.fontIcon
                 font.pixelSize: Math.round(800 * window.sf)
                 color: window.activeWeatherHex
-                opacity: (0.03 + (0.01 * Math.sin(window.globalOrbitAngle * 4))) * window.introAmbient * window.weatherContentOpacity
+                opacity: (0.03 + (0.008 * Math.sin(window.globalOrbitAngle * 4))) * window.introAmbient * window.weatherContentOpacity
                 z: 0
                 Behavior on color { ColorAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
                 
@@ -503,8 +630,8 @@ FocusScope {
                 SequentialAnimation on drift {
                     loops: Animation.Infinite
                     running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: Math.round(-20 * window.sf); duration: 6000; easing.type: Motion.ambientEasing }
-                    NumberAnimation { to: 0; duration: 6000; easing.type: Motion.ambientEasing }
+                    NumberAnimation { to: Math.round(-12 * window.sf); duration: Motion.ambientMs * 2; easing.type: Motion.ambientEasing }
+                    NumberAnimation { to: 0; duration: Motion.ambientMs * 2; easing.type: Motion.ambientEasing }
                 }
                 
                 transform: [
@@ -514,70 +641,35 @@ FocusScope {
             }
 
             // =======================================================
-            // CENTRAL HERO: THE BREATHING TIME HUB & 3D HOURLY ORBIT
+            // CENTRAL HERO: CLOCK & READ-ONLY REVOLVING HOURLY ORBIT
             // =======================================================
             Item {
                 id: centralHub
                 anchors.centerIn: parent
-                width: Math.round(1 * window.sf); height: Math.round(1 * window.sf) 
+                width: window.s(1); height: window.s(1)
                 z: 5
 
                 opacity: introClock
                 scale: 0.85 + (0.15 * introClock)
 
-                property real levitation: 0
-                SequentialAnimation on levitation {
-                    loops: Animation.Infinite
-                    running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: Math.round(-15 * window.sf); duration: 4000; easing.type: Motion.ambientEasing }
-                    NumberAnimation { to: 0; duration: 4000; easing.type: Motion.ambientEasing }
-                }
-
                 property real orbitBreath: 1.0
                 SequentialAnimation on orbitBreath {
                     loops: Animation.Infinite
                     running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: 1.035; duration: 3500; easing.type: Motion.ambientEasing }
-                    NumberAnimation { to: 1.0; duration: 3500; easing.type: Motion.ambientEasing }
+                    NumberAnimation { to: 1.01; duration: Motion.ambientMs * 1.2; easing.type: Motion.ambientEasing }
+                    NumberAnimation { to: 1.0; duration: Motion.ambientMs * 1.2; easing.type: Motion.ambientEasing }
                 }
 
-                property real pitchBreath: 0
-                SequentialAnimation on pitchBreath {
-                    loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: 3.5; duration: 4200; easing.type: Motion.ambientEasing }
-                    NumberAnimation { to: -3.5; duration: 4200; easing.type: Motion.ambientEasing }
-                }
-
-                property real yawBreath: 0
-                SequentialAnimation on yawBreath {
-                    loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: 2.5; duration: 5100; easing.type: Motion.ambientEasing }
-                    NumberAnimation { to: -2.5; duration: 5100; easing.type: Motion.ambientEasing }
-                }
-
-                property real rollBreath: 0
-                SequentialAnimation on rollBreath {
-                    loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                    NumberAnimation { to: 1.5; duration: 5800; easing.type: Motion.ambientEasing }
-                    NumberAnimation { to: -1.5; duration: 5800; easing.type: Motion.ambientEasing }
-                }
-                
-                transform: [
-                    Translate { y: Math.round(25 * window.sf) * (1.0 - introClock) },
-                    Translate { y: centralHub.levitation },
-                    Rotation { axis { x: 1; y: 0; z: 0 } angle: centralHub.pitchBreath },
-                    Rotation { axis { x: 0; y: 1; z: 0 } angle: centralHub.yawBreath },
-                    Rotation { axis { x: 0; y: 0; z: 1 } angle: centralHub.rollBreath }
-                ]
+                transform: Translate { y: window.s(18) * (1.0 - introClock) }
 
                 Canvas {
                     id: orbitCanvas
                     z: -10
-                    x: Math.round(-400 * window.sf)   
-                    y: Math.round(-200 * window.sf)   
-                    width: Math.round(800 * window.sf)
-                    height: Math.round(400 * window.sf)
-                    opacity: 0.25
+                    x: window.s(-400)
+                    y: window.s(-200)
+                    width: window.s(800)
+                    height: window.s(400)
+                    opacity: 0.16
 
                     scale: centralHub.orbitBreath
 
@@ -587,16 +679,16 @@ FocusScope {
                         var ctx = getContext("2d");
                         ctx.clearRect(0, 0, width, height);
                         ctx.beginPath();
-                        var currentRx = Math.min(Math.round(290 * window.sf), Math.max(Math.round(180 * window.sf), (window.width - Math.round(680 * window.sf)) / 2));
-                        var currentRy = Math.min(Math.round(135 * window.sf), Math.max(Math.round(90 * window.sf), (window.height - Math.round(160 * window.sf)) / 2));
+                        var currentRx = window.orbitRx;
+                        var currentRy = window.orbitRy;
                         for (var i = 0; i <= Math.PI * 2; i += 0.05) {
                             var xx = width/2 + Math.cos(i) * currentRx;
                             var yy = height/2 + Math.sin(i) * currentRy;
                             if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
                         }
                         ctx.strokeStyle = window.textAccent;
-                        ctx.lineWidth = Math.max(1, Math.round(1.5 * window.sf));
-                        ctx.setLineDash([Math.round(4 * window.sf), Math.round(10 * window.sf)]);
+                        ctx.lineWidth = Math.max(1, window.s(1));
+                        ctx.setLineDash([window.s(2), window.s(10)]);
                         ctx.stroke();
                     }
                     Behavior on opacity { NumberAnimation { duration: Motion.heroMs; easing.type: Motion.heroEasing } }
@@ -605,31 +697,30 @@ FocusScope {
                 // Core Clock
                 ColumnLayout {
                     anchors.centerIn: parent
-                    spacing: 0
-                    z: 0 
-                    scale: 0.95 + (0.05 * window.secondPulse) 
-                    
+                    spacing: window.s(2)
+                    z: 0
+                    scale: 0.95 + (0.05 * window.secondPulse)
+
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
-                        spacing: Math.round(2 * window.sf)
+                        spacing: window.s(2)
+
                         Text {
                             text: Qt.formatTime(window.currentTime, "HH:mm")
-                            font.family: "JetBrains Mono"
-                            font.weight: Font.Black
-                            font.pixelSize: Math.round(84 * window.sf)
+                            font.family: Theme.fontMono
+                            font.weight: Font.Bold
+                            font.pixelSize: window.s(88)
                             color: window[Config.clockColorSource] || window.text
-                            style: Text.Outline; styleColor: Qt.alpha(window.crust, 0.4)
                         }
+
                         Text {
                             text: Qt.formatTime(window.currentTime, ":ss")
-                            font.family: "JetBrains Mono"
-                            font.weight: Font.Bold
-                            font.pixelSize: Math.round(32 * window.sf)
+                            font.family: Theme.fontMono
+                            font.weight: Font.DemiBold
+                            font.pixelSize: window.s(30)
                             color: window.textAccent
-                            Layout.alignment: Qt.AlignBottom
-                            Layout.bottomMargin: Math.round(15 * window.sf)
-                            opacity: window.secondPulse > 1.02 ? 1.0 : 0.6 
-                            style: Text.Outline; styleColor: Qt.alpha(window.crust, 0.4)
+                            Layout.alignment: Qt.AlignBaseline
+                            opacity: window.secondPulse > 1.02 ? 1.0 : 0.65
                             Behavior on color { ColorAnimation { duration: Motion.introMs } }
                         }
                     }
@@ -637,100 +728,89 @@ FocusScope {
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         text: Qt.formatDateTime(window.currentTime, "dddd, MMMM dd")
-                        font.family: "JetBrains Mono"
-                        font.weight: Font.Bold
-                        font.pixelSize: Math.round(Typography.title * window.sf)
+                        font.family: Theme.fontMono
+                        font.weight: Font.Medium
+                        font.pixelSize: window.s(Typography.subheading)
                         color: window.subtext0
-                        opacity: 0.9
                     }
                 }
 
-                // TRUE 3D ORBITAL HOURLY FORECAST 
+                // Read-only revolving hourly orbit
                 Item {
                     anchors.fill: parent
                     opacity: window.weatherContentOpacity
-                    
-                    scale: window.transitionScale 
+                    scale: window.transitionScale
                     transform: Translate { x: window.weatherContentOffset * 1.5 }
 
                     Repeater {
                         id: hourRepeater
-                        model: window.weatherData && window.weatherData.forecast[window.weatherView] && window.weatherData.forecast[window.weatherView].hourly ? window.weatherData.forecast[window.weatherView].hourly.slice(0, 8) : []
-                        
+                        model: window.weatherAvailable && window.currentDayData && window.currentDayData.hourly ? window.currentDayData.hourly.slice(0, 8) : []
+
                         delegate: Item {
                             property int mCount: hourRepeater.count
                             property bool isToday: window.weatherView === 0
-                            property bool isHighlighted: isToday && index === window.activeHourIndex
-                            
-                            property real rx: Math.min(Math.round(290 * window.sf), Math.max(Math.round(180 * window.sf), (window.width - Math.round(680 * window.sf)) / 2)) * centralHub.orbitBreath
-                            property real ry: Math.min(Math.round(135 * window.sf), Math.max(Math.round(90 * window.sf), (window.height - Math.round(160 * window.sf)) / 2)) * centralHub.orbitBreath
-                            
+                            property bool isCurrentSlot: isToday && index === window.activeHourIndex
+
+                            property real rx: window.orbitRx * centralHub.orbitBreath
+                            property real ry: window.orbitRy * centralHub.orbitBreath
+
                             property int relIdx: isToday ? (index - window.activeHourIndex) : index
-                            
                             property real targetAngleDeg: {
                                 let count = Math.max(1, mCount);
                                 let step = 360 / count;
                                 return isToday ? (90 + (relIdx * step)) : (index * step);
                             }
-                            
-                            property real orbitOffset: isToday ? 0 : (window.globalOrbitAngle * (180 / Math.PI) * -1.5)
-                            property real osc: isToday ? (Math.sin(window.globalOrbitAngle * 10 + index) * 5) : 0 
-                            
+
+                            property real orbitOffset: isToday ? 0 : (window.globalOrbitAngle * (180 / Math.PI) * -0.6)
+                            property real osc: isToday ? (Math.sin(window.globalOrbitAngle * 8 + index) * 3) : 0
                             property real rad: (targetAngleDeg + orbitOffset + osc + window.transitionSpin) * (Math.PI / 180)
 
                             x: Math.cos(rad) * rx - width/2
                             y: Math.sin(rad) * ry - height/2
-                            z: Math.sin(rad) * Math.round(100 * window.sf) 
-                            
-                            scale: isHighlighted ? 1.15 : (isToday ? (0.92 + 0.12 * Math.sin(rad)) : (0.88 + 0.14 * Math.sin(rad)))
-                            opacity: isHighlighted ? 1.0 : (isToday ? (0.7 + 0.3 * ((Math.sin(rad) + 1) / 2)) : (0.65 + 0.35 * ((Math.sin(rad) + 1) / 2)))
+                            z: isCurrentSlot ? window.s(150) : Math.sin(rad) * window.s(100)
 
-                            width: Math.round(48 * window.sf); height: Math.round(78 * window.sf)
-                            
+                            scale: isCurrentSlot ? 1.08 : (0.96 + 0.05 * Math.sin(rad))
+                            opacity: isCurrentSlot ? 1.0 : (0.85 + 0.15 * ((Math.sin(rad) + 1) / 2))
+
+                            width: window.s(56); height: window.s(78)
+
                             Rectangle {
                                 anchors.fill: parent
-                                radius: Math.round(24 * window.sf)
-                                color: isHighlighted ? window.textAccent : (hrMa.containsMouse ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.18) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08))
-                                border.color: isHighlighted ? "transparent" : (hrMa.containsMouse ? window.textAccent : Qt.alpha(window.surface1, 0.3))
-                                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                                border.width: Config.borderWidth
-                                
+                                radius: window.s(12)
+                                color: isCurrentSlot ? Theme.primary : "transparent"
                                 Behavior on color { ColorAnimation { duration: Motion.moveMs } }
-                                
+
                                 ColumnLayout {
-                                    anchors.centerIn: parent 
-                                    spacing: Math.round(2 * window.sf)
-                                    
-                                    Text { 
+                                    anchors.centerIn: parent
+                                    spacing: window.s(2)
+
+                                    Text {
                                         Layout.alignment: Qt.AlignHCenter
                                         text: modelData.time
-                                        font.family: "JetBrains Mono"; font.weight: Font.Bold; font.pixelSize: Math.round(Typography.caption * window.sf)
-                                        color: isHighlighted ? window.base : (hrMa.containsMouse ? window.text : window.overlay1)
-                                        Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                                        font.family: Theme.fontMono
+                                        font.weight: Font.Medium
+                                        font.pixelSize: window.s(Typography.caption)
+                                        color: isCurrentSlot ? Theme.on_accent : Theme.subtext0
                                     }
-                                    
-                                    Text { 
-                                        id: weatherIconText
+
+                                    Text {
                                         Layout.alignment: Qt.AlignHCenter
-                                        text: modelData.icon || (window.weatherData && window.weatherData.forecast[window.weatherView] ? window.weatherData.forecast[window.weatherView].icon : "")
-                                        font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(Typography.title * window.sf)
-                                        color: isHighlighted ? window.base : (modelData.hex || window.text)
-                                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                                        
-                                        property real hoverLift: hrMa.containsMouse ? Math.round(-3 * window.sf) : 0
-                                        Behavior on hoverLift { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
-                                        transform: Translate { y: weatherIconText.hoverLift }
+                                        text: modelData.icon || (window.currentDayData ? window.currentDayData.icon : "󰖐")
+                                        font.family: Theme.fontIcon
+                                        font.pixelSize: window.s(Typography.heading)
+                                        color: isCurrentSlot ? Theme.on_accent : (modelData.hex || Theme.text)
                                     }
-                                    
-                                    Text { 
-                                        Layout.alignment: Qt.AlignHCenter; text: modelData.temp + "°"
-                                        font.family: "JetBrains Mono"; font.weight: Font.Black; font.pixelSize: Math.round(Typography.small * window.sf)
-                                        color: isHighlighted ? window.base : window.text 
-                                        Behavior on color { ColorAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: modelData.temp + window.tempSuffix
+                                        font.family: Theme.fontMono
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: window.s(Typography.small)
+                                        color: isCurrentSlot ? Theme.on_accent : Theme.text
                                     }
                                 }
                             }
-                            MouseArea { id: hrMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor }
                         }
                     }
                 }
@@ -742,10 +822,10 @@ FocusScope {
             Rectangle {
                 id: calendarRect
                 anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.margins: Math.round(40 * window.sf)
-                width: Math.round(320 * window.sf)
-                height: Math.round(420 * window.sf)
+                anchors.leftMargin: Math.round(36 * window.sf)
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.round(340 * window.sf)
+                height: Math.round(438 * window.sf)
                 color: "transparent"
                 radius: Math.round(14 * window.sf)
                 border.color: "transparent"
@@ -759,14 +839,13 @@ FocusScope {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: Math.round(25 * window.sf)
-                    spacing: Math.round(15 * window.sf)
+                    spacing: window.s(10)
 
-                    // Year Percentage Bar
+                    // Year Percentage Bar (shares top row baseline with city header)
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.bottomMargin: Math.round(10 * window.sf)
-                        spacing: Math.round(10 * window.sf)
+                        Layout.preferredHeight: window.s(32)
+                        spacing: window.s(12)
                         
                         property int currentYear: window.currentTime.getFullYear()
                         property bool isLeapYear: (currentYear % 4 === 0 && currentYear % 100 !== 0) || (currentYear % 400 === 0)
@@ -776,17 +855,17 @@ FocusScope {
                         
                         Text {
                             text: parent.currentYear.toString()
-                            font.family: "JetBrains Mono"
-                            font.weight: Font.Bold
-                            font.pixelSize: Math.round(Typography.small * window.sf)
+                            font.family: Theme.fontMono
+                            font.weight: Font.DemiBold
+                            font.pixelSize: window.s(Typography.small)
                             color: window.subtext0
                         }
                         
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: Math.round(4 * window.sf)
-                            radius: Math.round(2 * window.sf)
-                            color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
+                            Layout.preferredHeight: window.s(3)
+                            radius: window.s(2)
+                            color: Qt.alpha(Theme.surface1, 0.45)
                             
                             Rectangle {
                                 width: parent.width * parent.parent.yearPct
@@ -799,116 +878,167 @@ FocusScope {
                         
                         Text {
                             text: Math.round(parent.yearPct * 100).toString() + "%"
-                            font.family: "JetBrains Mono"
-                            font.weight: Font.Bold
-                            font.pixelSize: Math.round(Typography.small * window.sf)
+                            font.family: Theme.fontMono
+                            font.weight: Font.DemiBold
+                            font.pixelSize: window.s(Typography.small)
                             color: window.subtext0
                         }
                     }
 
+                    // Month nav (symmetric pinned arrows; return-to-today sits beside title)
                     RowLayout {
                         Layout.fillWidth: true
-                        
+                        Layout.preferredHeight: window.s(32)
+                        spacing: window.s(12)
+
                         Rectangle {
-                            Layout.preferredWidth: Math.round(32 * window.sf); Layout.preferredHeight: Math.round(32 * window.sf); radius: Math.round(16 * window.sf)
-                            color: homeMa.containsMouse ? window.surface1 : "transparent"
+                            Layout.preferredWidth: window.s(32)
+                            Layout.preferredHeight: window.s(32)
+                            radius: window.s(8)
+                            color: prevMa.containsMouse ? Qt.alpha(window.surface1, 0.45) : "transparent"
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            opacity: window.targetMonthOffset !== 0 ? 1.0 : 0.0
-                            visible: opacity > 0
-                            Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
-                            Text { anchors.centerIn: parent; text: "󰃭"; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(Typography.title * window.sf) }
-                            MouseArea { 
-                                id: homeMa; anchors.fill: parent; hoverEnabled: window.targetMonthOffset !== 0; 
-                                onClicked: if (window.targetMonthOffset !== 0) window.setMonthOffset(0) 
+                            Text {
+                                anchors.centerIn: parent
+                                text: ""
+                                font.family: Theme.fontIcon
+                                color: prevMa.containsMouse ? window.textAccent : window.text
+                                font.pixelSize: window.s(Typography.title)
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                            }
+                            MouseArea { id: prevMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: window.setMonthOffset(window.targetMonthOffset - 1) }
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: window.s(32)
+
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: window.s(6)
+                                opacity: window.calendarContentOpacity
+                                transform: Translate { x: window.calendarContentOffset }
+
+                                Text {
+                                    visible: window.targetMonthOffset !== 0
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "󰃭"
+                                    font.family: Theme.fontIcon
+                                    font.pixelSize: window.s(Typography.small)
+                                    color: monthTitleMa.containsMouse ? window.textAccent : window.overlay1
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: window.targetMonthName.toUpperCase()
+                                    font.family: Theme.fontMono
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: window.s(Typography.title)
+                                    color: monthTitleMa.containsMouse && window.targetMonthOffset !== 0 ? window.textAccent : window.text
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                                }
+                            }
+
+                            MouseArea {
+                                id: monthTitleMa
+                                anchors.fill: parent
+                                hoverEnabled: window.targetMonthOffset !== 0
+                                cursorShape: window.targetMonthOffset !== 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: if (window.targetMonthOffset !== 0) window.setMonthOffset(0)
                             }
                         }
 
                         Rectangle {
-                            Layout.preferredWidth: Math.round(32 * window.sf); Layout.preferredHeight: Math.round(32 * window.sf); radius: Math.round(16 * window.sf)
-                            color: prevMa.containsMouse ? window.surface1 : "transparent"
+                            Layout.preferredWidth: window.s(32)
+                            Layout.preferredHeight: window.s(32)
+                            radius: window.s(8)
+                            color: nextMa.containsMouse ? Qt.alpha(window.surface1, 0.45) : "transparent"
                             Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            Text { anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(Typography.title * window.sf) }
-                            MouseArea { id: prevMa; anchors.fill: parent; hoverEnabled: true; onClicked: window.setMonthOffset(window.targetMonthOffset - 1) }
+                            Text {
+                                anchors.centerIn: parent
+                                text: ""
+                                font.family: Theme.fontIcon
+                                color: nextMa.containsMouse ? window.textAccent : window.text
+                                font.pixelSize: window.s(Typography.title)
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                            }
+                            MouseArea { id: nextMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: window.setMonthOffset(window.targetMonthOffset + 1) }
                         }
-                        
-                        Text {
-                            Layout.fillWidth: true
-                            text: window.targetMonthName.toUpperCase()
-                            font.family: "JetBrains Mono"
-                            font.weight: Font.Black
-                            font.pixelSize: Math.round(Typography.title * window.sf)
-                            fontSizeMode: Text.Fit
-                            minimumPixelSize: Math.round(8 * window.sf)
-                            color: window.text
-                            horizontalAlignment: Text.AlignHCenter
-                            
-                            opacity: window.calendarContentOpacity
-                            transform: Translate { x: window.calendarContentOffset }
-                        }
-
-                        Rectangle {
-                            Layout.preferredWidth: Math.round(32 * window.sf); Layout.preferredHeight: Math.round(32 * window.sf); radius: Math.round(16 * window.sf)
-                            color: nextMa.containsMouse ? window.surface1 : "transparent"
-                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                            Text { anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; color: window.text; font.pixelSize: Math.round(Typography.title * window.sf) }
-                            MouseArea { id: nextMa; anchors.fill: parent; hoverEnabled: true; onClicked: window.setMonthOffset(window.targetMonthOffset + 1) }
-                        }
-
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
+                        Layout.preferredHeight: window.s(22)
+                        spacing: window.s(4)
                         Repeater {
                             model: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
                             Text {
                                 Layout.fillWidth: true
+                                Layout.preferredWidth: 1
                                 text: modelData
-                                font.family: "JetBrains Mono"
-                                font.weight: Font.Black
-                                font.pixelSize: Math.round(Typography.body * window.sf)
-                                color: window.overlay0
+                                font.family: Theme.fontMono
+                                font.weight: Font.Medium
+                                font.pixelSize: window.s(Typography.caption)
+                                color: index >= 5 ? Qt.alpha(window.textAccent, 0.8) : Theme.overlay1
                                 horizontalAlignment: Text.AlignHCenter
                             }
                         }
                     }
 
-                    GridLayout {
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: Qt.alpha(Theme.surface1, 0.35)
+                    }
+
+                    Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        columns: 7
-                        rowSpacing: Math.round(6 * window.sf)
-                        columnSpacing: Math.round(6 * window.sf)
 
-                        opacity: window.calendarContentOpacity
-                        transform: Translate { x: window.calendarContentOffset }
+                        GridLayout {
+                            anchors.fill: parent
+                            columns: 7
+                            rowSpacing: window.s(6)
+                            columnSpacing: window.s(4)
 
-                        Repeater {
-                            model: calendarModel
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                
-                                color: isToday ? window.textAccent : (dayMa.containsMouse ? Qt.alpha(window.surface2, 0.4) : "transparent")
-                                radius: Math.round(10 * window.sf)
-                                scale: dayMa.containsMouse ? 1.2 : 1.0
-                                border.color: isToday ? window.textAccent : (dayMa.containsMouse ? window.overlay0 : "transparent")
-                                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                                border.width: dayMa.containsMouse ? Config.borderWidth : 0
-                                
-                                Behavior on color { ColorAnimation { duration: Motion.fadeMs } }
-                                Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
+                            opacity: window.calendarContentOpacity
+                            transform: Translate { x: window.calendarContentOffset }
 
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: dayNum
-                                    font.family: "JetBrains Mono"
-                                    font.weight: isToday ? Font.Black : Font.Bold
-                                    font.pixelSize: Math.round(Typography.body * window.sf)
-                                    color: isToday ? window.base : (isCurrentMonth ? window.text : Qt.alpha(window.text, 0.25))
-                                    Behavior on color { ColorAnimation { duration: Motion.moveMs } }
+                            Repeater {
+                                model: calendarModel
+                                Item {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Layout.preferredWidth: 1
+                                    Layout.preferredHeight: 1
+
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: window.s(38)
+                                        height: window.s(38)
+                                        radius: window.s(10)
+                                        color: isToday
+                                            ? window.textAccent
+                                            : (dayMa.containsMouse ? Qt.alpha(window.surface1, 0.45) : "transparent")
+                                        Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: dayNum
+                                            font.family: Theme.fontMono
+                                            font.weight: isToday ? Font.Bold : Font.Medium
+                                            font.pixelSize: window.s(Typography.body)
+                                            color: isToday
+                                                ? Theme.on_accent
+                                                : (isCurrentMonth
+                                                    ? (isWeekend ? Theme.subtext0 : window.text)
+                                                    : Qt.alpha(window.text, 0.28))
+                                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                                        }
+                                    }
+
+                                    MouseArea { id: dayMa; anchors.fill: parent; hoverEnabled: true }
                                 }
-
-                                MouseArea { id: dayMa; anchors.fill: parent; hoverEnabled: true }
                             }
                         }
                     }
@@ -919,11 +1049,12 @@ FocusScope {
             // RIGHT WING: ORGANIC FLOATING WEATHER STATS
             // =======================================================
             Item {
+                id: weatherWing
                 anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: Math.round(40 * window.sf)
-                width: Math.round(320 * window.sf)
-                height: Math.round(420 * window.sf)
+                anchors.rightMargin: Math.round(36 * window.sf)
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.round(340 * window.sf)
+                height: Math.round(438 * window.sf)
                 z: 10 
 
                 opacity: introWeather
@@ -931,241 +1062,255 @@ FocusScope {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    spacing: Math.round(20 * window.sf)
-                    
-                    Process {
-                        id: searchCityProc
-                        property string query: ""
-                        command: ["bash", window.scriptsDir + "/search_city.sh", query]
-                        running: false
-                        stdout: StdioCollector {
-                            onStreamFinished: {
-                                searchResultsModel.clear();
-                                try {
-                                    let json = JSON.parse(this.text);
-                                    for (let i = 0; i < json.length; i++) {
-                                        searchResultsModel.append(json[i]);
-                                    }
-                                    searchResultsList.visible = true;
-                                } catch(e) {}
-                            }
-                        }
-                    }
+                    spacing: window.s(10)
 
-                    Process {
-                        id: setCityProc
-                        property string cityId: ""
-                        command: ["bash", window.scriptsDir + "/set_city.sh", cityId]
-                        running: false
-                        onExited: {
-                            weatherRefreshProc.running = false;
-                            weatherRefreshProc.running = true;
-                        }
-                    }
-
-                    // CITY SEARCH UI
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Math.round(10 * window.sf)
-                        
-                        TextField {
-                            id: citySearchInput
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Math.round(36 * window.sf)
-                            placeholderText: "Search city..."
-                            font.family: "JetBrains Mono"
-                            font.pixelSize: Math.round(Typography.small * window.sf)
-                            color: window.text
-                            placeholderTextColor: window.overlay0
-                            background: Rectangle {
-                                color: Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
-                                radius: Math.round(18 * window.sf)
-                                border.color: citySearchInput.activeFocus ? window.textAccent : "transparent"
-                                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                                border.width: Config.borderWidth
-                            }
-                            leftPadding: Math.round(15 * window.sf)
-                            rightPadding: Math.round(15 * window.sf)
-                            
-                            Timer {
-                                id: searchDebouncer
-                                interval: 400
-                                onTriggered: {
-                                    if (citySearchInput.text.length > 2) {
-                                        searchCityProc.query = citySearchInput.text;
-                                        searchCityProc.running = false;
-                                        searchCityProc.running = true;
-                                    }
-                                }
-                            }
-
-                            onTextEdited: {
-                                if (text.length > 2) {
-                                    searchDebouncer.restart();
-                                } else {
-                                    searchDebouncer.stop();
-                                    searchResultsList.visible = false;
-                                    searchResultsModel.clear();
-                                }
-                            }
-                            
-                            onAccepted: {
-                                if (text.length > 2) {
-                                    searchDebouncer.stop();
-                                    searchCityProc.query = text;
-                                    searchCityProc.running = false;
-                                    searchCityProc.running = true;
-                                }
-                            }
-                        }
-                        
-                        ListModel { id: searchResultsModel }
-                        
-                        ListView {
-                            id: searchResultsList
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Math.min(count * Math.round(40 * window.sf), Math.round(160 * window.sf))
-                            model: searchResultsModel
-                            visible: false
-                            clip: true
-                            spacing: Math.round(4 * window.sf)
-                            
-                            delegate: Rectangle {
-                                width: searchResultsList.width
-                                height: Math.round(36 * window.sf)
-                                radius: Math.round(8 * window.sf)
-                                color: itemMa.containsMouse ? Qt.rgba(window.text.r, window.text.g, window.text.b, 0.18) : Qt.rgba(window.text.r, window.text.g, window.text.b, 0.08)
-                                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                                
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: Math.round(15 * window.sf)
-                                    text: model.name + ", " + model.country
-                                    font.family: "JetBrains Mono"
-                                    font.pixelSize: Math.round(Typography.small * window.sf)
-                                    color: window.text
-                                }
-                                
-                                MouseArea {
-                                    id: itemMa
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        searchResultsList.visible = false;
-                                        citySearchInput.text = "";
-                                        setCityProc.cityId = model.id;
-                                        setCityProc.running = true;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
+                    // ROW 1: LOCATION (LEFT, clickable) + STATUS / ISP NOTE (RIGHT) — matches left wing year bar
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignRight | Qt.AlignTop
-                        spacing: Math.round(20 * window.sf)
-                        
-                        MouseArea { 
-                            id: wPrevMa; Layout.preferredWidth: Math.round(30 * window.sf); Layout.preferredHeight: Math.round(30 * window.sf); hoverEnabled: true
-                            onClicked: window.setWeatherView(window.targetWeatherView - 1) 
-                            
-                            property real pulseOffset: 0
-                            SequentialAnimation on pulseOffset {
-                                loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                                NumberAnimation { to: Math.round(-3 * window.sf); duration: Motion.introMs; easing.type: Motion.introEasing }
-                                NumberAnimation { to: 0; duration: Motion.introMs; easing.type: Motion.introEasing }
+                        Layout.preferredHeight: window.s(32)
+                        spacing: window.s(8)
+
+                        Item {
+                            id: locHeaderBox
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: window.s(32)
+
+                            Row {
+                                id: locRow
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: window.s(6)
+
+                                Text {
+                                    id: locPin
+                                    anchors.verticalCenter: locCityText.verticalCenter
+                                    text: "󰍎"
+                                    font.family: Theme.fontIcon
+                                    font.pixelSize: window.s(Typography.title)
+                                    color: window.locationEditorOpen || locMa.containsMouse || window.weatherAvailable ? window.textAccent : Theme.overlay0
+                                }
+
+                                Text {
+                                    id: locCityText
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, Math.max(0, locHeaderBox.width - locPin.implicitWidth - (locCountry.visible ? locCountry.implicitWidth + locRow.spacing : 0) - locRow.spacing))
+                                    text: window.locationCity
+                                    font.family: Theme.fontMono
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: window.s(Typography.subheading)
+                                    color: window.locationEditorOpen || locMa.containsMouse ? window.textAccent : (window.weatherAvailable ? Theme.text : Theme.overlay0)
+                                    Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    id: locCountry
+                                    visible: window.locationCountry !== ""
+                                    anchors.baseline: locCityText.baseline
+                                    text: window.locationCountry
+                                    font.family: Theme.fontMono
+                                    font.weight: Font.Medium
+                                    font.pixelSize: window.s(Typography.caption)
+                                    color: Theme.overlay1
+                                }
                             }
-                            
-                            Text { 
+
+                            MouseArea {
+                                id: locMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (window.locationEditorOpen) window.closeLocationEditor();
+                                    else window.openLocationEditor();
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: window.weatherData !== null
+                            text: {
+                                if (!window.weatherAvailable) return "OFFLINE";
+                                if (window.isApproxLocation && window.weatherView === 0) return "nearest ISP";
+                                return window.weatherView === 0 ? "LIVE" : "FORECAST";
+                            }
+                            font.family: Theme.fontMono
+                            font.weight: Font.Medium
+                            font.pixelSize: window.s(Typography.caption)
+                            color: Theme.overlay1
+                        }
+                    }
+
+                    // ROW 2: DAY NAVIGATION — aligned horizontally with left wing month nav
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: window.s(32)
+                        spacing: window.s(12)
+                        
+                        Rectangle {
+                            Layout.preferredWidth: window.s(32)
+                            Layout.preferredHeight: window.s(32)
+                            radius: window.s(8)
+                            color: wPrevMa.containsMouse && window.targetWeatherView > 0 ? Qt.alpha(window.surface1, 0.45) : "transparent"
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                            opacity: window.weatherAvailable && window.targetWeatherView > 0 ? 1.0 : 0.25
+
+                            Text {
                                 id: prevArrowIcon
-                                anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(Typography.subheading * window.sf)
-                                color: wPrevMa.containsMouse ? window.textAccent : window.overlay1
+                                anchors.centerIn: parent
+                                text: ""
+                                font.family: Theme.fontIcon
+                                font.pixelSize: window.s(Typography.title)
+                                color: wPrevMa.containsMouse && window.targetWeatherView > 0 ? window.textAccent : window.text
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                                property real hoverShift: wPrevMa.containsMouse ? Math.round(-5 * window.sf) : wPrevMa.pulseOffset
-                                Behavior on hoverShift { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
-                                transform: Translate { x: prevArrowIcon.hoverShift }
+                            }
+
+                            MouseArea {
+                                id: wPrevMa
+                                anchors.fill: parent
+                                hoverEnabled: window.weatherAvailable && window.targetWeatherView > 0
+                                cursorShape: window.weatherAvailable && window.targetWeatherView > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: window.setWeatherView(window.targetWeatherView - 1)
                             }
                         }
                         
                         Text {
                             Layout.fillWidth: true 
                             horizontalAlignment: Text.AlignHCenter 
-                            text: window.weatherData && window.weatherData.forecast[window.weatherView] ? window.weatherData.forecast[window.weatherView].day_full.toUpperCase() : "LOADING..."
-                            font.family: "JetBrains Mono"
-                            font.weight: Font.Black
-                            font.pixelSize: Math.round(Typography.title * window.sf)
+                            text: {
+                                if (!window.weatherData) return "LOADING...";
+                                if (!window.weatherAvailable || !window.currentDayData) return "OFFLINE";
+                                if (window.weatherView === 0) return window.currentDayData.day_full.toUpperCase();
+                                return window.currentDayData.day_full.toUpperCase() + " · " + window.currentDayData.date.toUpperCase();
+                            }
+                            font.family: Theme.fontMono
+                            font.weight: Font.DemiBold
+                            font.pixelSize: window.s(Typography.title)
                             fontSizeMode: Text.Fit
-                            minimumPixelSize: Math.round(8 * window.sf)
+                            minimumPixelSize: window.s(9)
                             color: window.text
                         }
                         
-                        MouseArea { 
-                            id: wNextMa; Layout.preferredWidth: Math.round(30 * window.sf); Layout.preferredHeight: Math.round(30 * window.sf); hoverEnabled: true
-                            onClicked: window.setWeatherView(window.targetWeatherView + 1)
-                            
-                            property real pulseOffset: 0
-                            SequentialAnimation on pulseOffset {
-                                loops: Animation.Infinite; running: window.visible && Config.animationsEnabled
-                                NumberAnimation { to: Math.round(3 * window.sf); duration: Motion.introMs; easing.type: Motion.introEasing }
-                                NumberAnimation { to: 0; duration: Motion.introMs; easing.type: Motion.introEasing }
-                            }
-                            
-                            Text { 
+                        Rectangle {
+                            Layout.preferredWidth: window.s(32)
+                            Layout.preferredHeight: window.s(32)
+                            radius: window.s(8)
+                            color: wNextMa.containsMouse && window.targetWeatherView < window.maxWeatherView ? Qt.alpha(window.surface1, 0.45) : "transparent"
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                            opacity: window.weatherAvailable && window.targetWeatherView < window.maxWeatherView ? 1.0 : 0.25
+
+                            Text {
                                 id: nextArrowIcon
-                                anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; font.pixelSize: Math.round(Typography.subheading * window.sf)
-                                color: wNextMa.containsMouse ? window.textAccent : window.overlay1
+                                anchors.centerIn: parent
+                                text: ""
+                                font.family: Theme.fontIcon
+                                font.pixelSize: window.s(Typography.title)
+                                color: wNextMa.containsMouse && window.targetWeatherView < window.maxWeatherView ? window.textAccent : window.text
                                 Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                                property real hoverShift: wNextMa.containsMouse ? Math.round(5 * window.sf) : wNextMa.pulseOffset
-                                Behavior on hoverShift { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
-                                transform: Translate { x: nextArrowIcon.hoverShift }
+                            }
+
+                            MouseArea {
+                                id: wNextMa
+                                anchors.fill: parent
+                                hoverEnabled: window.weatherAvailable && window.targetWeatherView < window.maxWeatherView
+                                cursorShape: window.weatherAvailable && window.targetWeatherView < window.maxWeatherView ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: window.setWeatherView(window.targetWeatherView + 1)
                             }
                         }
                     }
 
-                    ColumnLayout {
-                        Layout.alignment: Qt.AlignRight 
-                        spacing: Math.round(-5 * window.sf)
-                        
-                        Text {
-                            Layout.alignment: Qt.AlignRight 
-                            text: Math.round(window.displayedTemp) + "°"
-                            font.family: "JetBrains Mono"
-                            font.weight: Font.Black
-                            font.pixelSize: Math.round(84 * window.sf)
-                            color: window.tempGlowColor
-                            style: Text.Outline; 
-                            styleColor: window.isTempAnimating ? Qt.alpha(window.tempGlowColor, 0.5) : Qt.alpha(window.crust, 0.4)
-                            
-                            Behavior on color { ColorAnimation { duration: Motion.settleMs } }
-                            Behavior on styleColor { ColorAnimation { duration: Motion.settleMs } }
-                        }
-                        
-                        Text {
-                            Layout.alignment: Qt.AlignRight
-                            Layout.maximumWidth: Math.round(320 * window.sf)
-                            horizontalAlignment: Text.AlignRight
-                            text: window.weatherData && window.weatherData.forecast[window.weatherView] ? window.weatherData.forecast[window.weatherView].desc : ""
-                            font.family: "JetBrains Mono"
-                            font.weight: Font.Bold
-                            font.pixelSize: Math.round(Typography.title * window.sf)
-                            wrapMode: Text.WordWrap
-                            color: window.textAccent
-                            Behavior on color { ColorAnimation { duration: Motion.introMs } }
-                            
-                            opacity: window.weatherContentOpacity
-                            transform: Translate { x: window.weatherContentOffset }
+                    // BAND 1: HERO WEATHER (open glass, no card box)
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: window.s(108)
+
+                        RowLayout {
+                            anchors.fill: parent
+                            spacing: window.s(12)
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
+                                spacing: window.s(3)
+
+                                Text {
+                                    text: window.activeWeatherIcon
+                                    font.family: Theme.fontIcon
+                                    font.pixelSize: window.s(42)
+                                    color: window.activeWeatherHex
+                                    opacity: window.weatherContentOpacity
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: window.activeWeatherDesc
+                                    font.family: Theme.fontMono
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: window.s(Typography.body)
+                                    color: window.textAccent
+                                    elide: Text.ElideRight
+                                    opacity: window.weatherContentOpacity
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: window.weatherData !== null
+                                    text: {
+                                        if (!window.weatherAvailable || !window.currentDayData) return window.locationMetaTag;
+                                        return "↑" + window.currentDayData.max + window.tempSuffix + "  ↓" + window.currentDayData.min + window.tempSuffix;
+                                    }
+                                    font.family: Theme.fontMono
+                                    font.weight: Font.Medium
+                                    font.pixelSize: window.s(Typography.caption)
+                                    color: Theme.overlay1
+                                    elide: Text.ElideRight
+                                    opacity: window.weatherContentOpacity
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                                spacing: window.s(2)
+
+                                Text {
+                                    id: heroDigits
+                                    Layout.alignment: Qt.AlignVCenter
+                                    text: window.hasValidTemp ? String(Math.round(window.displayedTemp)) : "--"
+                                    font.family: Theme.fontMono
+                                    font.weight: Font.Bold
+                                    font.pixelSize: window.s(54)
+                                    color: window.tempGlowColor
+                                    Behavior on color { ColorAnimation { duration: Motion.settleMs } }
+                                }
+
+                                Text {
+                                    visible: window.hasValidTemp
+                                    Layout.alignment: Qt.AlignTop
+                                    Layout.topMargin: window.s(7)
+                                    text: window.tempUnitSymbol
+                                    font.family: Theme.fontMono
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: window.s(18)
+                                    color: Theme.subtext0
+                                }
+                            }
                         }
                     }
 
-                    Item { Layout.fillHeight: true } 
-
-                    RowLayout {
+                    Rectangle {
                         Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignHCenter 
-                        spacing: Math.round(8 * window.sf)
+                        Layout.preferredHeight: 1
+                        color: Qt.alpha(Theme.surface1, 0.35)
+                    }
+
+                    // BAND 2: 4 METRIC GAUGES (open glass, no card box)
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: window.s(100)
+
+                        RowLayout {
+                            anchors.fill: parent
+                            spacing: window.s(4)
 
                         Repeater {
                             model: 4
@@ -1173,44 +1318,70 @@ FocusScope {
                             Item {
                                 id: gaugeWrapper
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: Math.round(100 * window.sf) 
+                                Layout.fillHeight: true
+                                Layout.preferredWidth: 1
                                 
-                                scale: gaugeMa.containsMouse ? 1.15 : 1.0
+                                scale: gaugeMa.containsMouse ? 1.08 : 1.0
                                 Behavior on scale { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.heroEasing } }
 
-                                property var forecast: window.weatherData && window.weatherData.forecast[window.targetWeatherView] ? window.weatherData.forecast[window.targetWeatherView] : null
+                                property var activeDay: window.currentDayData
+                                property bool useLive: window.weatherAvailable && window.weatherView === 0
 
-                                property string gaugeIcon: index === 0 ? "" : index === 1 ? "" : index === 2 ? "" : ""
+                                property string rawVal: {
+                                    if (!window.weatherAvailable) return "--";
+                                    if (useLive) {
+                                        return index === 0 ? String(window.weatherData.current_wind) :
+                                               index === 1 ? String(window.weatherData.current_humidity) :
+                                               index === 2 ? String(window.weatherData.current_pop) :
+                                                             String(window.weatherData.current_feels);
+                                    }
+                                    if (activeDay) {
+                                        return index === 0 ? String(activeDay.wind) :
+                                               index === 1 ? String(activeDay.humidity) :
+                                               index === 2 ? String(activeDay.pop) :
+                                                             String(activeDay.feels_like);
+                                    }
+                                    return "--";
+                                }
+
+                                property real numVal: window.parseNum(rawVal)
+                                property bool hasNum: !isNaN(numVal)
+
+                                property string gaugeIcon: index === 0 ? "󰖝" : index === 1 ? "󰖎" : index === 2 ? "󰖗" : "󰔏"
                                 property string gaugeLbl: index === 0 ? "WIND" : index === 1 ? "HUMID" : index === 2 ? "RAIN" : "FEELS"
 
-                                property string gaugeVal: forecast ? (
-                                    index === 0 ? forecast.wind + "m/s" :
-                                    index === 1 ? forecast.humidity + "%" :
-                                    index === 2 ? forecast.pop + "%" :
-                                    forecast.feels_like + "°"
-                                ) : ""
+                                property string gaugeVal: !hasNum ? "--" : (
+                                    index === 0 ? String(Math.round(numVal)) :
+                                    index === 1 ? (Math.round(numVal) + "%") :
+                                    index === 2 ? (Math.round(numVal) + "%") :
+                                                  (Math.round(numVal) + window.tempSuffix)
+                                )
 
-                                property real gaugeFill: forecast ? (
-                                    index === 0 ? Math.min(1.0, forecast.wind / 25.0) :
-                                    index === 1 ? forecast.humidity / 100.0 :
-                                    index === 2 ? forecast.pop / 100.0 :
-                                    Math.max(0.0, Math.min(1.0, (forecast.feels_like + 15) / 55.0))
-                                ) : 0.0
+                                property string gaugeSub: index === 0 && hasNum ? window.windUnitSymbol : ""
+
+                                property real gaugeFill: !hasNum ? 0.0 : (
+                                    index === 0 ? Math.max(0.0, Math.min(1.0, numVal / (window.activeUnit === "imperial" ? 55.0 : (window.activeUnit === "standard" ? 25.0 : 90.0)))) :
+                                    index === 1 ? Math.max(0.0, Math.min(1.0, numVal / 100.0)) :
+                                    index === 2 ? Math.max(0.0, Math.min(1.0, numVal / 100.0)) :
+                                    window.activeUnit === "imperial" ? Math.max(0.0, Math.min(1.0, (numVal - 5.0) / 100.0)) :
+                                    window.activeUnit === "standard" ? Math.max(0.0, Math.min(1.0, (numVal - 258.15) / 55.0)) :
+                                                                       Math.max(0.0, Math.min(1.0, (numVal + 15.0) / 55.0))
+                                )
                                 
                                 ColumnLayout {
                                     anchors.centerIn: parent
-                                    spacing: Math.round(6 * window.sf)
+                                    spacing: window.s(8)
                                     
                                     Item {
                                         Layout.alignment: Qt.AlignHCenter
-                                        Layout.preferredWidth: Math.round(60 * window.sf)
-                                        Layout.preferredHeight: Math.round(60 * window.sf)
+                                        Layout.preferredWidth: window.s(64)
+                                        Layout.preferredHeight: window.s(64)
                                         
                                         Rectangle {
                                             anchors.fill: parent
                                             radius: width / 2
-                                            color: window.textAccent
-                                            opacity: gaugeMa.containsMouse ? 0.3 : 0.0
+                                            color: Qt.alpha(Theme.surface1, 0.35)
+                                            opacity: gaugeMa.containsMouse ? 0.65 : 0.0
                                             Behavior on opacity { NumberAnimation { duration: Motion.moveMs } }
                                         }
 
@@ -1220,12 +1391,16 @@ FocusScope {
                                             rotation: -90 
                                             
                                             property real animProgress: gaugeWrapper.gaugeFill
+                                            property color strokeStart: Theme.primary
+                                            property color strokeEnd: Theme.accent
                                             
                                             Behavior on animProgress {
                                                 NumberAnimation { duration: Motion.introMs; easing.type: Motion.introEasing }
                                             }
                                             
                                             onAnimProgressChanged: requestPaint()
+                                            onStrokeStartChanged: requestPaint()
+                                            onStrokeEndChanged: requestPaint()
                                             onWidthChanged: requestPaint()
                                             Component.onCompleted: requestPaint()
                                             
@@ -1235,61 +1410,337 @@ FocusScope {
                                                 var r = width / 2;
                                                 
                                                 ctx.beginPath();
-                                                ctx.arc(r, r, r - Math.round(4 * window.sf), 0, 2 * Math.PI);
-                                                ctx.strokeStyle = Qt.alpha(window.text, 0.1);
-                                                ctx.lineWidth = Math.round(3 * window.sf);
+                                                ctx.arc(r, r, r - window.s(4), 0, 2 * Math.PI);
+                                                ctx.strokeStyle = Qt.alpha(Theme.surface1, 0.65);
+                                                ctx.lineWidth = window.s(3);
                                                 ctx.stroke();
                                                 
                                                 if (animProgress > 0) {
                                                     ctx.beginPath();
-                                                    ctx.arc(r, r, r - Math.round(4 * window.sf), 0, animProgress * 2 * Math.PI);
+                                                    ctx.arc(r, r, r - window.s(4), 0, animProgress * 2 * Math.PI);
                                                     var grad = ctx.createLinearGradient(0, 0, width, height);
-                                                    grad.addColorStop(0, window.timeAccent);
-                                                    grad.addColorStop(1, window.sapphire);
+                                                    grad.addColorStop(0, strokeStart);
+                                                    grad.addColorStop(1, strokeEnd);
                                                     ctx.strokeStyle = grad;
-                                                    ctx.lineWidth = Math.round(4 * window.sf);
+                                                    ctx.lineWidth = window.s(3.5);
                                                     ctx.lineCap = "round";
                                                     ctx.stroke();
                                                 }
                                             }
                                         }
                                         
-                                        Text {
+                                        ColumnLayout {
                                             anchors.centerIn: parent
-                                            text: gaugeWrapper.gaugeVal
-                                            font.family: "JetBrains Mono"
-                                            font.weight: Font.Black
-                                            font.pixelSize: Math.round(Typography.small * window.sf) 
-                                            color: window.text
+                                            spacing: window.s(-2)
+
+                                            Text {
+                                                Layout.alignment: Qt.AlignHCenter
+                                                text: gaugeWrapper.gaugeVal
+                                                font.family: Theme.fontMono
+                                                font.weight: Font.DemiBold
+                                                font.pixelSize: window.s(Typography.small) 
+                                                color: window.text
+                                            }
+
+                                            Text {
+                                                Layout.alignment: Qt.AlignHCenter
+                                                visible: gaugeWrapper.gaugeSub !== ""
+                                                text: gaugeWrapper.gaugeSub
+                                                font.family: Theme.fontMono
+                                                font.weight: Font.Medium
+                                                font.pixelSize: window.s(Typography.caption)
+                                                color: window.overlay1
+                                            }
                                         }
                                     }
                                     
                                     RowLayout {
                                         Layout.alignment: Qt.AlignHCenter
-                                        Layout.fillWidth: true
-                                        spacing: Math.round(4 * window.sf)
+                                        spacing: window.s(4)
                                         
                                         Text { 
                                             text: gaugeWrapper.gaugeIcon
-                                            font.family: "Iosevka Nerd Font"
-                                            font.pixelSize: Math.round(Typography.small * window.sf)
+                                            font.family: Theme.fontIcon
+                                            font.pixelSize: window.s(Typography.small)
                                             color: gaugeMa.containsMouse ? window.textAccent : window.overlay0
                                             Behavior on color { ColorAnimation { duration: Motion.moveMs } }
                                         }
                                         Text { 
                                             text: gaugeWrapper.gaugeLbl
-                                            Layout.fillWidth: true
-                                            font.family: "JetBrains Mono"
-                                            font.weight: Font.Bold
-                                            font.pixelSize: Math.round(Typography.small * window.sf)
-                                            fontSizeMode: Text.Fit
-                                            minimumPixelSize: Math.round(6 * window.sf)
-                                            color: window.overlay0 
+                                            font.family: Theme.fontMono
+                                            font.weight: Font.Medium
+                                            font.pixelSize: window.s(Typography.caption)
+                                            color: window.overlay1
                                         }
                                     }
                                 }
                                 
                                 MouseArea { id: gaugeMa; anchors.fill: parent; hoverEnabled: true }
+                            }
+                        }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: Qt.alpha(Theme.surface1, 0.35)
+                    }
+
+                    // BAND 3: 5-DAY FORECAST STRIP (open glass; active day highlighted)
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: window.s(104)
+                        spacing: window.s(6)
+
+                        Repeater {
+                            model: window.weatherAvailable && window.weatherData && window.weatherData.forecast ? window.weatherData.forecast.slice(0, 5) : []
+
+                            Rectangle {
+                                property bool isActiveDay: index === window.targetWeatherView
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.preferredWidth: 1
+                                radius: window.s(10)
+                                color: isActiveDay
+                                    ? Theme.primary
+                                    : (dayTileMa.containsMouse ? Qt.alpha(Theme.surface1, 0.35) : "transparent")
+                                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+
+                                ColumnLayout {
+                                    anchors.centerIn: parent
+                                    spacing: window.s(7)
+
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: index === 0 ? "Now" : modelData.day
+                                        font.family: Theme.fontMono
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: window.s(Typography.caption)
+                                        color: isActiveDay ? Theme.on_accent : Theme.subtext0
+                                    }
+
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: index === 0 && window.weatherData.current_icon ? window.weatherData.current_icon : (modelData.icon || "󰖐")
+                                        font.family: Theme.fontIcon
+                                        font.pixelSize: window.s(Typography.display)
+                                        color: isActiveDay ? Theme.on_accent : (index === 0 && window.weatherData.current_hex ? window.weatherData.current_hex : (modelData.hex || Theme.text))
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        spacing: window.s(0)
+
+                                        Text {
+                                            Layout.alignment: Qt.AlignHCenter
+                                            text: modelData.max + window.tempSuffix
+                                            font.family: Theme.fontMono
+                                            font.weight: Font.DemiBold
+                                            font.pixelSize: window.s(Typography.small)
+                                            color: isActiveDay ? Theme.on_accent : Theme.text
+                                        }
+
+                                        Text {
+                                            Layout.alignment: Qt.AlignHCenter
+                                            text: modelData.min + window.tempSuffix
+                                            font.family: Theme.fontMono
+                                            font.weight: Font.Medium
+                                            font.pixelSize: window.s(Typography.caption)
+                                            color: isActiveDay ? Qt.alpha(Theme.on_accent, 0.78) : Theme.overlay1
+                                        }
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: dayTileMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: window.setWeatherView(index)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // COMPACT FLOATING LOCATION PICKER (matches system panel/card tokens)
+            Rectangle {
+                id: locationPopover
+                parent: weatherWing
+                anchors.top: parent.top
+                anchors.topMargin: window.s(38)
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.min(Math.round(280 * window.sf), popoverCol.implicitHeight + Math.round(24 * window.sf))
+                z: 50
+                visible: window.locationEditorOpen
+                radius: window.s(12)
+                color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, Math.max(0.92, Config.effectivePopupOpacity))
+                border.color: Config.effectiveBorderColor
+                border.width: Config.effectiveBorderWidth
+                clip: true
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    color: Qt.rgba(Theme.crust.r, Theme.crust.g, Theme.crust.b, Config.antiBleedOpacity)
+                    z: -1
+                }
+
+                ColumnLayout {
+                    id: popoverCol
+                    anchors.fill: parent
+                    anchors.margins: Math.round(12 * window.sf)
+                    spacing: Math.round(8 * window.sf)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Math.round(6 * window.sf)
+
+                        TextField {
+                            id: cityInput
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.round(32 * window.sf)
+                            placeholderText: "Pin city..."
+                            font.family: Theme.fontMono
+                            font.pixelSize: Math.round(Typography.small * window.sf)
+                            color: Theme.text
+                            placeholderTextColor: Theme.overlay1
+                            leftPadding: Math.round(10 * window.sf)
+                            rightPadding: Math.round(10 * window.sf)
+                            background: Rectangle {
+                                radius: window.s(8)
+                                color: Config.effectiveCardOpacity > 0 ? Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Config.effectiveCardOpacity) : "transparent"
+                                border.color: cityInput.activeFocus ? window.textAccent : Qt.alpha(Theme.surface1, 0.45)
+                                border.width: 1
+                            }
+
+                            Timer {
+                                id: citySearchTimer
+                                interval: 350
+                                onTriggered: {
+                                    let q = cityInput.text.trim();
+                                    if (q.length >= 2) {
+                                        citySearchProc.query = q;
+                                        citySearchProc.running = false;
+                                        citySearchProc.running = true;
+                                    }
+                                }
+                            }
+
+                            onTextEdited: {
+                                let q = text.trim();
+                                if (q.length >= 2) {
+                                    window.citySearchDone = false;
+                                    citySearchTimer.restart();
+                                } else {
+                                    citySearchTimer.stop();
+                                    window.citySearchDone = false;
+                                    cityResultsModel.clear();
+                                }
+                            }
+
+                            onAccepted: {
+                                let q = text.trim();
+                                if (q.length >= 2) {
+                                    citySearchTimer.stop();
+                                    citySearchProc.query = q;
+                                    citySearchProc.running = false;
+                                    citySearchProc.running = true;
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.preferredWidth: Math.round(54 * window.sf)
+                            Layout.preferredHeight: Math.round(32 * window.sf)
+                            radius: window.s(8)
+                            color: window.locationMode === "auto"
+                                ? Theme.primary
+                                : (autoBtnMa.containsMouse ? Qt.alpha(Theme.surface1, 0.45) : (Config.effectiveCardOpacity > 0 ? Qt.rgba(Theme.surface0.r, Theme.surface0.g, Theme.surface0.b, Config.effectiveCardOpacity) : "transparent"))
+                            border.color: window.locationMode === "auto" ? Theme.primary : Qt.alpha(Theme.surface1, 0.45)
+                            border.width: 1
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "Auto"
+                                font.family: Theme.fontMono
+                                font.weight: Font.DemiBold
+                                font.pixelSize: Math.round(Typography.caption * window.sf)
+                                color: window.locationMode === "auto" ? Theme.on_accent : Theme.text
+                            }
+
+                            MouseArea {
+                                id: autoBtnMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (!cityAutoProc.running) cityAutoProc.running = true;
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: cityResultsModel.count === 0
+                        text: citySearchProc.running ? "Searching..." : (window.citySearchDone ? "No matching cities" : "Auto uses your nearest ISP gateway. Search 2+ letters to pin your exact city.")
+                        font.family: Theme.fontMono
+                        font.pixelSize: Math.round(Typography.caption * window.sf)
+                        color: Theme.overlay1
+                        wrapMode: Text.WordWrap
+                    }
+
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(cityResultsModel.count * Math.round(34 * window.sf), Math.round(180 * window.sf))
+                        visible: cityResultsModel.count > 0
+                        clip: true
+                        spacing: Math.round(4 * window.sf)
+                        model: cityResultsModel
+
+                        delegate: Rectangle {
+                            width: ListView.view.width
+                            height: Math.round(30 * window.sf)
+                            radius: Math.round(8 * window.sf)
+                            color: rowMa.containsMouse ? Qt.alpha(Theme.surface1, 0.45) : "transparent"
+                            Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.leftMargin: Math.round(10 * window.sf)
+                                anchors.rightMargin: Math.round(10 * window.sf)
+                                elide: Text.ElideRight
+                                font.family: Theme.fontMono
+                                font.pixelSize: Math.round(Typography.caption * window.sf)
+                                color: Theme.text
+                                text: {
+                                    let parts = [model.name];
+                                    if (model.admin1 && model.admin1 !== model.name) parts.push(model.admin1);
+                                    if (model.country_code) parts.push(model.country_code);
+                                    return parts.join(", ");
+                                }
+                            }
+
+                            MouseArea {
+                                id: rowMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (citySetProc.running) return;
+                                    citySetProc.lat = String(model.latitude);
+                                    citySetProc.lon = String(model.longitude);
+                                    citySetProc.city = String(model.name);
+                                    citySetProc.cc = String(model.country_code || "");
+                                    citySetProc.running = true;
+                                }
                             }
                         }
                     }

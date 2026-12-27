@@ -5,7 +5,7 @@ mkdir -p "$SYS_RUN_DIR"
 CACHE_FILE="$SYS_RUN_DIR/sys_fetcher_cache.txt"
 
 # 1. Read instantaneous current values directly from /proc/stat
-read -r _ u n s i io ir so st < /proc/stat
+read -r _ u n s i io ir so st _ < /proc/stat
 
 # Sum rx/tx from the interface actually carrying the default route, not a
 # name-prefix guess. The old heuristic (any interface starting with 'e' or
@@ -28,7 +28,7 @@ NOW=$(date +%s%N 2>/dev/null || date +%s000000000)
 
 # 2. Extract previous values from cache
 if [ -f "$CACHE_FILE" ]; then
-    read -r p_u p_n p_s p_i p_io p_ir p_so p_st p_rx p_tx p_now < "$CACHE_FILE"
+    read -r p_u p_n p_s p_i p_io p_ir p_so p_st p_rx p_tx p_now _ < "$CACHE_FILE"
     # Guard against a corrupted/partial cache line (e.g. this script got
     # killed mid-write on a prior run) leaving fewer fields than expected —
     # an empty p_now would make the arithmetic test below error out and
