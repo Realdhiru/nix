@@ -67,8 +67,7 @@ Standardized keybind conventions organized into distinct functional tiers:
 | **Secondary Widgets** | `SUPER + SHIFT + W` / `SUPER + SHIFT + N` / `SUPER + SHIFT + M` / `SUPER + SHIFT + A` | Toggle Wallpaper Picker / Calendar / Display Manager / Sunset Tint |
 | | `SUPER + SHIFT + X` | Fast offline OCR region capture to clipboard |
 | | `\` (in Wallpaper Picker) | Toggle favorite wallpaper |
-| **Hardware & System** | `SUPER + F1` / `F2` / `F5` | Toggle Solid / Coffee / Power-Saver Mode |
-| | `SUPER + F8` | Toggle QuickShell Desktop Shell |
+| **Hardware & System** | `SUPER + F1` / `F2` / `F3` | Toggle Solid / Coffee Mode / QuickShell |
 | | `SUPER + R` | Reload Compositor, QuickShell, and Theme |
 
 ---
@@ -112,6 +111,10 @@ Reboot after switching, pick your session in `tuigreet`, then press `SUPER + SHI
 - **Settings**: `desktop.gpu` (`none`, `intel`, `amd`, `nvidia`), `desktop.refreshRate`, `power.platformProfiles` (AC Performance, battery Balanced, Power Saver; 80% charge threshold), and `audio.{quantum,minQuantum,maxQuantum,headroom}` (`null` keeps stock PipeWire; keep `~/.config/{pipewire,wireplumber}` Nix-managed).
 - **As a NixOS module**: import `nixosModules.default` and set `desktop.users` / `desktop.settings`, `desktop.gpu`, and `desktop.personalDir`.
 - **Fonts, wallpapers & state**: fonts come from [`modules/system/fonts.nix`](modules/system/fonts.nix) (`Theme.fontMono`, `Theme.fontIcon`), wallpapers live in `~/Pictures/Wallpapers/`, and persistent runtime state (`settings.json`, modes, screen time) lives in `~/.local/state/desktop/`.
+- **How wallpapers work** (`SUPER + SHIFT + W`):
+  - `~/Pictures/Wallpapers/db/` is the sorted library: ordered Videos → GIFs → static images, then 8 Oklab colour tags (`Red`, `Amber`, `Green`, `Teal`, `Blue`, `Purple`, `White`, `Black`), then hue (greys last) or lightness. Press `\` to favorite.
+  - Drop any file into `~/Pictures/Wallpapers/` (outside `downloads/`) to add it: `watcher.sh` + `ingest.sh` detect its colour, rename it `<theme>-<name>.<ext>`, move it into `db/`, and index it automatically (duplicate bytes are trashed, favorites stay linked).
+  - Picker **Search** pulls Wallhaven (`1920x1080+` Photos), DeviantArt RSS (animated landscape GIFs), and DesktopHut (1080p/4K MP4 Videos), saving downloads untouched in `~/Pictures/Wallpapers/downloads/` with `<query>-<id>.<ext>` names (`Delete` in Search removes them). Move a file from `downloads/` into `~/Pictures/Wallpapers/` to auto-sort it into `db/`.
 - **Recovery**: bad builds do not activate; failed health checks auto-rollback. Manual rollback: `sudo nixos-rebuild switch --rollback --flake ~/user.<username>#<host>` (details: [`docs/flow.md`](docs/flow.md)).
 
 ---

@@ -187,8 +187,8 @@ export -f process_wallpaper
 CORES=$(nproc)
 THREADS=$(( CORES > 2 ? CORES - 1 : 1 ))
 
-# Execute the pipeline. Skip hidden paths, previews, and scripts.
-find "$SRC" -not -path '*/.*' -not -path "$SRC/previews/*" -not -path "$SRC/scripts/*" -type f \( \
+# Execute the pipeline. Skip hidden paths, downloads, previews, and scripts.
+find "$SRC" -not -path '*/.*' -not -path "$SRC/downloads/*" -not -path "$SRC/previews/*" -not -path "$SRC/scripts/*" -type f \( \
     -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o \
     -iname '*.gif' -o -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.mov' -o \
     -iname '*.webm' \) -print0 | xargs -0 -P "$THREADS" -I {} bash -c 'process_wallpaper "$@"' _ {}

@@ -87,11 +87,10 @@ ensure_baseline() {
 recompute_and_apply() {
     local prior_saver="${1:-}"
     local prior_comp_json="${2:-}"
-    local prior_wp_kill="${3:-}"
     local tmp_json="$MODES_JSON.tmp.$$"
     
     # Extract current computed values prior to recompute to avoid redundant subsystem work
-    local old_wp="true" old_blur="true" old_shadow="true" old_anim="true" old_solid="false" old_direct="0" old_tearing="0" old_coffee="false" old_saver="false" old_wp_kill="false"
+    local old_wp="true" old_blur="true" old_shadow="true" old_anim="true" old_solid="false" old_direct="0" old_tearing="0" old_coffee="false" old_saver="false"
     if [ -n "$prior_comp_json" ] && [ "$prior_comp_json" != "{}" ]; then
         read -r old_wp old_blur old_shadow old_anim old_solid old_direct old_tearing old_coffee < <(
             echo "$prior_comp_json" | jq -r '[
@@ -106,7 +105,7 @@ recompute_and_apply() {
             ] | @tsv' 2>/dev/null || echo "true true true true false 0 0 false"
         )
     elif [ -f "$MODES_JSON" ]; then
-        read -r old_wp old_blur old_shadow old_anim old_solid old_direct old_tearing old_coffee old_saver old_wp_kill < <(
+        read -r old_wp old_blur old_shadow old_anim old_solid old_direct old_tearing old_coffee old_saver < <(
             jq -r '[
                 (if .computed.wallpaper == null then true else .computed.wallpaper end),
                 (if .computed.blur == null then true else .computed.blur end),
@@ -116,13 +115,11 @@ recompute_and_apply() {
                 (if .computed.direct_scanout == null then 0 else .computed.direct_scanout end),
                 (if .computed.tearing == null then 0 else .computed.tearing end),
                 (if .computed.idle_inhibit == null then false else .computed.idle_inhibit end),
-                (if .active["power-saver"] == null then false else .active["power-saver"] end),
-                (if .active["wallpaper-kill"] == null then false else .active["wallpaper-kill"] end)
-            ] | @tsv' "$MODES_JSON" 2>/dev/null || echo "true true true true false 0 0 false false false"
+                (if .active["power-saver"] == null then false else .active["power-saver"] end)
+            ] | @tsv' "$MODES_JSON" 2>/dev/null || echo "true true true true false 0 0 false false"
         )
     fi
     [ -n "$prior_saver" ] && old_saver="$prior_saver"
-    [ -n "$prior_wp_kill" ] && old_wp_kill="$prior_wp_kill"
 
     # Detect if an exclusive mode was active BEFORE this recompute and is now turning off.
     # When restoring from an exclusive mode, blur/shadow/anim restore from baseline.
@@ -158,8 +155,8 @@ recompute_and_apply() {
     fi
 
     # Extract new computed values in a single pass
-    local wp_val blur_val shadow_val anim_val solid_val direct_val tearing_val coffee_val saver_val wp_kill_val
-    read -r wp_val blur_val shadow_val anim_val solid_val direct_val tearing_val coffee_val saver_val wp_kill_val < <(
+    local wp_val blur_val shadow_val anim_val solid_val direct_val tearing_val coffee_val saver_val
+    read -r wp_val blur_val shadow_val anim_val solid_val direct_val tearing_val coffee_val saver_val < <(
         jq -r '[
             .computed.wallpaper,
             .computed.blur,
@@ -169,8 +166,7 @@ recompute_and_apply() {
             .computed.direct_scanout,
             .computed.tearing,
             .computed.idle_inhibit,
-            (.active["power-saver"] // false),
-            (.active["wallpaper-kill"] // false)
+            (.active["power-saver"] // false)
         ] | @tsv' "$MODES_JSON"
     )
 
@@ -285,23 +281,12 @@ recompute_and_apply() {
     # 2c. Blur strength: re-apply the saved level (the restore above only sets enabled).
     "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/blur_ctl.sh" apply >/dev/null 2>&1 || true
 
-    # 3. Window & terminal opacity update when opacity_solid or wallpaper-kill skip-special changes
-    if [ "${FORCE_APPLY:-0}" = "1" ] || [ "$solid_val" != "$old_solid" ] || [ "$wp_kill_val" != "$old_wp_kill" ]; then
+    # 3. Window & terminal opacity update when opacity_solid changes
+    if [ "${FORCE_APPLY:-0}" = "1" ] || [ "$solid_val" != "$old_solid" ]; then
         if command -v hyprctl >/dev/null 2>&1 && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
-            local skip_special="false"
-            [ "$wp_kill_val" = "true" ] && [ "$saver_val" != "true" ] && skip_special="true"
-            hyprctl eval "
-                local solid = $( [ "$solid_val" = "true" ] && echo true || echo false )
-                local skip_sp = $skip_special
-                for _, w in ipairs(hl.get_windows()) do
-                    if w.address then
-                        local ws = w.workspace
-                        local is_sp = ws and ((ws.special == true) or (tostring(ws.name or ''):sub(1, 8) == 'special:'))
-                        local pv = (solid and not (skip_sp and is_sp)) and '1' or 'unset'
-                        hl.dispatch(hl.dsp.window.set_prop({ window = 'address:' .. w.address, prop = 'opaque', value = pv }))
-                    end
-                end
-            " >/dev/null 2>&1 || true
+            local prop_val="unset"
+            [ "$solid_val" = "true" ] && prop_val="1"
+            hyprctl eval "for _, w in ipairs(hl.get_windows()) do if w.address then hl.dispatch(hl.dsp.window.set_prop({ window = 'address:' .. w.address, prop = 'opaque', value = '$prop_val' })) end end" >/dev/null 2>&1 || true
         fi
         # theme.sh already updates alacritty-colors.toml and reloads Alacritty under its flock.
         if [ "$theme_dispatched" -eq 0 ]; then
@@ -414,7 +399,6 @@ case "$ACTION" in
 
         ensure_baseline
         prior_saver=$(jq -r '.active["power-saver"] // false' "$MODES_JSON" 2>/dev/null || echo "false")
-        prior_wp_kill=$(jq -r '.active["wallpaper-kill"] // false' "$MODES_JSON" 2>/dev/null || echo "false")
         prior_computed=$(jq -c '.computed // {}' "$MODES_JSON" 2>/dev/null || echo "{}")
 
         tmp_json="$MODES_JSON.tmp.$$"
@@ -438,7 +422,7 @@ case "$ACTION" in
             exit 1
         fi
 
-        recompute_and_apply "$prior_saver" "$prior_computed" "$prior_wp_kill"
+        recompute_and_apply "$prior_saver" "$prior_computed"
         release_lock
         ;;
 
@@ -454,7 +438,6 @@ case "$ACTION" in
 
         ensure_baseline
         prior_saver=$(jq -r '.active["power-saver"] // false' "$MODES_JSON" 2>/dev/null || echo "false")
-        prior_wp_kill=$(jq -r '.active["wallpaper-kill"] // false' "$MODES_JSON" 2>/dev/null || echo "false")
         prior_computed=$(jq -c '.computed // {}' "$MODES_JSON" 2>/dev/null || echo "{}")
 
         tmp_json="$MODES_JSON.tmp.$$"
@@ -467,7 +450,7 @@ case "$ACTION" in
             exit 1
         fi
 
-        recompute_and_apply "$prior_saver" "$prior_computed" "$prior_wp_kill"
+        recompute_and_apply "$prior_saver" "$prior_computed"
         release_lock
         ;;
 
@@ -485,7 +468,6 @@ case "$ACTION" in
 
         ensure_baseline
         prior_saver=$(jq -r '.active["power-saver"] // false' "$MODES_JSON" 2>/dev/null || echo "false")
-        prior_wp_kill=$(jq -r '.active["wallpaper-kill"] // false' "$MODES_JSON" 2>/dev/null || echo "false")
         prior_computed=$(jq -c '.computed // {}' "$MODES_JSON" 2>/dev/null || echo "{}")
 
         tmp_json="$MODES_JSON.tmp.$$"
@@ -508,7 +490,7 @@ case "$ACTION" in
             exit 1
         fi
 
-        recompute_and_apply "$prior_saver" "$prior_computed" "$prior_wp_kill"
+        recompute_and_apply "$prior_saver" "$prior_computed"
         new_val=$(jq -r --arg m "$MODE" '.active[$m]' "$MODES_JSON")
         release_lock
         if [ "$MODE" = "power-saver" ]; then

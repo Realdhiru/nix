@@ -136,6 +136,7 @@ if [[ "$EXT" =~ ^(mp4|mkv|mov|webm|gif)$ ]]; then
         else
             # Play GIF directly with mpvpaper instantly (0ms delay), convert to MP4 in background for future zero-power playback
             (
+                exec 8>&- </dev/null >/dev/null 2>&1
                 mkdir -p "$GIF_CACHE_DIR"
                 if command -v ffmpeg >/dev/null 2>&1; then
                     ffmpeg -hide_banner -loglevel error -y -i "$WALL" -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -c:v libx264 -preset ultrafast -pix_fmt yuv420p -an -f mp4 "$target_mp4.tmp" 2>/dev/null && mv -f "$target_mp4.tmp" "$target_mp4" || rm -f "$target_mp4.tmp"
@@ -315,6 +316,7 @@ if [ "$should_run_wallust" -eq 1 ]; then
     fi
 
     (
+        exec 8>&- </dev/null >/dev/null 2>&1
         THUMB_DIR="$CACHE_DIR/quickshell/wallpaper_picker/thumbs"
         SEED=""
         if [ -f "$THUMB_DIR/$BASENAME.jpg" ]; then
@@ -328,16 +330,18 @@ if [ "$should_run_wallust" -eq 1 ]; then
 
         seed_ext="${SEED##*.}"
         seed_ext="${seed_ext,,}"
-        if [[ "$seed_ext" =~ ^(mp4|mkv|mov|webm)$ ]]; then
-            frame_seed="$CACHE_DIR/quickshell/wallpaper_picker/thumb_seed_${BASENAME}.jpg"
+        seed_mime=$(file -b --mime-type "$SEED" 2>/dev/null || echo "")
+        seed_key=$(printf '%s' "$WALL" | sha1sum | cut -c1-16)
+        if [[ "$seed_mime" =~ ^video/ ]] || [[ "$seed_ext" =~ ^(mp4|mkv|mov|webm)$ ]]; then
+            frame_seed="$CACHE_DIR/quickshell/wallpaper_picker/thumb_seed_${seed_key}.jpg"
             if [ ! -s "$frame_seed" ] && command -v ffmpeg >/dev/null 2>&1; then
-                ffmpeg -hide_banner -loglevel error -y -ss 00:00:01 -i "$SEED" -frames:v 1 -vf "scale=400:-1" "$frame_seed" 2>/dev/null || true
+                ffmpeg -hide_banner -loglevel error -y -ss 00:00:01 -i "$SEED" -frames:v 1 -vf "scale=400:-1" "${frame_seed}.tmp.$$" 2>/dev/null && mv -f "${frame_seed}.tmp.$$" "$frame_seed" || rm -f "${frame_seed}.tmp.$$"
             fi
             [ -s "$frame_seed" ] && SEED="$frame_seed"
-        elif [[ "$seed_ext" == "gif" ]]; then
-            frame_seed="$CACHE_DIR/quickshell/wallpaper_picker/thumb_seed_${BASENAME}.jpg"
+        elif [ "$seed_mime" = "image/gif" ] || [[ "$seed_ext" == "gif" ]]; then
+            frame_seed="$CACHE_DIR/quickshell/wallpaper_picker/thumb_seed_${seed_key}.jpg"
             if [ ! -s "$frame_seed" ] && command -v magick >/dev/null 2>&1; then
-                magick "${SEED}[0]" -resize 400x400\> "$frame_seed" 2>/dev/null || true
+                magick "${SEED}[0]" -resize 400x400\> "${frame_seed}.tmp.$$" 2>/dev/null && mv -f "${frame_seed}.tmp.$$" "$frame_seed" || rm -f "${frame_seed}.tmp.$$"
             fi
             [ -s "$frame_seed" ] && SEED="$frame_seed"
         fi
@@ -345,7 +349,8 @@ if [ "$should_run_wallust" -eq 1 ]; then
         THEME_ENGINE="${NIX_CONFIG_DIR:-$HOME/nix}/dotfiles/wallust/theme.sh"
         [ ! -x "$THEME_ENGINE" ] && THEME_ENGINE="$HOME/.config/wallust/theme.sh"
         if [ -x "$THEME_ENGINE" ]; then
-            "$THEME_ENGINE" apply "$SEED" >/dev/null 2>&1
+            mkdir -p "$CACHE_DIR/theme"
+            "$THEME_ENGINE" apply "$SEED" >> "$CACHE_DIR/theme/theme.log" 2>&1 || true
         fi
         rm -f "$THEME_PID_FILE" 2>/dev/null || true
     ) &

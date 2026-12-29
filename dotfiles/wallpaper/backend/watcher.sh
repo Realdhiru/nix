@@ -157,7 +157,7 @@ fi
 # Watch the wallpaper folder recursively. New files outside db/ are renamed and moved into db/ first.
 stdbuf -oL inotifywait -m -r -q \
     -e create -e delete -e moved_from -e moved_to -e close_write \
-    --exclude "(/\.git(/|$)|/previews(/|$)|/scripts(/|$)|\.tmp$|~$|\.part$|\.crdownload$)" \
+    --exclude "(/\.git(/|$)|/downloads(/|$)|/previews(/|$)|/scripts(/|$)|\.tmp$|~$|\.part$|\.crdownload$)" \
     --format '%w%f' \
     "$SRC" 2>/dev/null | while read -r _; do
     # Debounce: drain any events arriving in rapid succession within 0.5s

@@ -59,7 +59,7 @@ Shell.qml (loader)
 | :--- | :--- |
 | Bad system generation | Run `sudo nixos-rebuild switch --rollback --flake ~/user.<username>#<host>` or select previous generation at bootloader. |
 | Terminal unavailable | Switch TTY (`Ctrl + Alt + F2..F6`), login as user. |
-| QuickShell crashed | Press `SUPER + F8` to toggle/respawn QuickShell, or run `~/.config/hypr/scripts/qs_manager.sh start`. |
+| QuickShell crashed | Press `SUPER + F3` to toggle/respawn QuickShell, or run `~/.config/hypr/scripts/qs_manager.sh start`. |
 | Audio hung | Run `~/.config/hypr/scripts/fix_audio.sh` (non-destructive routing/unmute repair when PipeWire daemons are healthy). |
 
 ## 5. Safe NixOS Rebuild

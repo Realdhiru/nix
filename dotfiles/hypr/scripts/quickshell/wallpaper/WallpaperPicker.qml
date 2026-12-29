@@ -105,7 +105,7 @@ FocusScope {
 
     function updateDiscoveredCategories() {
         let list = [];
-        let excluded = ["previews", "scripts", "gifs", "videos", "flat", ".git"];
+        let excluded = ["downloads", "previews", "scripts", "gifs", "videos", "flat", ".git"];
         for (let i = 0; i < categoryFolderModel.count; i++) {
             let fn = categoryFolderModel.get(i, "fileName");
             if (fn && excluded.indexOf(fn.toLowerCase()) === -1 && !fn.startsWith(".")) {
@@ -139,37 +139,65 @@ FocusScope {
 
     Timer {
         id: downloadTimeoutTimer
-        interval: 25000
+        interval: 65000
         onTriggered: {
             if (downloadProc.running) {
                 downloadProc.running = false;
             }
             window.isDownloadingWallpaper = false;
+            window.isApplying = false;
+            window.applyingWallCleanName = "";
+            window.statusToast = "Download timed out";
+            toastTimer.restart();
         }
     }
 
     Process {
         id: downloadProc
         running: false
+        property string savedOutput: ""
+        property string errorOutput: ""
         onExited: (exitCode, exitStatus) => {
             window.isDownloadingWallpaper = false;
+            window.isApplying = false;
+            window.applyingWallCleanName = "";
             downloadTimeoutTimer.stop();
+            applyUnlockTimer.stop();
+            let out = savedOutput || downloadStdout.text || "";
+            let err = errorOutput || downloadStderr.text || "";
             if (exitCode !== 0) {
+                console.warn("Wallpaper download/apply failed (code " + exitCode + "): " + err.trim());
                 window.statusToast = "Download failed";
-                statusClearTimer.restart();
+                toastTimer.restart();
             } else {
-                window.hasPendingOrganize = true;
+                let map = Object.assign({}, window.downloadedSearchMap);
                 if (window.currentDownloadName !== "") {
-                    let map = window.downloadedSearchMap;
                     map[window.currentDownloadName] = true;
-                    window.downloadedSearchMap = map;
+                    map[window.fileStem(window.currentDownloadName)] = true;
                 }
+                let m = out.match(/SAVED:([^\r\n]+)/);
+                if (m && m[1]) {
+                    let savedName = m[1].trim();
+                    map[savedName] = true;
+                    map[window.fileStem(savedName)] = true;
+                }
+                window.downloadedSearchMap = map;
+                window.statusToast = "Saved to Wallpapers/downloads";
+                toastTimer.restart();
             }
+            savedOutput = "";
+            errorOutput = "";
         }
         stdout: StdioCollector {
+            id: downloadStdout
             onStreamFinished: {
-                window.isDownloadingWallpaper = false;
-                downloadTimeoutTimer.stop();
+                downloadProc.savedOutput = this.text || "";
+            }
+        }
+        stderr: StdioCollector {
+            id: downloadStderr
+            onStreamFinished: {
+                downloadProc.errorOutput = this.text || "";
             }
         }
     }
@@ -536,84 +564,43 @@ FocusScope {
         window.applyingWallCleanName = cleanTarget;
         window.targetWallName = safeFileName;
         window.isApplying = true;
-        applyUnlockTimer.restart();
-        
-        let cleanName = window.getCleanName(safeFileName);
+
         const escapeBash = (str) => String(str).replace(/(["\\$`])/g, '\\$1');
         let outArg = (outputs !== "all" && outputs !== "") ? ("--outputs \"" + escapeBash(outputs) + "\"") : "";
-        
+        let outVal = (outputs !== "all" && outputs !== "") ? outputs : "";
+
         if (window.currentFilter === "Search" && window.hasSearched) {
-            let alreadyExists = window.isDownloaded(safeFileName);
-            let destFile = window.srcDir + "/" + safeFileName;
-            let finalThumb = "file://" + window.srcDir + "/" + safeFileName;
+            let existingPath = window.findDownloadedPath(safeFileName);
             let tempThumb = decodeURIComponent(window.searchDir.replace("file://", "")) + "/" + safeFileName;
             let mapFile = Caching.getCacheDir("wallpaper_picker") + "/search_map.txt";
+            let stem = window.fileStem(safeFileName);
 
-            if (alreadyExists) {
+            if (existingPath !== "") {
+                applyUnlockTimer.restart();
                 const applyScript = `
-                    export DEST_FILE="${escapeBash(destFile)}"
-                    export FINAL_THUMB="${escapeBash(finalThumb)}"
-                    
-                    ~/.config/wallpaper/wallpaper.sh set ${outArg} "$DEST_FILE"
+                    DEST_FILE="$1"
+                    OUTS="$2"
+                    if [ -n "$OUTS" ] && [ "$OUTS" != "all" ]; then
+                        ~/.config/wallpaper/wallpaper.sh set --outputs "$OUTS" "$DEST_FILE"
+                    else
+                        ~/.config/wallpaper/wallpaper.sh set "$DEST_FILE"
+                    fi
                 `;
-                Quickshell.execDetached(["bash", "-c", applyScript]);
+                Quickshell.execDetached(["bash", "-c", applyScript, "_", existingPath, outVal]);
             } else {
                 window.isDownloadingWallpaper = true;
                 window.currentDownloadName = safeFileName;
-
-                const downloadScript = `
-                    export SAFE_NAME="${escapeBash(safeFileName)}"
-                    export DEST_FILE="${escapeBash(destFile)}"
-                    export MAP_FILE="${escapeBash(mapFile)}"
-                    export SEARCH_THUMB="${escapeBash(tempThumb)}"
-                    
-                    URL=\$(awk -F'|' -v fname="\$SAFE_NAME" '\$1 == fname {print \$2; exit}' "\$MAP_FILE")
-                    if [ -z "\$URL" ]; then
-                        echo "ERROR: URL not found for \$SAFE_NAME in \$MAP_FILE"
-                        exit 1
-                    fi
-                    
-                    TMP_FILE="\${DEST_FILE}.tmp"
-                    curl -s -L --max-time 45 --connect-timeout 8 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" "\$URL" -o "\$TMP_FILE"
-                    
-                    if [ -s "\$TMP_FILE" ]; then
-                        MIME=\$(file -b --mime-type "\$TMP_FILE" 2>/dev/null || echo "")
-                        if [[ "\$MIME" =~ ^video/ ]] || [[ "\$MIME" == "image/gif" ]] || [[ "\$SAFE_NAME" =~ \.(mp4|mkv|mov|webm|gif)$ ]]; then
-                            mv "\$TMP_FILE" "\$DEST_FILE"
-                        elif [[ "\$MIME" =~ ^image/ ]]; then
-                            if [ "\$MIME" = "image/webp" ]; then
-                                magick "\$TMP_FILE" "\$DEST_FILE" 2>/dev/null || mv "\$TMP_FILE" "\$DEST_FILE"
-                                rm -f "\$TMP_FILE"
-                            else
-                                mv "\$TMP_FILE" "\$DEST_FILE"
-                            fi
-                        elif [ -s "\$SEARCH_THUMB" ]; then
-                            cp "\$SEARCH_THUMB" "\$DEST_FILE"
-                            rm -f "\$TMP_FILE"
-                        else
-                            rm -f "\$TMP_FILE"
-                            echo "ERROR: Unsupported download mime: \$MIME"
-                            exit 1
-                        fi
-                    elif [ -s "\$SEARCH_THUMB" ]; then
-                        cp "\$SEARCH_THUMB" "\$DEST_FILE"
-                        rm -f "\$TMP_FILE"
-                    else
-                        rm -f "\$TMP_FILE"
-                        echo "ERROR: Download failed and no fallback preview"
-                        exit 1
-                    fi
-                    
-                    ~/.config/wallpaper/wallpaper.sh set ${outArg} "\$DEST_FILE"
-                    ~/.config/wallpaper/wallpaper.sh thumb &
-                `;
-                downloadProc.command = ["bash", "-c", downloadScript];
+                downloadProc.savedOutput = "";
+                downloadProc.errorOutput = "";
+                let dlScriptPath = Quickshell.env("HOME") + "/.config/wallpaper/backend/download_apply.sh";
+                downloadProc.command = ["bash", dlScriptPath, safeFileName, stem, window.downloadsDir, mapFile, tempThumb, outVal];
                 downloadProc.running = true;
                 downloadTimeoutTimer.restart();
             }
             return;
         }
 
+        applyUnlockTimer.restart();
         const originalFile = window.flatSrcDir.replace("file://", "") + "/" + safeFileName;
         const escOriginal = escapeBash(originalFile);
 
@@ -725,13 +712,14 @@ FocusScope {
         if (returningFromSearch) window.searchIndexRestored = false;
         
         Qt.callLater(() => {
-            view.forceActiveFocus();
             if (window.currentFilter === "Search") {
+                searchInput.forceActiveFocus();
                 if (window.hasSearched) {
                     window.searchIndexRestored = false;
                     window.trySearchFocus();
                 }
             } else {
+                view.forceActiveFocus();
                 window.applyFilters(returningFromSearch);
             }
             window.isModelChanging = false;
@@ -885,13 +873,29 @@ FocusScope {
         return ext === "mp4" || ext === "mkv" || ext === "mov" || ext === "webm";
     }
 
+    function fileStem(name) {
+        if (!name) return "";
+        return String(name).replace(/\.[^.]+$/, "");
+    }
+
+    function findDownloadedPath(name) {
+        if (!name) return "";
+        let stem = window.fileStem(name);
+        for (let i = 0; i < srcModel.count; i++) {
+            let fn = srcModel.get(i, "fileName");
+            if (!fn) continue;
+            if (fn === name || window.fileStem(fn) === stem) {
+                return window.downloadsDir + "/" + fn;
+            }
+        }
+        return "";
+    }
+
     function isDownloaded(name) {
         if (!name) return false;
-        if (window.downloadedSearchMap && window.downloadedSearchMap[name]) return true;
-        for (let i = 0; i < srcModel.count; i++) {
-            if (srcModel.get(i, "fileName") === name) return true;
-        }
-        return false;
+        let stem = window.fileStem(name);
+        if (window.downloadedSearchMap && (window.downloadedSearchMap[name] || window.downloadedSearchMap[stem])) return true;
+        return window.findDownloadedPath(name) !== "";
     }
 
     property string _pendingApplyAfterDelete: ""
@@ -931,43 +935,33 @@ FocusScope {
         const escapeBash = (str) => String(str).replace(/(["\\$`])/g, '\\$1');
 
         if (window.currentFilter === "Search") {
-            let destFile = window.srcDir + "/" + fileName;
             let thumbPath = decodeURIComponent(window.searchDir.replace("file://", "")) + "/" + fileName;
             let mapFile = Caching.getCacheDir("wallpaper_picker") + "/search_map.txt";
+            let stem = window.fileStem(fileName);
 
             let deleteSearchScript = `
-                export DEST_FILE="${escapeBash(destFile)}"
-                export THUMB_PATH="${escapeBash(thumbPath)}"
-                export MAP_FILE="${escapeBash(mapFile)}"
-                export FILE_NAME="${escapeBash(fileName)}"
-                export SRC_DIR="${escapeBash(window.srcDir)}"
+                DOWNLOADS_DIR="$1"
+                THUMB_PATH="$2"
+                MAP_FILE="$3"
+                FILE_NAME="$4"
+                STEM="$5"
 
-                # 1. Remove if still in root ~/Pictures/Wallpapers
-                gio trash "$DEST_FILE" 2>/dev/null || rm -f "$DEST_FILE"
-                rm -f "\${DEST_FILE}.tmp"
-
-                # 2. Also remove if the ingest already moved it into db/
-                for cat_file in "$SRC_DIR"/db/*-"$FILE_NAME"; do
-                    [ -f "$cat_file" ] && { gio trash "$cat_file" 2>/dev/null || rm -f "$cat_file"; }
+                for f in "$DOWNLOADS_DIR/$STEM".*; do
+                    [ -f "$f" ] && { gio trash "$f" 2>/dev/null || rm -f "$f"; }
                 done
+                rm -f "$DOWNLOADS_DIR/$STEM.tmp"
 
-                # 3. Clean search thumbnail and map
                 rm -f "$THUMB_PATH"
                 if [ -f "$MAP_FILE" ]; then
-                    grep -v "^\$FILE_NAME|" "\$MAP_FILE" > "\${MAP_FILE}.tmp" 2>/dev/null && mv "\${MAP_FILE}.tmp" "\$MAP_FILE" || rm -f "\${MAP_FILE}.tmp"
+                    awk -F'|' -v fn="$FILE_NAME" '$1 != fn' "$MAP_FILE" > "$MAP_FILE.tmp" 2>/dev/null && mv "$MAP_FILE.tmp" "$MAP_FILE" || rm -f "$MAP_FILE.tmp"
                 fi
-
-                # 4. Clean any generated thumbnails/previews
-                rm -f "$HOME/.cache/quickshell/wallpaper_picker/thumbs/\${FILE_NAME}"*
-                rm -f "$HOME/.cache/quickshell/wallpaper_picker/colors_markers/\${FILE_NAME}"*
-                rm -f "$HOME/.cache/converted_gifs/\${FILE_NAME}"*
-                rm -f "$SRC_DIR/previews/"*"/\${FILE_NAME}"*
             `;
-            Quickshell.execDetached(["bash", "-c", deleteSearchScript]);
+            Quickshell.execDetached(["bash", "-c", deleteSearchScript, "_", window.downloadsDir, thumbPath, mapFile, fileName, stem]);
 
-            if (window.downloadedSearchMap && window.downloadedSearchMap[fileName]) {
-                let map = window.downloadedSearchMap;
+            if (window.downloadedSearchMap) {
+                let map = Object.assign({}, window.downloadedSearchMap);
                 delete map[fileName];
+                delete map[stem];
                 window.downloadedSearchMap = map;
             }
 
@@ -1351,21 +1345,30 @@ FocusScope {
         
         let rawSearchDir = decodeURIComponent(window.searchDir.replace(/^file:\/\//, ""));
         let scriptPath = Quickshell.env("HOME") + "/.config/wallpaper/backend/ddg_search.sh";
-        
+        let runDir = Caching.getRunDir("wallpaper_picker");
+        let logDir = Caching.logDir;
+
         const cmd = `
-            exec > ${Caching.logDir}/ddg_run.log 2>&1
-            echo 'stop' > ${Caching.getRunDir("wallpaper_picker")}/ddg_search_control
-            for p in \$(pgrep -f ddg_search.sh); do
-                if [ "\$p" != "\$\$" ] && [ "\$p" != "\$BASHPID" ]; then
-                    kill -9 \$p 2>/dev/null || true
+            SCRIPT_PATH="$1"
+            QUERY="$2"
+            SEARCH_TYPE="$3"
+            SEARCH_DIR="$4"
+            LOG_DIR="$5"
+            RUN_DIR="$6"
+            mkdir -p "$SEARCH_DIR" "$LOG_DIR" "$RUN_DIR"
+            exec > "$LOG_DIR/ddg_run.log" 2>&1
+            echo 'stop' > "$RUN_DIR/ddg_search_control"
+            for p in $(pgrep -f ddg_search.sh 2>/dev/null || true); do
+                if [ "$p" != "$$" ] && [ "$p" != "$BASHPID" ]; then
+                    kill -9 "$p" 2>/dev/null || true
                 fi
             done
-            rm -rf "${rawSearchDir}"/* || true
-            rm -f "${rawSearchDir}/../search_map.txt" || true
-            echo 'run' > ${Caching.getRunDir("wallpaper_picker")}/ddg_search_control
-            bash "${scriptPath}" "${window.searchQuery}" "${window.searchType}" &
+            rm -rf "$SEARCH_DIR"/* || true
+            rm -f "$SEARCH_DIR/../search_map.txt" || true
+            echo 'run' > "$RUN_DIR/ddg_search_control"
+            bash "$SCRIPT_PATH" "$QUERY" "$SEARCH_TYPE" &
         `;
-        Quickshell.execDetached(["bash", "-c", cmd]);
+        Quickshell.execDetached(["bash", "-c", cmd, "_", scriptPath, window.searchQuery, window.searchType, rawSearchDir, logDir, runDir]);
         searchInput.focus = false;
         view.forceActiveFocus();
     }
@@ -1376,6 +1379,10 @@ FocusScope {
     readonly property string srcDir: {
         const dir = Quickshell.env("WALLPAPER_DIR")
         return (dir && dir !== "") ? dir : Config.wallpaperDir
+    }
+    readonly property string downloadsDir: {
+        const dir = Quickshell.env("WALLPAPER_DOWNLOADS_DIR")
+        return (dir && dir !== "") ? dir : (window.srcDir + "/downloads")
     }
 
     readonly property real itemWidth: window.s(400)
@@ -1403,15 +1410,9 @@ FocusScope {
 
     FolderListModel {
         id: srcModel
-        folder: "file://" + window.srcDir
+        folder: "file://" + window.downloadsDir
         nameFilters: ["*.jpg", "*.jpeg", "*.png", "*.webp", "*.gif", "*.mp4", "*.mkv", "*.mov", "*.webm", "*.JPG", "*.JPEG", "*.PNG", "*.WEBP", "*.GIF", "*.MP4", "*.MKV", "*.MOV", "*.WEBM"]
         showDirs: false
-        onCountChanged: {
-            if (window.isDownloadingWallpaper && window.isDownloaded(window.currentDownloadName)) {
-                window.isDownloadingWallpaper = false;
-                downloadTimeoutTimer.stop();
-            }
-        }
     }
 
     function stepToNextValidIndex(direction) {
@@ -1760,13 +1761,26 @@ FocusScope {
     }
 
 
+    Timer {
+        id: searchSyncTimer
+        interval: 140
+        repeat: false
+        onTriggered: window.syncSearchModelNow()
+    }
+
     function syncSearchModel() {
+        searchSyncTimer.restart();
+    }
+
+    function syncSearchModelNow() {
         let folderCount = searchFolderModel.count;
-        if (folderCount === 0 && searchProxyModel.count > 0) {
-            window.isModelChanging = true;
-            searchProxyModel.clear();
-            window.isModelChanging = false;
-            window.updateVisibleCount();
+        if (folderCount === 0) {
+            if (searchFolderModel.status === FolderListModel.Ready && searchProxyModel.count > 0) {
+                window.isModelChanging = true;
+                searchProxyModel.clear();
+                window.isModelChanging = false;
+                window.updateVisibleCount();
+            }
             return;
         }
 
@@ -1788,7 +1802,9 @@ FocusScope {
             }
         }
         if (batch.length > 0) {
+            window.isModelChanging = true;
             searchProxyModel.append(batch);
+            window.isModelChanging = false;
         }
 
         if (window.currentFilter === "Search") {
@@ -1806,6 +1822,7 @@ FocusScope {
         showDirs: false
         sortField: FolderListModel.Name
         onFolderChanged: {
+            searchSyncTimer.stop();
             window.isModelChanging = true;
             searchProxyModel.clear();
             window.isModelChanging = false;
@@ -1948,9 +1965,10 @@ FocusScope {
             readonly property real targetWidth: isVisuallyEnlarged ? (window.itemWidth * 1.5) : (window.itemWidth * 0.5)
             readonly property real targetHeight: isVisuallyEnlarged ? (window.itemHeight + window.s(30)) : window.itemHeight
             
+            readonly property bool isSearchThumb: (typeof fileUrl !== "undefined" && String(fileUrl).indexOf("/search_thumbs/") !== -1) || window.currentFilter === "Search"
             readonly property string thumbPath: {
                 if (!safeFileName) return "";
-                return window.currentFilter === "Search"
+                return isSearchThumb
                     ? encodeURI(window.searchDir + "/" + safeFileName)
                     : encodeURI("file://" + Caching.getCacheDir("wallpaper_picker") + "/thumbs/" + (isVideo || /\.gif$/i.test(safeFileName) ? safeFileName + ".jpg" : safeFileName));
             }
@@ -2459,23 +2477,16 @@ FocusScope {
                 border.color: window.currentFilter === "Search" ? Theme.text : Qt.alpha(Theme.surface1, 0.4)
                 border.width: window.currentFilter === "Search" ? window.s(2) : Config.borderWidth
                 
-                Behavior on width { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
-                Behavior on color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
-                Behavior on border.color { ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                Behavior on width { enabled: Config.animationsEnabled; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                Behavior on color { enabled: Config.animationsEnabled; ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                Behavior on border.color { enabled: Config.animationsEnabled; ColorAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
 
                 MouseArea {
-                    id: searchMouseArea
+                    id: searchBoxFocusArea
                     anchors.fill: parent
-                    hoverEnabled: true
-                    enabled: !window.isApplying
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (window.currentFilter !== "Search") {
-                            window.currentFilter = "Search";
-                        } else {
-                            window.currentFilter = "All";
-                        }
-                    }
+                    enabled: window.currentFilter === "Search" && !window.isApplying
+                    cursorShape: Qt.IBeamCursor
+                    onClicked: searchInput.forceActiveFocus()
                 }
 
                 Canvas {
@@ -2485,9 +2496,26 @@ FocusScope {
                     anchors.left: parent.left
                     anchors.leftMargin: window.currentFilter === "Search" ? window.s(5) : 0
                     anchors.verticalCenter: parent.verticalCenter
-                    Behavior on anchors.leftMargin { NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
+                    Behavior on anchors.leftMargin { enabled: Config.animationsEnabled; NumberAnimation { duration: Motion.moveMs; easing.type: Motion.moveEasing } }
                     property string activeColor: window.currentFilter === "Search" ? Theme.text : (searchMouseArea.containsMouse ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.7))
                     onActiveColorChanged: requestPaint()
+
+                    MouseArea {
+                        id: searchMouseArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: !window.isApplying
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (window.currentFilter !== "Search") {
+                                window.currentFilter = "Search";
+                                Qt.callLater(() => searchInput.forceActiveFocus());
+                            } else {
+                                window.currentFilter = "All";
+                                view.forceActiveFocus();
+                            }
+                        }
+                    }
 
                     onPaint: {
                         var ctx = getContext("2d");
@@ -2527,7 +2555,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     opacity: window.currentFilter === "Search" ? 1.0 : 0.0
                     visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
+                    Behavior on opacity { enabled: Config.animationsEnabled; NumberAnimation { duration: Motion.fadeMs; easing.type: Motion.fadeEasing } }
                     color: Theme.text
                     font.family: "JetBrains Mono"
                     font.pixelSize: window.s(Typography.body)

@@ -1,31 +1,16 @@
 local home = os.getenv("HOME") or ""
 local desktop_state = os.getenv("DESKTOP_STATE_DIR") or ((os.getenv("XDG_STATE_HOME") or (home .. "/.local/state")) .. "/desktop")
 
-local function opacity_mode()
+local function is_solid_mode()
     local f = io.open(desktop_state .. "/modes/modes.json", "r")
     if f then
         local content = f:read("*a")
         f:close()
-        if content and #content > 0 then
-            local solid = content:match('"opacity_solid"%s*:%s*true') ~= nil
-            local wp_kill = content:match('"wallpaper%-kill"%s*:%s*true') ~= nil
-            local saver = content:match('"power%-saver"%s*:%s*true') ~= nil
-            return solid, (wp_kill and not saver)
+        if content and content:match('"opacity_solid"%s*:%s*true') then
+            return true
         end
     end
-    return false, false
-end
-
-local function is_special_ws(ws)
-    if not ws then return false end
-    return (ws.special == true) or (tostring(ws.name or ""):sub(1, 8) == "special:")
-end
-
-local function apply_window_opacity(w)
-    if not w or not w.address then return end
-    local solid, skip_sp = opacity_mode()
-    local prop_val = (solid and not (skip_sp and is_special_ws(w.workspace))) and "1" or "unset"
-    hl.dispatch(hl.dsp.window.set_prop({ window = "address:" .. w.address, prop = "opaque", value = prop_val }))
+    return false
 end
 
 -- Opacity options: "0.0" (transparent) to "1.0" (opaque). Glass range: "0.50" to "0.70"
@@ -40,22 +25,19 @@ hl.workspace_rule({ workspace = "special:magic", layout = "dwindle" })
 hl.workspace_rule({ workspace = "special:music", layout = "dwindle" })
 hl.workspace_rule({ workspace = "special:silent", layout = "dwindle" })
 
--- Dynamic solid mode enforcement (wallpaper-kill keeps special:* windows transparent)
-do
-    local solid = opacity_mode()
-    if solid then
-        for _, w in ipairs(hl.get_windows()) do
-            apply_window_opacity(w)
+-- Dynamic solid mode enforcement
+if is_solid_mode() then
+    for _, w in ipairs(hl.get_windows()) do
+        if w.address then
+            hl.dispatch(hl.dsp.window.set_prop({ window = "address:" .. w.address, prop = "opaque", value = "1" }))
         end
     end
 end
 
 hl.on("window.open", function(w)
-    apply_window_opacity(w)
-end)
-
-hl.on("window.move_to_workspace", function(w)
-    apply_window_opacity(w)
+    if not w or not w.address then return end
+    local prop_val = is_solid_mode() and "1" or "unset"
+    hl.dispatch(hl.dsp.window.set_prop({ window = "address:" .. w.address, prop = "opaque", value = prop_val }))
 end)
 
 -- ======================================================

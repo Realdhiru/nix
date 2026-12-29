@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Moves every wallpaper found outside $WALLPAPER_DIR/db into db/ as <theme>-<name>.<ext>.
+# Moves every wallpaper found outside $WALLPAPER_DIR/{db,downloads} into db/ as <theme>-<name>.<ext>.
 # theme = Oklab tag (red, amber, green, teal, blue, purple, white, black), gif or video.
 set -uo pipefail
 
@@ -80,7 +80,7 @@ while IFS= read -r -d '' f; do
         printf '%s\t%s\n' "$f" "$dest" >> "$MAP"
         moved=$((moved + 1))
     fi
-done < <(find "$SRC" -mindepth 1 \( -path "$DB" -o -path "$SRC/.git" -o -path "$SRC/previews" -o -path "$SRC/scripts" -o -name '.*' \) -prune -o \
+done < <(find "$SRC" -mindepth 1 \( -path "$DB" -o -path "$SRC/downloads" -o -path "$SRC/.git" -o -path "$SRC/previews" -o -path "$SRC/scripts" -o -name '.*' \) -prune -o \
     -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif' \
     -o -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.mov' -o -iname '*.webm' \) -print0)
 
@@ -98,6 +98,6 @@ while IFS=$'\t' read -r old new; do
 done < "$MAP"
 
 # Drop folders left empty by the move
-find "$SRC" -mindepth 1 -type d -empty ! -path "$DB" ! -path "$SRC/.git*" ! -path "$SRC/previews*" ! -path "$SRC/scripts*" ! -name '.*' -delete 2>/dev/null
+find "$SRC" -mindepth 1 -type d -empty ! -path "$DB" ! -path "$SRC/downloads*" ! -path "$SRC/.git*" ! -path "$SRC/previews*" ! -path "$SRC/scripts*" ! -name '.*' -delete 2>/dev/null
 
 notify-send -a "Wallpaper" -u low "$moved added" 2>/dev/null || true
